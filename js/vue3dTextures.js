@@ -16,10 +16,11 @@
   const { AMBIANCE, BLOCAGE, CLAVEAU, EBOULIS, HD, LAMPE, ORDRE_SOL, PARPAING, PENOMBRE, PIERRE, REMBLAIS, ROCHE,
     SOL, SOLEIL, _appareils, _appareilsMs, _bois, _moellons, _vignetteNeuve } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
-  let GABARIT, ORDRE_DALLE, _lampeGreffe, _majSolActif, _majVoiles, _matDalle, _matsPente, _orienterSoleil,
-    _poserVoile;
-  V.aLier.push(function () { ({ GABARIT, ORDRE_DALLE, _lampeGreffe, _majSolActif, _majVoiles, _matDalle, _matsPente,
-    _orienterSoleil, _poserVoile } = V); });
+  let GABARIT, ORDRE_DALLE, _cleEnrichi, _demonterEnrichi, _enrichirShader, _lampeGreffe, _majSolActif, _majVoiles,
+    _matDalle, _matsPente, _montre, _nappeEnrichie, _orienterSoleil, _poserVoile;
+  V.aLier.push(function () { ({ GABARIT, ORDRE_DALLE, _cleEnrichi, _demonterEnrichi, _enrichirShader,
+    _lampeGreffe, _majSolActif, _majVoiles, _matDalle, _matsPente, _montre, _nappeEnrichie, _orienterSoleil,
+    _poserVoile } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _e = V._e;
@@ -73,13 +74,16 @@
     return t;
   }
 
-  function _texturesVoulues() {
-    return typeof window.getVue3DTextures !== "function" || window.getVue3DTextures() === true;
+  // Cran de qualité graphique voulu sur l'appareil (config.js > getVue3DQualite ; sans config.js : "bas"), et ce qu'il
+  // met en vigueur. ⚠️ contrat : e.textures et e.hd ne s'écrivent qu'ici (_poserQualite), toujours d'après e.qualite.
+  function _qualiteVoulue() { return typeof window.getVue3DQualite === "function" ? window.getVue3DQualite() : "bas"; }
+  function _poserQualite(cran) {
+    const e = _e;
+    e.qualite = cran;
+    e.textures = cran !== "desactive";
+    e.hd = cran === "moyen" || cran === "eleve";
   }
-
-  // Textures HD : la préférence de l'appareil (sans config.js : coupé) ; en vigueur seulement avec les textures.
-  function _hdVoulu() { return typeof window.getVue3DTexturesHD === "function" && window.getVue3DTexturesHD() === true; }
-  function _hdActif() { return !!_e && _e.textures === true && _e.hd === true; }
+  function _hdActif() { return !!_e && _e.hd === true; }
 
   // Finesse du dessin : 1, ou HD.px en Textures HD. Taille en pixels d'une texture décrite par O (ROCHE, SOL…).
   // ⚠️ contrat : une longueur écrite en pixels dans un dessin (rayon d'un creux, pas d'une marche, pore) est
@@ -621,7 +625,8 @@
     const fab = function (nom, dessin, O, recule) {
       const o = { vertexColors: true };
       if (recule) Object.assign(o, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-      return _habiller(_detailler(new THREE.MeshLambertMaterial(o), O.m), nom, dessin, O.graine);
+      return _habillerSiLu(_detailler(new THREE.MeshLambertMaterial(o), O.m, recule ? "macon" : "roche"), nom, dessin,
+        O.graine);
     };
     e.mats.roche = fab("roche", _rocheBrute, ROCHE, false);
     e.mats.parpaing = fab("parpaing", function (alea) { return _appareil(_assisesParpaing(alea), alea); },
@@ -638,7 +643,7 @@
     _paroiTexturee();
     if (!e.mats.murPierre) {
       e.mats.murPierre = _detailler(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true,
-        polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), PIERRE.m);
+        polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), PIERRE.m, "macon");
       _suivreMurPierre();
     }
     return e.mats.murPierre;
@@ -659,7 +664,7 @@
     const e = _e;
     if (e.mats[cle]) return e.mats[cle];
     const t0 = performance.now(), P = cle === "remblais" ? REMBLAIS : EBOULIS;
-    e.mats[cle] = _habiller(_detailler(new THREE.MeshLambertMaterial({}), P.m), cle,
+    e.mats[cle] = _habillerSiLu(_detailler(new THREE.MeshLambertMaterial({}), P.m, cle), cle,
       function (alea) { return _pierraille(P, alea); }, P.graine);
     e.msZones = (e.msZones || 0) + performance.now() - t0;
     return e.mats[cle];
@@ -874,6 +879,31 @@
     return mat;
   }
 
+  // Roche et tas : leur motif peint n'est dessiné que s'il est lu. Redessinés par le rendu enrichi, ils le reçoivent à
+  // la coupure de l'effet (_habillerDus, appelé par vue3dEnrichi.js > _majEnrichi) : la première ouverture au cran
+  // « Élevé » ne paie pas deux dessins de la même pierre.
+  function _habillerSiLu(mat, nom, dessin, graine) {
+    if (!_montre(nom === "remblais" ? "eboulis" : nom)) return _habiller(mat, nom, dessin, graine);
+    mat.userData.habitDu = [nom, dessin, graine];
+    // 🩸 Carte vide, jamais lue ni envoyée : sans elle, three.js n'a ni coordonnées de texture ni repère de la face.
+    mat.map = mat.normalMap = new THREE.Texture();
+    return mat;
+  }
+
+  function _habillerDus() {
+    const e = _e;
+    [e.mats.roche, e.mats.eboulis, e.mats.remblais].forEach(function (m) {
+      const h = m && m.userData.habitDu;
+      if (!h || _montre(h[0] === "remblais" ? "eboulis" : h[0])) return;
+      delete m.userData.habitDu;
+      _habiller(m, h[0], h[1], h[2]);
+      ["sombre", "fantome", "yeux"].forEach(function (mode) {   // copies des voisins estompés
+        const a = e.matsEstompes && e.matsEstompes.get(mode + "|" + m.uuid);
+        if (a) { a.map = m.map; if (a.isMeshLambertMaterial) a.normalMap = m.normalMap; a.needsUpdate = true; }
+      });
+    });
+  }
+
   // Grain de détail des Textures HD (HD) : bruit fin répétable, gris moyen 0,5, une texture pour la vue.
   function _texGrain() {
     const e = _e;
@@ -897,21 +927,33 @@
   // vide — les shaders sont ceux de three.js ; la bascule recompile ces matériaux (needsUpdate posé par l'appelant).
   // 🩸 clone() ne reprend pas onBeforeCompile : une copie (voisins, voile, sol en pente) reste sans grain, voulu
   // (plus loin, ou transparente).
-  function _detailler(mat, m) {
+  // `genre` facultatif (« sol », « ciel », « roche », « macon », « eboulis », « remblais ») : ce matériau reçoit aussi le rendu enrichi
+  // (vue3dEnrichi.js > _enrichirShader ; éteint, il n'ajoute rien, ni au shader ni à la clé).
+  function _detailler(mat, m, genre) {
+    _e.detailles.add(mat);
     mat.onBeforeCompile = function (sh) {
-      if (!_hdActif()) return;
-      sh.uniforms.ktaGrain = { value: _texGrain() };
-      sh.uniforms.ktaGrainK = { value: m / HD.grainM };
-      sh.fragmentShader = sh.fragmentShader
-        .replace("#include <common>", "#include <common>\nuniform sampler2D ktaGrain;\nuniform float ktaGrainK;")
-        .replace("#include <map_fragment>", "#include <map_fragment>\n#ifdef USE_MAP\n" +
-          "float ktaLoin = length( vViewPosition );\n" +
-          "if ( ktaLoin < " + HD.loin.toFixed(2) + " ) diffuseColor.rgb *= 1.0 + " + HD.force.toFixed(2) +
-          " * ( texture2D( ktaGrain, vMapUv * ktaGrainK ).r - 0.5 ) * ( 1.0 - smoothstep( " + HD.pres.toFixed(2) +
-          ", " + HD.loin.toFixed(2) + ", ktaLoin ) );\n#endif");
+      if (_grainDe(genre)) _grainer(sh, m);
+      _enrichirShader(sh, genre);
     };
-    mat.customProgramCacheKey = function () { return _hdActif() ? "kta-grain" : ""; };
+    mat.customProgramCacheKey = function () { return (_grainDe(genre) ? "kta-grain" : "") + _cleEnrichi(genre); };
     return mat;
+  }
+
+  // La roche, le sol, le ciel et les tas redessinés (vue3dRoche.js, vue3dMatieres.js) portent leur propre grain.
+  function _grainDe(genre) {
+    return _hdActif() && !(genre && genre !== "macon" && _montre(genre === "remblais" ? "eboulis" : genre));
+  }
+
+  function _grainer(sh, m) {
+    sh.uniforms.ktaGrain = { value: _texGrain() };
+    sh.uniforms.ktaGrainK = { value: m / HD.grainM };
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform sampler2D ktaGrain;\nuniform float ktaGrainK;")
+      .replace("#include <map_fragment>", "#include <map_fragment>\n#ifdef USE_MAP\n" +
+        "float ktaLoin = length( vViewPosition );\n" +
+        "if ( ktaLoin < " + HD.loin.toFixed(2) + " ) diffuseColor.rgb *= 1.0 + " + HD.force.toFixed(2) +
+        " * ( texture2D( ktaGrain, vMapUv * ktaGrainK ).r - 0.5 ) * ( 1.0 - smoothstep( " + HD.pres.toFixed(2) +
+        ", " + HD.loin.toFixed(2) + ", ktaLoin ) );\n#endif");
   }
 
   // Changement de finesse (Textures HD basculé, 🧱 activé) : chaque matériau texturé reçoit le dessin de l'autre
@@ -923,6 +965,7 @@
       libres.push(h.t.couleur, h.t.normale);
       _habiller(mat, h.nom, h.dessin, h.graine);
     });
+    if (e.texGrain && !_hdActif()) { libres.push(e.texGrain); e.texGrain = null; }
     if (e.texPierre) {
       libres.push(e.texPierre.couleur, e.texPierre.normale);
       const pierre = e.paroiPierre === true;
@@ -946,8 +989,47 @@
       const i = e.texStructures.indexOf(t);
       if (i >= 0) e.texStructures.splice(i, 1);
     });
-    e.mats.paroi.needsUpdate = true;
+    _recompilerTous(e.detailles);
     e.sale = true;
+  }
+
+  // 🩸 needsUpdate seul garde l'ancien programme dans le matériau : au retour, three.js le reprend avec les uniformes de
+  // l'autre (grain de détail perdu). dispose() le rend, le matériau se recompile à l'image suivante (cartes et réglages
+  // gardés).
+  // ⚠️ contrat : les copies d'un voisin estompé portent le même shader (vue3dNiveaux.js > _matEstompe), elles suivent.
+  function _recompilerTous(mats) {
+    [mats, _e.matsEstompes || []].forEach(function (l) {
+      l.forEach(function (m) {
+        if (!m) return;
+        m.dispose();
+        m.needsUpdate = true;
+      });
+    });
+  }
+
+  // Cran « Désactivé » : matériaux texturés, textures et grain rendus, une fois la scène refaite sans eux
+  // (_refaireTuiles) ; ils sont refaits à la demande au cran suivant. Les canvas dessinés restent pour la page
+  // (_appareils). Copies du sol resynchronisées comme dans _refaireCartes.
+  function _libererTextures() {
+    const e = _e, faits = new Set(e.habits.keys());
+    [e.mats.murPierre, e.mats.porte].forEach(function (m) { if (m) faits.add(m); });
+    Object.keys(e.mats).forEach(function (k) { if (faits.has(e.mats[k])) delete e.mats[k]; });
+    faits.forEach(function (m) {
+      e.detailles.delete(m);
+      ["sombre", "fantome", "yeux"].forEach(function (mode) {
+        const cle = mode + "|" + m.uuid, copie = e.matsEstompes && e.matsEstompes.get(cle);
+        if (copie) { copie.dispose(); e.matsEstompes.delete(cle); }
+      });
+      m.dispose();
+    });
+    e.habits = new Map();
+    _paroiTexturee();   // moellons d'origine
+    if (e.matsPente) _matsPente();
+    _majVoiles();
+    _majSolActif();
+    e.texStructures.forEach(function (t) { t.dispose(); });
+    if (e.texGrain) e.texGrain.dispose();
+    e.texStructures = []; e.texPierre = null; e.cartesSol = null; e.texGrain = null;
   }
 
   // Parois (matériau `paroi`, un seul pour les galeries, les tubes et les puits) : pierre de taille avec relief si
@@ -998,9 +1080,9 @@
     _e.moellons = _moellons();
     // Sol, ciel, roche, parpaing et pierre des parois (🧱) : faits à la demande (_cartesSol, _matsTextures,
     // _paroiTexturee) ; refaits avec la scène (reprise du contexte). La paroi naît en moellons, le sol sans carte.
-    _e.textures = _texturesVoulues();
-    _e.hd = _hdVoulu();
+    _poserQualite(_qualiteVoulue());
     _e.habits = new Map();
+    _e.detailles = new Set();
     _e.texGrain = null;
     _e.texStructures = [];
     _e.cartesSol = null;
@@ -1018,24 +1100,24 @@
       rubansFond: new THREE.MeshLambertMaterial({ vertexColors: true }),
       // Itinéraire et ronds d'intersection : couleurs exactes du jeton et de la légende (sans compression de tons).
       iti: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
-      transp: new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.45,
-        depthWrite: false, side: THREE.DoubleSide }),
+      transp: _nappeEnrichie(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.45,
+        depthWrite: false, side: THREE.DoubleSide })),
       hachSol: _hachurer(new THREE.MeshLambertMaterial({ vertexColors: true })),
       hachRideau: _hachurer(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.55,
         depthWrite: false, side: THREE.DoubleSide })),
-      sol: _detailler(new THREE.MeshLambertMaterial(Object.assign({}, SOL_RECULE)), SOL.m),
-      plafond: _detailler(new THREE.MeshLambertMaterial({ side: THREE.BackSide }), CIEL.m),
+      sol: _detailler(new THREE.MeshLambertMaterial(Object.assign({}, SOL_RECULE)), SOL.m, "sol"),
+      plafond: _detailler(new THREE.MeshLambertMaterial({ side: THREE.BackSide }), CIEL.m, "ciel"),
       avatar: new THREE.MeshBasicMaterial({ color: 0xf4c542 }),
       solGalerie: _detailler(new THREE.MeshLambertMaterial(Object.assign({}, SOL_RECULE)), SOL.m),
       plafondGalerie: _detailler(new THREE.MeshLambertMaterial({}), CIEL.m),
       // Couleurs des sommets : l'ombre de contact des parois de pierre (OMBRE_CONTACT) ; blanc partout ailleurs.
       paroi: _detailler(new THREE.MeshLambertMaterial({ map: _e.moellons, side: THREE.DoubleSide,
-        vertexColors: true }), PIERRE.m),
+        vertexColors: true }), PIERRE.m, "macon"),
       paroiUnie: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
       // 🩸 Eau découpée en plusieurs pièces qui se recouvrent : sans écriture de profondeur stricte, chaque
       // recouvrement serait mélangé deux fois (taches plus sombres).
-      eauGalerie: new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.45,
-        depthWrite: true, depthFunc: THREE.LessDepth, side: THREE.DoubleSide })
+      eauGalerie: _nappeEnrichie(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.45,
+        depthWrite: true, depthFunc: THREE.LessDepth, side: THREE.DoubleSide }))
     };
     // Bouches des passages (_construireVolume) : dessinées avant tout (renderOrder −1), sans couleur ni profondeur,
     // elles marquent le gabarit (1 = sol, 2 = plafond) ; sol et plafond ne se dessinent pas là : on voit dans le puits.
@@ -1131,6 +1213,7 @@
 
   function _monterScene() {
     const e = _e;
+    _demonterEnrichi();   // reprise du contexte : refait avec la scène (_majEnrichi, au _reindexer qui suit)
     // Reprise du contexte : les voisins de l'ancienne scène ne sont jamais libérés sur la nouvelle (_voisinsPreparer
     // les refait au _reindexer qui suit).
     e.voisins = []; e.matsV = null; e.matsEstompes = null; e.matsPente = null; e.matsTrous = null; e.entreSig = undefined;
@@ -1206,7 +1289,9 @@
     if (e.greffe) { e.greffe.groupe = new THREE.Group(); e.scene.add(e.greffe.groupe); e.greffe.raison = "reprise"; }
   }
 
-  Object.assign(V, { _calerCarre, _canvasDe, _carteNormale, _champBoucle, _detailler, _fin, _grainSol, _habiller,
-    _hdActif, _hdVoulu, _matBlocage, _matClaveau, _matMurPierre, _matZone, _matsTextures, _monterScene,
-    _paroiTexturee, _px, _refaireCartes, _suivreCartes, _textureDe, _texturesPeintes, _texturesVoulues });
+  Object.assign(V, { _assisesParpaing, _assisesPierre, _calerCarre, _canvasDe, _carteNormale, _champBoucle,
+    _detailler, _fin, _grainSol, _habiller, _habillerDus, _hdActif, _libererTextures, _matBlocage, _matClaveau, _matMurPierre,
+    _matZone, _matsTextures, _monterScene, _paroiTexturee, _poserQualite, _px, _qualiteVoulue,
+    _recompilerTous, _refaireCartes, _suivreCartes, _textureDe,
+    _texturesPeintes });
 })();

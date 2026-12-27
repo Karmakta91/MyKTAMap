@@ -211,7 +211,8 @@ liseré `--kta-ok`), jamais en `warn` : ⚠️ sur une réussite ment sur ce qui
 `opts.groupe` fusionne les toasts d'un même groupe émis à quelques ms d'écart.
 `opts.action` `{ libelle, onClick }` ajoute un bouton (`kta-btn kta-btn-ghost kta-btn-small kta-toast-action`, seul
 élément touchable de la pile avec la croix) : le toucher ferme le toast et lance l'action ; un toast à bouton reste
-10 s (ignoré avec `opts.groupe`). Exemple : l'astuce du premier « Ajouter » de Détecter (`plans-loader.md`).
+10 s (ignoré avec `opts.groupe`). `opts.cle` nomme le message d'un **état** : `OOMGuard.retirerToast(cle)` le retire
+dès que l'état cesse (« Ta position est au niveau 0, actuellement masqué », `tracking.js`), sans attendre ses 10 s. Exemple de bouton : l'astuce du premier « Ajouter » de Détecter (`plans-loader.md`).
 - **Pile** : les toasts s'empilent dans `#kta-toasts` (sous l'en-tête, centrée ; sous le bandeau de guidage et le
   panneau de comparaison des itinéraires quand ils sont là, carte comme vue 3D : `tracking.md` § Guidage — jamais
   sur un bouton, la pile laissant passer les touchers), le plus récent en bas, **3 visibles
@@ -649,8 +650,10 @@ pendant le tracé, normal et ×4 ; rotation ; accueil lent / rapide, passage au 
 rejouée en entier, plafond, mouvement réduit, coût au démarrage processeur ×4).
 
 `Dijkstra` (crédits) = l'algorithme du plus court chemin de `js/pathfinder.js > _dijkstra()`, pas une librairie.
-Les mêmes crédits figurent au pied de l'accueil (`.kta-loader-credits`) et de la Documentation
-(`.kta-readme-modal-footer`).
+Douze noms, les mêmes dans le même ordre au splash (3 lignes de 4), au pied de l'accueil (`.kta-loader-credits`) et de la
+Documentation (`.kta-readme-modal-footer`) : librairies, puis données publiques (OSM, IGN, BRGM), que leurs licences
+demandent de citer. Une librairie ou une source ajoutée = les trois endroits, `bienvenue.merci.l3` et les trois
+`README_USER` (détail, licence). Garde-fou : `check-icones-ui.js` § 1 bis.
 
 ##### 41.15.6 Couleur Leaflet alignée à la charte (fix17)
 
@@ -747,9 +750,9 @@ sans surcharge. Les surcharges par sélecteur d'attribut (`[style*="color:#8892a
 🛡️ `scripts/check-couleurs-inline.js` (pré-commit bloquant, donc CI) compte les hex écrits dans un style posé par
 le JS (`js/*.js` : attribut `style="…"` d'un gabarit, `el.style.x =`, `cssText`, `setProperty`,
 `setAttribute("style")`). C'est un **cliquet** : le compte ne peut que baisser, une baisse se reporte dans
-`PLAFOND` le même commit. Restent comptées (7) des couleurs sans jeton dans la charte : le cyan du bouton GPS de
-l'accueil, l'orange de la carte de chaleur, le rouge plein du lancement Secours depuis le Mode Perdu, la console
-de débogage, le hachuré de la légende. Les fenêtres de `planDenylist.js`
+`PLAFOND` le même commit. Restent comptées (5) des couleurs sans jeton dans la charte : l'orange de la carte
+de chaleur, le rouge plein du lancement Secours depuis le Mode Perdu,
+le hachuré de la légende. Les fenêtres de `planDenylist.js`
 déclarent leur palette d'alarme par thème (`pal` / `pp`), hors charte. Ne comptent pas : le repli d'un
 `var(--kta-x, #…)`, une entité `&#…;`, la valeur d'un `<input type="color">`. Exception par ligne : marque
 `couleur-inline-ok` et sa raison (ex. conteneur de rendu hors écran exporté en image). Les palettes propres de
@@ -774,6 +777,16 @@ l'interface : leurs `style=` d'interface comptent comme les autres. Diagnostic :
 | `--kta-tuilage-v2` | violet du tuilage V2 (barres de progression, case et avertissement du Générateur) | `#bb5fff` | `#7a1fd6` |
 | `--kta-bordure` | séparateurs | blanc 8 % | `rgba(20,30,50,0.14)` |
 | `--kta-info-fond/-bord`, `--kta-accent-fond/-bord`, `--kta-ok-fond/-bord`, `--kta-erreur-fond/-bord` | encadrés teintés | | |
+| `--kta-voile` | ligne ou carte discrète | blanc 4 % | noir 4 % |
+| `--kta-champ` / `--kta-carte` | champ, bouton / tuile, puce | blanc 4 % / 3 % | `#fdf8eb` / `#f0e8d8` |
+| `--kta-creux` / `--kta-relief` | bandeau en retrait / bloc détaché de la fenêtre | blanc 3 % / `#232838` | `#e5dcc5` / `#fdf8eb` |
+| `--kta-bandeau` | en-tête collant d'un tableau, bas d'un écran de verrou | `#1a1f2e` | `#c9b88f` |
+| `--kta-survol` / `--kta-accent-survol` | ligne survolée / survol ou état doré | bleu 6 % / doré 10 % | doré 12 % / doré 22 % |
+| `--kta-bordure-forte` / `--kta-bordure-doree` | contour d'un champ, d'un bouton / filet doré | blanc 12 % / doré 20 % | noir 22 % / noir 12 % |
+| `--kta-ombre` | ombre d'une fenêtre, d'un panneau | noir 55 % | brun 18 % |
+| `--kta-titre` / `--kta-titre-bleu` | titre doré ou bleu en sombre, encre en clair | `#f4c542` / `#8cb4ff` | `#2a2620` |
+| `--kta-titre-section` | titre de section : bleu en sombre, ambre en clair | `#8cb4ff` | `#7a5a00` |
+| `--kta-wall-fond` / `-fond-fort` / `-halo` | zone, bandeau profil et ombre de texte posés sur le fond d'écran de l'accueil | nuit 72 % / 78 %, ombre noire | sable 82 % / 86 %, ombre blanche |
 
 - **Contrat** : chaque couple texte / fond de ce tableau tient **4,5:1** (WCAG AA). Mesuré dans le DOM sur 2 471
   textes de 30 écrans, PC 1280 et téléphone 390, dans les deux thèmes (méthode :
@@ -800,40 +813,96 @@ l'interface : leurs `style=` d'interface comptent comme les autres. Diagnostic :
   (`:root .kta-readme-modal-overlay .kta-readme-modal-corps .kta-tx-…`) bat le filet clair des fenêtres.
 - **Restent en dur, sans jeton** : le splash, la visionneuse photo et le mode urgence (palette et thème locaux),
   les couleurs de tracés et zones (`ktaResolveStyle`), et quelques fonds sombres hors charte (`#2a3145`…).
-- Les variables `--kta-light-*` restent pour le reste du thème clair (barres, bordures) ;
-  `--kta-light-text-muted` / `-dim` valent `#5f5848` / `#6e6656`.
+- Les variables `--kta-light-*` n'existent qu'en clair (tableau plus bas) ; `--kta-light-text-muted` / `-dim` valent
+  `#5f5848` / `#6e6656`.
 
 **Pourquoi 2 préfixes de sélecteur ?** Beaucoup de modales sont créées via `document.documentElement.appendChild`
 — enfant de `<html>`, sœur de `<body>` : `body.kta-theme-light .modal` ne les atteint pas. Les jetons, eux,
 cascadent depuis `<html>` : une règle de base écrite en jetons n'a besoin d'aucun des deux.
 
-**Surcharges claires restantes** : 952 sélecteurs `.kta-theme-light` dans `css/`, beaucoup en `!important`.
+**Surcharges claires** : 382 sélecteurs `.kta-theme-light` dans `css/` et 2 dans la feuille que pose
+`js/sessionExporter.js`. 🛡️ `scripts/check-theme-clair.js` (pré-commit bloquant, donc CI) est un **cliquet** sur ces
+deux comptes : ils ne peuvent que baisser, une baisse se reporte dans `PLAFOND_CSS` / `PLAFOND_JS` le même commit.
+Diagnostic : `node scripts/check-theme-clair.js --liste`.
+
+**Écrire une couleur claire dans la règle de base**, jamais en surcharge, dans cet ordre :
+1. un **jeton commun** : `color: var(--kta-texte-3)`. Quand la valeur change de nature d'un thème à l'autre (voile
+   blanc en sombre, beige en clair ; titre doré, puis encre), le jeton de rôle existe déjà : `--kta-voile`,
+   `--kta-champ`, `--kta-titre`… (tableau ci-dessus) ;
+2. une transparence d'un jeton : `color-mix(in srgb, var(--kta-fond) 55%, transparent)` ;
+3. **seulement si aucun ne convient**, `var(--kta-light-x, <valeur sombre>)`. Les `--kta-light-*` ne sont définies que
+   dans le bloc du thème clair : en sombre, le repli s'applique tel quel. Un même couple écrit cinq fois devient un
+   jeton de rôle, défini une fois dans les deux thèmes.
+
+| Variable du clair | Rôle |
+|---|---|
+| `--kta-light-text` / `-text-muted` / `-accent-text` | texte neutre, secondaire, ambre |
+| `--kta-light-bg-elevated` / `-bg-deep` / `-voile` | champ ou bouton / en-tête, bloc de code / ligne ou carte discrète (noir 4 %) |
+| `--kta-light-fond-fenetre` / `-flottant` | voile derrière une fenêtre / bloc posé sur la carte |
+| `--kta-light-border` / `-border-strong` / `-shadow` | séparateur / contour d'un champ, d'un bouton, d'une fenêtre / ombre brune |
+| `--kta-light-accent-fond` / `-accent-bg` / `-accent-bord` | survol doré doux / état actif / filet doré |
+| `--kta-light-avert`, `-erreur` (+ `-fond`, `-bord`, `-survol`), `-interaction` | alias des jetons d'état, pour une base dont le sombre n'est pas le jeton |
+| `--kta-wall-rgb` | voile du fond d'écran de l'accueil (sable en clair, repli nuit en sombre) |
+
+Pièges d'une surcharge retirée :
+- 🩸 Elle portait souvent `!important` : sans elle, la règle de base retrouve ses rivales (un `#id`, un `style=` posé
+  par le JS, une variante `.kta-…-danger`). C'est la variante qui reçoit alors la variable, pas la base seule.
+- 🩸 `background: var(--…)` dans une base efface le `background-image` d'une variante déclarée plus haut : écrire
+  `background-color` (cas de `.kta-readme-modal-header`, dont l'en-tête Mode Perdu porte un dégradé).
+- 🩸 Un fond sombre en dur dans une fenêtre devient illisible en clair : écrire fond ET texte en jetons (`.kta-kbd`,
+  `.kta-readme-corps pre`).
+
+**Filet des fenêtres** (`.kta-readme-modal-corps :where(:not(…))`) : en clair, il fonce tout texte d'une fenêtre, parce
+que des enfants portent encore une couleur sombre en dur. Il saute les composants listés dans son `:not()` (boutons,
+`.kta-tx-*`, titres d'audit, journal…), écrits en jetons ; `:where` garde sa priorité. Un composant converti s'ajoute à
+cette liste, puis ses surcharges partent. Le filet disparaît quand plus aucune couleur de texte n'est en dur dans les
+fenêtres. L'accueil n'a plus de filet : ses textes suivent leurs jetons, et le texte hérité vient de `html`.
+
+Ce que sont les sélecteurs restants :
+- **voulus** : les barres beige du mode carte (`--kta-light-bg-bar` : en-tête, barre d'état, boutons de la barre) et leur
+  bouton actif blanc, le filet des fenêtres et ce qui l'accompagne (lien, `code`, citation, tableau, `details`), les
+  boutons rouges d'urgence, l'icône du sélecteur de calques ;
+- **géométrie, ombre, opacité** : graisse, rayon, marge, contour de 1 px propres au clair. Les reverser dans la base
+  changerait le sombre ou déplacerait le clair ;
+- **états sans jeton** : retours du Secours (orange, rouge, manquant), victime, pastilles de mémoire, niveaux d'alerte,
+  point hors ligne, dégradés du bouton Reprendre et des écrans PIN ;
+- **filets de composants** : champs d'une fenêtre, boutons des petites fenêtres système, croix cerclée, cadre des
+  sections (`.kta-aide-section`, `.kta-kmz-section`), survol des boutons, colonnes translucides de l'accueil. Ils posent
+  en clair ce que le sombre n'a pas : les replier déplacerait un cadre ou changerait une teinte visible. Les autres
+  sélecteurs atteints demanderaient chacun un `var(--kta-light-x, …)` de plus : rien à y gagner ;
+- **jamais atteints** (≈ 300) : aucun écran relevé ne crée l'élément (liaisons et itinéraires entre plans, mode
+  présentation, navigation privée, commande vocale, Générateur en profondeur, sous-fenêtres du Secours…). Non couvert
+  n'est pas mort : ils restent tant qu'un écran ne les prouve pas. Une règle part sans écran dans deux cas seulement :
+  **aucune** de ses classes n'existe dans le code (`js/`, pages, add-ons, modules greffés ; une classe construite
+  `"kta-alert-level-" + niveau` reste), ou son préfixe `body.kta-theme-light` vise un élément que le code ne pose
+  **jamais** sous `<body>`.
+
 Une surcharge ne se retire que sur preuve, avec `scripts/smoke/releve-theme.js` : le style calculé (couleurs,
 fonds, bordures, ombres, opacité, filtre, `display`, `visibility` et toute propriété que déclare une règle claire)
-de chaque élément visible est relevé avant et après, en clair et en sombre, PC et téléphone, survol et focus
-forcés, et doit rester identique sur chaque écran où la règle atteint un élément visible. Écrans parcourus
-(`scripts/smoke/releve-theme-ecrans.js`, relevé fictif synthétique complété : V2 tuilé, calage fictif, un petit
-calque) : accueil et ses fenêtres, carte de repli de l'écran d'entrée (libre, mot de passe d'instance, verrou),
-fond d'écran du profil, Vue OSM de la carte et de l'accueil (popups, plans & filtres, plein écran), carte et ses
-fenêtres, Secours, alertes. Ce que les sélecteurs restants deviennent :
-- **atteints par un écran, gardés** (≈ 370) : les retirer change un style mesuré. Souvent une surcharge qui
-  répète le jeton de la règle de base mais doit battre un filet clair plus fort (`.kta-readme-modal-corps *`,
-  `#planLoaderBox *`) : elle n'est pas un doublon, la cascade en dépend.
-- **jamais atteints** (≈ 545) : aucun écran relevé ne crée l'élément (sous-fenêtres profondes du Secours, de
-  l'itinéraire, fiches en édition, PIN, panneaux de groupe…). Non couvert n'est pas mort : ils restent tant
-  qu'un écran ne les prouve pas. Une règle n'est retirée sans écran que si **aucune** de ses classes n'existe
-  dans le code (`js/`, pages, add-ons, modules du pro) ; une classe construite (`"kta-alert-level-" + niveau`)
-  ou greffée par le pro (`.kta-equipe-*`) reste.
-- **doublon de jeton** : une règle claire dont la valeur est celle du jeton que la règle de base écrit déjà ne se
-  retire qu'avec le relevé (même filet possible). Quand la base écrit encore le hex sombre d'un jeton, on la
-  passe au jeton et la surcharge claire part (ex. `.loader-btn-resume`, `.kta-north-picker-card`), relevé à
-  l'appui dans les deux thèmes. Dans une même règle,
-`body.kta-theme-light X` à côté de `html.kta-theme-light X` ne sert à rien (même spécificité, le second atteint
-tout ce qu'atteint le premier) : une règle claire s'écrit avec le seul préfixe `html.kta-theme-light`.
+de chaque élément visible est relevé avant et après, en clair et en sombre, PC 1280 et téléphone 390, survol et
+focus forcés. Un nettoyage pur le laisse identique ; un alignement de teinte rattache chaque écart à la règle
+modifiée, laisse la géométrie intacte et le sombre inchangé, et tient 4,5:1 (le relevé note le contraste des textes). Écrans parcourus
+(`scripts/smoke/releve-theme-ecrans.js`, 149 écrans, relevé fictif synthétique complété : V2 tuilé, calage
+fictif, un petit calque avec deux sorties) : accueil et ses fenêtres (liste en dossiers, mode sélection, recherche
+en direct, PIN : saisie, essai faux, verrou), carte de repli de l'écran d'entrée, fond d'écran du profil, Vue OSM,
+carte et ses fenêtres, menus d'outils de la barre (tracés, zones, structures, sol, tracker, édition, mesure, mode
+actif), barre en accordéon, fiches de session (ajout, point, édition, tracé, zone), itinéraire (recherche d'étape,
+évitements, feuille de route, profil, guidage), sortie d'urgence et ses alternatives, mesure, carte tournée,
+boussole, recherche GPS, export de session rempli, fiche de sortie du Carnet, Secours (phases, intervention en
+rôle équipe, secouriste et opérateur, suivi des retours, choix d'un point et favoris, affectation, contexte venu
+du Mode Perdu, recherche avec affectation), alertes. `chercher` note aussi, pour un sélecteur jamais atteint, les
+écrans où sa **queue** (sans le préfixe de thème) l'est : un élément présent hors de `<body>`.
+
+Dans une même règle, `body.kta-theme-light X` à côté de `html.kta-theme-light X` ne sert à rien (même spécificité, le
+second atteint tout ce qu'atteint le premier) : une règle claire s'écrit avec le seul préfixe `html.kta-theme-light`.
 🩸 Une copie `body.` posée **ailleurs** dans le fichier n'est pas un doublon neutre : plus bas, elle gagne par l'ordre
 contre une règle de même spécificité placée entre les deux (cas mesuré : le survol `.kta-btn:hover` des boutons d'une
 fenêtre de doc). Le relevé « avant » est donc toujours celui des CSS **d'origine**, survol et focus forcés compris,
 jamais celui de la passe précédente.
+🩸 `chercher` force ensemble tous les états d'un élément : un `:hover` écrit dans la même règle qu'un `:focus` ou
+un `:focus-visible` paraît retirable (l'état jumeau, forcé en même temps, donne le même style). Un tel `:hover` ne
+part pas sur la foi de `chercher` : c'est le relevé « survol réel » qui l'a démenti (`.kta-plan-switcher-cta:hover`
+au téléphone, sous le pointeur après un clic).
 
 #### 53.4 Scope final (toute l'app)
 
@@ -846,7 +915,7 @@ jamais celui de la passe précédente.
 - **Plan switcher** (clic titre header) : `.kta-plan-switcher-overlay`, `.kta-plan-switcher-modal-boite`, `.kta-plan-switcher-current`, `.kta-switcher-row` + enfants
 - **Mode carte** : `.kta-refonte-header`, `.kta-refonte-statusbar`, `.kta-refonte-sidebar*`, `.kta-refonte-counter`, `.kta-refonte-stat`
 - **Sidebars Leaflet** : `.leaflet-bar a` (boutons groupes, fond brun-beige), `.leaflet-bar a.kta-sub` (sous-actions, fond brun-beige), `.leaflet-bar a.kta-actif` (vert), `.leaflet-bar a.kta-group-mode-actif` (fond **blanc solide** + bordure jaune charte — KARMA fix "icône actif fond blanc pas transparent")
-- **Modales du pattern principal** : `.kta-readme-modal-*` (Session, Recherche, Itinéraire, Mesure, Édition, Export, Réglages, Aide, Doc IA, Légende, M-LVL, Replay) — couvre aussi les descendants h1/h2/h3/p/li/span/strong/em/div via catch-all `* { color: var(--kta-light-text) !important }` dans `html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps`
+- **Modales du pattern principal** : `.kta-readme-modal-*` (Session, Recherche, Itinéraire, Mesure, Édition, Export, Réglages, Aide, Doc IA, Légende, M-LVL, Replay) — les textes encore écrits en couleur sombre y passent par le filet des fenêtres (§53.3)
 - **Sommaire / TOC** : `.kta-readme-toc-row/-link/-link-h2/-link-h3/-bullet/-toggle/-sublist` — hiérarchie restaurée (H2 bold foncé, H3 muted, border-left ocre, hover jaune)
 - **Modale Update** (depuis badge version footer) : `#kta-update-modal`, encadré des versions en `--kta-info-fond` / `--kta-info-bord`
 - **Modale Enregistrer session** : `#kta-session-export-modal` + boutons `.kta-ses-btn-*` + items `.kta-ses-cb-row/.kta-ses-radio-row/.kta-ses-summary`
@@ -907,8 +976,10 @@ Le toggle local du mode urgence ne propage PAS à `ThemeManager` (volontaire —
    pour éviter le bug 88vh étiré (cf §53.9 ci-dessous).
 
 2. **Pattern B (modale custom hors `kta-readme-modal-*`)** : avec des jetons, rien à écrire. Une couleur sans
-   jeton (fond teinté propre à la fenêtre) se surcharge avec `html.kta-theme-light .ma-classe { … }`, avec
-   `!important` seulement si un `<style>` injecté par le module la bat.
+   jeton (fond teinté propre à la fenêtre) devient une variable `--kta-light-*` déclarée dans le bloc des jetons
+   clairs (tête du thème clair de `css/style.css`), lue par la règle de base avec la valeur sombre en repli
+   (`var(--kta-light-ma-teinte, rgba(…))`) : aucun sélecteur de plus. Une surcharge
+   `html.kta-theme-light .ma-classe { … }` fait monter le compte que refuse `check-theme-clair.js`.
 
 3. **Si tu append la modale à `document.documentElement`** (pattern majoritaire dans le projet) : utilise le sélecteur `html.kta-theme-light .ma-classe` (PAS `body.kta-theme-light`) — sinon la classe `.kta-theme-light` sur `<body>` ne peut pas matcher car la modale est sibling de body.
 
@@ -928,6 +999,8 @@ if (window.ThemeManager) {
 - ❌ Appliquer la classe `.kta-theme-light` à un autre élément que `<html>` et `<body>` (les modales ajoutées à `documentElement` doivent matcher via `html.kta-theme-light .modal`)
 - ❌ Bypass `ThemeManager.setTheme()` en appliquant la classe directement (pas notifié, pas persisté, désync entre les 2 toggles UI sidebar/Config-home)
 - ❌ Inventer de nouvelles couleurs — utilise les jetons `--kta-*` (§53.3), puis `--kta-light-*`
+- ❌ Ajouter une surcharge `.kta-theme-light` pour une couleur : la règle de base s'écrit en jeton (cliquet
+  `scripts/check-theme-clair.js`, §53.3)
 - ❌ Cibler un style inline par sélecteur d'attribut (`[style*="color:#…"]`) : changer un espace dans le JS casse la surcharge sans erreur. Mettre le jeton dans le `style=` à la place
 - ❌ Griser du texte par `opacity` : passer par `--kta-texte-3`
 
@@ -2520,6 +2593,19 @@ Vue OSM de l'accueil (40 px de haut, pas en largeur : gap de 6 px) et pour le �
 Un PC sans écran tactile n'est pas concerné. Les choix de comportement (joystick ou pavé en vue 3D, fiche en fenêtre,
 plancher de dézoom) restent sur `pointer` : ils suivent l'outil principal, pas la taille d'une cible.
 
+**Accueil et fenêtre ≡ Filtres au doigt : 32 px au moins** (décision produit : à la souris, la liste de plans et la
+fenêtre gardent leur densité ; police jamais agrandie). Sous `any-pointer: coarse`, la boîte grandit là où la place le
+permet : boutons d'une ligne de plan et menu d'un dossier 32 × 32 (`.plan-row-btn`), bascule Tout / Dossiers,
+Nouveau dossier / Sélectionner, puces d'étiquette (pilule gardée), boutons de la barre de sélection, rangée « Afficher
+les plans du site » (la carte qui l'entoure perd son retrait vertical : elle ne grandit que du manque), sélecteur de
+plan, deux boutons étroits et recherche de la Vue carte, « J'ai compris », ▾ du pied ; dans Filtres, niveau actif,
+Tous / Actif seul / Tout afficher / Tout masquer, lignes à case des calques, boutons et curseur d'opacité. **Pied de
+l'accueil et de la Vue carte** : les lignes qui portent un lien passent à 32 px de haut et chaque lien (et le badge
+de version) reçoit un `::after` transparent de 32 px contenu dans sa ligne, soulignement et badge collés au texte ;
+pastille hors ligne et pastille de connexion à 32 px. Rien de coupé à 390 px ni en paysage tablette (1180 × 820,
+1366 × 1024 : la grille perd la hauteur prise par le pied, « Charger ce plan » reste visible). 🛡️
+`scripts/smoke/checkup-cibles-accueil.js` (Chromium et WebKit, zone sondée au pixel ; souris : tailles d'avant).
+
 ---
 
 ### 97. Légende : la SESSION se superpose au PLAN — et `updateCustomEntry` l'ignorait (v1.82.0)
@@ -2616,13 +2702,15 @@ icônes.
   (`getVue3DFichesObjets`, `myktamap_v3d_fiches_objets_v1`, cet appareil ; absent : coupé au pointeur grossier,
   `ktaAppareilTactile`, ouvert au pointeur fin ; coupé, `_toucher` n'ouvre la fiche d'aucune structure, zone ni tracé,
   un panneau de POI ouvre toujours la sienne, l'ajustement par appui long reste permis ; une greffe `fiches: false`
-  l'emporte), 🧱
-  Textures (`getVue3DTextures`, `myktamap_v3d_textures_v1`, cet appareil, actif par défaut : parois des galeries et
-  des tubes en pierre de taille, piliers et fronts en roche brute, murs en parpaing (en pierre de taille s'ils sont tracés en ligne), remblais en terre et cailloux,
-  effondrements en éboulis (deux volumes qui, comme la zone ⛔ inaccessible, arrêtent le pas en 3D dans les trois rendus),
-  battants de bois des cavages et remblais des puits comblés ; coupé : parois des galeries et des tubes à la couleur de légende de leur tracé, sol et plafond noirs, structures et zones aux couleurs de la légende, battants en bois uni ; contrats : `vue3d.md` ; sur la ligne du rendu,
-  Lignes au sol sur la suivante, Boussole et Mini-carte ensuite, Guidage et Fiches dessous ; basculer refait les tuiles sur place, `_basculerTextures` > `_refaireTuiles`,
-  sans toucher scène ni greffe), **Lignes au sol** (`getVue3DLignesSol`, `myktamap_v3d_lignessol_v1`, cet appareil,
+  l'emporte), **Textures** (menu déroulant natif `#kta-v3d-qualite`, sous Rendu, quatre crans — Couleurs de la légende, Bas,
+  Moyen, Élevé —, `getVue3DQualite`, `myktamap_v3d_qualite_v1`, cet appareil ; ce que fait chaque cran :
+  `vue3d.md` § Qualité graphique). `<label for>`, ≥ 44 px ; dessous, une ligne dit ce que fait le cran choisi
+  (`aria-describedby`, `vue3d.qualite.aide.*`, `width: 0; min-width: 100%` : elle n'élargit pas la tuile). Le menu ouvert
+  est celui du système : il ne sort pas de l'écran et ne ferme pas la tuile. 🩸 Sous WebKit, apparence native retirée et
+  flèche redessinée par la règle commune `@supports (-webkit-hyphens: none)` de `style.css` (sélecteur de l'accueil) :
+  le fond du menu s'écrit en `background-color`, le raccourci effacerait la flèche. Choisi au pointeur, le focus revient
+  à la vue (les flèches marchent) ; choisi au clavier, le menu le garde et ses lettres restent à la marche (`_brancher`).
+  Lignes au sol dessous, Boussole et Mini-carte ensuite, puis Guidage et Fiches ; **Lignes au sol** (`getVue3DLignesSol`, `myktamap_v3d_lignessol_v1`, cet appareil,
   montrées par défaut ; coupées, dans les trois rendus : ni rubans des tracés, ni liseré au sol des galeries, ni ronds
   d'intersection en 3D — l'itinéraire, ses chevrons, les tubes, les filtres ≡, la carte 2D et la mini-carte ne
   changent pas ; `_basculerLignesSol` > `_refaireTuiles` + `_majRonds`, voisins refaits par `_sigVoisins`), 🔭 **Portée** (curseur natif `input type=range` `#kta-v3d-portee`, 15 à 100 m,
@@ -2643,7 +2731,10 @@ icônes.
   `myktamap_v3d_niveaux_vus_v1`, cet appareil ; au doigt, Voisins à chaque ouverture ; effets : `vue3d.md`
   › Niveaux voisins) ; dessous, 🌫️ **Niveaux en transparence** (interrupteur `aria-pressed`, `myktamap_v3d_estomper_v1`, cet
   appareil, activé par défaut ; en vue d'édition, dessous assombri et dessus en fantôme ; à hauteur d'yeux, voisins immédiats vus à travers le plafond et le sol voilés ; ligne cachée sur un plan à
-  un niveau) ; en dernier, **Capturer la vue** (icône caméra, PNG de la scène ; `vue3d.md`).
+  un niveau) ; puis **Plafond sur l'eau** (tous les plans, même gabarit que 🏗️ Niveaux, icône `waves` : Toujours /
+  Noyée seule / Jamais, `aria-pressed`, retenu **par plan** sur cet appareil, pref `vue3dCielEau` du plan, cascade
+  `config.js > getCielEauVue3D` ; effets : `vue3d.md` § Eau, plafond au-dessus de l'eau) ; en dernier, **Capturer la
+  vue** (icône caméra, PNG de la scène ; `vue3d.md`).
   La tuile tient au téléphone (393 px) ; les boutons de la vue d'édition (+ − ▲ ▼, montrés si
   la case « Boutons de zoom » de l'accueil est cochée, `vue3d.md`) sont en bas à droite, sous elle : ouverte, elle ne les recouvre pas. Fermée par ⚙️, Échap (avant tout le reste) ou un
   toucher ailleurs dans la vue (écouteur `pointerdown` en capture : le toucher garde son effet). Raccourcis clavier
@@ -2826,7 +2917,9 @@ icônes.
   largeur (`.kta-v3d-btn-passage`, 72 % de l'écran au plus) ; le nom entier au libellé accessible. Changement de
   niveau derrière un **voile** (`.kta-v3d-fondu` : fond des jetons sombres posé par la vue en
   `--kta-v3d-fondu-fond`, au-dessus de la scène, sous les boutons, sans pointeur) puis le bandeau
-  **« Niveau n »** (`.kta-v3d-bandeau-niveau`, pastille surface à liseré doré, au centre, 2 s, `role="status"`).
+  **« Niveau n »** (`.kta-v3d-bandeau-niveau`, pastille surface à liseré doré, au centre, 2 s, `role="status"`). La phrase « Au niveau n :
+  la vue reste au niveau m » passe par le même bandeau en `.kta-v3d-bandeau-phrase` (14 px, à la ligne, jamais plus large
+  que l'écran).
 - **« D'où pars-tu ? »** (« Y aller », tracker arrêté) : `ktaConfirm` en mode choix (z-index 100002, au-dessus de
   la vue) ; pas de nouvelle fenêtre.
 
@@ -3006,6 +3099,8 @@ hors de ⚙️ Réglages. Contenu, écrivains et portées : `tracking.md` § Ré
   et icône `smartphone`) est dite en tête du contenu. Sous 480 px, la grille des champs passe sur une colonne :
   chaque champ sous son libellé, pleine largeur (un cran nommé ne tient pas sur une demi-ligne). La section Boussole
   est le bloc de calage de `boussoleCalage.js` (`tracking.md` § Calage de la boussole, styles `.kta-bcal-*`). En pied, bouton « Valeurs par défaut » (`rotate-ccw`, confirmation `ktaConfirm`).
+- **En tête**, avant les sections : « Refaire la prise en main » (`graduation-cap`, `.kta-trk-regl-tete`) ferme la
+  fenêtre (et la vue 3D) et pose le panneau de la prise en main sur la carte (`tracking.md` § 25.3).
 - ⚠️ **Rang** : pas de z-index propre, celui de la modale Tracker (99999). Posée en fin de document, la fenêtre
   passe devant la vue 3D (même rang, plus tôt dans le document) ; les toasts (100000) restent au-dessus, chaque
   réglage confirmant par un toast. À 100001 (rang des sous-modales) les toasts seraient floutés derrière le voile.
@@ -3023,7 +3118,9 @@ Tracker (l'app floutée derrière), au lieu de la bulle Leaflet (trop grande pou
 
 - **Toutes les fiches** : celles qui portent `window.KTA_POPUP_OPTS` (`map.js`, option `ktaFiche`) — points de
   session et de calque (`editor.js`, `utils.js > ajouterPointsDepuisJSON`), tracés, zones et structures
-  (`utils.js > attacherNotePopup`). Les autres popups (itinéraire, Mode perdu, cartes OSM, fond OSM) gardent la bulle.
+  (`utils.js > attacherNotePopup`), et celle d'un POI de la carte de l'accueil (`osmHomePreview.js`, option `ktaFiche`,
+  carte créée avec `ktaFiches: true` ; vue-osm.md § 3.10). Les autres popups (itinéraire, Mode perdu, Vue carte, fond
+  OSM) gardent la bulle.
 - **Téléphone** = tactile (`maxTouchPoints` ou `(pointer: coarse)`) ET `innerWidth` < 900 px, lu à chaque
   ouverture : une tablette en paysage reste en bulle.
 - **Réglage d'appareil** : ⚙️ Configuration de l'accueil › Affichage › « Ouvrir les fiches dans une fenêtre »
@@ -3038,9 +3135,9 @@ Tracker (l'app floutée derrière), au lieu de la bulle Leaflet (trop grande pou
   l'icône de son marqueur, type et pastille d'une forme (un tracé, une zone, une structure n'ont pas de nom) ;
   masqué dans le corps, relu quand le contenu change (`MutationObserver` sur le contenu de la popup).
 - **La même fiche, pas une copie** : `L.Popup.prototype.getPane` rend le corps de la fenêtre pour une popup de
-  fiche ouverte sur `window.map` ; Leaflet y pose SON conteneur, construit le contenu (fonction de `bindPopup`) et
-  émet `popupopen` / `popupclose` comme d'habitude. Les écouteurs des fiches (`_ktaPopupAction` en capture sur
-  document, `attacherNotePopup`, photos) agissent sans changement ; `isPopupOpen`, `closePopup` et la fermeture
+  fiche ouverte sur `window.map` (ou une carte `ktaFiches`) ; Leaflet y pose SON conteneur, construit le contenu
+  (fonction de `bindPopup`) et émet `popupopen` / `popupclose` comme d'habitude. Les écouteurs des fiches
+  (`_ktaPopupAction` en capture sur document, `attacherNotePopup`, photos) agissent sans changement ; `isPopupOpen`, `closePopup` et la fermeture
   automatique à l'ouverture d'une autre popup aussi. Les actions qui mènent à la carte (Y aller, Je suis ici,
   Repositionner, Point précis…) appellent déjà `map.closePopup()` : la fenêtre part avec la popup.
 - **La carte ne bouge pas** : `_adjustPan` est coupé pour ces popups ; la position, le transform et les largeurs que
@@ -3052,6 +3149,19 @@ Tracker (l'app floutée derrière), au lieu de la bulle Leaflet (trop grande pou
   aucune de ses fenêtres (pas d'`history.pushState`).
 - **z-index 99998**, juste sous les modales (99999) : Modifier, Convertir, photos, `ktaConfirm` s'ouvrent dessus
   quel que soit l'ordre du DOM.
+- **Hauteur bornée dans la bulle** (`fichePleinEcran.js > borner`, décision KARMA du 22/12/2026, comme la fiche de
+  l'accueil) : la fiche d'un point (`utils.js > buildPointPopupHtml`, session et calque, et celle de l'accueil) est
+  rendue en trois parties — titre (1er `<b>`), corps `[data-kta-fiche-corps]` (description, GPS, repère, passage,
+  danger, chatière, photos), actions. Dans la bulle, seul le corps défile (`max-height` = la carte moins les marges
+  de l'autoPan, la pointe, le cadre, le titre et les actions ; 36 px au moins) : titre, croix et actions restent à
+  l'écran, l'autoPan garde le point visé dans la vue. Borné juste après `L.Popup._updateLayout` (largeur fixée), avant
+  l'autoPan, et refait au `resize` de la carte. 🩸 Pas l'option `maxHeight` de Leaflet : elle fait défiler tout le
+  contenu, actions comprises. 🩸 Carte du plan : `#map` descend sous la barre d'état (hauteur pleine sous l'en-tête) ;
+  la marge basse de l'autoPan de la fiche couvre la partie cachée + 12 px (`_margeBasCarteDuPlan`), sinon le bas de la
+  bulle et le point finissaient sous la barre. **Dans la fenêtre**, la fiche du plan défile entière (inchangé) ; seule
+  celle de l'accueil, qui n'a qu'un bouton, y est bornée aussi (option `ktaBorneFenetre`). Fiches d'un tracé, d'une
+  zone, d'une structure : pas de corps, rien de borné (note en lecture limitée à 240 px, zone de saisie à 4 lignes).
+  Preuve : `checkup-accueil-fiche-poi.js` (bulle du plan sur PC et au téléphone case décochée, Chromium et WebKit).
 - Mode « clic carte » actif (`_modeClicCarteActif`) : pas d'hôte, `map.js` referme déjà la popup.
 - Hors champ : la fiche de la 🧊 Vue 3D (`vue3dInterface.js > _ouvrirFicheObjet`, hôte propre, pas une popup Leaflet).
 - Noms hérités du premier essai en plein écran, gardés pour ne pas perdre les choix enregistrés : module
@@ -3247,7 +3357,7 @@ Décision du lot D : la doc entière passe en SVG à l'affichage (§ Substitutio
   `circle-dashed` (zone d'incertitude), `pencil-line` (notes, observations), `zap` (saisie rapide, mode Simple du
   Générateur), `arrow-left` / `arrow-right` (retour, phase suivante), `grid-2x2` (tuilage V2), `minus` (étape vide de
   l'assistant), `merge` (fusionner des données), `cpu` (runtime de l'Inspecteur), `rotate-ccw` (recréer le point d'une
-  photo), `graduation-cap` (tutoriel), `bot` (Aide IA), `fingerprint` (biométrie du code d'accès) ; vue 3D : `brick-wall` (textures),
+  photo), `graduation-cap` (tutoriel), `bot` (Aide IA), `fingerprint` (biométrie du code d'accès) ; vue 3D : `brick-wall` (textures, dans les guides),
   `telescope` (portée), `sun` (plein jour), `cloud-fog` (estomper) ; vitesses de marche : `bandage` (blessé), `snail`
   (lente), `person-standing` (normale), `rabbit` (rapide) ; préréglage de performance : `power-off`, `wand-sparkles`,
   `gem`, `scale` (et `rocket` pour Performance) ; fin de la refonte : `briefcase` (édition pro, lien Licence pro),
@@ -3312,7 +3422,10 @@ Décision du lot D : la doc entière passe en SVG à l'affichage (§ Substitutio
   `ruler`, mode présentation `presentation`, incognito `venetian-mask`, Mode ULTRA `rocket` (ses sous-options : texte).
   Fenêtres Niveaux et Nouvelle jonction ; reflet du bouton Tracés en mode jonction `m-echelle`.
 - **Réglages du tracker** : titre et tuile du menu Tracker `settings` ; sections Pas `footprints`, Calibrer `ruler`,
-  Navigation `magnet`, Boussole `compass`, À l'essai `sparkles`, Diagnostic `bug`. Calage de la boussole (même bloc
+  Navigation `magnet`, Boussole `compass`, À l'essai `sparkles`, Diagnostic `bug` ; Refaire la prise en main
+  `graduation-cap`. Prise en main (`trackerPriseEnMain.js`) : proposition `navigation`, « Faire la prise en main »
+  `graduation-cap`, « Démarrer directement » `play`, en-tête du panneau `graduation-cap`, « Choisir un point »
+  `map-pin`, « Toucher la carte » `map-pin-check`, calibrage `footprints` ; Précédent, Passer, Suivant sans icône. Calage de la boussole (même bloc
   dans la fenêtre de la boussole) : « Je regarde le Nord » `crosshair`, −90° / −5° `rotate-ccw`, +5° / +90°
   `rotate-cw`, Remettre à zéro `rotate-ccw`, Activer les capteurs `smartphone`.
 - **Fenêtres d'outils de la carte** (titre, sections, boutons) : Filtres (sections Calques d'image `image`, de données
@@ -3341,7 +3454,7 @@ Décision du lot D : la doc entière passe en SVG à l'affichage (§ Substitutio
   fiches de tracé : type Jonction `m-echelle`, itinéraire `route` (`attacherNotePopup`, `opts.ico`).
 - **Vue 3D** (`vue3dInterface.js > _bouton`, `_poserIcone`, gabarits seulement) : rangée du haut (recherche `search`, réglages
   `settings`, aide `circle-help`, Sortie d'urgence `siren`), tuile des réglages (suivi `navigation` / libre `joystick`,
-  Édition `pencil`, hauteur `pickaxe`, rendu `m-pilier` + `m-galerie`, textures `brick-wall`, guidage `signpost`, fiches
+  Édition `pencil`, hauteur `pickaxe`, rendu `m-pilier` + `m-galerie`, qualité graphique `sparkles`, guidage `signpost`, fiches
   `info`, portée `telescope`, lampe `lightbulb`, faisceau `flashlight`, plein jour `sun`, limiter `shield`, niveaux
   `m-niveaux`, estomper `cloud-fog`, add-ons `gamepad-2`), pastille de mode, plan au sol `map`, passage entre niveaux
   `m-echelle`, bandeau de mesure, Voir sur la carte `map`, boutons de la fiche (Modifier, Déplacer, précision).

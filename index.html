@@ -209,17 +209,21 @@
       <img src="icon/karma.png" alt="KARMA" id="splashKarmaImg">
     </div>
 
-    <!-- Crédits librairies + algorithme (Dijkstra = pathfinder), en bas à gauche, 2 lignes : le <br> force la
-         coupure ; la 2e (4 noms) s'aligne sur la signature, la 1re (4 noms) passe au-dessus d'elle. -->
+    <!-- Crédits, en bas à gauche, 3 lignes de 4 noms : librairies, puis données publiques (OSM, IGN, BRGM) et algorithme
+         (Dijkstra = pathfinder). La dernière, la plus courte, s'aligne sur la signature. -->
     <div id="splashLeafletCredit" class="kta-splash-coin">
       <span data-kta-ico="leaf"></span>&nbsp;Leaflet ·
       <span data-kta-ico="box"></span>&nbsp;three.js ·
       <span data-kta-ico="package"></span>&nbsp;JSZip ·
       <span data-kta-ico="file-text"></span>&nbsp;jsPDF<br>
-      <span data-kta-ico="globe"></span>&nbsp;OSM ·
-      <span data-kta-ico="route"></span>&nbsp;Dijkstra ·
       <span data-kta-ico="camera"></span>&nbsp;html2canvas ·
-      <span data-kta-ico="palette"></span>&nbsp;Twemoji</div>
+      <span data-kta-ico="book-open"></span>&nbsp;PDF.js ·
+      <span data-kta-ico="pencil-line"></span>&nbsp;Lucide ·
+      <span data-kta-ico="palette"></span>&nbsp;Twemoji<br>
+      <span data-kta-ico="globe"></span>&nbsp;OSM ·
+      <span data-kta-ico="map"></span>&nbsp;IGN ·
+      <span data-kta-ico="m-sous-sol"></span>&nbsp;BRGM ·
+      <span data-kta-ico="route"></span>&nbsp;Dijkstra</div>
   </div>
   <!-- ⚠️ ktaSplash.js : SYNCHRONE et juste après le splash (mouvement réduit lu avant la première peinture,
        plafond de sécurité armé dès le début). -->
@@ -277,6 +281,9 @@
   <!-- ⚠️ ktaFenetre.js : window.ktaFenetre, constructeur de toute fenêtre (fond, en-tête, croix, Échap, cycle de vie).
        Après modalLifecycle.js, avant utils.js : son Échap en capture passe avant celui de ktaConfirm. -->
   <script src="js/ktaFenetre.js"></script>
+  <!-- ktaFichier.js : enregistrer un fichier fabriqué (partage sur iPhone, sinon téléchargement) ; seul lien
+       `download` sur un Blob de l'app (scripts/check-telechargement.js). -->
+  <script src="js/ktaFichier.js"></script>
 
   <!-- swInspector.js : compare ASSETS_TO_CACHE (demandé au SW par MessageChannel) au contenu réel du cache,
        et propose de récupérer les manquants. -->
@@ -494,6 +501,9 @@
             <!-- Import multiple : parmi les outils occasionnels, pas dans « Ajouter un plan » entre deux gestes
                  quotidiens (décision produit). -->
             <button class="loader-btn-secondary" type="button" id="loaderImportMasseBtn"><span data-kta-ico="folder-input"></span> <span data-i18n="impmasse.btn.ouvrir">Importer plusieurs plans</span></button>
+            <!-- Données publiques du sous-sol (BRGM) sur la carte de l'accueil : js/sousSolCarte.js. Cachée tant que
+                 KtaSousSol.enService() est faux (js/sousSolDonnees.js > OUVERT_A_TOUS). -->
+            <button class="loader-btn-secondary" type="button" id="loaderSousSolBtn" data-kta-sous-sol="1" hidden><span data-kta-ico="m-sous-sol"></span> <span data-i18n="soussol.nom">Sous-sol</span></button>
           </div>
 
         </div><!-- /.loader-col-actions -->
@@ -545,19 +555,23 @@
           · <span data-kta-ico="mail"></span> <a href="mailto:contact@myktamap.fr">contact@myktamap.fr</a>
           <span class="kta-licence-community">· <span data-kta-ico="briefcase"></span> <a href="https://pro.myktamap.fr/?presentation" target="_blank" rel="noopener noreferrer" data-i18n="home.footer.proLink">Licence pro</a></span>
           <!-- Conditions d'utilisation, en consultation (non bloquant) -->
-          · <span data-kta-ico="scale"></span> <a href="#" id="kta-footer-cgu" data-i18n="legal.footer.link">Conditions d'utilisation</a>
+          · <span class="kta-credit"><span data-kta-ico="scale"></span> <a href="#" id="kta-footer-cgu" data-i18n="legal.footer.link">Conditions d'utilisation</a></span>
         </div>
         <div class="kta-loader-credits">
-          <!-- Crédits identiques en community et pro. &nbsp; entre icône et nom : la paire ne se coupe jamais,
-               la coupure se fait sur « · ». -->
-          <span data-kta-ico="leaf"></span>&nbsp;Leaflet ·
-          <span data-kta-ico="box"></span>&nbsp;three.js ·
-          <span data-kta-ico="package"></span>&nbsp;JSZip ·
-          <span data-kta-ico="file-text"></span>&nbsp;jsPDF ·
-          <span data-kta-ico="globe"></span>&nbsp;OSM ·
-          <span data-kta-ico="route"></span>&nbsp;Dijkstra ·
-          <span data-kta-ico="camera"></span>&nbsp;html2canvas ·
-          <span data-kta-ico="palette"></span>&nbsp;Twemoji
+          <!-- Crédits identiques en community et pro. .kta-credit : icône et nom ne se séparent jamais (WebKit coupe après
+               une icône malgré &nbsp;), la coupure se fait sur « · ». -->
+          <span class="kta-credit"><span data-kta-ico="leaf"></span>&nbsp;Leaflet</span> ·
+          <span class="kta-credit"><span data-kta-ico="box"></span>&nbsp;three.js</span> ·
+          <span class="kta-credit"><span data-kta-ico="package"></span>&nbsp;JSZip</span> ·
+          <span class="kta-credit"><span data-kta-ico="file-text"></span>&nbsp;jsPDF</span> ·
+          <span class="kta-credit"><span data-kta-ico="camera"></span>&nbsp;html2canvas</span> ·
+          <span class="kta-credit"><span data-kta-ico="book-open"></span>&nbsp;PDF.js</span> ·
+          <span class="kta-credit"><span data-kta-ico="pencil-line"></span>&nbsp;Lucide</span> ·
+          <span class="kta-credit"><span data-kta-ico="palette"></span>&nbsp;Twemoji</span> ·
+          <span class="kta-credit"><span data-kta-ico="globe"></span>&nbsp;OSM</span> ·
+          <span class="kta-credit"><span data-kta-ico="map"></span>&nbsp;IGN</span> ·
+          <span class="kta-credit"><span data-kta-ico="m-sous-sol"></span>&nbsp;BRGM</span> ·
+          <span class="kta-credit"><span data-kta-ico="route"></span>&nbsp;Dijkstra</span>
         </div>
       </div>
     </div>
@@ -653,15 +667,6 @@
             <span class="kta-perf-ultra-text">
               <span class="kta-perf-ultra-label"><span data-kta-ico="maximize"></span> <span data-i18n="config.fichePe.label">Ouvrir les fiches dans une fenêtre</span></span>
               <span class="kta-perf-ultra-hint" data-i18n="config.fichePe.hint">Les fiches des points, tracés, zones et structures s'ouvrent dans une fenêtre au milieu de l'écran, l'app floutée derrière, au lieu d'une bulle sur la carte. Au départ : cochée sur un téléphone, décochée sur un ordinateur ou une tablette en paysage.</span>
-            </span>
-          </label>
-          <!-- Crédits des cartes : réglage d'appareil, source de vérité KtaFondsCarte.creditsMasques() (fondsCarte.js),
-               pour la Vue carte et le fond sous le plan ; le pied de la carte de l'accueil garde sa ligne. -->
-          <label class="kta-perf-ultra-row" style="margin-top:10px;">
-            <input type="checkbox" id="loaderCreditsCartesCb">
-            <span class="kta-perf-ultra-text">
-              <span class="kta-perf-ultra-label"><span data-kta-ico="info"></span> <span data-i18n="config.creditsCartes.label">Masquer les crédits des cartes</span></span>
-              <span class="kta-perf-ultra-hint" data-i18n="config.creditsCartes.hint">Retire la mention « © OpenStreetMap » ou « © IGN – Géoplateforme » du coin de la fenêtre Vue carte et du fond sous le plan. Les fonds restent ceux d'OpenStreetMap et de l'IGN.</span>
             </span>
           </label>
           <!-- Épaisseur des traits : réglage d'appareil, source de vérité KtaEpaisseurTraits (structures.js), jamais
@@ -799,17 +804,23 @@
           </div>
         </div>
 
-        <!-- 🔒 Confidentialité : journal réseau, explication réseau, opt-in Vue carte (seul tiers contacté).
+        <!-- 🔒 Confidentialité : journal réseau, explication réseau, cases Fonds de carte et Outil Sous-sol (seuls tiers).
              Doc complète : docs/NETWORK_AUDIT.md. -->
         <div class="kta-aide-section">
           <div class="kta-perf-titre"><span data-kta-ico="shield"></span> <span data-i18n="home.privacy.title">Confidentialité &amp; Audit</span></div>
           <button class="loader-btn-secondary" type="button" id="loaderNetLogBtn" style="width:100%; margin-bottom:6px;" ><span data-kta-ico="scroll-text"></span> <span data-i18n="home.privacy.netLogBtn">Voir le journal réseau</span></button>
           <button class="loader-btn-secondary" type="button" id="loaderNetDocBtn" style="width:100%; margin-bottom:10px;" ><span data-kta-ico="book-open"></span> <span data-i18n="home.privacy.netDocBtn">Que fait l'app sur le réseau ?</span></button>
-          <!-- Vue carte (tile.openstreetmap.org, et data.geopf.fr pour un fond IGN) : cochée par défaut ; décochée, ni le
+          <!-- Fonds de carte (tile.openstreetmap.org, et data.geopf.fr pour un fond IGN) : cochée par défaut ; décochée, ni le
                widget de l'accueil, ni la modale, ni le fond sous le plan ne chargent de tuile (js/osmView.js > isOptedIn). -->
           <label class="kta-net-paranoia-toggle">
             <input type="checkbox" id="loaderOsmOptInCb">
-            <span data-kta-ico="map"></span><span data-i18n-html="home.privacy.osmToggle"><strong>Vue carte (OpenStreetMap et IGN)</strong> — contacte <code>tile.openstreetmap.org</code> quand l'accueil ou la Vue carte affiche la carte, et <code>data.geopf.fr</code> (IGN) si tu choisis un fond IGN. Activée par défaut.</span>
+            <span data-kta-ico="map"></span><span data-i18n-html="home.privacy.osmToggle"><strong>Fonds de carte</strong> — contacte OpenStreetMap (<code>tile.openstreetmap.org</code>), ou l'IGN (<code>data.geopf.fr</code>) si tu choisis un de ses fonds, dès que l'accueil affiche une carte. Activée par défaut.</span>
+          </label>
+          <!-- Outil Sous-sol : js/sousSolDonnees.js > _porte. Décochée = aucune requête vers le BRGM ni, pour cet outil,
+               vers l'IGN ; cochée par défaut. Cachée avec l'outil (data-kta-sous-sol). -->
+          <label class="kta-net-paranoia-toggle" style="margin-top:8px;" data-kta-sous-sol="1" hidden>
+            <input type="checkbox" id="loaderSousSolCb">
+            <span data-kta-ico="m-sous-sol"></span><span data-i18n-html="home.privacy.sousSolToggle"><strong>Outil Sous-sol</strong> — contacte le BRGM (<code>geoservices.brgm.fr</code>) pour les points, l'IGN (<code>data.geopf.fr</code>) pour trouver une ville ou une altitude, seulement quand tu le demandes. Activée par défaut. Décochée : plus aucun envoi, seules les zones gardées s'ouvrent.</span>
           </label>
         </div>
 
@@ -933,8 +944,8 @@
           <ol class="kta-net-doc-ol">
             <li data-i18n-html="home.netdoc.verify1"><strong>Journal interne</strong> : bouton « 📋 Voir le journal réseau » dans la même section — logue en temps réel toutes les requêtes émises par l'app.</li>
             <li data-i18n-html="home.netdoc.verify2"><strong>DevTools navigateur (F12)</strong> : onglet « Network » / « Réseau » → tu vois <strong>toutes</strong> les requêtes, indépendamment de ce que l'app raconte. Filtre par méthode pour vérifier qu'il n'y a aucun POST/PUT/PATCH/DELETE.</li>
-            <li data-i18n-html="home.netdoc.verify3"><strong>Deux sites extérieurs au plus</strong> : le fond de carte OpenStreetMap (<code>tile.openstreetmap.org</code>) et, seulement si tu choisis un fond IGN, la Géoplateforme de l'IGN (<code>data.geopf.fr</code>). Décoche la case « Vue carte » dans la même section (ou passe en mode incognito) : l'app ne contacte plus que son propre serveur — le journal et F12 te le montrent.</li>
-            <li data-i18n-html="home.netdoc.verify4"><strong>Content Security Policy</strong> : F12 → Network → première requête (HTML) → onglet Headers → cherche <code>Content-Security-Policy</code>. Le serveur Nginx demande au navigateur de bloquer toute connexion non whitelistée : seuls le site lui-même et les fonds de carte (OpenStreetMap, et l'IGN pour ses fonds) sont autorisés.</li>
+            <li data-i18n-html="home.netdoc.verify3"><strong>Trois sites extérieurs au plus</strong> : le fond de carte OpenStreetMap (<code>tile.openstreetmap.org</code>) ; la Géoplateforme de l'IGN (<code>data.geopf.fr</code>), si tu choisis un fond IGN ou demandes une ville ou une altitude à l'outil Sous-sol ; le BRGM (<code>geoservices.brgm.fr</code>), si tu lances une recherche dans cet outil. Une case par usage : décocher « Fonds de carte » ne coupe pas l'IGN de l'outil Sous-sol. Décoche « Fonds de carte » et « Outil Sous-sol » dans la même section (ou passe en mode incognito) : l'app ne contacte plus que son propre serveur — le journal et F12 te le montrent.</li>
+            <li data-i18n-html="home.netdoc.verify4"><strong>Content Security Policy</strong> : F12 → Network → première requête (HTML) → onglet Headers → cherche <code>Content-Security-Policy</code>. Le serveur Nginx demande au navigateur de bloquer toute connexion non whitelistée : seuls le site lui-même, les fonds de carte (OpenStreetMap et l'IGN) et les deux services de l'outil Sous-sol (BRGM et IGN) sont autorisés.</li>
           </ol>
         </div>
 
@@ -1119,17 +1130,21 @@
   <!-- visionneusePdf.js : visionneuse du Mode Histoire et du Carnet ; PDF.js (lib/pdfjs/) importé à la 1re ouverture. -->
   <script src="js/visionneusePdf.js" defer></script>
   <script src="js/kmzExport.js" defer></script>
-  <!-- ⚠️ fondsCarte.js (table unique des fonds de carte et choix de l'appareil) : AVANT osmTilesCache.js, osmView.js
-       et fondOsmPlan.js, qui y lisent leurs URL de tuiles. -->
+  <!-- ⚠️ fondsCarte.js (table unique des fonds de carte et choix de l'appareil) : AVANT osmView.js,
+       osmHomePreview.js et fondOsmPlan.js, qui y lisent leurs URL de tuiles. -->
   <script src="js/fondsCarte.js" defer></script>
-  <!-- ⚠️ osmTilesCache.js (cache OSM hors-ligne, IDB partagé Vue carte / accueil / Secours) : AVANT osmView.js
-       et osmHomePreview.js. -->
-  <script src="js/osmTilesCache.js" defer></script>
   <!-- ⚠️ osmView.js : APRÈS kmzExport (buildTransform / planToGps) et imageLayerCalibration
        (compute3CornersFromAnchorsPx). -->
   <script src="js/osmView.js" defer></script>
-  <!-- fondOsmPlan.js : APRÈS osmView.js (isOptedIn, géoréf effectif, emprise) et osmTilesCache.js. -->
+  <!-- fondOsmPlan.js : APRÈS osmView.js (isOptedIn, géoréf effectif, emprise). -->
   <script src="js/fondOsmPlan.js" defer></script>
+  <!-- Outil Sous-sol : moteur (réseau, conversion, zones gardées) puis interface ; AVANT osmHomePreview.js, APRÈS
+       devMode.js (visibilité) et recalerSecteur.js (lecture d'un point GPS). -->
+  <script src="js/sousSolDonnees.js" defer></script>
+  <script src="js/sousSolFiches.js" defer></script>
+  <script src="js/sousSolResultats.js" defer></script>
+  <script src="js/sousSolCarte.js" defer></script>
+  <script src="js/sousSolPlan.js" defer></script>
   <script src="js/osmHomePreview.js" defer></script>
   <script src="js/kmzImport.js" defer></script>
   <!-- gpxIO.js : APRÈS kmzExport.js (réutilise planToGps / gpsToPlan). -->
@@ -1248,6 +1263,10 @@
   <!-- trackerReglages.js : fenêtre « Réglages du tracker » (tuile du menu Tracker, ligne de ⚙️ Réglages) ;
        APRÈS interfaceConfig.js (bornes des champs : window._ktaCfgValider). -->
   <script src="js/trackerReglages.js" defer></script>
+
+  <!-- trackerPriseEnMain.js : prise en main du tracker (proposée au premier ▶️, relancée des Réglages du tracker et
+       de l'Aide) ; lue à l'usage seulement (interface.js, trackerReglages.js, interfaceDocs.js). -->
+  <script src="js/trackerPriseEnMain.js" defer></script>
 
   <!-- ⚠️ filterPanel.js (remplace L.control.layers) : APRÈS interface.js (appliquerFiltreNiveau /
        appliquerFiltreRuntime) et sessionPersist.js (payload.runtimeFilters au restore). -->

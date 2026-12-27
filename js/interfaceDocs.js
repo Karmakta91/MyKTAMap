@@ -609,10 +609,21 @@ function _ouvrirReadmeModal(html, opts) {
       </div>
       <div class="kta-readme-modal-footer">
         <span class="kta-readme-modal-by">Développé par <img src="icon/karma.png" alt="KARMA"></span>
-        <!-- Mêmes crédits et mêmes icônes que le splash et le pied de l'accueil. &amp;nbsp; entre icône et nom : la
-             paire ne se coupe jamais. -->
-        <span>— ${window.ktaIcone("leaf")}&nbsp;Leaflet · ${window.ktaIcone("box")}&nbsp;three.js · ${window.ktaIcone("package")}&nbsp;JSZip · ${window.ktaIcone("file-text")}&nbsp;jsPDF ·
-          ${window.ktaIcone("globe")}&nbsp;OSM · ${window.ktaIcone("route")}&nbsp;Dijkstra · ${window.ktaIcone("camera")}&nbsp;html2canvas · ${window.ktaIcone("palette")}&nbsp;Twemoji</span>
+        <!-- Mêmes crédits et mêmes icônes que le splash et le pied de l'accueil. .kta-credit : icône et nom
+             ne se séparent jamais. -->
+        <span>—
+          <span class="kta-credit">${window.ktaIcone("leaf")}&nbsp;Leaflet</span> ·
+          <span class="kta-credit">${window.ktaIcone("box")}&nbsp;three.js</span> ·
+          <span class="kta-credit">${window.ktaIcone("package")}&nbsp;JSZip</span> ·
+          <span class="kta-credit">${window.ktaIcone("file-text")}&nbsp;jsPDF</span> ·
+          <span class="kta-credit">${window.ktaIcone("camera")}&nbsp;html2canvas</span> ·
+          <span class="kta-credit">${window.ktaIcone("book-open")}&nbsp;PDF.js</span> ·
+          <span class="kta-credit">${window.ktaIcone("pencil-line")}&nbsp;Lucide</span> ·
+          <span class="kta-credit">${window.ktaIcone("palette")}&nbsp;Twemoji</span> ·
+          <span class="kta-credit">${window.ktaIcone("globe")}&nbsp;OSM</span> ·
+          <span class="kta-credit">${window.ktaIcone("map")}&nbsp;IGN</span> ·
+          <span class="kta-credit">${window.ktaIcone("m-sous-sol")}&nbsp;BRGM</span> ·
+          <span class="kta-credit">${window.ktaIcone("route")}&nbsp;Dijkstra</span></span>
       </div>
     </div>
   `;
@@ -714,6 +725,7 @@ const AIDE_PAR_MODALE = {
   "kta-histoire-modal":       "histoire",
   "kta-tracker-modal":        "menu-tracker",
   "kta-trk-regl":             "tracker",
+  "kta-tpm-proposition":      "prise-en-main-tracker",
   "kta-planner-modal":        "creer-modifier-plan",
   "kta-jrn-modal":            "carnet",
   "kta-osm-filters-modal":    "vue-osm",
@@ -864,13 +876,13 @@ const AIDE_SECTIONS = [
   "vue-osm",
   "heatmap", "vibration",
   "je-suis-perdu", "urgence-xl", "itineraire", "corriger", "multi-niveau", "vue-3d",
-  "detection"
+  "detection", "prise-en-main-tracker"
 ];
 
 // Catégories dans l'ordre des chapitres du guide. « Pour aller plus loin » reçoit ce qui est désactivé
 // par défaut, le Mode Secours et les outils des créateurs de plans.
 const AIDE_CATEGORIES = [
-  { cle: "prise-en-main", slugs: ["aide-doc-legende", "astuces"] },
+  { cle: "prise-en-main", slugs: ["aide-doc-legende", "astuces", "prise-en-main-tracker"] },
   { cle: "urgence",       slugs: ["sortie-urgence", "urgence-xl", "je-suis-perdu"] },
   { cle: "carte",         slugs: ["legende", "recherche", "vue-osm", "histoire", "liaisons-inter-plan"] },
   { cle: "reperer",       slugs: ["menu-tracker", "tracker", "itineraire", "vue-3d", "mesure", "multi-niveau"] },
@@ -1060,6 +1072,25 @@ function _aideFicheEnPlace() {
   catch (e) { return false; }
 }
 
+// Bouton d'action dans le corps d'une section (balisage des dicos : `data-aide-action="<nom>"`). L'action rend false
+// quand elle ne peut pas partir (elle le dit) : l'Aide reste ouverte ; sinon l'Aide se ferme.
+// ⚠️ contrat : une action = une entrée ici, jamais de code dans un dico.
+const AIDE_ACTIONS = {
+  "tracker-prise-en-main": function() {
+    return !!window.KtaTrackerPriseEnMain && window.KtaTrackerPriseEnMain.lancer();
+  }
+};
+function _aideSurAction(e) {
+  const b = e.target.closest("[data-aide-action]");
+  const f = b && AIDE_ACTIONS[b.getAttribute("data-aide-action")];
+  if (!f) return;
+  e.preventDefault();
+  if (f() === false) return;
+  _aideFermerSousModal();
+  const hub = document.getElementById("kta-aide-modal");
+  if (hub) { _aideRetourHub(hub); hub.remove(); }
+}
+
 // Section reconstruite depuis les dicos (titre + corps) : un seul rendu pour la sous-fenêtre et le hub.
 function _aideBlocSection(section) {
   const bloc = document.createElement("div");
@@ -1071,6 +1102,7 @@ function _aideBlocSection(section) {
   const c = document.createElement("div");
   c.innerHTML = section.html || "";
   while (c.firstChild) bloc.appendChild(c.firstChild);
+  if (bloc.querySelector("[data-aide-action]")) bloc.addEventListener("click", _aideSurAction);
   return bloc;
 }
 
@@ -1398,17 +1430,9 @@ window.afficherModaleAideIA = function() {
     btn.textContent = window.I18n.t("aiia.dl.generating");
 
     const res = await _genererContexte(statusEl);
-    const blob = new Blob([res.contenu], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-
     const ts = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "MyKTAMap-AI-Context-" + res.profil + "-" + ts + ".md";
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+    window.ktaEnregistrerFichier(new Blob([res.contenu], { type: "text/markdown;charset=utf-8" }),
+      "MyKTAMap-AI-Context-" + res.profil + "-" + ts + ".md");
 
     statusEl.textContent = window.I18n.t("aiia.dl.done", { ko: Math.round(res.contenu.length / 1024) });
     btn.innerHTML = window.ktaIcone("arrow-down-to-line") + " " + window.ktaEsc(window.I18n.t("aiia.btn.download"));

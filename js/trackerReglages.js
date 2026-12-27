@@ -8,7 +8,7 @@
 // intelligente, calage de la boussole, réglages à l'essai, diagnostic des pas (mode développeur). Seule interface
 // de ces réglages : la tuile « Réglages » du menu Tracker et la ligne « Réglages du tracker » de ⚙️ Réglages y mènent.
 // Expose : window.KtaTrackerReglages = { ouvrir([section | sections]), fermer(), ouverte(), resume(section),
-//   valeursParDefaut() }.
+//   valeursParDefaut(), rendrePas(conteneur, opts) } ; en tête, « Refaire la prise en main » (trackerPriseEnMain.js).
 // ⚠️ contrat : aucun stockage propre. Les pas sont GLOBAUX (setGlobalPodometre, setGlobalPodoOption), la navigation
 //   intelligente est PAR PLAN (setPlanSmartNav), le calage de la boussole est À L'APPAREIL (boussoleCalage.js) ;
 //   chaque champ s'enregistre à la modification, bornes de interfaceConfig.js > _CFG_BORNES (window._ktaCfgValider).
@@ -140,25 +140,30 @@
       ico(nomIco) + " " + esc(t(cle)) + "</button>";
   }
 
-  function _contenu(cle) {
+  // Champs du pas (taille, sensibilité, allure). `pre` : préfixe des id, "cfg_" dans cette fenêtre ; un autre préfixe
+  // (prise en main) évite deux champs du même id quand les deux sont ouverts, la validation garde les id "cfg_".
+  function _htmlPas(pre, avecAvert) {
     const c = window.APP_CONFIG, P = window.KtaPodometre;
-    if (cle === "pas") {
-      return _avertissement("config.tracker.expertWarn") +
-        '<div class="kta-cfg-grille">' +
-          '<label class="kta-cfg-label" for="cfg_stepLength">' + t("config.steps.stepLength") + "</label>" +
-          '<input class="kta-cfg-input" id="cfg_stepLength" type="number" inputmode="decimal" step="0.1" min="0"' +
-            ' max="1.5" value="' + Number(c.stepLength) + '">' +
-          '<label class="kta-cfg-label" for="cfg_stepThreshold">' + t("config.steps.threshold") + "</label>" +
-          '<select class="kta-cfg-input" id="cfg_stepThreshold">' +
-            _optionsCran("sens", P.CRANS_SENSIBILITE, P.cranSensibilite(c.stepThreshold), c.stepThreshold) +
-          "</select>" +
-          '<label class="kta-cfg-label" for="cfg_stepCooldown">' + t("config.steps.cooldown") + "</label>" +
-          '<select class="kta-cfg-input" id="cfg_stepCooldown">' +
-            _optionsCran("allure", P.CRANS_ALLURE, P.cranAllure(c.stepCooldown), c.stepCooldown) +
-          "</select>" +
-        "</div>" +
-        '<div class="kta-cfg-aide-ligne">' + t("config.steps.cransAide") + "</div>";
-    }
+    return (avecAvert ? _avertissement("config.tracker.expertWarn") : "") +
+      '<div class="kta-cfg-grille">' +
+        '<label class="kta-cfg-label" for="' + pre + 'stepLength">' + t("config.steps.stepLength") + "</label>" +
+        '<input class="kta-cfg-input" id="' + pre + 'stepLength" type="number" inputmode="decimal" step="0.1" min="0"' +
+          ' max="1.5" value="' + Number(c.stepLength) + '">' +
+        '<label class="kta-cfg-label" for="' + pre + 'stepThreshold">' + t("config.steps.threshold") + "</label>" +
+        '<select class="kta-cfg-input" id="' + pre + 'stepThreshold">' +
+          _optionsCran("sens", P.CRANS_SENSIBILITE, P.cranSensibilite(c.stepThreshold), c.stepThreshold) +
+        "</select>" +
+        '<label class="kta-cfg-label" for="' + pre + 'stepCooldown">' + t("config.steps.cooldown") + "</label>" +
+        '<select class="kta-cfg-input" id="' + pre + 'stepCooldown">' +
+          _optionsCran("allure", P.CRANS_ALLURE, P.cranAllure(c.stepCooldown), c.stepCooldown) +
+        "</select>" +
+      "</div>" +
+      '<div class="kta-cfg-aide-ligne">' + t("config.steps.cransAide") + "</div>";
+  }
+
+  function _contenu(cle) {
+    const c = window.APP_CONFIG;
+    if (cle === "pas") return _htmlPas("cfg_", true);
     if (cle === "calibrer") {
       return '<div class="kta-kmz-pt-actions">' +
           _bouton("cfg_podo_calib_pas", "footprints", "config.steps.calibPas") +
@@ -244,12 +249,14 @@
     });
   }
 
-  // Panneau posé sur la carte (calibrage, diagnostic) : la fenêtre se ferme, la vue 3D aussi si elle est ouverte.
+  // Panneau posé sur la carte (calibrage, diagnostic, prise en main) : la fenêtre se ferme, la vue 3D aussi si elle
+  // est ouverte. `action` : nom d'une fonction de KtaPodoAssistant, ou fonction.
   function _versLaCarte(action) {
     fermer();
     const V = window.KtaVue3D;
     if (V && typeof V.niveauVue === "function" && V.niveauVue() !== undefined) V.fermer();
-    if (window.KtaPodoAssistant) window.KtaPodoAssistant[action]();
+    if (typeof action === "function") action();
+    else if (window.KtaPodoAssistant) window.KtaPodoAssistant[action]();
   }
 
   function _brancher(modal) {
@@ -257,19 +264,8 @@
       const el = document.getElementById(id);
       if (el) _lc.on(el, "change", function () { fn(el); });
     };
-    const valider = function (id, el) {
-      const r = window._ktaCfgValider(id, el.value);
-      window._ktaCfgMarquerChamp(el, r.ok, r);
-      return r;
-    };
-    [["cfg_stepLength", "stepLength"], ["cfg_stepThreshold", "stepThreshold"], ["cfg_stepCooldown", "stepCooldown"]].forEach(function (p) {
-      on(p[0], function (el) {
-        const r = valider(p[0], el); if (!r.ok) return;
-        window.APP_CONFIG[p[1]] = r.v;
-        _appliquerPodometre();
-        _oublierAppris();
-      });
-    });
+    const valider = _valider;
+    _brancherPas(on);
     // Options du comptage des pas : globales, appliquées au pas suivant.
     [["cfg_podoNouveau", "podoNouveau", "config.steps.nouveau"],
      ["cfg_podoLongGalerie", "podoLongGalerie", "config.steps.galerie"],
@@ -317,8 +313,44 @@
     const relire = function () { _lc.setTimeout(_majResumes, 0); };
     _lc.on(modal, "change", relire);
     _lc.on(modal, "click", relire);
+    _lc.on(document.getElementById(ID + "-pem"), "click", function () {
+      _versLaCarte(function () { window.KtaTrackerPriseEnMain.lancer(); });
+    });
+  }
+
+  // Borne d'un champ (interfaceConfig.js > _CFG_BORNES) : champ marqué rouge hors bornes, rien d'écrit.
+  function _valider(id, el) {
+    const r = window._ktaCfgValider(id, el.value);
+    window._ktaCfgMarquerChamp(el, r.ok, r);
+    return r;
+  }
+
+  // Taille, sensibilité, allure : un seul câblage, pour cette fenêtre et l'étape des pas de la prise en main.
+  // `on(id, fn)` trouve le champ de l'id "cfg_…" chez l'appelant ; `apres` : appelé après chaque écriture.
+  function _brancherPas(on, apres) {
+    [["cfg_stepLength", "stepLength"], ["cfg_stepThreshold", "stepThreshold"], ["cfg_stepCooldown", "stepCooldown"]].forEach(function (p) {
+      on(p[0], function (el) {
+        const r = _valider(p[0], el); if (!r.ok) return;
+        window.APP_CONFIG[p[1]] = r.v;
+        _appliquerPodometre();
+        _oublierAppris();
+        if (apres) apres();
+      });
+    });
   }
   // 🏷️ ancre:fin-reglages-tracker
+
+  // Champs du pas posés hors de la fenêtre (prise en main) : même gabarit, même câblage, même stockage. Les écouteurs
+  // vivent sur les champs, ils partent avec eux. `opts.onChange` : après chaque réglage enregistré.
+  function rendrePas(conteneur, opts) {
+    if (!conteneur || !window.APP_CONFIG || !window.KtaPodometre) return;
+    const pre = "kta-tpm-";
+    conteneur.innerHTML = _htmlPas(pre, false);
+    _brancherPas(function (id, fn) {
+      const el = conteneur.querySelector("#" + pre + id.slice(4));
+      if (el) el.addEventListener("change", function () { fn(el); });
+    }, opts && opts.onChange);
+  }
 
   // ── Valeurs par défaut ───────────────────────────────────────────────────────────────────────────
 
@@ -392,6 +424,10 @@
             esc(t("ui.btn.close")) + '" aria-label="' + esc(t("ui.btn.close")) + '">✕</button>' +
         "</div>" +
         '<div class="kta-tracker-modal-body kta-trk-regl-corps">' +
+          (window.KtaTrackerPriseEnMain
+            ? '<div class="kta-trk-regl-tete"><button class="kta-btn kta-btn-ghost kta-btn-small" id="' + ID +
+                '-pem" type="button">' + window.ktaIcone("graduation-cap") + " " + esc(t("tpm.relancer")) +
+                "</button></div>" : "") +
           SECTIONS.filter(function (s) { return !s.dev || dev; })
             .map(function (s) { return _section(s, depliees.indexOf(s.cle) >= 0); }).join("") +
           '<div class="kta-trk-regl-pied">' +
@@ -424,5 +460,5 @@
   }
 
   window.KtaTrackerReglages = { ouvrir: ouvrir, fermer: fermer, ouverte: ouverte, resume: resume,
-    valeursParDefaut: valeursParDefaut };
+    valeursParDefaut: valeursParDefaut, rendrePas: rendrePas };
 })();

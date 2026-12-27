@@ -109,8 +109,10 @@ QCM du 15/11 au soir (1a 2a 3a 4a). Une masse au sol a désormais une **sorte** 
 Remplace le talus automatique à 30° des lots 4 et « talus honnête » : **sans rampe, une masse au sol est à pleine
 hauteur de son cran partout**, ses bords sont des **fronts verticaux** (positif comme négatif). Les pentes n'existent
 que là où l'utilisateur pose une **rampe** : bord bas, puis l'endroit où elle atteint le haut (`rampes: [{ bord, fin }]`,
-fin facultative : sans elle, jusqu'au bout de la zone ; au-delà, plat). En 3D, monter un front de plus de 0,2 m est
-bloqué ; le descendre fait **chuter**, seulement si l'on peut ressortir (arrivée sur le sol du niveau, ou dans une zone qui a une rampe) : sinon on bute, comme devant un mur (option 2 de KARMA, 15/11 : un creux sans rampe n'est pas un piège).
+fin facultative : sans elle, jusqu'au bout de la zone ; au-delà, plat). En 3D, un front se
+franchit partout dans les deux sens : on le monte **hissé** sur le dessus, on le descend en **chutant** ; seule limite, il
+ne reste pas moins de 0,5 m sous le plafond à l'arrivée (`vue3d.js > _masseBloque`). Un bord à pic d'une eau à pentes
+posées suit la même règle (on y tombe dans l'eau, on en ressort hissé).
 L'itinéraire suit le même sol (`masseSol.js > sol`). Deux rampes face à face se rejoignent à mi-cran (validé par KARMA).
 
 ## Révision de KARMA (14/11/2026) — Comblé ne bloque plus, le tracé l'emporte

@@ -1716,12 +1716,7 @@
       return new Promise(function(resolve, reject) {
         canvas.toBlob(function(blob) {
           if (!blob) { reject(new Error("toBlob null pour " + targetMime)); return; }
-          const url = URL.createObjectURL(blob);
-          const link = document.createElement("a");
-          link.href = url;
-          link.download = (config.plan.name || "plan") + "_export." + targetExt;
-          link.click();
-          setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+          window.ktaEnregistrerFichier(blob, (config.plan.name || "plan") + "_export." + targetExt);
           resolve();
         }, targetMime, targetQuality);
       });

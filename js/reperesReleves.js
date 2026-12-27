@@ -807,14 +807,8 @@
     return "reperes-releves_" + String(nom).replace(/[^a-zA-Z0-9_-]/g, "_").toLowerCase() + ".json";
   }
   function telechargerExport() {
-    const blob = new Blob([JSON.stringify(exporter(), null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = racine.document.createElement("a");
-    a.href = url; a.download = _nomFichierExport();
-    racine.document.body.appendChild(a);
-    a.click();
-    a.remove();
-    racine.setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    racine.ktaEnregistrerFichier(new Blob([JSON.stringify(exporter(), null, 2)], { type: "application/json" }),
+      _nomFichierExport());
   }
   // Annonce du résultat d'un import (fenêtre ou Générateur).
   function _annoncerImport(r) {

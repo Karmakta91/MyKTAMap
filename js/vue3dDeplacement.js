@@ -13,11 +13,12 @@
   "use strict";
 
   const V = window.KtaVue3DInterne;
-  const { _brumeEau, _cielIci, _lisserOeilEau, _majSousEau, _teteSousEau } = V;   // vue3dEau.js
+  const { _brumeEau, _cielIci, _lisserOeilEau, _majSousEau, _poseEau, _teteSousEau } = V;   // vue3dEau.js
   const { _masseSous } = V;
   const { AMBIANCE, CHATIERE, COLIMACON, DEBOUCHE, GESTE, INCLINAISON, MASSE, PASSAGE, PENOMBRE, PENTE, PORTEE, RAILS,
     RAYON_CORPS, RECUL, REGLAGE_LAMPE, SOLEIL, SOL_PAR_RECUL, TUILE, _bloqueDebouche, _bloqueEnZone, _boucle,
-    _calerCarre, _colimaconEn, _construireTuile, _couleurFixe, _croisement, _dansDebouche, _dansRing, _echelleMurs, _estLigne,
+    _basculeDebouche, _calerCarre, _colimaconEn, _construireTuile, _couleurFixe, _croisement, _dansDebouche, _dansRing,
+    _echelleMurs, _estLigne,
     _fmtNiveau, _jetonsSombres, _libererTuile, _majLampesMembres, _majPanneaux, _majSolActif, _masseBloque,
     _masseDebouche, _oeilMasse, _perce, _percesDe, _placerDalleActif, _placerVoisins, _plongeIci, _poiMasques,
     _premierTag,
@@ -35,6 +36,10 @@
     _majRechercheHaut, _majRepere, _objetAuPoint, _outilArme, _ouvrirFiche, _ouvrirFicheObjet, _panneauVise,
     _permisGreffe, _plaqueVisee, _pointVise, _poserAuSol, _poserIcone, _poserSommet, _rayonEcran, _refusDessin,
     _rendreFocus, _retenirEdition, _suivrePermisDessin } = V); });
+  let _gererOmbres, _majEnrichi, _montre, _suivreEnrichi;   // vue3dEnrichi.js
+  let _gererGravats;   // vue3dGravats.js
+  V.aLier.push(function () { ({ _gererGravats } = V); });
+  V.aLier.push(function () { ({ _gererOmbres, _majEnrichi, _montre, _suivreEnrichi } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _e = V._e;
@@ -135,6 +140,7 @@
       e.ov.appendChild(b);
       e.bandeauNiveau = b;
     }
+    e.bandeauNiveau.classList.remove("kta-v3d-bandeau-phrase");
     e.bandeauNiveau.textContent = _t("vue3d.niveauBandeau", { n: _fmtNiveau(e.niveau) });
     e.bandeauNiveau.hidden = false;
     e.bandeauNiveauFin = performance.now() + GESTE.bandeau;
@@ -180,6 +186,7 @@
   function _appliquerRendu() {
     const e = _e, gal = !!e.galerie, b = e.boutonRendu;
     const cache = e.plansCaches || {};
+    _majEnrichi();
     e.sol.visible = !gal && !cache.sol;
     _majSolActif();
     e.plafond.visible = !gal && e.vue !== "plongee" && !cache.plafond;
@@ -239,13 +246,17 @@
     if (construites) e.msTuiles += performance.now() - t0;
     e.construitesImage = construites;
     e.tuilesReste = reste;
+    if (_montre("macon")) e.maconReste = true;   // tuiles neuves ou montrées de nouveau (vue3dMacon.js > _finirMacon)
+    _gererOmbres(tout);
+    _gererGravats(tout);
   }
 
   // Compteurs du relevé (etat) tenus par la construction d'une tuile : sa part est gardée sur elle (t.compteurs) et
   // rejouée quand elle est reprise telle quelle (_reprendreTuiles) ; sans cela, une scène refaite en partie ne
   // compterait que ses tuiles refaites. ⚠️ contrat : un compteur ajouté à la construction d'une tuile va dans une de
   // ces listes (nombres ajoutés ; tables nom → nombre ; tableaux ; Map par objet).
-  const COMPTEURS = { nombres: ["poiMasques", "facesRemblais", "facesEboulis", "zonesTube", "poiTube", "halos",
+  const COMPTEURS = { nombres: ["poiMasques", "facesRemblais", "facesEboulis", "paroisIrregulieres",
+    "trianglesIrreguliers", "zonesTube", "poiTube", "halos",
     "zonesCreusees", "paroisCoupees", "zonesPente", "piliersDebouche", "debouchesDessines", "piedsMasse", "frontsMasse",
     "trianglesMasses"], tables: ["zonesDecoupees", "rubans", "liseres", "pansDebouche"], tableaux: ["rideaux"],
     maps: ["piliersBras"] };
@@ -350,18 +361,19 @@
     }
     // Geste d'un passage (_majGeste) : la caméra descend ou monte dans le volume ; galerie inclinée : sur sa pente.
     const sol = _solAffiche(_solPlace());
-    // 🩸 Chute ou montée en cours (_pas) : l'abaissement de l'œil (vide de la place d'ARRIVÉE) suit la même fraction
-    // que le sol affiché, depuis celui du départ (ch.b0) ; appliqué d'un coup, l'œil plongeait (ou se redressait)
-    // avant que la caméra ne monte (ou ne tombe) : la hauteur de la caméra est monotone sur toute l'animation.
+    // Eau profonde : la tête plonge avec le fond (vue3dEau.js > _teteSousEau), jamais au ras de l'eau ; le plus bas
+    // des deux abaissements (ciel d'une noyée, plongée), sans les ajouter.
+    if (e.vue === "plongee") e.dansEau = null;
+    else baisse += _teteSousEau(x, z, baisse);
+    // 🩸 Chute ou montée en cours (_pas) : l'abaissement de l'œil (vide et eau de la place d'ARRIVÉE) suit la même
+    // fraction que le sol affiché, depuis celui du départ (ch.b0) ; appliqué d'un coup, l'œil plongeait (ou se
+    // redressait) avant que la caméra ne monte (ou ne tombe) : la hauteur de la caméra est monotone sur toute
+    // l'animation.
     const ch = e.chute;
     if (ch && Math.abs(ch.vers - ch.de) > 1e-6) {
       const fr = Math.max(0, Math.min(1, (sol - ch.de) / (ch.vers - ch.de)));
       baisse = ch.b0 + (baisse - ch.b0) * fr;
     }
-    // Eau profonde : la tête plonge avec le fond (vue3dEau.js > _teteSousEau), jamais au ras de l'eau ; le plus bas
-    // des deux abaissements (ciel d'une noyée, plongée), sans les ajouter.
-    if (e.vue === "plongee") e.dansEau = null;
-    else baisse += _teteSousEau(x, z, baisse);
     e.baisse = baisse;
     let dy = (e.dy || 0) - baisse + sol;
     // Dans l'eau, la hauteur d'yeux est lissée (berge raide d'une zone courte : vue3dEau.js > _lisserOeilEau).
@@ -382,10 +394,15 @@
       const v = _viseeCamera(), vx = v.x, vz = v.z, h = e.recul * Math.cos(i), y0 = e.vise ? 0 : sol;
       e.camera.position.set(vx - fx * h, y0 + e.recul * Math.sin(i), vz - fz * h);
       e.camera.lookAt(vx, y0, vz);
+      e.cameraNiveau = null;
     } else {
       e.camera.position.set(x, e.oeil + dy, z);
       e.camera.rotation.set(e.tangage, -cap, 0);
+      // Niveau où la caméra est posée à hauteur d'yeux : un passage change e.niveau avant l'image suivante
+      // (vue3d.js > _suivreDebouche ne lit la hauteur de la caméra que si elle est de ce niveau).
+      e.cameraNiveau = e.niveau;
     }
+    _suivreEnrichi();
     _majPanneaux();
     _majBoussole();
   }
@@ -955,9 +972,17 @@
   // de plus de MASSE.marche (contrat de _pas).
   function _chuteDepuis(s0) {
     const e = _e, s1 = _solPlace();
-    // Berge d'une eau (vue3dEau.js) : une pente qu'on marche, jamais une chute ni une montée, même d'un grand pas.
-    const ici = e.masses && e.masses.length ? _masseSous(e.pos.x / e.sc, e.pos.y / e.sc).m : null;
-    if (e.dansEau || (ici && ici.eau)) return;
+    // Berge d'une eau (vue3dEau.js) : une pente qu'on marche, jamais une chute ni une montée, même d'un grand pas, tant
+    // qu'on reste dans des eaux posées au même sol ; entré dans l'eau d'un pas depuis plus haut (bord à pic, front du
+    // creux qui la porte, part de la même eau dehors), la caméra plonge (vue3dEau.js > _lisserOeilEau). ⚠️ contrat
+    // (décision produit) : sorti de l'eau par un bord à pic, ou remonté par le front d'un creux jusqu'à une eau posée
+    // plus haut (ou dans un même siphon : e.poseEau, _teteSousEau), hissé comme sur un front de sol abaissé ; sorti
+    // par un front qui descend, la chute — l'œil lissé de l'eau oublié (sinon il traînerait derrière).
+    const avant = e.dansEau, q = e.masses && e.masses.length ? _masseSous(e.pos.x / e.sc, e.pos.y / e.sc).m : null;
+    const ici = q && q.eau ? q : null;
+    const pose = ici ? _poseEau(ici, e.pos.x / e.sc, e.pos.y / e.sc) : 0;
+    if (ici && ((avant && e.poseEau === pose) || !(s1 - s0 > MASSE.marche))) return;
+    if (avant && Math.abs(s1 - s0) > MASSE.marche) e.oeilEau = null;
     if (s0 - s1 > MASSE.marche) {
       const h = s0 - s1, d = Math.max(MASSE.chute[0], Math.min(MASSE.chute[1], Math.sqrt(2 * h / 9.81)));
       e.chute = { de: s0, vers: s1, t0: performance.now(), d: d, g: 2 * h / (d * d), b0: e.baisse || 0 };
@@ -1447,11 +1472,16 @@
   // toucher pose sur le sol du niveau de la zone, juste au bord, côté extérieur (_bordDebouche), scène passée à ce
   // niveau, par le geste des passages. Ni tracé ni POI requis ; l'itinéraire n'en sait rien.
   // Place libre (px du plan) sur le sol du niveau de la zone `z` (débouché `d`), à REMONTEE.dehors m hors du
-  // contour, en face du point du bord percé le plus proche de (x, zz) m, à `max` m au plus → { x, y, d (m) } | null.
+  // contour, en face du point du bord percé le plus proche de (x, zz) m, à `max` m au plus → { x, y, d (m), bx, by
+  // (px, ce point du bord) } | null.
   // Libre : hors de tout contour qui débouche, de toute structure de ce niveau et de toute zone qui bouche, dans
-  // l'emprise de ses tubes en rendu galerie, dans l'image du plan.
+  // l'emprise de ses tubes en rendu galerie, dans l'image du plan ; `garder(px, py)`, s'il est donné, en plus.
+  // 🩸 Rendu mixte : la règle du pas de ce niveau (_juger, _coince) jugée avec SON modèle, la place étant lue depuis le
+  // niveau du dessous (remonter) — jamais dans la roche entre les parois d'un tube (hors tube et chambre, à moins de
+  // smartNavRadiusM d'un axe en tube), ni un corps qui touche une paroi ; sinon, posé à 10 cm d'une paroi ou derrière
+  // elle, on voyait au travers.
   const REMONTEE = { dehors: 0.7, pas: 0.5 };
-  function _bordDebouche(z, d, x, zz, max) {
+  function _bordDebouche(z, d, x, zz, max, garder) {
     const e = _e, sc = e.sc, G = window.KtaGalerie, p = _percesDe(z, d.dessous), ring = p.ring, cand = [];
     if (p.aucun || ring.length < 3) return null;
     for (let i = 0; i < ring.length; i++) {
@@ -1470,6 +1500,7 @@
     cand.sort(function (u, v) { return u.d - v.d; });
     const pc = window.PLAN_CONFIG && window.PLAN_CONFIG.plan, S = window.ktaSegmentsBloquesParStructure;
     const mod = e.rendu === "galerie" && G ? G.modele(d.niveau) : null;
+    const mix = e.rendu === "mixte" && G ? G.modele(d.niveau, true) : null, R = _rayonLibre();
     const trous = _zonesDebouche().map(function (o) { return _percesDe(o.z, o.d.dessous).ring; });
     for (let i = 0; i < cand.length; i++) {
       const c = cand[i], px = c.x * sc, py = c.z * sc;
@@ -1481,13 +1512,40 @@
         return !mod.dedans(r[2], r[3]);
       }))) continue;
       if (G && typeof G.dansZone === "function" && G.dansZone(px, py, d.niveau, e.rendu, _poiMasques())) continue;
+      if (mix && mix.pieces.length && !mix.dedans(px, py) && !mix.enChambre(px, py)) {
+        const pp = mix.plusProche(px, py, R);
+        if (pp && mix.tubeAu(pp.arete, pp.t)) continue;
+      }
       if (e.rendu !== "galerie" && typeof S === "function") {
         const segs = _rayons([[c.bx * sc, c.bz * sc, px, py]], px, py, RAYON_CORPS * sc);
         if (S(segs, d.niveau, true).some(Boolean)) continue;
+        if (mix && G.paroisBloquent(segs, d.niveau).some(Boolean)) continue;
       }
-      return { x: px, y: py, d: c.d };
+      if (garder && !garder(px, py)) continue;
+      return { x: px, y: py, d: c.d, bx: c.bx * sc, by: c.bz * sc };
     }
     return null;
+  }
+
+  // ⚠️ contrat (décision produit) — ARRIVÉE HORS DU TROU : l'arrivée d'un passage 🪜, ou d'un colimaçon gravi à pied
+  // (vue3d.js > _suivreColimacon), dans la partie percée d'un sol abaissé qui débouche du niveau d'arrivée (raccord ou
+  // POI posé dans le trou) y ferait retomber à l'image suivante (vue3d.js > _suivreDebouche). Elle est posée au bord
+  // libre le plus proche (_bordDebouche, à toute distance), debout sur le sol du niveau, à une place que la règle du
+  // pas du niveau d'arrivée ne juge pas coincée (_coince : en rendu mixte, hors des parois des tubes) et que
+  // `garder(px, py)`, s'il est donné, accepte. → null hors du trou ; posée au bord : { x, y } (px, du bord vers la
+  // place : la direction qui s'éloigne du trou, _capArrivee) ; false si aucun bord libre (trou de paroi à paroi,
+  // entouré de structures) : l'appelant reste au niveau quitté.
+  function _arriveeHorsTrou(garder) {
+    const e = _e, x = e.pos.x / e.sc, z = e.pos.y / e.sc, m = _basculeDebouche(x, z);
+    if (!m || m.decale) return null;
+    const b = _bordDebouche(m.z, { niveau: m.debouche.niveau, dessous: m.debouche.dessous }, x, z, Infinity,
+      function (px, py) { return !_coince(px, py) && (!garder || garder(px, py)); });
+    if (!b) return false;
+    e.pos.x = b.x; e.pos.y = b.y;
+    e.arriveesAuBord = (e.arriveesAuBord || 0) + 1;
+    console.log("[Vue3D] arrivée dans le trou d'un sol abaissé qui débouche : posée au bord, à " + b.d.toFixed(2) +
+      " m");
+    return { x: b.x - b.bx, y: b.y - b.by };
   }
 
   // Niveaux proposés : ceux des passages à moins de PASSAGE m, le plus proche d'abord.
@@ -1512,7 +1570,8 @@
       const x = e.pos.x / e.sc, z = e.pos.y / e.sc, m = _masseDebouche(x, z);
       if (m && m.decale && !vus[m.debouche.niveau] && _solMasseDe(m, x, z) < MASSE.marche) {
         const b = _bordDebouche(m.z, { niveau: m.debouche.niveau, dessous: m.debouche.dessous }, x, z, PASSAGE);
-        if (b) out.push({ niveau: m.debouche.niveau, x: b.x, y: b.y, depuis: null, proche: true, bord: true });
+        if (b) out.push({ niveau: m.debouche.niveau, x: b.x, y: b.y, depuis: null, proche: true, bord: true,
+          dos: { x: b.x - b.bx, y: b.y - b.by } });
       }
     }
     return out;
@@ -1601,21 +1660,38 @@
 
   // ⚠️ contrat (décision produit) : arrivée au raccord validé du niveau, sinon au point ; ramenée dans le tube si
   // elle tombe à côté (_degager) ; cap vers la prochaine consigne si un itinéraire passe là, sinon vers la galerie
-  // d'arrivée (_capArrivee).
+  // d'arrivée (_capArrivee). Arrivée dans le trou d'un débouché : au bord libre le plus proche, sinon le passage est
+  // refusé, place et niveau quittés rendus, avertissement (_arriveeHorsTrou). Posée au bord (là, ou par « remonter »,
+  // c.dos) : dos au trou.
   function _basculerNiveau(c) {
     const e = _e;
     if (!e) return false;
     const cfg = window.APP_CONFIG || {};
+    const avant = { niveauLibre: e.niveauLibre, actifVu: e.actifVu, x: e.pos.x, y: e.pos.y };
     e.niveauLibre = c.niveau;
     e.actifVu = Number.isInteger(cfg.activeLevel) ? cfg.activeLevel : 0;
     if (Number.isFinite(c.x) && Number.isFinite(c.y)) { e.pos.x = c.x; e.pos.y = c.y; }
     else if (c.depuis && !c.proche) { e.pos.x = c.depuis.x; e.pos.y = c.depuis.y; }
     e.aBouge = true; e.libreBouge = true;
-    e.changementsNiveau++;
     console.log("[Vue3D] passage vers le niveau " + c.niveau);
     _reindexer();
     _degager();
-    e.cap = _capArrivee();
+    const bord = _arriveeHorsTrou();
+    if (bord === false) {
+      e.niveauLibre = avant.niveauLibre; e.actifVu = avant.actifVu;
+      e.pos.x = avant.x; e.pos.y = avant.y;
+      e.arriveesSansBord = (e.arriveesSansBord || 0) + 1;
+      console.log("[Vue3D] arrivée dans le trou d'un sol abaissé qui débouche, sans bord libre : passage refusé");
+      _reindexer();
+      _majPassage();
+      _toast(_t("vue3d.passageSansBord"), "warn");
+      e.sale = true;
+      return false;
+    }
+    e.changementsNiveau++;
+    // Remonter au bord (c.dos) : la place est déjà hors du trou, _arriveeHorsTrou n'a rien posé ; même regard que
+    // l'échelle posée au bord, sinon l'axe pris du côté le plus long pouvait faire face au trou.
+    e.cap = _capArrivee(bord || c.dos || null);
     _majPassage();
     _annoncerNiveau();
     e.sale = true;
@@ -1624,8 +1700,10 @@
 
   // Cap à l'arrivée d'un passage : le long de l'itinéraire s'il passe à moins de PASSAGE_ITI m (vers sa prochaine
   // consigne, ItiGuidage.apercu > capTrajet), sinon le long de l'axe de galerie le plus proche, du côté où il est le
-  // plus long ; rien de tout cela : cap gardé.
-  function _capArrivee() {
+  // plus long ; rien de tout cela : cap gardé. Arrivée posée au bord d'un trou (`dos` : direction px qui s'en
+  // éloigne, _arriveeHorsTrou) : l'axe dans le sens qui s'éloigne du trou s'il le quitte à moins de 60°, sinon son
+  // côté le plus long (il longe le bord) ; sans axe, `dos` lui-même.
+  function _capArrivee(dos) {
     const e = _e, G = window.ItiGuidage, niv = e.niveau === null ? undefined : e.niveau;
     if (G && typeof G.apercu === "function" && _itineraire()) {
       const ap = G.apercu(e.pos, { niveau: niv });
@@ -1633,11 +1711,18 @@
     }
     const m = e.galerie || e.mixte || (window.KtaGalerie ? window.KtaGalerie.modele(niv) : null);
     const pp = m ? m.plusProche(e.pos.x, e.pos.y, _rayonLibre()) : null;
-    if (!pp) return e.cap;
-    const r = m.aretes[pp.arete], sens = 1 - pp.t >= pp.t ? 1 : -1;
-    const dx = (r.bx - r.ax) * sens, dy = (r.by - r.ay) * sens;
-    if (Math.abs(dx) + Math.abs(dy) < 1e-9) return e.cap;
-    return (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
+    const ld = dos ? Math.hypot(dos.x, dos.y) : 0;
+    const cap = function (dx, dy) { return (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360; };
+    if (!pp) return ld > 1e-9 ? cap(dos.x, dos.y) : e.cap;
+    const r = m.aretes[pp.arete];
+    let sens = 1 - pp.t >= pp.t ? 1 : -1;
+    const ax = r.bx - r.ax, ay = r.by - r.ay, la = Math.hypot(ax, ay);
+    if (la < 1e-9) return ld > 1e-9 ? cap(dos.x, dos.y) : e.cap;
+    if (ld > 1e-9) {
+      const p = (ax * dos.x + ay * dos.y) / (la * ld);
+      if (Math.abs(p) >= 0.5) sens = p > 0 ? 1 : -1;
+    }
+    return cap(ax * sens, ay * sens);
   }
 
   // sens : "haut", "bas" ou un numéro de niveau, parmi les passages proches. → true si la scène a changé de niveau.
@@ -1687,7 +1772,8 @@
   }
 
   Object.assign(V, { _mouvementReduit, _allerNiveau, _annoncerNiveau, _appliquerGreffeReglages, _appliquerPortee, _appliquerRendu,
-    _appliquerVue, _auDessus, _balayage, _bordDebouche, _capArrivee, _centreScene, _chuteDepuis, _coince, _degager, _diagPlan,
+    _appliquerVue, _arriveeHorsTrou, _auDessus, _balayage, _bordDebouche, _capArrivee, _centreScene, _chuteDepuis,
+    _coince, _degager, _diagPlan,
     _distTuile, _distanceEnVigueur, _ecartTuiles, _enChute, _fige, _gererTuiles, _juger, _lampeEnVigueur,
     _lampeVoulue, _lancerGeste, _limitee, _limiterVoulu, _lireNord, _lisse, _majBandeauNiveau, _majBoutonPlace,
     _majBoutonsIncl, _majGeste, _majLampe, _majLimiter, _majNiveauEdition, _majPassage, _majPortee, _niveauPas,

@@ -340,7 +340,7 @@
             if (Number.isFinite(c) && c !== 0 && c >= -1) out.comble = c;
             continue;
           }
-          // Masse au sol : rampes « 0,2 » ou « 0:lng;lat,2 » (indices de bords, revalidés sur le contour par
+          // Masse au sol, eau : pentes « 0,2 » ou « 0:lng;lat,2 » (indices de bords, revalidés sur le contour par
           // masseSol.js > rampesValides ; fin en WGS84, reprojetée sur le plan avec le contour).
           if (name === "mkm:rampes") {
             const l = (valEl.textContent || "").split(",").map(function(s) {
@@ -512,7 +512,8 @@
             if (zoneType === "masse-sol" && _mkmData.comble !== null) _zn.comble = _mkmData.comble;
             if (zoneType === "masse-sol" && _mkmData.nature && !(_mkmData.comble < 0)) _zn.nature = _mkmData.nature;
             if (zoneType === "masse-sol" && _mkmData.debouche && _mkmData.comble < 0) _zn.debouche = true;
-            if (zoneType === "masse-sol" && _mkmData.rampes) {
+            // Pentes posées d'une masse au sol ou d'une eau (masseSol.js > pentesPermises).
+            if (window.KtaMasseSol && window.KtaMasseSol.pentesPermises({ type: zoneType }) && _mkmData.rampes) {
               _zn.rampes = _mkmData.rampes.map(function(r) {
                 if (!r.finLL || !Number.isFinite(r.finLL.lat) || !Number.isFinite(r.finLL.lng)) return { bord: r.bord };
                 const px = gpsToPixel(transform, r.finLL.lat, r.finLL.lng);

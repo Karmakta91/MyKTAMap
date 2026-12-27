@@ -6,6 +6,10 @@
 
 ## Fonctionnalités
 
+- **Fond de carte hors ligne avec l'IGN** — l'enregistrement des tuiles OpenStreetMap est retiré (interdit par leurs
+  règles) ; la Licence Ouverte de l'IGN permet la réutilisation. À vérifier d'abord : les conditions d'usage du service
+  de tuiles de la Géoplateforme, le poids d'une zone. France seulement. Déclencheur : la carte de surface manque sur
+  le terrain.
 - **POI de passage raccordés sans tracé, hors d'un débouché** — dans un débouché, un escalier ou un puits posé dans le
   contour est déjà raccordé d'office aux deux niveaux ; ailleurs, il faut des tracés et des raccords validés. Étendre
   le raccord par la position du POI. Sorti du backlog le 14/12/2026. Déclencheur : un plan réel qui le demande.

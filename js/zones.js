@@ -12,7 +12,7 @@
 // ⚠️ Masse au sol (`masse-sol`, sol relevé / abaissé ; liseré grené du bord : ktaLisereZone) : `comble` = part de la
 //   hauteur de galerie comblée (−1 à 1, absent = ½ ; styleResolver.js > ktaCombleZone) ; ses grains suivent cette part (ktaResolveStyle(…, { comble })). `rampes`
 //   = [{ bord }] : chevrons de pente pointés vers le haut, à la couleur du contour (ktaChevronsRampes, masseSol.js >
-//   chevrons) ; « Placer une pente » (ktaArmerRampe) : bandeau `.kta-iti-floater`, un toucher sur le bord bas.
+//   chevrons ; une eau aussi) ; « Placer une pente » (ktaArmerRampe) : bandeau `.kta-iti-floater`, toucher le bord bas.
 // ⚠️ Empilement : eau < masse au sol < remblais < effondrement < inaccessible < structures (structures.js >
 //   ktaStructuresAuDessus, rappelé après chaque rendu).
 // ⚠️ Plusieurs niveaux : `niveaux` (⊇ level, poiJonction.js > ktaNiveauxObjet), saisis dans la fiche de la zone
@@ -573,11 +573,12 @@ window.ktaPeindreLisere = function(ctx, pts, style, k) {
   ctx.restore();
 };
 
-// ── Rampes d'une masse au sol ──────────────────────────────
+// ── Pentes posées (rampes) d'une masse au sol ou d'une eau ──────────────────────────────
 // Chevrons de pente de `zone` sur `layer`, à la couleur `color` (celle du contour), jamais interactifs → couches.
+// Pointés vers l'intérieur : vers le haut d'une rampe, vers le fond d'une eau.
 window.ktaChevronsRampes = function(zone, layer, color) {
-  const sc = Number(window.APP_CONFIG && window.APP_CONFIG.scale);
-  if (!zone || zone.type !== "masse-sol" || !window.KtaMasseSol || !(sc > 0) || !layer) return [];
+  const sc = Number(window.APP_CONFIG && window.APP_CONFIG.scale), M = window.KtaMasseSol;
+  if (!M || !M.pentesPermises(zone) || !(sc > 0) || !layer) return [];
   // Liseré clair dessous (lisible sur les grains, au dézoom aussi), chevron à la couleur du contour dessus.
   const out = [];
   window.KtaMasseSol.chevrons(zone, sc).forEach(function(pts) {
@@ -665,10 +666,10 @@ window.ktaProposerRaccordDebouche = function(zone) {
   });
 };
 
-// « Placer une pente » (fiche d'une masse au sol), en deux touchers : le BORD BAS (près d'un bord de la zone,
-// tolérance de fermeture d'un tracé × 2, utils.js > ktaToleranceFermeture), puis la FIN, l'endroit où la pente atteint
-// le cran (au-delà : plat) ; « Sans fin » pose la pente jusqu'au bout de la zone (KtaConvertir.ajouterRampe). Un
-// toucher
+// « Placer une pente » (fiche d'une masse au sol ou d'une eau), en deux touchers : le BORD BAS (près d'un bord de la
+// zone, tolérance de fermeture d'un tracé × 2, utils.js > ktaToleranceFermeture), puis la FIN, l'endroit où la pente
+// atteint le cran ou le fond de l'eau (au-delà : plat) ; « Sans fin » pose la pente jusqu'au bout de la zone (une eau :
+// la longueur de berge de son cran) (KtaConvertir.ajouterRampe). Textes de l'eau : masseSol.js > clePente. Un toucher
 // loin de tout bord le redit ; Échap ou ✕ annule. ktaArmerFinRampe : un seul toucher, la fin d'une pente posée
 // (KtaConvertir.changerFinRampe). 🩸 Les autres modes « clic carte » tombent avant d'armer (même règle que
 // poiPrecis.js > armer). → true si armé.
@@ -726,8 +727,9 @@ function _armerToucherRampe(cle, surToucher, bouton) {
   return true;
 }
 window.ktaArmerRampe = function(zone) {
-  if (!zone || zone.type !== "masse-sol") return false;
-  return _armerToucherRampe("masseSol.rampe.bandeau", function(px, py, e) {
+  const M = window.KtaMasseSol;
+  if (!M || !M.pentesPermises(zone)) return false;
+  return _armerToucherRampe(M.clePente(zone, "bandeau"), function(px, py, e) {
     const P = zone.points || [];
     let best = -1, d = Infinity;
     for (let i = 0; i < P.length; i++) {
@@ -748,13 +750,14 @@ window.ktaArmerRampe = function(zone) {
       if (window.KtaConvertir.ajouterRampe(zone, best, fin)) _rampeToast("masseSol.rampe.posee", "success");
       else _rampeToast("masseSol.rampe.deja", "warn");
     };
-    _armerToucherRampe("masseSol.rampe.bandeauFin", function(fx, fy) { _rampeFin(); poser({ x: fx, y: fy }); },
-      { cle: "masseSol.rampe.sansFin", action: function() { poser(null); } });
+    _armerToucherRampe(M.clePente(zone, "bandeauFin"), function(fx, fy) { _rampeFin(); poser({ x: fx, y: fy }); },
+      { cle: M.clePente(zone, "sansFin"), action: function() { poser(null); } });
   });
 };
 window.ktaArmerFinRampe = function(zone, bord) {
-  if (!zone || zone.type !== "masse-sol" || !Number.isInteger(bord)) return false;
-  return _armerToucherRampe("masseSol.rampe.bandeauFin", function(fx, fy) {
+  const M = window.KtaMasseSol;
+  if (!M || !M.pentesPermises(zone) || !Number.isInteger(bord)) return false;
+  return _armerToucherRampe(M.clePente(zone, "bandeauFin"), function(fx, fy) {
     _rampeFin();
     if (window.KtaConvertir.changerFinRampe(zone, bord, { x: fx, y: fy })) {
       _rampeToast("masseSol.rampe.finPosee", "success");

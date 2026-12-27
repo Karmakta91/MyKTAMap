@@ -157,8 +157,11 @@
     return _charges[m.nom];
   }
 
+  // Stockage plein : les interrupteurs valent pour la page (utils.js > ktaStockageLocal ; absent de confadmin.html).
   function _actifs() {
-    try { return JSON.parse(localStorage.getItem(LS_ACTIFS) || "{}") || {}; } catch (e) { return {}; }
+    const S = window.ktaStockageLocal;
+    try { return JSON.parse((S ? S.lire(LS_ACTIFS) : localStorage.getItem(LS_ACTIFS)) || "{}") || {}; }
+    catch (e) { return {}; }
   }
 
   // Un add-on secret n'a pas d'interrupteur (absent des Réglages) : toujours actif. Un visible suit le réglage de
@@ -174,6 +177,8 @@
     if (!RX_NOM.test(nom)) return;
     const a = _actifs();
     a[nom] = !!oui;
+    const S = window.ktaStockageLocal;
+    if (S) { S.ecrire(LS_ACTIFS, JSON.stringify(a)); return; }
     try { localStorage.setItem(LS_ACTIFS, JSON.stringify(a)); } catch (e) { /* stockage refusé : non retenu */ }
   }
 

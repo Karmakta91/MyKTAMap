@@ -189,8 +189,9 @@ function _optsEvitement(avoidPrefs, evC) {
     avoidPoints: avoidPrefs.points || [],
     avoidTags:   avoidPrefs.tags   || [],
     avoidZones:  avoidPrefs.zones  || [],
-    // la seule contrainte DURE du moteur suit la case de la modale.
+    // les contraintes DURES du moteur (obstacles, niveaux noyés) suivent la case de la modale.
     respecterInaccessibles: avoidPrefs.respecterInaccessibles !== false,
+    respecterNiveauxNoyes: avoidPrefs.respecterInaccessibles !== false,
     avoidRadius: avoidPrefs.radius || ITI_AVOID_DEFAULT_RADIUS,
     corde: avoidPrefs.corde === true
   }, _optsPassages(avoidPrefs));
@@ -1223,6 +1224,10 @@ async function _replanifierDepuis(px, py, niveau, opts) {
         avoidZones:  sec ? [] : (avoidPrefs.zones  || []),
         // la seule contrainte DURE du moteur suit la case de la modale.
         respecterInaccessibles: avoidPrefs.respecterInaccessibles !== false,
+        // Niveaux noyés : levés par la case pour un itinéraire ordinaire seulement (urgence, évacuation et parcours
+        // d'équipe les gardent toujours, pathfinder.js > _lienNoye).
+        respecterNiveauxNoyes: !!(road.urgence || road.evacuation || sec) ||
+          avoidPrefs.respecterInaccessibles !== false,
         avoidRadius: sec ? (sec.avoidRadius || 30) : (avoidPrefs.radius || ITI_AVOID_DEFAULT_RADIUS),
         corde: !sec && avoidPrefs.corde === true,
         // Sortie d'urgence, évacuation ou parcours d'équipe replanifiés : la règle sûre de l'eau reste la leur.
@@ -2342,8 +2347,9 @@ window.ouvrirItinerairModal = function() {
           avoidPoints: avoidPrefs.points || [],
           avoidTags:   avoidPrefs.tags   || [],
           avoidZones:  avoidPrefs.zones  || [],
-          // La seule contrainte DURE du moteur suit la case de la modale.
+          // Les contraintes DURES du moteur (obstacles, niveaux noyés) suivent la case de la modale.
           respecterInaccessibles: avoidPrefs.respecterInaccessibles !== false,
+          respecterNiveauxNoyes: avoidPrefs.respecterInaccessibles !== false,
           avoidRadius: avoidPrefs.radius || ITI_AVOID_DEFAULT_RADIUS,
           // Équipe équipée : les puits sans échelon entre niveaux deviennent praticables.
           corde: avoidPrefs.corde === true,

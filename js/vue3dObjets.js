@@ -18,12 +18,14 @@
     LARGEUR_TRACE, Lot, MUR_PIERRE, ORDRE_SOL, PANNEAU_REDUIT, PARPAING, PENTE, PIERRE, PLAQUE, POI_GALERIE,
     PORTAIL, REMBLAIS, ROCHE, SOL, SURLIGNE, TUILE, VOLUME, _anneau, _couleur, _dessus, _epaisseurLigne, _estLigne,
     _etendueDebouche, _faceOmbree, _fondPied, _heliceDe, _indexer, _itiDuNiveau, _masseSol, _murLigne, _murLigneMemo,
-    _origineMotif, _police,
+    _police,
     _premierTag, _prisme, _prismeEtendu, _prismePied, _ruban, _rubanIti, _rubanSol, _solMasse, _surNiveau,
     _surPente, _t, _tab, _typeTraceMontre } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
-  let _eauCreusee, _lotsEau, _paroiSousEau, _poserEau;
-  V.aLier.push(function () { ({ _eauCreusee, _lotsEau, _paroiSousEau, _poserEau } = V); });
+  let _eauCreusee, _eauNoyeeDebouche, _eauNoyeePassage, _fondSous, _lotsEau, _nappe, _paroiSousEau, _poserEau;
+  V.aLier.push(function () {
+    ({ _eauCreusee, _eauNoyeeDebouche, _eauNoyeePassage, _fondSous, _lotsEau, _nappe, _paroiSousEau, _poserEau } = V);
+  });
   let ENTRE, GABARIT, ORDRE_DALLE, _capDalle, _epDalleEntre, _maillesTrous,
     _ajouterTrous, _altitudeVoisin, _bitsVoisin, _canvasDe, _carteNormale, _centreScene,
     _champBoucle, _compter, _dallesGalerie, _detailler, _fin, _flancsDalleEntre, _gererTuiles, _habiller,
@@ -40,6 +42,17 @@
     _montreDansScene, _montresAlt, _niveauxEdition, _paroiEntre, _paroiTexturee, _penteDeLaZone, _permisGreffe, _px,
     _rayonScene, _releverPente, _sceneGreffe, _structurePente, _structureSurPente, _structureSurTremie, _textureDe,
     _texturesPeintes, _trousEntre, _videDe, _vuSousPlafond, _zoneDePente, _zoneJonction, _zoneSous } = V); });
+  let _paroisIrregulieres = V._paroisIrregulieres;   // vue3dEnrichi.js
+  let _decalageBloc, _montre;   // vue3dRoche.js, vue3dEnrichi.js
+  V.aLier.push(function () { ({ _decalageBloc, _montre, _paroisIrregulieres } = V); });
+  let CLAVEAU_BRUT, _aFinir, _blocBras, _bornerFinition, _entre, _feuilleMacon, _murMacon;   // vue3dMacon.js
+  let _piedMacon, _pierreMargelle, _tirage;   // vue3dMacon.js
+  V.aLier.push(function () {
+    ({ CLAVEAU_BRUT, _aFinir, _blocBras, _bornerFinition, _entre, _feuilleMacon, _murMacon, _piedMacon,
+      _pierreMargelle, _tirage } = V);
+  });
+  let _ajouterOuvrages, _battantUse, _fer, _ouvrager;   // vue3dOuvrages.js
+  V.aLier.push(function () { ({ _ajouterOuvrages, _battantUse, _fer, _ouvrager } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _e = V._e;
@@ -73,13 +86,16 @@
   // Part de la hauteur du plan des deux volumes qui bouchent (même règle du pas, KtaGalerie) : ⚠️ contrat (décision
   // produit, révision du 14/11/2026) : Comblé (`remblais`) monte JUSQU'AU CIEL (comblement total) ; l'effondrement
   // garde 60 % (on voit par-dessus l'éboulis). Le long d'un tracé qui les traverse, la galerie est creusée dedans
-  // (_volumeCreuse, couloir = KtaGalerie.dansCouloir).
+  // (_volumeCreuse, couloir = KtaGalerie.dansCouloir). Dans une eau creusée ou un sol abaissé, ils descendent au fond.
   const HAUTEUR_ZONE = { remblais: 1, effondrement: 0.6 };
   // Effondrement : la hauteur des volumes posés « comme un éboulis » (cône d'un puits comblé, itinéraire enjambé).
   const HAUTEUR_REMBLAIS = HAUTEUR_ZONE.effondrement;
   // Comblé jusqu'au ciel : dessus un peu sous le plafond (pas de scintillement avec lui) ; faces du couloir décollées
   // de COULOIR_FACE vers l'intérieur (pas de scintillement avec la paroi d'un tube).
   const SOUS_CIEL = 0.004, COULOIR_FACE = 0.02;
+  // Pas (m) des faces du Comblé et de l'effondrement qui descendent au fond d'une eau ou d'un sol abaissé (celui des
+  // parois de tube : vue3dEau.js > EAU.paroi).
+  const FOND_PAS = 0.25;
   const PANNEAU = { l: 1.6, h: 0.5 };   // m : taille d'un panneau de POI de près
   // De près : rien sous PRES.min, fondu jusqu'à PRES.net ; jamais plus large que PRES.ecran de la largeur de l'écran
   // (au téléphone en portrait, un panneau de 1,6 m à 2 m couvrait tout l'écran).
@@ -393,7 +409,7 @@
     let tot = 0;
     for (let i = 0; i < n; i++) { hs.push(1 + P.ecart * (2 * alea() - 1)); tot += hs[i]; }
     const sens0 = alea() < 0.5 ? 0 : 1, debut = lot.p.length, O = lot.ombre, brise = lot.brise, dv = lot.dv;
-    const forme = [n];
+    const forme = [n], brut = _faconDe(null) !== null;   // blocs écornés (rendu enrichi)
     let blocs = 0, debord = 0, cum = 0;
     lot.brise = false;
     if (O && y0) lot.ombre = Object.assign({}, O, { sol: y0 });
@@ -426,8 +442,14 @@
           });
           c4.forEach(function (q) { debord = Math.max(debord, hors(q)); });
           const k = 1 - P.nuance * alea();
-          lot.dv = alea();
-          _prisme(lot, c4, yb, yt, { r: col.r * k, g: col.g * k, b: col.b * k }, i === n - 1, m, m * alea());
+          lot.dv = alea() + _decalageBloc();
+          const cb = { r: col.r * k, g: col.g * k, b: col.b * k }, ub = m * alea() * (_decalageBloc() || 1);
+          // Coin abattu au plus de ce qui laisse le cœur couvert ; à peine, le long du bloc voisin.
+          const prises = [[], [0, 3], [1, 2], [0, 1], [2, 3]][cs[4]];
+          if (brut) _blocBras(lot, c4, yb, yt, cb, m, ub, c4.map(function (q, j) {
+            return prises.indexOf(j) < 0 ? 0.16 - 2 * r : 0.02;
+          }), i === 0, i === n - 1);
+          else _prisme(lot, c4, yb, yt, cb, i === n - 1, m, ub);
           blocs++;
           forme.push(c4.map(function (q) {
             return Math.round((q[0] - ring[0][0]) * 1000) + "," + Math.round((q[1] - ring[0][1]) * 1000);
@@ -489,6 +511,8 @@
     // sol au plafond du niveau.
     const ombre = _e.textures === true ? { sol: 0, plafond: h } : null;
     if (ombre) parois.ombre = ombre;
+    parois.macon = _faconDe(null);
+    if (parois.macon) parois.finir = [];
     // Niveaux entremêlés et zones jonction (_paroiEntre, _trousEntre, _zoneJonction) : coupes, trous du gabarit et
     // chambres en pente.
     const trous = {}, solPente = new Lot(), plafondPente = new Lot(), solMasse = new Lot(), flancsDalle = new Lot();
@@ -513,7 +537,8 @@
     const roche = new Lot(), parpaing = new Lot(), pierreMur = new Lot(), tx = _e.textures === true;
     const remblaisTex = new Lot(), eboulis = new Lot(), arcs = _lotsArc(opaque, h);
     if (ombre) roche.ombre = parpaing.ombre = pierreMur.ombre = ombre;
-    roche.brise = true;
+    if (parois.macon) { parpaing.finir = []; pierreMur.finir = []; }
+    roche.brise = !_montre("roche");
     pierreMur.dv = -(h + MUR_PIERRE.tete) / MUR_PIERRE.m;
     const motifs = { roche: ROCHE.m, parpaing: PARPAING.m, pierre: MUR_PIERRE.m };
     const lotsTex = { roche: roche, parpaing: parpaing, pierre: pierreMur };
@@ -542,8 +567,12 @@
           continue;
         }
       }
+      // Rendu enrichi : mur dessiné droit, puis bâti pierre par pierre quelques images plus tard (vue3dMacon.js).
+      if (lot.finir && !pente && !ed) _aFinir(lot, function (l) { return _murMacon(l, s, hs, tex); });
       if (pente) {
         _structureSurPente(lot, s, pente, hs, col, m);
+      } else if (tex === "roche" && !ed && _paroisIrregulieres(lot, s, hs, col, m)) {
+        // Rendu enrichi : faces creusées, même pied et même tête (vue3dEnrichi.js).
       } else if (_estLigne(s.type)) {
         if (monte) _murLigne(lot, s.points, sc, _epaisseurLigne(s.type), hs, col, m, monte);
         else _murLigneMemo(lot, s, sc, _epaisseurLigne(s.type), hs, col, m);
@@ -551,13 +580,18 @@
         if (ed) _prismeEtendu(lot, _anneau(s.points, sc), ed[0], ed[1], col, m);
         else _prismePied(lot, _anneau(s.points, sc), hs, col, true, m);
       }
+      _bornerFinition(lot);
       if (!pente) _structureSurTremie(lot, s, hs, col, m);
     }
     for (let i = 0; i < t.z.length; i++) {
       const z = t.z[i], ring = _anneau(z.points, sc);
       if (ring.length < 3) continue;
       // Masse au sol : son dessus en talus (_masseSol), en chambre comme en tube ; ni prisme ni découpe aux parois.
-      if (z.type === "masse-sol") { _masseSol(remblaisTex, opaque, z, trous, solPente, solMasse, roche); continue; }
+      if (z.type === "masse-sol") {
+        _masseSol(remblaisTex, opaque, z, trous, solPente, solMasse, roche);
+        _eauNoyeeDebouche(z, eaux.surface);   // trou d'un débouché au-dessus d'un niveau noyé (vue3dEau.js)
+        continue;
+      }
       const pz = _penteDeLaZone(z);
       if (pz) {
         _zoneJonction(z, pz, { solPente: solPente, plafondPente: plafondPente, parois: parois, trous: trous });
@@ -572,8 +606,9 @@
       }
       if (mx && _zoneDeTube(z, ring, mx)) { _e.zonesTube++; _zoneGalerie(z, mx, lotsTube); continue; }
       if (z.type === "eau") {
-        // Creusée à sa profondeur (vue3dEau.js) ; sur un sol en pente ou sans fond possible : la nappe à 4 cm.
-        if (!_eauCreusee(z, eaux)) _dessus(transp, ring, 0.04, _couleur("zones", z.type, "fillColor"));
+        // Creusée à sa profondeur (vue3dEau.js) ; là où il n'y a pas de bassin (sol en pente, masse au sol, fond
+        // impossible) : la nappe posée sur le sol réel (vue3dEau.js > _nappe).
+        _eauCreusee(z, eaux).forEach(function (r) { _nappe(transp, r, _couleur("zones", z.type, "fillColor")); });
       } else if (z.type === "inaccessible") {
         // Rouge hachuré comme sur la carte : sol et rideau (visible des deux côtés) en matériaux à hachures.
         _dessus(hachSol, ring, 0.02, _couleur("zones", z.type, "fillColor"));
@@ -601,6 +636,7 @@
       m.matrixAutoUpdate = false;
       m.userData.famille = famille;
       if (famille === "murs") _echelleMur(m);
+      if (lot.finir && lot.finir.length) (t.finir || (t.finir = [])).push({ lot: lot, mesh: m, i: 0 });
       groupe.add(m);
     };
     ajouter(opaque, _e.mats.opaque, 0, "opaque");
@@ -689,6 +725,7 @@
       e.tuiles.set(t.cle, t);
     });
     e.compteIti = iti.length;
+    e.itiPoses = (e.itiPoses || 0) + 1;   // relu par les gravats, qui s'écartent du ruban (vue3dGravats.js)
   }
 
   // Itinéraire changé seul (`kta:itineraireChange`, données du plan inchangées) : ses tuiles et ses étapes refaites,
@@ -741,6 +778,7 @@
     t.obj = null;
     t.parois = null;
     t.eau = null;
+    t.finir = t.macon = null;
   }
 
   // ── Mode galerie : les tracés en tubes (window.KtaGalerie, js/galerieEmprise.js), sans les structures ─────
@@ -936,7 +974,8 @@
     return true;
   }
 
-  // Zone en mode galerie : découpée à chaque pièce de l'emprise qu'elle touche. Eau à 4 cm ; remblais et
+  // Zone en mode galerie : découpée à chaque pièce de l'emprise qu'elle touche. Eau sans bassin : la nappe sur le sol
+  // réel (vue3dEau.js > _nappe) ; remblais et
   // effondrement en volume (faces seulement là où il donne sur la galerie) ; inaccessible au sol + rideau en travers
   // du tube là où son contour coupe l'axe ; types perso au sol. `lots.texRemblais` / `lots.eboulis` (🧱) : remblais et
   // effondrement en blanc avec des coordonnées de texture en mètres, comme en chambre (_construireTuile) ; 🧱 coupé,
@@ -947,11 +986,13 @@
     // Masse au sol : entière (les parois du tube cachent ce qui est dans la roche), pas découpée par pièce.
     if (z.type === "masse-sol") {
       _masseSol(lots.remblais, lots.opaque, z, lots.trous, lots.solCreux, lots.solMasse, lots.rocheMasse);
+      _eauNoyeeDebouche(z, lots.eaux && lots.eaux.surface);
       return;
     }
     // Eau creusée à sa profondeur : entière comme la masse (son fond passe sous les parois, prolongées jusqu'à lui :
-    // vue3dEau.js > _paroiSousEau) ; sans bassin, la nappe découpée aux pièces ci-dessous.
-    if (z.type === "eau" && _eauCreusee(z, lots.eaux)) {
+    // vue3dEau.js > _paroiSousEau) ; là où il n'y a pas de bassin, la nappe découpée aux pièces ci-dessous.
+    const nappes = z.type === "eau" ? _eauCreusee(z, lots.eaux) : [];
+    if (z.type === "eau" && !nappes.length) {
       e.zonesDecoupees.eau = (e.zonesDecoupees.eau || 0) + 1;
       return;
     }
@@ -962,11 +1003,15 @@
     const col = _couleur("zones", z.type, "fillColor");
     const pieces = m.piecesPres(x0 * sc, y0 * sc, x1 * sc, y1 * sc);
     for (let i = 0; i < pieces.length; i++) {
-      const c = _decouper(ring, _metres(m.pieces[pieces[i]].pts, sc));
+      const piece = _metres(m.pieces[pieces[i]].pts, sc), c = _decouper(ring, piece);
       if (!c) continue;
       e.zonesDecoupees[z.type] = (e.zonesDecoupees[z.type] || 0) + 1;
-      if (z.type === "eau") _dessus(lots.eau, c, 0.04, col);
-      else if (z.type === "inaccessible") _dessus(lots.hachSol, c, 0.02, col);
+      if (z.type === "eau") {
+        nappes.forEach(function (r) {
+          const n = _decouper(r, piece);
+          if (n) _nappe(lots.eau, n, col);
+        });
+      } else if (z.type === "inaccessible") _dessus(lots.hachSol, c, 0.02, col);
       else if (z.type === "remblais" || z.type === "effondrement") continue;   // _volumeCreuse, plus bas
       else _dessus(lots.opaque, c, 0.02, col);
     }
@@ -996,36 +1041,6 @@
     });
   }
 
-  // Remblais (ou effondrement) découpé : dessus, et une face sur chaque bord qui donne sur la galerie (pas contre une
-  // paroi ni à l'intérieur de la zone, où elle ne se verrait pas ou scintillerait contre la paroi). `tm` (m par
-  // motif, 🧱) : coordonnées de texture de _prisme sur le contour entier de la zone (u = abscisse du bord sur `ring`,
-  // même origine ; v = hauteur), dessus projeté au sol : une zone coupée par le tube garde le dessin d'une chambre.
-  // `compteur` : compteur de faces de l'état (facesRemblais par défaut, facesEboulis).
-  function _remblaisGalerie(lot, c, ring, m, hr, col, tm, compteur) {
-    const sc = m.sc, dedansZone = function (x, z) {
-      let r = false;
-      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const p = ring[i], q = ring[j];
-        if ((p[1] > z) !== (q[1] > z) && x < (q[0] - p[0]) * (z - p[1]) / (q[1] - p[1]) + p[0]) r = !r;
-      }
-      return r;
-    };
-    for (let i = 0; i < c.length; i++) {
-      const p = c[i], q = c[(i + 1) % c.length], dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz);
-      if (l < 1e-6) continue;
-      const x = (p[0] + q[0]) / 2 + dz / l * 0.01, z = (p[1] + q[1]) / 2 - dx / l * 0.01;
-      if (!m.dedans(x * sc, z * sc) || dedansZone(x, z)) continue;
-      let uv;
-      if (tm) {
-        const s = (_origineMotif(ring, tm) + _abscisse(ring, p[0], p[1])) / tm;
-        uv = [s, 0, s + l / tm, 0, s + l / tm, hr / tm, s, hr / tm];
-      }
-      lot.quad([p[0], 0, p[1]], [q[0], 0, q[1]], [q[0], hr, q[1]], [p[0], hr, p[1]], [dz / l, 0, -dx / l], col, uv);
-      _e[compteur || "facesRemblais"]++;
-    }
-    _dessus(lot, c, hr, col, tm);
-  }
-
   // ── Comblé et effondrement creusés le long des tracés ─────────────────────────────────────────────────────────
   // ⚠️ contrat (décision produit, révision du 14/11/2026) : le volume d'un Comblé (jusqu'au ciel) ou d'un effondrement
   // (60 %) s'arrête au COULOIR des tracés qui le traversent (pièces du modèle galerie du niveau, la même emprise que
@@ -1033,6 +1048,11 @@
   // _moinsConvexe) ; faces = bords de la zone hors des pièces, et parois des pièces prises dans la zone, tournées vers
   // le couloir et décollées de COULOIR_FACE. `galerie` : seules les parois du couloir (le reste de la zone est dans la
   // roche). `tm` (m par motif, 🧱) : coordonnées de texture en mètres. Compte ses faces dans _e[compteur].
+  // ⚠️ contrat (décision produit) : chaque face descend au sol le plus bas sous elle, fond d'une eau creusée ou sol
+  // local d'un sol abaissé, rampes comprises (vue3dEau.js > _fondSous, par pas de FOND_PAS m) : le volume est planté
+  // dans l'eau et dans le creux, jamais posé à la hauteur de l'ancien sol ; ailleurs (sol relevé compris : son pied
+  // reste caché dans le relief), la face part du sol du niveau (rien sous le sol). Bassin, masse au sol et itinéraire
+  // n'en savent rien ; le dessus ne bouge pas.
   function _volumeCreuse(z, ring, lot, col, tm, galerie, compteur) {
     const e = _e, sc = e.sc, G = window.KtaGalerie, niv = e.niveau === null ? undefined : e.niveau;
     const hz = z.type === "remblais" ? e.hauteur - SOUS_CIEL : e.hauteur * HAUTEUR_ZONE.effondrement;
@@ -1045,13 +1065,24 @@
       return m.pieces[i].genre !== "niche";
     }) : [];
     const pieces = ids.map(function (i) { return _sensPositif(_metres(m.pieces[i].pts, sc)); });
-    const uvH = function (a, b, y0, y1) {
-      if (!tm) return undefined;
-      const s0 = (a[0] + a[1]) / tm, s1 = s0 + Math.hypot(b[0] - a[0], b[1] - a[1]) / tm;
-      return [s0, y0 / tm, s1, y0 / tm, s1, y1 / tm, s0, y1 / tm];
-    };
+    const fond = _fondSous(x0, z0, x1, z1);
+    // Face de a à b (m), du fond sous chaque point (0 hors de l'eau et du creux) au dessus du volume ; texture :
+    // u = abscisse depuis a (origine tirée de a), v = hauteur.
     const face = function (a, b, n) {
-      lot.quad([a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], hz, b[1]], [a[0], hz, a[1]], [n[0], 0, n[1]], col, uvH(a, b, 0, hz));
+      const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), s0 = (a[0] + a[1]) / (tm || 1);
+      let k = 1, fonds = [0, 0];
+      if (fond) {
+        k = Math.max(1, Math.ceil(l / FOND_PAS));
+        fonds = [];
+        for (let j = 0; j <= k; j++) fonds.push(fond(a[0] + dx * j / k, a[1] + dz * j / k));
+        if (fonds.every(function (f) { return f > -0.01; })) { k = 1; fonds = [0, 0]; }
+      }
+      for (let j = 0; j < k; j++) {
+        const A = [a[0] + dx * j / k, a[1] + dz * j / k], B = [a[0] + dx * (j + 1) / k, a[1] + dz * (j + 1) / k];
+        const fa = fonds[j], fb = fonds[j + 1], ua = s0 + l * j / k / (tm || 1), ub = s0 + l * (j + 1) / k / (tm || 1);
+        lot.quad([A[0], fa, A[1]], [B[0], fb, B[1]], [B[0], hz, B[1]], [A[0], hz, A[1]], [n[0], 0, n[1]], col,
+          tm ? [ua, fa / tm, ub, fb / tm, ub, hz / tm, ua, hz / tm] : undefined);
+      }
       e[compteur] = (e[compteur] || 0) + 1;
     };
     if (!galerie) {
@@ -1172,21 +1203,6 @@
       if (ts[i + 1] - ts[i] > 1e-6 && _dansRing(ring, A[0] + dx * tm, A[1] + dz * tm)) out.push([ts[i], ts[i + 1]]);
     }
     return out;
-  }
-
-  // Abscisse (m) du point (x, z) sur le contour `ring`, depuis son premier sommet : celle du point le plus proche sur
-  // le bord le plus proche (à égalité, le premier : un point posé sur ring[0] vaut 0, jamais le périmètre).
-  function _abscisse(ring, x, z) {
-    let best = Infinity, s = 0, cumul = 0;
-    for (let i = 0; i < ring.length; i++) {
-      const p = ring[i], q = ring[(i + 1) % ring.length], dx = q[0] - p[0], dz = q[1] - p[1];
-      const l2 = dx * dx + dz * dz, l = Math.sqrt(l2);
-      const t = l2 > 1e-12 ? Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / l2)) : 0;
-      const d = Math.hypot(p[0] + dx * t - x, p[1] + dz * t - z);
-      if (d < best - 1e-9) { best = d; s = cumul + t * l; }
-      cumul += l;
-    }
-    return s;
   }
 
   // ── POI : panneau (icône + nom) toujours face à la caméra, à hauteur de tête ─────────────────────────
@@ -2124,6 +2140,7 @@
   // `m`, `u0` facultatifs : coordonnées de texture comme _prisme (dessous : projection monde / m).
   function _pave(lot, Q, s0, s1, t0, t1, y0, y1, col, m, u0) {
     const ring = _sensPositif([Q(s0, t0), Q(s1, t0), Q(s1, t1), Q(s0, t1)]);
+    if (lot.piece) lot.piece();   // métal usé (vue3dOuvrages.js > _fer) : chaque pavé a sa matière
     _prisme(lot, ring, y0, y1, col, true, m, u0);
     lot.quad([ring[0][0], y0, ring[0][1]], [ring[1][0], y0, ring[1][1]], [ring[2][0], y0, ring[2][1]],
       [ring[3][0], y0, ring[3][1]], [0, -1, 0], col, m ? [ring[0][0] / m, ring[0][1] / m, ring[1][0] / m,
@@ -2134,14 +2151,31 @@
   // coordonnées de texture en MÈTRES, u le long de la paroi (projection sur sa direction : deux tronçons alignés se
   // suivent sans saut), v = hauteur depuis le sol (une assise part toujours de y = 0) ; la taille du motif est la
   // `repeat` de la texture, jamais la géométrie : aucun étirement quand la hauteur change, et la bascule 🧱 ne
-  // refait rien ici. `col` : paroi unie à cette couleur, sans coordonnées de texture (matériau `paroiUnie`).
+  // refait rien ici. lot.macon : bâtie pierre par pierre (rendu enrichi, vue3dMacon.js > _feuilleMacon), tout
+  // de suite ou, avec lot.finir, quelques images plus tard. `col` : paroi unie à cette couleur, sans coordonnées de
+  // texture (matériau `paroiUnie`).
   function _paroiY(lot, p, q, y0, y1, col) {
     const dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz);
     if (l < 1e-6 || y1 <= y0) return;
+    if (lot.finir && !col) _aFinir(lot, function (b) { return _feuilleMacon(b, p, q, y0, y1); });
+    else if (lot.macon && !col && _feuilleMacon(lot, p, q, y0, y1)) return;
     const u0 = (p[0] * dx + p[1] * dz) / l, u1 = u0 + l;
-    if (lot.ombre && !col) { _faceOmbree(lot, p, q, y0, y1, [-dz / l, 0, dx / l], BLANC, u0, u1, 1); return; }
+    if (lot.ombre && !col) {
+      _faceOmbree(lot, p, q, y0, y1, [-dz / l, 0, dx / l], BLANC, u0, u1, 1);
+      _bornerFinition(lot);
+      return;
+    }
     lot.quad([p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]], [-dz / l, 0, dx / l],
       col || BLANC, col ? undefined : [u0, y0, u1, y0, u1, y1, u0, y1]);
+    _bornerFinition(lot);
+  }
+
+  // Façon des parois de pierre du volume `v` (null : des tubes d'une tuile) → réglage de vue3dMacon.js > MACON, ou
+  // null : droites (hors rendu enrichi, 🧱 coupé, niveau voisin).
+  function _faconDe(v) {
+    const e = _e;
+    if (!_montre("macon") || e.textures !== true || e.volumeVoisin || e.niveau !== e.sceneNiveau) return null;
+    return v && v.porte ? "mince" : "pierre";
   }
 
   function _quadPlat(lot, ring, y, col) {
@@ -2169,6 +2203,19 @@
     return t;
   }
 
+  function _matCiel() {
+    const e = _e;
+    if (e.matCiel) return e.matCiel;
+    e.texCiel = e.texCiel || _texCiel();
+    const mat = e.matCiel = new THREE.MeshBasicMaterial({ map: e.texCiel, fog: false, depthWrite: false,
+      toneMapped: false, transparent: true, side: THREE.DoubleSide, forceSinglePass: true });
+    mat.onBeforeCompile = function (sh) {
+      sh.vertexShader = sh.vertexShader.replace("#include <project_vertex>",
+        "#include <project_vertex>\n\tgl_Position.z = min( gl_Position.z, gl_Position.w * 0.999999 );");
+    };
+    return mat;
+  }
+
   // Disque de ciel posé dans le groupe g : centre (x, z), diamètre d (m), sommet du conduit à `cime`.
   // ⚠️ contrat : maillage HORIZONTAL, non éclairé, hors brouillard, vu d'en bas comme d'en haut (vue d'édition), qui
   // tient entre les montants d'une échelle (JOUR.echelle). 🩸 Un sprite fait face à la caméra : regardé en biais, il
@@ -2176,19 +2223,10 @@
   // 🩸 Profondeur plafonnée au plan lointain et maillage jamais écarté par le champ : camera.far suit la portée, un
   // conduit plus haut qu'elle perdrait son jour, et ce plan, oblique par rapport au disque, le couperait d'un trait.
   function _jour(g, x, z, d, cime) {
-    const e = _e;
-    if (!e.texCiel) e.texCiel = _texCiel();
-    if (!e.matCiel) {
-      e.matCiel = new THREE.MeshBasicMaterial({ map: e.texCiel, fog: false, depthWrite: false, toneMapped: false,
-        transparent: true, side: THREE.DoubleSide });
-      e.matCiel.onBeforeCompile = function (sh) {
-        sh.vertexShader = sh.vertexShader.replace("#include <project_vertex>",
-          "#include <project_vertex>\n\tgl_Position.z = min( gl_Position.z, gl_Position.w * 0.999999 );");
-      };
-    }
+    const mat = _matCiel();
     const geo = new THREE.PlaneGeometry(d, d);
     geo.rotateX(Math.PI / 2);
-    const me = new THREE.Mesh(geo, e.matCiel);
+    const me = new THREE.Mesh(geo, mat);
     me.position.set(x, cime - JOUR.sous, z);
     me.renderOrder = 2;
     me.frustumCulled = false;
@@ -2201,6 +2239,8 @@
       sol: new Lot(), plafond: new Lot(), plafondConduit: new Lot(), trous: {} };
     const g = new THREE.Group();
     g.userData.famille = "passage";
+    lots.parois.macon = _faconDe(v);
+    _ouvrager(v, lots);
     v.margelleRel = null;
     v.yCage = null;
     if (v.genre === "pente") _pente(v, lots); else if (v.acces) _acces(v, lots, g); else _puits(v, lots, g);
@@ -2235,15 +2275,21 @@
     ajouter(lots.parois, e.mats.paroi, 0, "paroiPassage");
     ajouter(lots.paroisPente, e.mats.paroi, 0, "paroiPente");
     ajouter(lots.opaque, e.mats.opaque, 0, "passage");
+    _ajouterOuvrages(lots, ajouter);
     ajouter(lots.lumineux, e.mats.lumineux, 1, "cadre");
+    // Niveau noyé au pied ou au bas du passage : la surface de son eau dans le puits (vue3dEau.js > _eauNoyeePassage).
+    if (v.genre !== "pente" && !v.acces) _eauNoyeePassage(v, ajouter);
     if (v.acces) _ajouterAcces(lots, ajouter);
     let y0 = Infinity, y1 = -Infinity, yo = -Infinity;
-    [lots.parois, lots.paroisPente, lots.opaque].forEach(function (l) {
+    const pleins = lots.metal ? [lots.opaque, lots.metal, lots.planches] : [lots.opaque];
+    [lots.parois, lots.paroisPente].concat(pleins).forEach(function (l) {
       for (let i = 1; i < l.p.length; i += 3) { y0 = Math.min(y0, l.p[i]); y1 = Math.max(y1, l.p[i]); }
     });
-    for (let i = 1; i < lots.opaque.p.length; i += 3) yo = Math.max(yo, lots.opaque.p[i]);
+    pleins.forEach(function (l) { for (let i = 1; i < l.p.length; i += 3) yo = Math.max(yo, l.p[i]); });
     const n = function (l) { return l.p.length / 9; };
-    v.stats = { triangles: n(lots.parois) + n(lots.paroisPente) + n(lots.opaque) + n(lots.lumineux),
+    v.stats = { triangles: pleins.concat(lots.parois, lots.paroisPente, lots.lumineux).reduce(function (t, l) {
+      return t + n(l);
+    }, 0),
       paroisPassage: n(lots.parois), bouchesSol: n(lots.sol),
       bouchesPlafond: n(lots.plafond) + n(lots.plafondConduit), conduit: v.conduit || null,
       cadre: n(lots.lumineux) > 0, yMin: Number.isFinite(y0) ? +y0.toFixed(2) : null,
@@ -2315,19 +2361,19 @@
       (v.solsEntre || []).forEach(function (y) {
         _plat(lots.trous[GABARIT.vSolBas] || (lots.trous[GABARIT.vSolBas] = new Lot()), ring, y);
       });
-    } else if (v.forme === "escalier") _colimacon(v, lots.opaque, Q, _couleurFixe(COULEUR_CALCAIRE));
+    } else if (v.forme === "escalier") _colimacon(v, lots, Q, _couleurFixe(COULEUR_CALCAIRE));
     if (v.echelons && trav) {
       // Dans les parois seulement : rien ne pend dans notre galerie.
-      _echellePuits(v, lots.opaque, Q, _couleurFixe(COULEUR_FER), [v.pied, 0]);
-      _echellePuits(v, lots.opaque, Q, _couleurFixe(COULEUR_FER), [h, cime]);
-    } else if (v.echelons) _echellePuits(v, lots.opaque, Q, _couleurFixe(COULEUR_FER));
+      _echellePuits(v, lots, Q, _couleurFixe(COULEUR_FER), [v.pied, 0]);
+      _echellePuits(v, lots, Q, _couleurFixe(COULEUR_FER), [h, cime]);
+    } else if (v.echelons) _echellePuits(v, lots, Q, _couleurFixe(COULEUR_FER));
     if (v.grille) {
       // Grille au-dessus du plafond : barreaux croisés tous les 15 cm.
-      const fer = _couleurFixe(COULEUR_FER), y = h + 0.25;
+      const fer = _couleurFixe(COULEUR_FER), y = h + 0.25, lot = _fer(lots, "grille", { pied: null });
       for (let k = -2; k <= 2; k++) {
         const c = k * 0.15;
-        _pave(lots.opaque, Q, -a, a, c - 0.015, c + 0.015, y, y + 0.03, fer);
-        _pave(lots.opaque, Q, c - 0.015, c + 0.015, -b, b, y + 0.03, y + 0.06, fer);
+        _pave(lot, Q, -a, a, c - 0.015, c + 0.015, y, y + 0.03, fer);
+        _pave(lot, Q, c - 0.015, c + 0.015, -b, b, y + 0.03, y + 0.06, fer);
       }
     }
     if (v.ciel) {
@@ -2335,11 +2381,13 @@
       _jour(g, c[0], c[1], 2 * (v.echelons ? cote - JOUR.echelle : cote * JOUR.plein), cime);
     }
     v.yCage = Number.isFinite(yCage) ? +yCage.toFixed(3) : null;
-    if (v.passage && !v.aCiel && v.forme === "escalier") _cadreRond(v, lots, trav);
+    // Pied dans l'eau (vue3dNiveaux.js > _etenduePassage) : le cadre est posé au fond, autour du pied.
+    const p0 = !v.sol && Number.isFinite(X.pied) ? Math.min(X.pied, 0) : 0;
+    if (v.passage && !v.aCiel && v.forme === "escalier") _cadreRond(v, lots, trav, p0);
     else if (v.passage && !v.aCiel && v.margelle && v.margelle.ferme && v.sol && !trav) _cadreFerme(v, lots, Q);
     else if (v.passage && !v.aCiel) {
       // Cadre doré au sol autour de la bouche (accent sombre, non éclairé : lisible hors du faisceau).
-      const or = _couleurFixe(_jetonsSombres().accent), y = 0.025;
+      const or = _couleurFixe(_jetonsSombres().accent), y = 0.025 + p0;
       const a1 = a + VOLUME.marge, b1 = b + VOLUME.marge, a2 = a1 + VOLUME.cadre, b2 = b1 + VOLUME.cadre;
       // Sur une margelle (_margellePuits) : posé sur sa pierre, au sol du côté de l'échelle et hors de la pierre.
       const P = v.sol && !trav && v.margelle ? v.margelle.cotes : null, haut = DIM_ACCES.margelleH + 0.005;
@@ -2521,14 +2569,15 @@
   // Relevé (etat().volumes > marches) : { haut, bas : { n, marche, dernier, H (m), delta (°), quarts } | null,
   // palier : centre [x, z] du palier du niveau, sommet : celui du palier d'arrivée de la volée qui monte, entreeBas :
   // celui de la première marche de la volée qui descend, noyau : rayon (m), noyauHaut : dessus du noyau (m),
-  // dalles : nombre de dalles posées, rampe : { barreaux, haut (m : dessus de la main courante la plus haute) } }.
+  // dalles : nombre de dalles posées, rampe : { barreaux, haut (m : dessus de la main courante la plus haute) },
+  // pied : palier du niveau (m, ≤ 0 : le fond de l'eau sous l'escalier, vue3d.js > _heliceDe) }.
   // Rampe (décision produit) : métal, au bord extérieur des marches de chaque volée (à RAMPE.retrait de la paroi de la
   // cage, même contre elle), un barreau par marche et une main courante à GARDE_CORPS.haut au-dessus de chaque marche,
   // de la première à la dernière avant le palier d'arrivée : ouverte en bas et en haut. Dessin seul (le pas ne la lit
   // pas : sur la vis, le corps reste déjà à COLIMACON.paroi de la paroi). Près du niveau d'arrivée, elle dépasse
   // de son sol au bord de la bouche, comme toute rampe qui mène à une sortie.
-  function _colimacon(v, lot, Q, col) {
-    const C = COLIMACON, H = _heliceDe(v), hm = C.marche, d = C.palier / 2;
+  function _colimacon(v, lots, Q, col) {
+    const lot = lots.opaque, C = COLIMACON, H = _heliceDe(v), hm = C.marche, d = C.palier / 2;
     let dalles = 0;
     const dalle = function (a0, a1, y) {
       const ring = _secteurCage(v, Q, a0, a1);
@@ -2544,14 +2593,19 @@
       return { n: f.n, marche: hm, dernier: f.dernier, H: +f.H.toFixed(3), delta: +(f.delta * 180 / Math.PI).toFixed(3),
         quarts: f.quarts };
     };
-    const R = { haut: null, bas: null, palier: milieu(0), sommet: null, entreeBas: null, noyau: C.noyau, dalles: 0 };
-    let y0 = 0, y1 = v.aCiel === "zone" ? -0.002 : 0;
+    const R = { haut: null, bas: null, palier: milieu(0), sommet: null, entreeBas: null, noyau: C.noyau, dalles: 0,
+      pied: H.pied };
+    // Pied dans l'eau (vue3d.js > _heliceDe) : la volée qui monte part de p0, le fond de l'eau sous l'escalier.
+    const p0 = H.pied;
+    let y0 = p0, y1 = v.aCiel === "zone" ? -0.002 : p0;
     if (H.haut) {
       const f = H.haut, fin = d + (f.n - 1) * f.delta;
-      for (let k = 1; k < f.n; k++) dalle(d + (k - 1) * f.delta, d + k * f.delta, k * hm);
+      // Palier du niveau au fond de l'eau : une dalle sous les pieds, là où le fond descend encore autour de lui.
+      if (p0 < 0) dalle(-d, d, p0);
+      for (let k = 1; k < f.n; k++) dalle(d + (k - 1) * f.delta, d + k * f.delta, p0 + k * hm);
       // Palier d'arrivée, 2 mm sous le sol du niveau du dessus (pas de scintillement avec lui quand il est montré).
-      dalle(fin, fin + C.palier, f.H - 0.002);
-      y1 = f.H - 0.002;
+      dalle(fin, fin + C.palier, p0 + f.H - 0.002);
+      y1 = p0 + f.H - 0.002;
       R.haut = rel(f);
       R.sommet = milieu(fin + d);
     }
@@ -2564,7 +2618,7 @@
       R.entreeBas = milieu(-d - f.delta / 2);
     }
     if (!H.haut && !H.bas) { v.relMarches = R; return; }
-    R.rampe = _rampeColimacon(v, lot, Q, H);
+    R.rampe = _rampeColimacon(v, lots, Q, H, p0);
     const noyau = [];
     for (let k = 0; k < C.cotesNoyau; k++) {
       const a = 2 * Math.PI * k / C.cotesNoyau;
@@ -2576,11 +2630,13 @@
     v.relMarches = R;
   }
 
-  // Rampe des volées du colimaçon de v (contrat : _colimacon), dans `lot` → relevé { barreaux, haut }.
+  // Rampe des volées du colimaçon de v (contrat : _colimacon) → relevé { barreaux, haut }.
   const RAMPE = { retrait: 0.06, barreau: 0.012, main: 0.022 };
-  function _rampeColimacon(v, lot, Q, H) {
+  function _rampeColimacon(v, lots, Q, H, p0) {
     const C = COLIMACON, hm = C.marche, d = C.palier / 2, r = v.a - RAMPE.retrait, haut = GARDE_CORPS.haut;
     const metal = _couleurFixe(COULEUR_METAL), out = { barreaux: 0, haut: null };
+    const lot = _fer(lots, "barreaux", { pied: null, fond: 0.34, clair: 0.6 });
+    const main = _fer(lots, "main", { pied: null, fond: 0.2, clair: 0.8 });
     const pt = function (a, y) {
       const q = Q(r * Math.cos(a + Math.PI), r * Math.sin(a + Math.PI));
       return [q[0], y, q[1]];
@@ -2591,14 +2647,14 @@
       marches.forEach(function (m) {
         const tete = m[1] + haut, ici = pt(m[0], tete - RAMPE.main / 2);
         _barre(lot, pt(m[0], m[1]), pt(m[0], tete - RAMPE.main), RAMPE.barreau, metal);
-        if (avant) _barre(lot, avant, ici, RAMPE.main, metal);
+        if (avant) _barre(main, avant, ici, RAMPE.main, metal, true);
         avant = ici;
         out.barreaux++;
         out.haut = out.haut === null ? tete : Math.max(out.haut, tete);
       });
     };
     const monte = [], descend = [];
-    if (H.haut) for (let k = 1; k < H.haut.n; k++) monte.push([d + (k - 0.5) * H.haut.delta, k * hm]);
+    if (H.haut) for (let k = 1; k < H.haut.n; k++) monte.push([d + (k - 0.5) * H.haut.delta, (p0 || 0) + k * hm]);
     if (H.bas) {
       for (let j = 1; j < H.bas.n; j++) descend.push([-d - (j - 0.5) * H.bas.delta, -H.bas.H + (H.bas.n - j) * hm]);
     }
@@ -2609,7 +2665,9 @@
   }
 
   // Barre de section carrée (demi-côté w, m) de p à q ([x, y, z] m), quatre faces vers l'extérieur, sans bouts.
-  function _barre(lot, p, q, w, col) {
+  // `suite` : prolonge la précédente de son lot (main courante) ; ne sert qu'au métal usé (vue3dOuvrages.js > _fer).
+  function _barre(lot, p, q, w, col, suite) {
+    if (lot.barre) { lot.barre(p, q, w, 4, suite ? null : [1, 1], suite); return; }
     const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], l = Math.hypot(d[0], d[1], d[2]);
     if (l < 1e-6) return;
     const u = [d[0] / l, d[1] / l, d[2] / l];
@@ -2629,17 +2687,21 @@
     }
   }
 
-  // Échelle scellée contre une paroi : échelons tous les VOLUME.echelon m et deux montants ; vers le bas, les montants
-  // dépassent du sol d'un mètre (la sortie).
+  // Échelle scellée contre une paroi : échelons tous les VOLUME.echelon m et deux montants, qui dépassent de
+  // VOLUME.sortie le sol où l'on sort, vu du haut comme du bas. ⚠️ contrat (décision produit) : la même forme à tous
+  // les crans ; en Élevé, elle prend seulement la matière du fer rouillé (vue3dOuvrages.js > _fer).
   // `bornes` [bas, haut] (m, facultatif) : échelons et montants entre les deux, sans sortie.
-  function _echellePuits(v, lot, Q, col, bornes) {
+  function _echellePuits(v, lots, Q, col, bornes) {
     const h = _e.hauteur, L = VOLUME.long, tw = -v.b + 0.12, X = v.ext || {};
-    // Du sol du niveau lié dessous au sol du niveau lié dessus (montants d'un mètre au-delà : la sortie), même sous
+    // Du sol du niveau lié dessous au sol du niveau lié dessus (montants au-delà : la sortie), même sous
     // notre plafond (niveau du dessus entremêlé) ; sans niveau de ce côté, VOLUME.long.
     const cime = Number.isFinite(X.haut) ? Math.max(X.haut, 0) : h + L;
-    const yA = bornes ? bornes[0] : v.sol ? (Number.isFinite(X.bas) ? Math.min(X.bas, 0) : -L) : 0;
-    const yB = bornes ? bornes[1] : v.plafond ? cime + (Number.isFinite(X.haut) ? 1 : 0) : 1;
+    // Pied dans l'eau (vue3dNiveaux.js > _etenduePassage) : X.bas et X.pied sont au fond de l'eau.
+    const yA = bornes ? bornes[0] : v.sol ? (Number.isFinite(X.bas) ? Math.min(X.bas, 0) : -L)
+      : Number.isFinite(X.pied) ? Math.min(X.pied, 0) : 0;
+    const yB = bornes ? bornes[1] : v.plafond ? cime + (Number.isFinite(X.haut) ? VOLUME.sortie : 0) : VOLUME.sortie;
     const yR = bornes ? bornes[1] : v.plafond ? cime : 0;
+    const lot = _fer(lots, "echelle" + yA.toFixed(2), { pied: yA });
     for (let y = yA + VOLUME.echelon / 2; y <= yR; y += VOLUME.echelon) {
       _pave(lot, Q, -0.2, 0.2, tw - 0.02, tw + 0.02, y - 0.02, y + 0.02, col);
     }
@@ -2667,12 +2729,22 @@
       pierres: [], barreaux: 0, ouverture: M.ferme ? null : ouv };
     M.polys.forEach(function (pp) {
       const ring = _sensPositif(pp.map(function (z) { return Q(z[0], z[1]); }));
-      for (let k = 0; k < ring.length; k++) _paroiY(lots.parois, ring[(k + 1) % ring.length], ring[k], 0, mh);
-      _dessus(lots.parois, ring, mh, BLANC, 1);
+      if (lots.parois.macon) _pierreMargelle(lots.parois, ring, 0, mh, 1);
+      else {
+        for (let k = 0; k < ring.length; k++) _paroiY(lots.parois, ring[(k + 1) % ring.length], ring[k], 0, mh);
+        _dessus(lots.parois, ring, mh, BLANC, 1);
+      }
       rel.pierres.push(ring);
     });
     const metal = _couleurFixe(COULEUR_METAL), w = G.barreau / 2, m = G.main / 2, pierre = function (j) {
       return M.cotes[j].pierre;
+    };
+    const lot = _fer(lots, "garde-corps", { pied: mh, fond: 0.34, clair: 0.6 });
+    const main = _fer(lots, "main", { pied: null, fond: 0.2, clair: 0.8 });
+    const barreau = function (s, t) {
+      const p = Q(s, t), y1 = G.haut - G.main;
+      if (lot.barre) lot.barre([p[0], mh, p[1]], [p[0], y1, p[1]], w, 4, [1, 1]);
+      else _pave(lot, Q, s - w, s + w, t - w, t + w, mh, y1, metal);
     };
     if (rond) {
       // Le long de l'arc (rayon c) des quarts sur du vide, arrêté à G.bout du bord de l'ouverture.
@@ -2684,9 +2756,9 @@
         let avant = null;
         for (let i = 0; i <= n; i++) {
           const u = a0 + (a1 - a0) * i / n, s = c * Math.cos(u), t = c * Math.sin(u), p = Q(s, t);
-          _pave(lots.opaque, Q, s - w, s + w, t - w, t + w, mh, G.haut - G.main, metal);
+          barreau(s, t);
           const ici = [p[0], G.haut - m, p[1]];
-          if (avant) _barre(lots.opaque, avant, ici, m, metal);
+          if (avant) _barre(main, avant, ici, m, metal, true);
           avant = ici;
         }
         rel.barreaux += n + 1;
@@ -2699,10 +2771,10 @@
       const l = Math.hypot(s1 - s0, t1 - t0), n = Math.max(1, Math.ceil(l / G.pas));
       for (let i = 0; i <= n; i++) {
         const s = s0 + (s1 - s0) * i / n, t = t0 + (t1 - t0) * i / n;
-        _pave(lots.opaque, Q, s - w, s + w, t - w, t + w, mh, G.haut - G.main, metal);
+        barreau(s, t);
       }
       rel.barreaux += n + 1;
-      _pave(lots.opaque, Q, Math.min(s0, s1) - m, Math.max(s0, s1) + m, Math.min(t0, t1) - m, Math.max(t0, t1) + m,
+      _pave(main, Q, Math.min(s0, s1) - m, Math.max(s0, s1) + m, Math.min(t0, t1) - m, Math.max(t0, t1) + m,
         G.haut - G.main, G.haut, metal);
     };
     if (M.ferme) {
@@ -2727,7 +2799,7 @@
   // Cadre doré rond autour de la bouche d'un escalier (cage ronde : _contourCage), de VOLUME.marge à VOLUME.marge +
   // VOLUME.cadre de son bord, un morceau par pas de l'arc de la margelle (MARGELLE.arc) : posé sur la pierre d'une
   // margelle ronde (_margellePuits), au sol ailleurs (ouverture, sans margelle).
-  function _cadreRond(v, lots, trav) {
+  function _cadreRond(v, lots, trav, p0) {
     const Q = _repere(v), or = _couleurFixe(_jetonsSombres().accent), T = 2 * Math.PI;
     const r1 = v.a + VOLUME.marge, r2 = r1 + VOLUME.cadre, haut = DIM_ACCES.margelleH + 0.005;
     const M = v.sol && !trav && v.margelle && v.margelle.forme === "rond" ? v.margelle : null;
@@ -2738,7 +2810,7 @@
       return M.arcs.some(function (q) { return w >= q.a0 - 1e-9 && w <= q.a1 + 1e-9; });
     };
     for (let i = 0; i < n; i++) {
-      const u = T * i / n, w = T * (i + 1) / n, y = surPierre((u + w) / 2) ? haut : 0.025;
+      const u = T * i / n, w = T * (i + 1) / n, y = surPierre((u + w) / 2) ? haut : 0.025 + (p0 || 0);
       const P = function (r, z) { return Q(r * Math.cos(z), r * Math.sin(z)); };
       _quadPlat(lots.lumineux, _sensPositif([P(r1, u), P(r2, u), P(r2, w), P(r1, w)]), y, or);
     }
@@ -3177,6 +3249,11 @@
     const D = DIM_ACCES, R = D.bassin / 2, mh = D.margelleH, ri = _cercle(v, R), re = _cercle(v, R + D.margelle);
     for (let k = 0; k < ri.length; k++) {
       const k1 = (k + 1) % ri.length, a = ri[k], b = ri[k1], c = re[k1], d = re[k];
+      if (lots.parois.macon) {   // une pierre par côté, sur les parois du bassin
+        _paroiY(lots.parois, a, b, -D.fond, 0);
+        _pierreMargelle(lots.parois, _sensPositif([a, b, c, d]), 0, mh, 1);
+        continue;
+      }
       _paroiY(lots.parois, a, b, -D.fond, mh);
       _paroiY(lots.parois, d, c, 0, mh);
       lots.parois.quad([a[0], mh, a[1]], [b[0], mh, b[1]], [c[0], mh, c[1]], [d[0], mh, d[1]], [0, 1, 0], BLANC,
@@ -3195,10 +3272,10 @@
   // des parois avec 🧱, unie (PIERRE.couleur) sinon (décision produit : mur de porte homogène).
   function _porte(v, lots) {
     const e = _e, h = e.hauteur, Q = _repere(v), w = v.b, c = PORTE.cadre, H = Math.min(PORTE.haut, h - c);
-    const fer = _couleurFixe(COULEUR_FER);
-    _pave(lots.opaque, Q, -c / 2, c / 2, -w, -w + c, 0, H, fer);
-    _pave(lots.opaque, Q, -c / 2, c / 2, w - c, w, 0, H, fer);
-    _pave(lots.opaque, Q, -c / 2, c / 2, -w, w, H, H + c, fer);
+    const fer = _couleurFixe(COULEUR_FER), cadre = _fer(lots, "cadre");
+    _pave(cadre, Q, -c / 2, c / 2, -w, -w + c, 0, H, fer);
+    _pave(cadre, Q, -c / 2, c / 2, w - c, w, 0, H, fer);
+    _pave(cadre, Q, -c / 2, c / 2, -w, w, H, H + c, fer);
     // Mur de la porte (au-dessus du linteau, comblement) : un seul matériau, pierre des parois avec 🧱, uni sinon.
     const cb = v.comblement || [0, 0], uni = e.textures !== true ? _couleurFixe(PIERRE.couleur) : null;
     const mur = function (a, b, y0, y1) {
@@ -3217,7 +3294,10 @@
     const col = tx ? BLANC : _couleurFixe(COULEUR_BOIS), lw = w - c, ep = PORTE.ep, j = PORTE.jeu;
     const battants = v.ouvert ? [[c / 2, c / 2 + lw, -lw, -lw + ep], [c / 2, c / 2 + lw, lw - ep, lw]]
       : [[-ep / 2, ep / 2, -lw, -j / 2], [-ep / 2, ep / 2, j / 2, lw]];
-    battants.forEach(function (b) { _battant(lot, Q, b, j, H - j, col, tx); });
+    battants.forEach(function (b, i) {
+      if (lots.planches) _battantUse(lots, Q, b, j, H - j, i && !v.ouvert ? 1 : -1);
+      else _battant(lot, Q, b, j, H - j, col, tx);
+    });
     v.trace = { largeur: +(2 * w).toFixed(3), haut: +H.toFixed(3), ouvert: !!v.ouvert,
       battants: battants.map(function (b) { return b.map(function (x) { return +x.toFixed(3); }); }),
       comble: cb.slice(), combleUni: !!uni, tympan: tympan, tympanUni: tympan && !!uni };
@@ -3686,9 +3766,10 @@
     const e = _e, F = _faceParoi(v), L = PORTAIL.l / 2, b = PORTAIL.bord, r = PORTAIL.recul, ep = PORTAIL.ep;
     const H = Math.min(PORTAIL.h, e.hauteur - PORTAIL.plafond), ux = Math.cos(v.dir || 0), uz = Math.sin(v.dir || 0);
     v.allume = _liaisonsPortail(v.point).length > 0;
-    const lot = v.allume ? lots.lumineux : lots.opaque;
+    const lot = v.allume ? lots.lumineux : _fer(lots, "portail");
     const col = _couleurFixe(v.allume ? _jetonsSombres().interaction : COULEUR_PORTAIL_ETEINT);
     const barre = function (s0, s1, y0, y1) {
+      if (lot.piece) lot.piece();
       _rectParoi(lot, F, s0, s1, y0, y1, r + ep, col);
       [[s0, -1], [s1, 1]].forEach(function (q) {
         const p = F.Q(q[0], r), p2 = F.Q(q[0], r + ep);
@@ -4071,9 +4152,20 @@
     const Q = function (s, t) { return [cx + ux * s + nx * t, cz + uz * s + nz * t]; };
     const P = A.prof / 2, yi = Math.max(0, ys - A.imposte);
     // Appareil des parois (matériau `paroi` : coordonnées de texture en mètres), origine tirée par arc.
-    const mp = tex ? 1 : undefined, up = tex ? alea() * PIERRE.m : undefined;
+    const mp = tex ? 1 : undefined, up = tex ? alea() * PIERRE.m : undefined, brut = tex && _faconDe(null) !== null;
     [-1, 1].forEach(function (c) {
       const s0 = c * (L / 2 - pied), s1 = c * L / 2, s2 = c * (L / 2 - pied - A.deborde);
+      if (brut) {   // rendu enrichi : piédroit bâti, imposte écornée (vue3dMacon.js)
+        const bord = Q(s1, 0), carre = function (a, d) {
+          return _sensPositif([Q(a, -d), Q(s1, -d), Q(s1, d), Q(a, d)]);
+        };
+        if (yi > 0.02) _piedMacon(lots.pierre, carre(s0, P), yi, up, A.piedroit, bord[0], bord[1], nx, nz);
+        const im = carre(s2, P + A.deborde), g = teinte(A.sommier);
+        _pierreMargelle(lots.pierre, im, yi, ys, A.sommier);
+        lots.pierre.quad([im[0][0], yi, im[0][1]], [im[1][0], yi, im[1][1]], [im[2][0], yi, im[2][1]],
+          [im[3][0], yi, im[3][1]], [0, -1, 0], g, [].concat(im[0], im[1], im[2], im[3]));
+        return;
+      }
       if (yi > 0.02) {
         _pave(lots.pierre, Q, Math.min(s0, s1), Math.max(s0, s1), -P, P, 0, yi, teinte(A.piedroit), mp, up);
       }
@@ -4106,6 +4198,8 @@
       const w = P + (k === (n - 1) / 2 ? A.cle : 0), tm = (t0 + t1) / 2;
       // 🧱 activé : une couleur de sommet ne dépasse jamais 1, le claveau est seulement assombri.
       const col = teinte(tex ? 1 - A.nuance * alea() : 1 + A.nuance * (2 * alea() - 1));
+      if (brut) { _claveauBrut(face, V, N, { k: k, n: n, t0: t0, t1: t1, w: w, ri: ri, re: re, kv: kv, P: P, g: g,
+        graine: [Math.round(cx * 100), Math.round(cz * 100)], nx: nx, nz: nz }, col, mortier); continue; }
       const I0 = V(ri, t0, w), I1 = V(ri, t1, w), E0 = V(re, t0, w), E1 = V(re, t1, w);
       const i0 = V(ri, t0, -w), i1 = V(ri, t1, -w), e0 = V(re, t0, -w), e1 = V(re, t1, -w);
       face(I0, I1, E1, E0, [nx, 0, nz], col);
@@ -4126,10 +4220,45 @@
       }
     }
     _tympanArc(lots.tympan, { cx: cx, cz: cz, ux: ux, uz: uz, L: L, re: re, ys: ys, kv: kv, n: n, h: h, P: P,
-      biais: biais || 0, ferme: !!ferme, u0: tex ? alea() * BLOCAGE.m : undefined }, teinte(A.tympan));
+      biais: biais || 0, ferme: !!ferme, retrait: brut ? CLAVEAU_BRUT.fond + 0.002 : A.retrait,
+      u0: tex ? alea() * BLOCAGE.m : undefined }, teinte(A.tympan));
     return { portee: +L.toFixed(3), piedH: +ys.toFixed(3), intradosY: +(ys + kv * ri).toFixed(3),
       cleY: +(ys + kv * re).toFixed(3), claveaux: n, k: +kv.toFixed(3), pied: +pied.toFixed(3), tympan: true,
       texture: tex, teinte: "#" + new THREE.Color(base.r, base.g, base.b).getHexString() };
+  }
+
+  // Claveau `c` du rendu enrichi (CLAVEAU_BRUT) : en retrait devant et derrière, un peu de travers, intrados relevé,
+  // arête de l'intrados abattue. `face`, `V`, `N` : dessin d'un quadrilatère, point et normale de _arcPleinCintre.
+  // ⚠️ contrat : rien sous l'intrados ni devant le nu de l'arc ; ses flancs vont jusqu'au nu et le joint est bouché
+  // devant, derrière et dessous : aucun jour.
+  function _claveauBrut(face, V, N, c, col, mortier) {
+    const B = CLAVEAU_BRUT, h = function (i) { return _tirage(c.graine[0], c.graine[1], c.k, i); };
+    const r0 = c.ri + B.leve * h(0), ch = _entre(B.chant, h(1)), rc = r0 + ch, tm = (c.t0 + c.t1) / 2;
+    const gr = N(Math.cos(tm), Math.sin(tm) / c.kv), bas = [-gr[0], -gr[1], -gr[2]], cotes = [];
+    [1, -1].forEach(function (d, i) {
+      const w = d * (c.w - B.recul * h(2 + i)), b = d * B.biais, nw = [d * c.nx, 0, d * c.nz];
+      const p = function (r, t, j) { return V(r, t, w - b * h(10 + 4 * i + j)); };
+      const C0 = p(rc, c.t0, 0), C1 = p(rc, c.t1, 1), E1 = p(c.re, c.t1, 2), E0 = p(c.re, c.t0, 3);
+      const I0 = V(r0, c.t0, w - d * ch), I1 = V(r0, c.t1, w - d * ch);
+      face(C0, C1, E1, E0, nw, col);
+      face(I0, I1, C1, C0, [0, 1, 2].map(function (j) { return (nw[j] + bas[j]) * Math.SQRT1_2; }), col);
+      cotes.push([I0, I1, C1, C0, E1, E0]);
+    });
+    const A = cotes[0], Z = cotes[1], cote = function (q, nrm) {   // flanc : de l'intrados à l'arête, puis à l'extrados
+      face(A[q[0]], A[q[1]], Z[q[1]], Z[q[0]], nrm, mortier);
+      face(A[q[1]], A[q[2]], Z[q[2]], Z[q[1]], nrm, mortier);
+    };
+    face(A[0], A[1], Z[1], Z[0], bas, col);
+    face(A[5], A[4], Z[4], Z[5], gr, col);
+    if (c.k) cote([0, 3, 5], N(Math.sin(c.t0), -c.kv * Math.cos(c.t0)));
+    if (c.k < c.n - 1) cote([1, 2, 4], N(-Math.sin(c.t1), c.kv * Math.cos(c.t1)));
+    if (!c.k) return;
+    const tp = Math.PI * c.k / c.n - c.g / 2, wf = c.P - B.fond, rj = c.ri + B.joint;
+    [1, -1].forEach(function (d) {
+      face(V(rj, tp, d * wf), V(rj, c.t0, d * wf), V(c.re, c.t0, d * wf), V(c.re, tp, d * wf),
+        [d * c.nx, 0, d * c.nz], mortier);
+    });
+    face(V(rj, tp, wf), V(rj, c.t0, wf), V(rj, c.t0, -wf), V(rj, tp, -wf), bas, mortier);
   }
 
   // Tympan de l'arc `a` (_arcPleinCintre) : maçonnerie pleine, de la profondeur de l'arc, entre l'extrados et le ciel
@@ -4143,7 +4272,7 @@
   // `a.u0` m tirée par arc) — la portée et la hauteur sur les faces, la portée et la profondeur au dessus, la
   // profondeur et la hauteur aux bouts.
   function _tympanArc(lot, a, col) {
-    const nx = -a.uz, nz = a.ux, h = a.h, w = a.P - ARC.retrait, re = a.re, tex = a.u0 !== undefined;
+    const nx = -a.uz, nz = a.ux, h = a.h, w = a.P - a.retrait, re = a.re, tex = a.u0 !== undefined;
     const M = BLOCAGE.m;
     const W = function (s, y, t) { return [a.cx + a.ux * s + nx * t, y, a.cz + a.uz * s + nz * t]; };
     // Face verticale à la profondeur t, de quatre points (s, y).
@@ -4202,6 +4331,7 @@
 
   // Cylindre d'axe t (repère du volume) : centre (s, y), rayon r, de t0 à t1, `cotes` faces et ses deux fonds.
   function _cylindreT(lot, v, s, y, r, t0, t1, cotes, col) {
+    if (lot.piece) lot.piece(true);
     for (let k = 0; k < cotes; k++) {
       const a0 = 2 * Math.PI * k / cotes, a1 = 2 * Math.PI * (k + 1) / cotes, am = (a0 + a1) / 2;
       const s0 = s + r * Math.cos(a0), y0 = y + r * Math.sin(a0), s1 = s + r * Math.cos(a1), y1 = y + r * Math.sin(a1);
@@ -4312,7 +4442,8 @@
   // une plate-forme à côté ; rouille et métal oxydé (OUTIL). ⚠️ contrat : l'obstacle est son rectangle au sol
   // (galerieEmprise.js > _obstaclesAcces, genre « outil »), comme le véhicule.
   function _outilCarrier(v, lots) {
-    const e = _e, O = OUTIL, Q = _repere(v), a = v.a, b = v.b, lot = lots.opaque;
+    const e = _e, O = OUTIL, Q = _repere(v), a = v.a, b = v.b, lot = _fer(lots, "outil", { fond: 0.5, clair: 0.3 });
+    const noirci = _fer(lots, "roues", { fond: 0.34, clair: 0 });   // roues, volant, poulie
     const H = Math.min(DIM_ACCES.outilH, e.hauteur - 0.1), R = O.roue;
     const alea = _aleaGraine(_hachage("outil," + v.cx.toFixed(2) + "," + v.cz.toFixed(2)));
     const rouille = function () { return _couleurFixe(O.rouilles[Math.floor(alea() * O.rouilles.length)]); };
@@ -4322,7 +4453,7 @@
     // Roues et essieux.
     [-sr, sr].forEach(function (s) {
       _pave(lot, Q, s - 0.03, s + 0.03, -b + 0.04, b - 0.04, R - 0.03, R + 0.03, metal);
-      [-1, 1].forEach(function (c) { _roueRayons(lot, v, s, R, c * (b - 0.04), c, sombre, metal); });
+      [-1, 1].forEach(function (c) { _roueRayons(noirci, v, s, R, c * (b - 0.04), c, sombre, metal); });
     });
     // Châssis : deux longerons, deux traverses.
     [-1, 1].forEach(function (c) {
@@ -4334,7 +4465,7 @@
     const c0 = -a + 0.2, c1 = 0.12, cs = (c0 + c1) / 2, yb = yC1 + O.caisse, cb = O.caisseB;
     _pave(lot, Q, c0, c1, -cb, cb, yC1, yb, rouille());
     const yv = yC1 + O.caisse * 0.55;
-    _cylindreT(lot, v, cs, yv, O.volant, cb + 0.02, cb + 0.06, O.cotes, sombre);
+    _cylindreT(noirci, v, cs, yv, O.volant, cb + 0.02, cb + 0.06, O.cotes, sombre);
     _cylindreT(lot, v, cs, yv, 0.04, cb, cb + 0.02, 6, metal);
     const yt = Math.max(yb + 0.15, H), bs = (c1 - c0) / 2 - 0.02, bt = cb - 0.02;
     const hs = bs + O.evase, ht = bt + O.evase * 0.8, ev = yt - yb;
@@ -4347,22 +4478,22 @@
         [cs + hau[0], hau[1], yt], [cs - hau[0], hau[1], yt]];
       const n = [d[0] * ev, -O.evase, d[1] * ev];
       _quadRepere(lot, v, p, n, rouille());
-      _quadRepere(lot, v, p, [-n[0], -n[1], -n[2]], creux);
+      _quadRepere(lots.opaque, v, p, [-n[0], -n[1], -n[2]], creux);
     });
-    _quadRepere(lot, v, [[cs - bs, -bt, yb + 0.01], [cs + bs, -bt, yb + 0.01], [cs + bs, bt, yb + 0.01],
+    _quadRepere(lots.opaque, v, [[cs - bs, -bt, yb + 0.01], [cs + bs, -bt, yb + 0.01], [cs + bs, bt, yb + 0.01],
       [cs - bs, bt, yb + 0.01]], [0, 1, 0], noir);
     // Moteur : plate-forme, cylindre couché en travers, arbre, poulie dans le plan du volant, courroie.
     const m0 = c1 + 0.12, m1 = a - 0.1, ms = (m0 + m1) / 2, yp = yC1 + 0.07, ym = yp + O.moteurR;
     _pave(lot, Q, m0, m1, -cb, cb - 0.05, yC1, yp, metal);
     _cylindreT(lot, v, ms, ym, O.moteurR, -O.moteurL / 2, O.moteurL / 2, O.cotes, moteur);
     _cylindreT(lot, v, ms, ym, 0.025, O.moteurL / 2, cb + 0.02, 6, metal);
-    _cylindreT(lot, v, ms, ym, O.poulie, cb + 0.02, cb + 0.06, O.cotes, sombre);
+    _cylindreT(noirci, v, ms, ym, O.poulie, cb + 0.02, cb + 0.06, O.cotes, sombre);
     const tc = cb + 0.04;
     [[O.volant, O.poulie], [-O.volant, -O.poulie]].forEach(function (r) {
       const A0 = [cs, tc - 0.015, yv + r[0]], B0 = [ms, tc - 0.015, ym + r[1]];
       const A1 = [cs, tc + 0.015, yv + r[0]], B1 = [ms, tc + 0.015, ym + r[1]];
       const ds = ms - cs, dy = ym + r[1] - yv - r[0], sg = r[0] > 0 ? 1 : -1;
-      _quadRepere(lot, v, [A0, B0, B1, A1], [-dy * sg, ds * sg, 0], noir);
+      _quadRepere(lots.opaque, v, [A0, B0, B1, A1], [-dy * sg, ds * sg, 0], noir);
     });
     v.trace = { long: +(2 * a).toFixed(3), large: +(2 * b).toFixed(3), haut: +yt.toFixed(3), roues: 4 };
   }
@@ -4515,7 +4646,7 @@
       cote: v.cote || 0, appui: v.appui || null,
       dirParoi: v.surParoi ? +((v.dir || 0) * 180 / Math.PI).toFixed(2) : null, vehicule: !!v.vehicule,
       ossuaire: !!v.ossuaire, outil: !!v.outil, fontis: !!v.fontis,
-      roche: n(lots.roche), bois: n(lots.bois), tole: n(lots.tole),
+      roche: n(lots.roche), bois: n(lots.bois) + n(lots.planches), tole: n(lots.tole),
       remblais: n(lots.remblais),
       eau: n(lots.eau), porteTexturee: !!(porte && porte.material.map), remblaisTexture: !!(remblais &&
       remblais.material.map), familles: g.children.map(function (o) { return o.userData.famille; }) }, v.trace || {});
@@ -4786,11 +4917,13 @@
     e.sale = true;
   }
 
-  Object.assign(V, { _aleaGraine, _bois, _carre, _cercle, _construireTuile, _construireVolume, _contour, _contreParoi,
-    _contremarche, _couleurFixe, _couleurJonction, _couleursIti, _dansRing, _demiLargeurGalerie, _dessusIti,
-    _dimAcces, _echelleMurs, _estDanger, _estMur, _estPassage, _etatArcs, _grilleVolumes, _hachage, _jetonsSombres,
+  Object.assign(V, { ARC, _aleaGraine, _bois, _carre, _cercle, _construireTuile, _construireVolume, _contour,
+    _contreParoi, _contremarche, _couleurFixe, _couleurJonction, _couleursIti, _dansRing, _demiLargeurGalerie,
+    _dessusIti, _dimAcces, _echelleMurs, _estDanger, _estMur, _estPassage, _etatArcs, _grilleVolumes, _hachage,
+    _jetonsSombres,
     _joindreChatiere, _libererTuile, _libererVignette, _majDistTot, _majEquipe, _majItiPentes, _majLampesMembres,
-    _majMarqueursIti, _majPanneaux, _majRonds, _metres, _modeleVehicule, _morceauxIti, _niveauPointIti, _panneau, _paroiPente,
+    _majMarqueursIti, _majPanneaux, _majRonds, _matCiel,
+    _matPorte, _matTole, _metres, _modeleVehicule, _morceauxIti, _niveauPointIti, _panneau, _paroiPente,
     _paroiY, _penteDuTroncon, _poserTuilesIti, _redessinerPlaques, _refaireIti, _rendrePlaque, _repere,
     _sceneChangee, _segmentsChatiere, _sommetPlafond, _viderEquipe, _viderGroupe, _vignetteNeuve, _volumeAcces,
     _volumeContenant, _volumesIti, _volumesItiAcces });

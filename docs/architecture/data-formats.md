@@ -155,13 +155,17 @@ obstacle dur, `pathfinder.js > zoneDure`) et vue 3D (fond creusé à la profonde
 cinq choix appliqués au toucher (`KtaConvertir.changerProfondeurEau`, une entrée ⏪ ; « Inconnue » retire le champ).
 Gardé par la session, la fusion par uid, les calques, le Tableur (colonne `profondeurEau`), l'export anonymisé, KMZ
 (`mkm:profondeurEau`), GeoJSON (propriété `profondeurEau`) et l'import SIG (même colonne, crans connus seulement).
-→ **Rampes d'une masse au sol** : `"rampes": [{ "bord": 3, "fin": { "x": 1250.5, "y": 840 } }, { "bord": 1 }]` = bords bas
-des pentes, `bord` = indice du segment `points[bord]` → `points[bord + 1]` (le dernier rejoint le premier), un bord au
-plus une fois, liste triée ; `fin` (facultative, px du plan) = l'endroit où la pente atteint le cran (au-delà : plat ;
-sans fin : jusqu'au point du contour le plus loin). Absent = aucune rampe : la masse est à pleine hauteur, bords en
-fronts verticaux. Seule règle de lecture : `masseSol.js > rampesValides` / `rampes` (indices hors du contour ou en
-double écartés). Posé, fin déplacée et retiré depuis la fiche (`KtaConvertir.ajouterRampe` / `changerFinRampe` /
-`retirerRampe`, une entrée ⏪, uid touché) ; retiré quand la zone change de type. Gardé par la session, les calques
+→ **Rampes (pentes posées) d'une masse au sol ou d'une eau** : `"rampes": [{ "bord": 3, "fin": { "x": 1250.5, "y": 840 } },
+{ "bord": 1 }]` = bords bas des pentes, `bord` = indice du segment `points[bord]` → `points[bord + 1]` (le dernier
+rejoint le premier), un bord au plus une fois, liste triée ; `fin` (facultative, px du plan) = l'endroit où la pente
+atteint le cran (au-delà : plat ; sans fin : jusqu'au point du contour le plus loin). Absent = aucune rampe : la masse
+est à pleine hauteur, bords en fronts verticaux. **Zone `eau`** (QCM du 24/12/2026) : le même champ, la même saisie ;
+la pente descend du bord jusqu'au **fond** (sans fin : sur la longueur de berge du cran) ; absent ou liste vide = berge
+automatique tout autour, comme avant ; au moins une pente = tous les autres bords **à pic** (`vue3d.md` § Eau).
+Types permis : `masseSol.js > pentesPermises` (`TYPES_PENTES`). Seule règle de lecture : `masseSol.js > rampesValides` /
+`rampes` (indices hors du contour ou en double écartés). Posé, fin déplacée et retiré depuis la fiche
+(`KtaConvertir.ajouterRampe` / `changerFinRampe` / `retirerRampe`, une entrée ⏪, uid touché) ; gardé quand la zone
+passe d'un type permis à l'autre (masse au sol ↔ eau), retiré vers tout autre type. Gardé par la session, les calques
 (`_ktaDataPolygons`, `getAllEmbeddedZones`), KMZ (`mkm:rampes` « 1,3 » ou « 3:lng;lat,1 », fin en WGS84, revalidé et
 reprojeté à la relecture ; l'ancien format reste lu), GeoJSON (propriété `rampes` : entiers, ou `{ bord, fin: [lng,
 lat] }` en WGS84 quelle que soit la projection ; relue par l'import SIG, `sigImport.js > rampesDe`) ; Tableur : colonne
@@ -423,6 +427,18 @@ celui du dessous non renseigné) : avec deux sols, l'épaisseur est l'écart du 
 Lecture : `getNiveauVertical(n).plancherM` (pref `niveauxPlancher` du plan → plan-config → 2 m), consommée par
 `galerieEmprise.js > denivele` seulement.
 
+### `plan.niveauxNoye` — plan-config.json
+
+```json
+"plan": { "multiLevel": true, "niveauxNoye": { "-1": true } }
+```
+
+Niveaux **noyés** (tout le niveau sous l'eau) : `true` seulement, une autre valeur est ignorée ; clé absente = pas
+noyé. Le Générateur n'écrit que les cases cochées (aucune : champ absent). Sans effet sur un plan à un niveau. Pref par
+plan `niveauxNoye` (`{ "<n>": true | false }`, seul ce qui diffère du plan-config : `false` lève un noyé du plan), qui
+prime. Lecture : `getNiveauVertical(n).noye`, liste `getNiveauxNoyes()` ; effet sur l'itinéraire :
+`multilevel-pathfinding.md` §31.1 ter.
+
 ### `plan.vue3dRendu` — plan-config.json
 
 ```json
@@ -433,6 +449,19 @@ Rendu de la vue 3D à l'ouverture du plan : `"mixte"` | `"structures"` | `"galer
 (**Rendu 3D par défaut**) seulement s'il n'est pas `"mixte"`. Absent ou valeur inconnue = mixte. La pref par plan
 `vue3dRendu` (le bouton Rendu de la vue 3D) prime. Lecture par `config.js > getRenduVue3D` seulement : pref →
 plan-config → mixte. Sans KtaGalerie, la vue reste en structures.
+
+### `plan.vue3dCielEau` — plan-config.json
+
+```json
+"plan": { "vue3dCielEau": "toujours" }
+```
+
+Plafond au-dessus de l'eau en vue 3D : `"toujours"` (il descend avec le fond de toute eau, la Noyée en siphon) |
+`"noyee"` (seule la Noyée garde son siphon) | `"jamais"` (aucune descente, la Noyée remplie jusqu'au plafond). Écrit
+par le Générateur (**Plafond au-dessus de l'eau en 3D**) seulement s'il n'est pas `"noyee"`. Absent ou valeur
+inconnue = `"noyee"`. La pref par plan `vue3dCielEau` (les trois crans de la tuile ⚙️ de la vue 3D, cet appareil)
+prime. Lecture par `config.js > getCielEauVue3D` seulement : pref → plan-config → `"noyee"`. Contrat : `vue3d.md`
+§ Eau, ciel qui descend.
 
 ### `calquesSession` (v1.85.0) — payload de session
 

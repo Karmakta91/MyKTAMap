@@ -15,7 +15,8 @@
 //   ktaPolygoneStructure,
 //   ktaLargeurRayePourRatio, majLargeurFronts, brancherLargeurFronts,
 //   ktaLargeur{FrontPourRatio,FrontPourPxParMetre,TracePourRatio,LigneStructurePourRatio}, ktaPxParMetreOsm,
-//   ktaStructuresAuDessus,
+//   ktaStructuresAuDessus, ktaRendreStructuresRecoupe / ktaPrevoirStructuresRecoupe (structures d'un niveau
+//   entremêlé non affiché, grisées : contrat à leur section),
 //   KtaEpaisseurTraits (réglage d'appareil : facteur d'écran des traits, jamais appliqué aux exports),
 //   ktaMursSousPiliers / ktaOrdonnerMursCarte (un mur sous les piliers et fronts de son niveau, carte et exports).
 // ⚠️ Aucune couleur ici : la source est js/styleResolver.js (l'utilisateur choisit dans ≡ Légende).
@@ -285,8 +286,9 @@ window.ktaLargeurLigneStructurePourRatio = function (style, ratio) {
 // l'accueil) : tracés, fronts, murs en ligne, arcs. Les contours des piliers et murs gardent la loi seule.
 // ⚠️ contrat : les lois ci-dessus (ktaLargeur*PourRatio / PourPxParMetre) restent SANS facteur, les exports PNG/PDF
 //   les appellent et ne doivent pas changer ; un consommateur d'écran passe sa largeur par `ecran(w)`.
-// Gardé dans localStorage[LS_EPAISSEUR_TRAITS] (copie en mémoire si le stockage est refusé), jamais dans la session
-// ni un export. Un changement émet `kta:epaisseurTraitsChange` : les cartes ouvertes se repeignent.
+// Gardé dans localStorage[LS_EPAISSEUR_TRAITS] par utils.js > ktaStockageLocal (refusé : vaut pour la page),
+// jamais dans la session ni un export. Un changement émet `kta:epaisseurTraitsChange` : les cartes ouvertes se
+// repeignent.
 const LS_EPAISSEUR_TRAITS = "myktamap_epaisseur_traits_v1";
 const EPAISSEUR_TRAITS_MIN = 0.75;
 const EPAISSEUR_TRAITS_MAX = 2;
@@ -300,15 +302,19 @@ window.KtaEpaisseurTraits = {
   MIN: EPAISSEUR_TRAITS_MIN,
   MAX: EPAISSEUR_TRAITS_MAX,
   facteur: function () {
+    const S = window.ktaStockageLocal;
     let v = null;
-    try { v = localStorage.getItem(LS_EPAISSEUR_TRAITS); } catch (e) { v = null; }
+    if (S) v = S.lire(LS_EPAISSEUR_TRAITS);
+    else try { v = localStorage.getItem(LS_EPAISSEUR_TRAITS); } catch (e) { v = null; }
     if (v === null || v === undefined) v = _epaisseurTraitsMemoire;
     return (v === null || v === undefined) ? 1 : _bornerEpaisseurTraits(Number.parseFloat(v));
   },
   poser: function (f) {
     const b = _bornerEpaisseurTraits(f);
     _epaisseurTraitsMemoire = String(b);
-    try { localStorage.setItem(LS_EPAISSEUR_TRAITS, String(b)); } catch (e) { /* gardé en mémoire */ }
+    const S = window.ktaStockageLocal;
+    if (S) S.ecrire(LS_EPAISSEUR_TRAITS, String(b));
+    else try { localStorage.setItem(LS_EPAISSEUR_TRAITS, String(b)); } catch (e) { /* gardé en mémoire */ }
     console.log("[Structures] Épaisseur des traits : ×" + b);
     try {
       if (typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
@@ -383,15 +389,13 @@ function majLargeurFronts() {
       });
     }
   } catch (e) {}
+  _majLargeurRecoupe(wLigne, bord);
 
   // Hors zoom/pan, le canvas ne se redessine pas seul : une repeinture forcée.
   try {
     const r = window.map && window.map._renderer;
     // 🩸 Renderer pas encore (ou plus) sur la carte : pas de canvas à repeindre.
     if (r && r._map && r._ctx && typeof r._redraw === "function") {
-      // 🩸 Redessin en attente ANNULÉ d'abord : `_redraw` remet `_redrawRequest` à null sans annuler l'image
-      // programmée, qui partait ensuite sur un renderer démonté (carte quittée juste après l'ouverture).
-      if (r._redrawRequest) { L.Util.cancelAnimFrame(r._redrawRequest); r._redrawRequest = null; }
       // 🩸 `_redrawBounds` à null D'ABORD : `_redraw` clippe sur ces bornes (posées par un `_requestRedraw` en
       // attente) et le reste de la carte garderait l'ancienne largeur. À null, tout le canvas est repeint.
       r._redrawBounds = null;
@@ -493,7 +497,6 @@ function _ordonnerMursCarte() {
   r._drawFirst = tries[0];
   r._drawLast = tries[tries.length - 1];
   // Repeinture complète tout de suite : un redessin en attente ne couvrirait que les bornes des couches ajoutées.
-  if (r._redrawRequest) { L.Util.cancelAnimFrame(r._redrawRequest); r._redrawRequest = null; }
   r._redrawBounds = null;
   try { r._redraw(); } catch (e) { console.warn("[Structures] ordre des murs :", e); }
 }
@@ -926,6 +929,7 @@ function renderStructures() {
   // 🩸 Largeurs au zoom APRÈS la création des couches : brancherLargeurFronts (en tête) passe avant elles, et
   // une structure de session gardait 10 px (front, mur en ligne) ou 3 px de contour jusqu'au zoom suivant.
   majLargeurFronts();
+  ktaPrevoirStructuresRecoupe();
 }
 
 // ── Remise à zéro, suppressions ──────────────
@@ -1034,6 +1038,142 @@ window.ktaStructuresAuDessus = function() {
   structureLayers.forEach(monter);
   // 🩸 bringToFront ne déclenche pas `layeradd` : sans cette passe, un mur remonté repasserait sur un pilier.
   _ordonnerMursCarte();
+};
+
+// ── Structures d'un niveau entremêlé qui entrent dans la tranche d'un niveau affiché ──────────────
+// ⚠️ contrat (décision produit) : niveaux entremêlés (écart négatif). Une structure d'un niveau NON affiché dont la
+// tranche [sol, plafond] recoupe celle d'un niveau affiché (galerieEmprise.js > niveauxQuiRecoupent, la règle qui la
+// fait arrêter le pas en 3D), dans les DEUX sens comme la 3D (niveau du dessous qui monte, niveau du dessus qui
+// descend), est dessinée en grisé (styleResolver.js, opts.autreNiveau) : non interactive (ni fiche, ni sélection, ni
+// sommets : le clic passe à la carte, aucun niveau annoncé), sous tout le reste du canvas, filtre Structures (types),
+// état d'une extension et calque masqué suivis. Couches à part, dans AUCUN registre : absentes des exports,
+// compteurs, recherche, statistiques, Vérifier le plan. Plan à un niveau, ou tous les niveaux affichés : rien.
+// Rendu regroupé (une micro-tâche) : renderStructures, filtres de niveau des calques (utils.js), calque chargé ou
+// basculé, table des niveaux enregistrée (config.js > kta:niveauxVerticauxChange), thème.
+let _recoupeGroupe = null;
+let _recoupeCouches = [];   // [{ couche, halo, haloPx }] ; épaisseurs au zoom par majLargeurFronts
+let _recoupePrevu = false;
+
+function _passeFiltresRecoupe(s) {
+  if (window.KtaExtensions && typeof window.KtaExtensions.passeFiltreEtat === "function" &&
+      !window.KtaExtensions.passeFiltreEtat(s)) return false;
+  const f = window._ktaRuntimeFilters;
+  return !(f && f.structTypes && !f.structTypes.has(s.type));
+}
+
+// Structures à griser → [{ type, points, level }] (session puis calques).
+function _structuresRecoupe() {
+  const c = window.APP_CONFIG || {}, G = window.KtaGalerie, m = window.map;
+  if (c.multiLevel !== true || !m || !G || typeof G.niveauxQuiRecoupent !== "function") return [];
+  const vis = Array.isArray(c.visibleLevels) ? c.visibleLevels : [0];
+  const niv = function (s) { return Number.isInteger(s.level) ? s.level : 0; };
+  const sources = [];
+  if (!window.layerEditor || m.hasLayer(window.layerEditor)) {
+    sources.push(structuresData.filter(function (s) { return s !== currentStructure; }));
+  }
+  const groupes = window.dataLayerGroups || {};
+  const calques = typeof window.ktaHorsCalquesEnModification === "function"
+    ? window.ktaHorsCalquesEnModification(window._ktaDataStructurePolygons) : [];
+  sources.push(calques.filter(function (e) {
+    const g = e && e.layerId ? groupes[e.layerId] : null;
+    return !g || m.hasLayer(g);
+  }));
+  const tous = [].concat.apply([], sources).filter(function (s) {
+    return s && Array.isArray(s.points) && vis.indexOf(niv(s)) < 0;
+  });
+  if (!tous.length) return [];
+  const niveaux = tous.map(niv).filter(function (n, i, l) { return l.indexOf(n) === i; });
+  const gris = new Set();
+  vis.forEach(function (v) {
+    G.niveauxQuiRecoupent(v, niveaux).forEach(function (o) { gris.add(o.niveau); });
+  });
+  return tous.filter(function (s) { return gris.has(niv(s)) && _passeFiltresRecoupe(s); });
+}
+
+function ktaRendreStructuresRecoupe() {
+  _recoupePrevu = false;
+  const m = window.map;
+  // Carte recréée (changement de plan) : l'ancien groupe part avec elle.
+  if (_recoupeGroupe && _recoupeGroupe._map !== m) _recoupeGroupe = null;
+  if (_recoupeGroupe) _recoupeGroupe.clearLayers();
+  _recoupeCouches = [];
+  // 🩸 Hors plan (accueil), `window.map` est l'élément #map (accès nommé par id), pas une carte Leaflet : un changement
+  // de thème ou de niveaux appelé là n'a rien à dessiner.
+  if (!m || !(window.L && m instanceof window.L.Map)) return 0;
+  if (!m._ktaRecoupeBound) {
+    m.on("layeradd layerremove", _surBasculeCalque);
+    m._ktaRecoupeBound = true;
+  }
+  const liste = _structuresRecoupe();
+  if (!liste.length) return 0;
+  if (!_recoupeGroupe) _recoupeGroupe = L.layerGroup().addTo(m);
+  liste.forEach(function (s) {
+    const style = window.ktaResolveStyle("structures", s.type, { autreNiveau: true }) ||
+      window.ktaResolveStyle("structures", "mur", { autreNiveau: true });
+    if (!style || s.points.length < (style.isPolyline ? 2 : 3)) return;
+    const latlngs = s.points.map(function (p) { return convertCoord(p.x, p.y); });
+    if (style.isPolyline) {
+      const trait = { weight: style.weight, opacity: 1, lineCap: "round", lineJoin: "round", interactive: false };
+      const halo = L.polyline(latlngs, Object.assign({}, trait, { color: style.halo,
+        weight: style.weight + 2 * style.haloPx })).addTo(_recoupeGroupe);
+      const couche = L.polyline(latlngs, Object.assign({}, trait, { color: style.color })).addTo(_recoupeGroupe);
+      _recoupeCouches.push({ couche: couche, halo: halo, haloPx: style.haloPx });
+    } else {
+      const couche = L.polygon(latlngs, Object.assign({}, style, { interactive: false })).addTo(_recoupeGroupe);
+      _recoupeCouches.push({ couche: couche, halo: null });
+    }
+  });
+  // Sous tout le canvas commun (niveau affiché par-dessus), dans l'ordre : le halo d'une ligne sous son trait.
+  for (let i = _recoupeCouches.length - 1; i >= 0; i--) {
+    _recoupeCouches[i].couche.bringToBack();
+    if (_recoupeCouches[i].halo) _recoupeCouches[i].halo.bringToBack();
+  }
+  majLargeurFronts();
+  return _recoupeCouches.length;
+}
+
+function ktaPrevoirStructuresRecoupe() {
+  if (_recoupePrevu) return;
+  _recoupePrevu = true;
+  Promise.resolve().then(ktaRendreStructuresRecoupe);
+}
+
+// Calque de données ou « Mes annotations » affiché ou masqué (≡ Calques, panneau Filtres).
+function _surBasculeCalque(e) {
+  const l = e && e.layer;
+  if (!l || l === _recoupeGroupe) return;
+  const groupes = window.dataLayerGroups || {};
+  if (l === window.layerEditor || Object.keys(groupes).some(function (k) { return groupes[k] === l; })) {
+    ktaPrevoirStructuresRecoupe();
+  }
+}
+
+// Épaisseurs au zoom (appelé par majLargeurFronts) : trait d'une ligne à la loi des fronts, son halo de part et
+// d'autre ; contour d'un polygone à la loi des surfaces.
+function _majLargeurRecoupe(wLigne, bord) {
+  _recoupeCouches.forEach(function (c) {
+    const op = c.couche.options;
+    if (c.halo) {
+      op.weight = wLigne;
+      c.halo.options.weight = wLigne + 2 * c.haloPx;
+      return;
+    }
+    if (c._wOrig === undefined) c._wOrig = op.weight;
+    op.weight = bord(c._wOrig);
+  });
+}
+
+if (window.ThemeManager && typeof window.ThemeManager.onChange === "function") {
+  window.ThemeManager.onChange(function () { if (window.map) ktaPrevoirStructuresRecoupe(); });
+}
+if (typeof window.addEventListener === "function") {
+  window.addEventListener("kta:niveauxVerticauxChange", function () { if (window.map) ktaPrevoirStructuresRecoupe(); });
+}
+window.ktaRendreStructuresRecoupe = ktaRendreStructuresRecoupe;
+window.ktaPrevoirStructuresRecoupe = ktaPrevoirStructuresRecoupe;
+// Lecture des checkups : couches grisées sur la carte (jamais un registre de données).
+window.ktaCouchesStructuresRecoupe = function () {
+  return _recoupeCouches.map(function (c) { return c.couche; });
 };
 
 // interface.js > activerModeSuppressionStructureClic y lit la géométrie à tester.

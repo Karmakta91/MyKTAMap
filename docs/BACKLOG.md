@@ -34,11 +34,22 @@
 
 ## Maintenant
 
-- **Prise en main du tracker (onboarding relançable)** — un parcours guidé au premier démarrage du tracker
-  (autorisations capteurs, « Je suis ici », calibrage, sensibilité), qu'on peut relancer plus tard. Demande KARMA
-  04/12/2026 ; la v2.36 part sans (réglages à l essai, retours du terrain d abord).
-  `qui: Claude · action: topo (étapes, déclencheur, relance) puis QCM et lot · fini: parcours au premier démarrage
-  et relançable, checkup vert · depuis: 04/12/2026 · taille: M · id: tracker-onboarding`
+- **Vue 3D : cran Élevé à juger sur iPhone et iPad** — ajoutés depuis l'essai sur iPhone du 26/12/2026, jamais vus sur
+  appareil : piliers, murs pierre par pierre, effondrement, remblai, sol, ciel, métal et bois, gravats (`vue3d.md`
+  § Qualité graphique). Mode Développeur, « Images par seconde en 3D », puis « Mesurer la 3D » dans la vue.
+  `qui: KARMA · action: marcher une minute en Élevé, compteur allumé, dire si ça scintille ou saccade encore, puis envoyer le rapport de « Mesurer la 3D »
+  · fini: Élevé validé ou réglages demandés · depuis: 26/12/2026 · taille: S · id: vue3d-rendu-enrichi`
+
+- **Outil « Sous-sol » (données publiques BRGM, altitude IGN)** — ouvert à tous, liste, fichiers et forages face aux niveaux
+  codés pour la v2.43.0 ; jamais essayé sur appareil (fluidité après une grosse recherche surtout) : `docs/ETUDE_SOUS_SOL.md`.
+  `qui: KARMA · action: sur iPad et iPhone, chercher à 5 km dans une grande ville puis glisser et zoomer, à l'accueil et
+  sur un plan calé · fini: validé sur appareil ou défauts listés · depuis: 26/12/2026 · taille: S · lot: sous-sol-ouvert · id: sous-sol-brgm`
+
+- **Tests sur dev en attente de KARMA** — échelle et colimaçon au bord du trou, remonter en Mixte (dos au trou) ;
+  « Plafond sur l eau » (3 crans) ; exports sur iPhone ; eau entièrement dans un sol abaissé, à revoir sur l iPad après
+  le correctif du 25/12 ; eau qui déborde d'un creux, creux en L, Noyée à cheval sur un creux.
+  `qui: KARMA · action: tester sur dev.myktamap.fr et dire ce qui reste faux · fini: chaque point validé ou rouvert en
+  entrée · depuis: 24/12/2026 · taille: S · id: tests-dev-24-12`
 
 ## Ensuite
 
@@ -49,26 +60,12 @@
   · fini: tableau T1 à T5 rempli avant et après, comptage par défaut tranché · depuis: 03/12/2026 · taille: M
   · lot: tracker-v2 · id: tracker-precision-pas`
 
-- **Thème clair : nettoyer les surcharges historiques** — 997 → 952 sélecteurs le 05/12 (relevé étendu à la Vue
-  OSM, à la carte de repli d'entrée, aux sous-fenêtres). Restent ≈ 545 jamais atteints (Secours, itinéraire, fiches
-  en édition, PIN, panneaux de groupe, Éditeur de données) et ≈ 370 gardés sur mesure (`ui.md` §53.3).
-  `qui: Claude · action: ajouter ces écrans à scripts/smoke/releve-theme-ecrans.js puis retirer ce que le relevé
-  prouve · fini: plus de surcharge claire de couleur là où un jeton existe · depuis: 20/10/2026 · taille: L
-  · id: theme-clair-surcharges`
-
 - **Échelle typographique** — ✅ vérifié 20/10 : ~35 tailles de texte dans `css/` ; 11 / 11,5 / 12 / 12,5 / 13 px se
   suivent à moins de 5 %. Reste de l'audit d'interface (M1) : 6 rôles proposés (11 méta, 12,5 libellé, 14 corps,
   15 lecture, 18 titre de fenêtre, 24 titre d'écran), plancher de 11 px pour tout texte cliquable.
   `qui: Claude · action: proposer en QCM les jetons de taille et l'ordre des écrans, puis les poser écran par écran
   · fini: tailles en jetons, plus aucune valeur hors échelle dans css/ · depuis: 20/10/2026 · taille: L
   · id: echelle-typographique`
-
-- **Téléchargement de fichier commun, repli partage iPhone** — la fonction commune existe (`utils.js >
-  ktaEnregistrerFichier` : Blob, download, partage iOS) mais 2 modules seulement y passent ; 24 recopient encore le
-  lien Blob + `download` (secoursMode, sessionExporter, refonteInterface…). ✅ vérifié 05/12/2026 (grep).
-  `qui: Claude · action: faire passer les exports restants par ktaEnregistrerFichier
-  · fini: plus de copie du motif, exports testés Chromium et WebKit · depuis: 09/11/2026 · taille: M
-  · id: telechargement-commun-ios`
 
 - **Objet supprimé qui reste affiché** — vu en pro (26/10) : objet de session venant d'un calque copié dans la
   session, supprimé depuis sa fiche, organisation chiffrée, souvent le PREMIER supprimé ; disparaît au rechargement
@@ -82,32 +79,18 @@
   `qui: Claude · action: QCM (calques, aperçu, image, message) puis lot · fini: positions GPS
   inchangées à moins de 0,1 m, calage 2 points, checkup vert · depuis: 06/12/2026 · taille: S · id: regenerer-redresse`
 
-- **Fiche d'un POI sur la carte de l'accueil : plus complète** — aujourd'hui nom, description courte, tag (et la ligne
-  GPS en v2.37.0). Ajouter au moins la description entière, les photos du point et un bouton « Ouvrir le plan sur ce
-  point » ; reprendre le rendu de la fiche du plan plutôt que d'en écrire une deuxième. Demande KARMA 06/12/2026.
-  `qui: Claude · action: topo (contenu, ce qui est lisible sans ouvrir le plan) puis lot
-  · fini: fiche de l'accueil avec description, photos et ouverture du plan sur le point, checkup vert · depuis: 06/12/2026
-  · taille: S · id: home-fiche-poi`
-
-- **Carte 2D : structures d'un niveau qui recoupe le niveau affiché** — au niveau du dessus d'un niveau haut (plancher
-  entre les deux), les piliers du dessous qui montent jusqu'en haut arrêtent le pas en 3D (vue3dNiveaux.js >
-  _niveauxQuiBloquent) mais n'apparaissent pas sur la carte de ce niveau. Les montrer en grisé, non éditables. KARMA 06/12/2026.
-  `qui: Claude · action: topo (grisé, filtres, exports) puis lot · fini: au niveau du dessus, les
-  structures du niveau qui le recoupe se voient en grisé sans être éditables, checkup vert · depuis: 06/12/2026
-  · taille: S · id: carte-structures-recoupe`
-
-- **Accueil et Filtres : petites cibles au doigt** — lignes de plan à 28 px, bascule Tout / Dossiers à 23 px, boutons de
-  la fenêtre Filtres à 25-28 px, téléphone compris (règle : 32 px au moins). Relevé du lot tablette, laissé tel quel
-  par décision KARMA du 18/12/2026 (QCM de l'accueil en paysage).
-  `qui: Claude · action: topo (cibles, place prise, téléphone et tablette) puis QCM · fini: cibles d'au moins 32 px au
-  doigt sur ces écrans, checkup qui les mesure vert · depuis: 18/12/2026 · taille: S · id: accueil-petits-boutons`
+- **Outil Sous-sol : coupe du terrain** — décidée le 27/12/2026, à faire après la v2.43.1 : ligne tracée au doigt, relief de
+  l'IGN, forages proches à leur profondeur, niveaux d'un plan calé dessous. Contenu et limites :
+  `docs/ETUDE_SOUS_SOL.md` § Ce qui reste.
+  `qui: Claude · action: présenter une maquette et un QCM avant de coder · fini: coupe livrée ou écartée · depuis: 27/12/2026
+  · taille: L · id: sous-sol-coupe · après: sous-sol-brgm`
 
 ## Plus tard
 
 - **Add-on « bac à sable » et prise des add-ons** — jeu libre en 3D qui révèle les manques de la prise des add-ons.
-  Étude : `docs/ETUDE_ADDON_BAC_A_SABLE.md` ; prise, Cavale à pied et en voiture livrées (08/12/2026). Reste : mkmg
-  sur la bibliothèque ; voitures du jeu qui bloquent le piéton (ouverture de prise, à trancher).
-  `qui: KARMA · action: tester Cavale en voiture sur dev, puis dire quand lancer mkmg sur la bibliothèque · fini: 4 lots
+  Étude : `docs/ETUDE_ADDON_BAC_A_SABLE.md` ; prise, Cavale à pied et en voiture livrées (08/12/2026). Cavale testée
+  par KARMA (25/12). Reste : mkmg sur la bibliothèque ; voitures du jeu qui bloquent le piéton (ouverture de prise).
+  `qui: KARMA · action: dire quand lancer mkmg sur la bibliothèque et trancher les voitures qui bloquent · fini: 4 lots
   de l'étude livrés, checkups § 21 et § 23 verts · depuis: 07/12/2026 · taille: L · id: addon-bac-a-sable`
 
 - **Checkup Cavale : § 32 (pression par cran) instable en suite complète** — « la pression monte avec les crans »
@@ -117,8 +100,9 @@
   suites complètes et 10 passages de KTA_CAVALE_SEUL=police verts · depuis: 19/12/2026 · taille: S
   · id: cavale-checkup-pression`
 
-- **Vue 3D : eau sur un sol en pente** — une eau posée sur une galerie inclinée ou sur un sol relevé ou abaissé garde
-  la nappe à 4 cm (ni fond creusé, ni vue sous l'eau, ni ciel abaissé d'une noyée) : `vue3dEau.js > _eauEnPente`.
+- **Vue 3D : eau sur un sol en pente** — une eau posée sur une galerie inclinée ou sur un sol relevé n'a qu'une
+  nappe 4 cm au-dessus du sol (`vue3dEau.js > _nappe`, `_eauEnPente`) : ni fond creusé, ni vue sous l'eau, ni ciel
+  abaissé d'une noyée. Dans un sol abaissé, l'eau a son bassin au fond du creux (`vue3d.md` § Eau).
   `qui: Claude · action: topo (surface horizontale ou qui suit la pente, fond sous une masse) puis lot · fini: une eau en
   pente a son fond creusé et se marche comme les autres, checkup vert · depuis: 19/12/2026 · taille: M · id: vue3d-eau-pente`
 - **Vue 3D : mesure sur vrai téléphone** — l'étude et l'audit du 02/12 : rien n'a été mesuré sur iPhone ni Android
@@ -130,12 +114,6 @@
   `qui: Claude · action: repousser Expires d'un an (moins d'un an d'avance) · fini: fichier servi, date à jour
   · depuis: 23/10/2026 · taille: XS · id: security-txt`
 
-- **Accueil : icônes des POI d'un plan serveur sans `icons`** — sur la carte de l'accueil, un plan serveur dont la
-  config n'a pas de table `icons` (écrite à la main ; le Générateur la pose) montre ses POI en ronds au lieu des
-  icônes du catalogue. 🔬 hypothèse (repéré par le lot des checkups de rotation, 08/12/2026).
-  `qui: Claude · action: reproduire puis replier sur _ktaBuiltinIconUrls · fini: icônes du catalogue affichées, checkup
-  le prouve · depuis: 08/12/2026 · taille: S · id: accueil-poi-icones-sans-config`
-
 - **Vue 3D : rejouer une trace (replay du tracker, sortie du Carnet)** — le replay (`js/trackerReplay.js` : trace
   entière, marqueur mobile, 0,5× à 10×) ne joue que sur la carte 2D. Le rejouer en 3D à hauteur d'yeux, depuis le replay
   ou une sortie du Carnet, en reprenant le survol de l'itinéraire (`js/itiSurvol.js`) plutôt qu'une deuxième caméra.
@@ -144,17 +122,46 @@
 
 ## Entrant
 
+- **Carte de l'accueil en grand sur iPad, app en fenêtre** — ✅ vu sur une capture (26/12/2026) : les trois pastilles de
+  fenêtre d'iPadOS cachent le titre « Vue carte », et des lignes sombres suivent les bords des tuiles du fond.
+  🔬 zoom fractionnaire pour les lignes, comme le liseré déjà traité sous le plan (fondOsmPlan.js > _poserTuile).
+  `id: carte-accueil-ipad-fenetre`
+
+- **Réglages de niveaux propres à chaque appareil** — ✅ vérifié (26/12/2026) : sols, hauteurs et planchers saisis ne
+  quittent pas l'appareil ; ailleurs, la même eau devient une nappe plate (vue3dEau.js > _fondEau), sans rien dire. À
+  trier : les partager avec l'organisation, et dire pourquoi l'eau est plate.
+  `id: niveaux-par-appareil`
+
+- **Escalier monté à pied qui arrive dans un trou sans bord libre** — rare, non vu sur un plan réel : l arrivée reste
+  où elle est et l on retombe dans le trou (`_arriveeHorsTrou` ne trouve aucun bord). Laissé tel quel (décision KARMA
+  24/12/2026) ; à trier : refuser la montée avec un message, ou garder.
+  `id: escalier-sans-bord-libre`
+
+- **Vérifier le plan : C2 sur un niveau noyé** — ✅ vu (lot niveau-noye-a, 23/12/2026) : un passage entre niveaux sans
+  raccord sur un niveau noyé reste signalé par C2, alors que l'itinéraire refuse de toute façon ce maillon (C15 le
+  compte). Laissé tel quel (décision KARMA) ; à trier : taire C2 sur un niveau noyé ou garder.
+  `id: c2-niveau-noye`
+
 - **Vue 3D : densité adaptative muette sous 10 images par seconde** — 🔬 hypothèse : un appareil qui met plus de 100 ms
   par image ne baisse jamais sa densité (vue3d.js > _mesurerImage ne compte que dt < 0,1 s), alors qu'il en a le plus
   besoin. Vu sur le WebKit de Playwright sous Windows (~110 ms par image), jamais mesuré sur un vrai appareil.
   `id: vue3d-densite-lente`
 
-- **Vue 3D : eau sous un sol abaissé mal dessinée** — vu par KARMA le 20/12/2026 : une zone d'eau recouverte par un sol
-  abaissé (masse au sol négative) s'affiche mal en 3D. 🔬 piste : le bassin d'eau creusé (js/vue3dEau.js) et le talus
-  du sol abaissé (js/masseSol.js, _videMasse) creusent tous deux le sol sans se connaître (fond, surface, berges).
-  `id: vue3d-eau-sous-sol-abaisse`
-
 - **Checkup iti-alternative : longue tâche de 52 ms au carrefour (réseau dense, ×4)** — sous Chromium, « aucune longue
   tâche pendant l'examen » dépasse le seuil de 50 ms (52 ms, et 286 ms une fois sur poste chargé), déjà sur la base
   e3d9c8de (20/12/2026) ; vert sous WebKit. 🔬 à mesurer sur un poste au calme avant de réduire les tranches.
   `id: iti-alternative-longue-tache`
+
+- **Stockage plein : préférences restantes relues au stockage** — ✅ vérifié (23/12/2026) : écrites puis relues en
+  direct, elles reviennent à l'ancienne valeur, localStorage plein (pause, allure, évitements, multi-saut, plans serveur
+  avec exception non rattrapée, OSM…). Liste et méthode : perf-memory.md § localStorage plein (ktaStockageLocal).
+  `id: prefs-stockage-plein-reste`
+
+- **Autres listes déroulantes sous WebKit** — le sélecteur de l'accueil est corrigé (26/12/2026) ; les autres `<select>`
+  peuvent avoir le même fond blanc sous le WebKit de Playwright. 🔬 à voir sur un vrai iPhone avant d'étendre la règle.
+  `id: select-webkit-autres`
+
+- **Textes sous 4,5:1 encore présents** — ✅ mesuré (lot theme-clair-teintes, 25/12/2026), déjà là avant : liste d'équipes
+  désactivée de « Lancer le plan » (3,0 en sombre, 2,3 en clair), aide en bas de « Mon profil » en sombre (3,3), deux
+  sous-textes de boutons bleus au survol en clair (3,6 et 4,2).
+  `id: contrastes-restants`

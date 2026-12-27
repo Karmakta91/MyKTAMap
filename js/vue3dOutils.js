@@ -20,22 +20,27 @@
     _basculerBoussole, _basculerReglageHauteur, _basculerReglages, _bouton, _centreScene, _champFiche,
     _choixRecherche, _chuteDepuis, _collecter, _couleur, _couleurJonction, _couleursIti, _dansPlan,
     _demiLargeurGalerie, _dessusIti, _enChute, _epaisseurLigne, _estDanger, _estLigne, _estPassage, _fermerFiche,
-    _fermerMenuHaut, _fermerPourPlan, _grainSol, _hauteurFigee, _hdVoulu, _historique, _ico, _jetonsSombres,
-    _lampeEnVigueur, _lancerGeste, _libererTuile, _libererVignette, _limitee, _lireNord, _majBoutonPlace,
+    _fermerMenuHaut, _fermerPourPlan, _grainSol, _hauteurFigee, _historique, _ico, _jetonsSombres,
+    _lampeEnVigueur, _lancerGeste, _libererTextures, _libererTuile, _libererVignette, _limitee, _lireNord,
+    _majBoutonPlace,
     _majBoutonsIncl, _majPassage, _majPortails, _majRonds, _majSolActif, _monterScene, _niveauPointIti,
     _niveauxEdition, _ouvrirFiltres, _ouvrirHauteursNiveaux, _ouvrirMenuHaut, _ouvrirOutil, _ouvrirRecherche,
-    _panneau, _panner, _passerEnLibre, _penteDuTroncon, _placerCamera, _pointSol, _pointsMontres, _raccourciCarte,
-    _rechercheDispo, _recouverte, _refaireCartes, _refaireTuiles, _reindexer, _rejouerCompteurs, _retrouver, _reveiller,
+    _panneau, _panner, _passerEnLibre, _penteDuTroncon, _placerCamera, _pointSol, _pointsMontres, _poserQualite,
+    _qualiteVoulue, _raccourciCarte,
+    _rechercheDispo, _recompilerTous, _recouverte, _refaireCartes,
+    _refaireTuiles, _reindexer, _rejouerCompteurs, _retrouver, _reveiller,
     _ruban,
     _segmentDuNiveau,
-    _solEn, _solPlace, _surPenteDe, _t, _tab, _tabulation, _texturesVoulues, _toast, _tolerancePlan, _toucher,
+    _solEn, _solPlace, _surPenteDe, _t, _tab, _tabulation, _toast, _tolerancePlan, _toucher,
     _trackerAttend,
     _urgence, _voirSurCarte, _voisinsPreparer, basculerRendu, basculerSuivi, changerNiveau, incliner, limiterPortee,
     niveauEdition, reglerEstomper, reglerFaisceau, reglerHauteur, reglerLampe, reglerNiveauxVus, reglerPleinJour,
-    reglerPortee, surPlace, zoomer } = V;
+    reglerCielEau, reglerPortee, surPlace, zoomer } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let _ecran, _fermerSansContexte, _permisGreffe, basculerVue, fermer, ouvrir;
   V.aLier.push(function () { ({ _ecran, _fermerSansContexte, _permisGreffe, basculerVue, fermer, ouvrir } = V); });
+  let _apresEnrichi;   // vue3dEnrichi.js
+  V.aLier.push(function () { ({ _apresEnrichi } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _e = V._e;
@@ -1145,7 +1150,7 @@
         if (!a || !a.obj || !meme(a, t) || !loin(t)) return;
         t.obj = a.obj; t.parois = a.parois; t.paroisY = a.paroisY; t.flancsDalle = a.flancsDalle;
         t.eau = a.eau;   // maillages d'eau animés (vue3dEau.js > _eauEnVue)
-        t.compteurs = a.compteurs;
+        t.compteurs = a.compteurs; t.macon = a.macon; t.finir = a.finir;
         a.obj = null;
         _rejouerCompteurs(t.compteurs);
         reprises++;
@@ -2090,13 +2095,16 @@
       const c = typeof window.ktaCombleZone === "function" ? window.ktaCombleZone(z) : 0.5;
       fo.cran = c;
       fo.bloque = c > 0 && e.hauteur * (1 - Math.min(1, c)) < MASSE.ramper;
+    };
+    // Pentes posées (masse au sol, eau) : les chevrons de la carte (masseSol.js > chevrons), en mètres.
+    const chevronsDe = function (z) {
       const M = window.KtaMasseSol;
-      fo.chevrons = M && typeof M.chevrons === "function" && Array.isArray(z.rampes) && z.rampes.length
-        ? M.chevrons(z, sc).map(function (l) {
-          const out = [];
-          l.forEach(function (q) { out.push(q.x / sc, q.y / sc); });
-          return out;
-        }) : [];
+      if (!M || !M.pentesPermises(z) || !Array.isArray(z.rampes) || !z.rampes.length) return [];
+      return M.chevrons(z, sc).map(function (l) {
+        const out = [];
+        l.forEach(function (q) { out.push(q.x / sc, q.y / sc); });
+        return out;
+      });
     };
     // Niveaux voisins (celui du dessus et celui du dessous, ordre de ▲▼ : _niveauxEdition), mêmes filtres que la
     // carte : structures et tracés seulement, dessinés estompés SOUS le niveau actif (_dessinerFondMiniCarte).
@@ -2117,6 +2125,7 @@
       if (!B[z.type] && z.type !== "masse-sol" && z.type !== "eau") return;
       const fo = forme(z, "zones", true);
       if (!fo) return;
+      fo.chevrons = chevronsDe(z);
       if (z.type === "masse-sol") masseDe(fo, z);
       else if (CR[z.type]) fo.couloir = couloirDe(fo);
     });
@@ -2236,18 +2245,32 @@
       ctx.stroke();
       ctx.restore();
     }
-    (f.chevrons || []).forEach(function (q) {
+    vues.push({ cle: "masse-sol", cran: c, alpha: +a.toFixed(3), bloque: !!f.bloque,
+      chevrons: _chevronsMiniCarte(ctx, f, s.color || sable, trait), tirets: true });
+  }
+
+  // Chevrons des pentes posées de la zone `f` (masse au sol, eau), à la couleur de son contour → nombre dessiné.
+  // `lisere` : liseré blanc dessous, comme sur la carte (zones.js > ktaChevronsRampes) ; sans lui, le bleu du contour
+  // d'une eau se perd dans son aplat (≈ 1,3:1).
+  function _chevronsMiniCarte(ctx, f, couleur, trait, lisere) {
+    const l = f.chevrons || [];
+    l.forEach(function (q) {
       ctx.beginPath();
       ctx.moveTo(q[0], q[1]);
       for (let i = 2; i < q.length; i += 2) ctx.lineTo(q[i], q[i + 1]);
+      if (lisere) {
+        ctx.globalAlpha = 0.9;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = trait * 1.2;
+        ctx.stroke();
+      }
       ctx.globalAlpha = 0.9;
-      ctx.strokeStyle = s.color || sable;
+      ctx.strokeStyle = couleur;
       ctx.lineWidth = trait * 0.4;
       ctx.stroke();
     });
     ctx.globalAlpha = 1;
-    vues.push({ cle: "masse-sol", cran: c, alpha: +a.toFixed(3), bloque: !!f.bloque,
-      chevrons: (f.chevrons || []).length, tirets: true });
+    return l.length;
   }
 
   // Matrice monde (m) → pixels d'un canvas de côté `cote`, centré sur (cx, cz), nord réel en haut, `k` px / m.
@@ -2331,7 +2354,10 @@
             ctx.fill();
             ctx.restore();
           }
-          if (cat === "zones") zonesVues.push({ cle: f.cle, couloir: f.couloir ? f.couloir.length : 0 });
+          if (cat === "zones") {
+            const nc = _chevronsMiniCarte(ctx, f, s.color || s.fillColor || "#888888", trait, true);
+            zonesVues.push({ cle: f.cle, couloir: f.couloir ? f.couloir.length : 0, chevrons: nc });
+          }
         } else {
           ctx.globalAlpha = Number.isFinite(s.opacity) ? s.opacity : 1;
           ctx.strokeStyle = s.color || s.fillColor || "#888888";
@@ -2655,38 +2681,45 @@
     return _appliquerGuidage();
   }
 
-  // Structures texturées (🧱) ou aux couleurs de la légende (config.js > getVue3DTextures). Avant la scène,
-  // l'état est la préférence ; ensuite celui de la vue (_materiaux).
-  function _texturesActives() {
-    return _e && typeof _e.textures === "boolean" ? _e.textures : _texturesVoulues();
-  }
-
-  function _appliquerTextures() {
-    const e = _e;
-    if (e.boutonTextures) e.boutonTextures.setAttribute("aria-pressed", _texturesActives() ? "true" : "false");
-    if (e.boutonTexturesHD) {
-      const hd = typeof e.hd === "boolean" ? e.hd : _hdVoulu();
-      e.boutonTexturesHD.setAttribute("aria-pressed", hd ? "true" : "false");
-      e.boutonTexturesHD.disabled = !_texturesActives();
-    }
-    _majRepere();
-  }
-
-  // Bascule des Textures HD : retenue sur l'appareil ; avec 🧱, les matériaux changent de dessin sur place
-  // (_refaireCartes), les voisins suivent (_voisinsPreparer). 🧱 coupé : refusée (bouton grisé), rien n'est écrit.
-  // Rend le réglage en vigueur, null vue fermée.
-  function _basculerTexturesHD() {
+  // Qualité graphique (config.js > getVue3DQualite) : `cran` retenu sur l'appareil et appliqué dans la vue ouverte ;
+  // place, niveau et greffe ne bougent pas. Rend le cran en vigueur (inconnu ou déjà là : rien n'est refait), null vue
+  // fermée. Contexte WebGL perdu : la scène remontée le reprendra (_materiaux).
+  function reglerQualite(cran) {
     const e = _e;
     if (!e) return null;
-    if (!_texturesActives()) return e.hd === true;
-    e.hd = !e.hd;
-    if (typeof window.setVue3DTexturesHD === "function") window.setVue3DTexturesHD(e.hd);
-    if (e.mats) { _refaireCartes(); _voisinsPreparer(true); }
-    _appliquerTextures();
-    return e.hd;
+    const avant = _qualite();
+    if ((window.V3D_QUALITES || []).indexOf(cran) < 0 || cran === avant) { _majQualite(); return avant; }
+    window.setVue3DQualite(cran);
+    if (e.mats && !e.perdu) _changerQualite(cran); else e.qualite = cran;
+    _majQualite();
+    return cran;
   }
 
-  // Bascule : retenue sur l'appareil, tuiles refaites sur place (la scène, la greffe et la position ne bougent pas).
+  // Avant la scène, le cran est la préférence ; ensuite celui de la vue (_materiaux).
+  function _qualite() { return _e.qualite || _qualiteVoulue(); }
+
+  // D'un cran à l'autre, seul ce qui change est refait : cartes et shaders entre Bas et Moyen (_refaireCartes), tuiles
+  // quand les textures ou les parois irrégulières viennent ou s'en vont ; le cran quitté rend ses ressources.
+  function _changerQualite(cran) {
+    const e = _e, tx = e.textures, hd = e.hd;
+    _poserQualite(cran);
+    const cartes = tx && e.textures && hd !== e.hd;
+    if (cartes) _refaireCartes();
+    else if (tx !== e.textures) { _grainSol(e.mats, e.textures); _recompilerTous(e.detailles); }
+    const refaites = _apresEnrichi(tx !== e.textures);
+    if (cartes && !refaites) _voisinsPreparer(true);
+    if (tx && !e.textures) _libererTextures();
+    e.sale = true;
+  }
+
+  function _majQualite() {
+    const e = _e, c = e.champQualite;
+    if (!c) return;
+    const cran = _qualite();
+    if (c.value !== cran) c.value = cran;
+    e.aideQualite.textContent = _t("vue3d.qualite.aide." + cran);
+  }
+
   // Lignes au sol montrées (config.js > getVue3DLignesSol, montrées par défaut). ⚠️ contrat : 3D seulement ; les
   // tracés restent dans les filtres ≡, sur la carte 2D, sur la mini-carte, dans les tubes des galeries et dans le pas.
   // L'itinéraire (ruban, chevrons) n'est jamais masqué par cette option.
@@ -2701,18 +2734,6 @@
     if (e.tuiles) _refaireTuiles();
     _majRonds();
     e.sale = true;
-    return oui;
-  }
-
-  function _basculerTextures() {
-    const e = _e;
-    if (!e) return null;
-    const oui = !_texturesActives();
-    if (typeof window.setVue3DTextures === "function") window.setVue3DTextures(oui);
-    e.textures = oui;
-    if (e.mats) { _grainSol(e.mats, oui); e.sale = true; }
-    if (e.tuiles) _refaireTuiles();
-    _appliquerTextures();
     return oui;
   }
 
@@ -2802,8 +2823,6 @@
     if (a === "miniCarte") { _basculerMiniCarte(); return true; }
     if (a === "guidage") { _basculerGuidage(); return true; }
     if (a === "fichesObjets") { _basculerFichesObjets(); return true; }
-    if (a === "textures") { _basculerTextures(); return true; }
-    if (a === "texturesHD") { _basculerTexturesHD(); return true; }
     if (a === "lignesSol") { _basculerLignesSol(); return true; }
     if (a === "rendu") { basculerRendu(); return true; }
     if (a === "hauteur") {
@@ -2841,6 +2860,7 @@
     if (a === "pleinJour") { reglerPleinJour(!_lampeEnVigueur().jour); return true; }
     if (a === "limiter") { limiterPortee(!_limitee()); return true; }
     if (a === "niveauxVus") { reglerNiveauxVus(b.dataset.niveauxVus); return true; }
+    if (a === "cielEau") { reglerCielEau(b.dataset.cielEau); return true; }
     if (a === "estomper") { reglerEstomper(); return true; }
     return false;
   }
@@ -3008,6 +3028,16 @@
     on(e.curseurPortee, "input", function () { reglerPortee(e.curseurPortee.value); });
     on(e.curseurLampe, "input", function () { reglerLampe(e.curseurLampe.value); });
     on(e.curseurFaisceau, "input", function () { reglerFaisceau(e.curseurFaisceau.value); });
+    // Menu « Textures ». Cran choisi à la souris ou au doigt : le focus revient à la vue, sinon ▲ ▼ changerait
+    // de cran au lieu d'avancer ; choisi au clavier, le menu le garde.
+    let auPointeur = false;
+    on(e.champQualite, "pointerdown", function () { auPointeur = true; });
+    on(e.champQualite, "keydown", function () { auPointeur = false; });
+    on(e.champQualite, "change", function () {
+      reglerQualite(e.champQualite.value);
+      if (!auPointeur) return;
+      try { e.ov.focus({ preventScroll: true }); } catch (err) { /* sans effet sur la vue */ }
+    });
     // Glisser sur la scène : à hauteur d'yeux, un doigt tourne (horizontal) et lève / baisse les yeux (vertical). En
     // vue plongeante, comme une carte : un doigt (la souris) déplace le point visé (_panner) au-delà de
     // TAPE.bouge px ; clic droit ou Ctrl + glisser à la souris = cap. Deux doigts, comme la carte 2D : pincer = zoom
@@ -3304,6 +3334,11 @@
       if (ev.key === "Tab") { _tabulation(ev); return; }
       // Ctrl / Cmd + Z, Y : l'annulation de la carte (historyManager.js, écouteur de document), pas le pas avant de Z.
       if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && /^[zy]$/i.test(ev.key || "")) return;
+      // Menu « Textures » : ses touches l'ouvrent et choisissent ; les lettres (ZQSD) restent à la marche.
+      if (ev.target === e.champQualite && /^(Arrow|Page|Home$|End$|Enter$| $|F4$)/.test(ev.key)) {
+        ev.stopPropagation();
+        return;
+      }
       // Curseurs de la tuile au clavier : leurs touches restent les leurs (ni pas, ni inclinaison, ni raccourci de la
       // carte dessous).
       const champ = ev.target === e.curseurPortee || ev.target === e.curseurLampe || ev.target === e.curseurFaisceau;
@@ -3529,16 +3564,17 @@
   }
 
   Object.assign(V, { DESSIN, DESSIN_AVALER, GROUPES_DESSIN, TAPE, _ajusterAnnuler, _ajusterFermerMenu, _ajusteur,
+    _changerQualite,
     _guidageAttend, _miniCarteAttend,
-    _appliquerFichesObjets, _appliquerGuidage, _appliquerMiniCarte, _appliquerTextures, _arreterSurvol,
-    _basculerTextures, _basculerTexturesHD, _brancher, _dessinActif, _dessinPermis, _donneesMiniCarte, _etatDessin,
+    _appliquerFichesObjets, _appliquerGuidage, _appliquerMiniCarte, _arreterSurvol, _brancher, _dessinActif,
+    _dessinPermis, _donneesMiniCarte, _etatDessin,
     _etatMiniCarte, _etatSurvol, _fichesObjets, _guidageMontre, _hebergerBandeau, _horsTrace, _insererAuSol,
     _itiMiniCarte, _itiSession, _itineraire, _lacherStick, _lecteurs, _libererChevrons, _libererMiniCarte, _lignesSol,
     _majApercu, _majBarreDessin, _majBarreSurvol, _majBoutonAddons, _majGuidage, _majMiniCarte, _majPlanSol,
-    _majRechercheHaut, _majRepere, _majSousHaut, _majSurvol, _monterMiniCarte, _monterOutils, _montreDansScene,
-    _noterFin, _objetAuPoint, _objetEnCours, _objetVu, _outilArme, _panneauVise, _placerMenuAjuster, _plaqueVisee,
-    _pointVise, _quitterDessin, _rayonEcran, _refusDessin, _rendreBandeau, _reprendreTuiles, _retirerMarqueurSurvol,
-    _suivrePermisDessin, _survolMontre, _survolRaison, _texturesActives, _traceEnCours, lancerSurvol, pauseSurvol,
+    _majQualite, _majRechercheHaut, _majRepere, _majSousHaut, _majSurvol, _monterMiniCarte, _monterOutils,
+    _montreDansScene, _noterFin, _objetAuPoint, _objetEnCours, _objetVu, _outilArme, _panneauVise, _placerMenuAjuster,
+    _plaqueVisee, _pointVise, _qualite, _quitterDessin, _rayonEcran, _refusDessin, _rendreBandeau, _reprendreTuiles, _retirerMarqueurSurvol,
+    _suivrePermisDessin, _survolMontre, _survolRaison, _traceEnCours, lancerSurvol, pauseSurvol, reglerQualite,
     viser, vitesseSurvol });
   V.partagerEtat("_observateursTaille", _observateursTaille, function (v) { _observateursTaille = v; });
 })();

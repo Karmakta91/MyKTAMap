@@ -854,7 +854,8 @@
       if (extra && extra.debouche) parts.push('<Data name="mkm:debouche"><value>1</value></Data>');
       // Zone ou mur en ligne déclaré « galerie volontairement condamnée » (verifierPlan.js) : C1 se tait.
       if (extra && extra.condamne) parts.push('<Data name="mkm:condamne"><value>1</value></Data>');
-      // Masse au sol : rampes (bords bas, indices des sommets du contour : « 0,2 » ; fin en WGS84 : « 0:2.31;48.85 »).
+      // Masse au sol, eau : pentes posées (bords bas, indices des sommets du contour : « 0,2 » ; fin en WGS84 :
+      // « 0:2.31;48.85 »).
       if (extra && Array.isArray(extra.rampes) && extra.rampes.length) {
         parts.push('<Data name="mkm:rampes"><value>' + extra.rampes.join(",") + '</value></Data>');
       }
@@ -943,7 +944,8 @@
       }
       // Case cochée sur une part négative : transportée telle quelle (la profondeur se recalcule à la relecture).
       if (zone.type === "masse-sol" && zone.debouche === true && Number(zone.comble) < 0) extra.debouche = true;
-      if (zone.type === "masse-sol" && window.KtaMasseSol) {
+      // Pentes posées d'une masse au sol ou d'une eau (masseSol.js > pentesPermises).
+      if (window.KtaMasseSol && window.KtaMasseSol.pentesPermises(zone)) {
         extra.rampes = window.KtaMasseSol.rampesValides(zone).map(function (b) {
           const r = (zone.rampes || []).filter(function (q) { return q && q.bord === b; })[0];
           if (!r || !r.fin || !Number.isFinite(r.fin.x) || !Number.isFinite(r.fin.y)) return String(b);

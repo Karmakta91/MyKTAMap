@@ -73,6 +73,9 @@ node scripts/check-pdf-texte.js || exit $?
 # Popups natives : cliquet a 0 (ktaAlerte / ktaConfirm / toast).
 node scripts/check-popups-natives.js || exit $?
 
+# Telechargements : un fichier fabrique s'enregistre par ktaEnregistrerFichier (partage iPhone), cliquet.
+node scripts/check-telechargement.js || exit $?
+
 # Fenetres : une fenetre = window.ktaFenetre ; overlays poses a la main, cliquet (ne peut que baisser).
 node scripts/check-fenetres-main.js || exit $?
 
@@ -93,6 +96,12 @@ node scripts/check-police-emoji.js || exit $?
 
 # Couleurs en dur dans un style pose par le JS : cliquet (la charte s'ecrit var(--kta-...)).
 node scripts/check-couleurs-inline.js || exit $?
+
+# Surcharges du theme clair (.kta-theme-light) : cliquet (une couleur claire = un jeton --kta-...).
+node scripts/check-theme-clair.js || exit $?
+
+# Commentaire CSS mal ferme : la regle qui suit est perdue sans erreur.
+node scripts/check-css-syntaxe.js || exit $?
 
 # Forme du backlog : horizons, plafond de Maintenant, metadonnees des entrees (avertissement, jamais bloquant).
 node scripts/check-backlog.js
@@ -280,6 +289,9 @@ node scripts/check-import-masse.js || exit $?
 # HOME PC : orphelin pleine largeur, primaire epingle, aucune largeur en px sur la colonne Actions.
 node scripts/check-home-layout.js || exit $?
 
+# Outil Sous-sol (BRGM, IGN) : une seule porte vers le reseau, zero requete sans accord, domaines dits partout.
+node scripts/check-sous-sol.js || exit $?
+
 # Guidage de l'itineraire sur reseaux fictifs (quand annoncer, raccords a vol d'oiseau).
 node scripts/check-guidage.js || exit $?
 
@@ -325,6 +337,10 @@ node scripts/check-zones-cout.js || exit $?
 # Passages difficiles de l'itinéraire (passages bas, chatieres, eau) : ralentissement, cases "Eviter" contournees si
 # un autre chemin existe, jamais une impasse ; resume, guidage, hauteur de chatiere et crans d'eau.
 node scripts/check-iti-passages.js || exit $?
+
+# Niveau noye : obstacle dur de l'itineraire (traces du niveau, jonctions qui y arrivent ou le traversent), leve par la
+# seule case de la fenetre Itineraire, garde par le Secours, l'urgence et l'inter-plans ; C15 de Verifier le plan.
+node scripts/check-niveau-noye.js || exit $?
 
 # Niveaux en hauteur : sol, hauteur et ecart par niveau lus par un seul acces (getNiveauVertical), plan sans la
 # donnee inchange, pref locale qui gagne, ecart jamais stocke.

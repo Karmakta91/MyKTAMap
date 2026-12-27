@@ -142,7 +142,7 @@ function _plannerLireNiveaux() {
   if (!racine.querySelector(".kta-prof-ligne[data-ligne]")) return null;
   return window.ProfondeurNiveaux.lireTable(racine);
 }
-// `etat` = { profondeurs, hauteurs, planchers } (null : valeurs proposées ; profondeurs null : sols proposés).
+// `etat` = { profondeurs, hauteurs, planchers, noyes } (null : valeurs proposées ; profondeurs null : sols proposés).
 function _plannerRendreNiveaux(etat) {
   const racine = document.getElementById("pl_niveaux_table");
   if (!racine || !window.ProfondeurNiveaux) return;
@@ -159,7 +159,7 @@ function _plannerRendreNiveaux(etat) {
     : (typeof window.proposerProfondeurs === "function" ? window.proposerProfondeurs(niveaux) : {});
   // 🩸 Un niveau : aucun sol dans la table (un sol caché serait relu au retour en multi-niveau).
   racine.innerHTML = window.ProfondeurNiveaux.tableHtml(multi ? niveaux : [0], multi ? sols : {}, e.hauteurs || {},
-    { mono: !multi, planchers: e.planchers || {} });
+    { mono: !multi, planchers: e.planchers || {}, noyes: e.noyes || {} });
   window.ProfondeurNiveaux.brancherTable(racine);
 }
 
@@ -329,6 +329,18 @@ function afficherPlanner() {
               <option value="galerie">${window.I18n.t("vue3d.modeGalerie")}</option>
             </select>
             <p class="kta-prof-hint" style="grid-column:1 / -1; margin:0;">${window.I18n.t("gen.rendu3d.hint")}</p>
+          </div>
+
+          <!-- Plafond au-dessus de l'eau en 3D par défaut (plan.vue3dCielEau) : celui de la vue 3D tant que l'appareil
+               n'a pas choisi le sien pour ce plan (config.js > getCielEauVue3D). Noyée seule = champ absent. -->
+          <div class="kta-planner-grille" style="margin-top:12px;">
+            <label class="kta-cfg-label" for="pl_cieleau">${window.ktaIcone("waves") + " " + window.I18n.t("gen.cielEau.label")}</label>
+            <select class="kta-cfg-input" id="pl_cieleau" title="${window.I18n.t("gen.cielEau.hint")}">
+              <option value="noyee" selected>${window.I18n.t("vue3d.cielEau.noyee")}</option>
+              <option value="toujours">${window.I18n.t("vue3d.cielEau.toujours")}</option>
+              <option value="jamais">${window.I18n.t("vue3d.cielEau.jamais")}</option>
+            </select>
+            <p class="kta-prof-hint" style="grid-column:1 / -1; margin:0;">${window.I18n.t("gen.cielEau.hint")}</p>
           </div>
 
           <!-- Tiling V2 (depuis v149) : opt-in conversion en plan tuile.
@@ -1035,7 +1047,7 @@ function afficherPlanner() {
       const g = _plannerNiveauxGardes;
       if (g && lu && lu.hauteurs["0"]) g.hauteurs["0"] = lu.hauteurs["0"];
       _plannerRendreNiveaux(g || { profondeurs: null, hauteurs: lu ? lu.hauteurs : {},
-        planchers: lu ? lu.planchers : {} });
+        planchers: lu ? lu.planchers : {}, noyes: {} });
     });
   }
   if (mlCbBind) {
@@ -1948,6 +1960,7 @@ function _preRemplirFormulaire(config) {
   sv("pl_fond",    ["noir", "blanc", "gris"].indexOf(plan.fondConseille) >= 0 ? plan.fondConseille : "");
   // Rendu 3D par défaut : valeur inconnue ou absente → Mixte (comme à la lecture, config.js > getRenduVue3D).
   sv("pl_rendu3d", ["structures", "galerie"].indexOf(plan.vue3dRendu) >= 0 ? plan.vue3dRendu : "mixte");
+  sv("pl_cieleau", ["toujours", "jamais"].indexOf(plan.vue3dCielEau) >= 0 ? plan.vue3dCielEau : "noyee");
   sv("pl_width",   plan.imageWidth  || "");
   sv("pl_height",  plan.imageHeight || "");
   // Un ZIP rechargé donne ses dimensions au plan vierge (sinon 4000 × 4000 et tout se décale).
@@ -1979,7 +1992,7 @@ function _preRemplirFormulaire(config) {
   const _objet = function (v) { return (v && typeof v === "object") ? v : null; };
   _plannerNiveauxGardes = null;
   _plannerRendreNiveaux({ profondeurs: _objet(plan.niveauxProfondeur), hauteurs: _objet(plan.niveauxHauteur),
-    planchers: _objet(plan.niveauxPlancher) });
+    planchers: _objet(plan.niveauxPlancher), noyes: _objet(plan.niveauxNoye) });
 
   // Légende du plan reprise de plan.customLegend (sinon null = défaut). _appliquerPlannerMode synchronise
   // l'UI et masque le switcher.
@@ -4312,6 +4325,8 @@ async function _genererZip() {
     // Rendu 3D par défaut écrit seulement s'il n'est pas Mixte (le défaut de l'app).
     const _rendu3d = (document.getElementById("pl_rendu3d") || {}).value || "";
     if (["structures", "galerie"].indexOf(_rendu3d) >= 0) planObj.vue3dRendu = _rendu3d;
+    const _cielEau = (document.getElementById("pl_cieleau") || {}).value || "";
+    if (["toujours", "jamais"].indexOf(_cielEau) >= 0) planObj.vue3dCielEau = _cielEau;
     // Niveaux en hauteur (table de la page) : sols en multi-niveau seulement ; hauteurs de chaque niveau en
     // multi-niveau, et pour un plan à un niveau seulement si elle diffère du défaut (JSON inchangé sinon).
     const _niv = _plannerLireNiveaux();
@@ -4322,6 +4337,10 @@ async function _genererZip() {
     // un plan qui n'y touche pas). ⚠️ 2 m saisis restent écrits : comme dalle d'un niveau entremêlé, ils ne valent
     // pas le défaut (config.js > DALLE_ENTRE_DEFAUT).
     if (_niv && multiLevel && Object.keys(_niv.planchers || {}).length) planObj.niveauxPlancher = _niv.planchers;
+    // Niveaux noyés : les cases cochées seulement (`"<n>": true`) ; aucune → champ absent (JSON inchangé).
+    const _noyes = {};
+    Object.keys((_niv && _niv.noyes) || {}).forEach(function (k) { if (_niv.noyes[k] === true) _noyes[k] = true; });
+    if (multiLevel && Object.keys(_noyes).length) planObj.niveauxNoye = _noyes;
     if (_niv && !multiLevel && _h0 && _h0 !== window.HAUTEUR_GALERIE_DEFAUT) {
       planObj.niveauxHauteur = { "0": _niv.hauteurs["0"] };
     }
@@ -4487,16 +4506,7 @@ async function _genererZip() {
       return;
     }
 
-    const url  = URL.createObjectURL(blob);
-    // try/finally : blob URL toujours révoqué, même si a.click() lève (navigateur strict, sandbox).
-    try {
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = nomZip;
-      a.click();
-    } finally {
-      URL.revokeObjectURL(url);
-    }
+    window.ktaEnregistrerFichier(blob, nomZip);
 
     // Publication par l'extension (prises « publierPlan » / « publierVersion »). Sans extension, rien ne change.
     const X = window.KtaExtensions;
@@ -5232,12 +5242,8 @@ async function _kmzImpGenerer() {
       if (v2Overlay && v2Overlay.parentNode) v2Overlay.remove();
     }
 
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "plan_" + name.replace(/[^a-zA-Z0-9_-]/g, "_").toLowerCase() + "_from_kmz.zip";
-    a.click();
-    setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+    window.ktaEnregistrerFichier(blob,
+      "plan_" + name.replace(/[^a-zA-Z0-9_-]/g, "_").toLowerCase() + "_from_kmz.zip");
 
     const s = ingested.stats;
     status.innerHTML = window.I18n.t("gen.kmz.zipGenere") + " " +
@@ -5591,12 +5597,8 @@ async function _gpxImpGenerer() {
       onTilingProgress: onTilingProgress
     });
 
-    const url = URL.createObjectURL(result.blob);
-    const a   = document.createElement("a");
-    a.href = url;
-    a.download = "plan_" + name.replace(/[^a-zA-Z0-9_-]/g, "_").toLowerCase() + "_from_gpx.zip";
-    a.click();
-    setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+    window.ktaEnregistrerFichier(result.blob,
+      "plan_" + name.replace(/[^a-zA-Z0-9_-]/g, "_").toLowerCase() + "_from_gpx.zip");
 
     const s = result.stats;
     status.innerHTML = window.I18n.t("gen.gpx.zipGenere", {
@@ -6299,12 +6301,8 @@ async function _sigImpGenerer() {
                  planLegend: _sigPlanLegend || null }
     });
 
-    const url = URL.createObjectURL(result.blob);
-    const a   = document.createElement("a");
-    a.href = url;
-    a.download = "plan_" + name.replace(/[^a-zA-Z0-9_-]/g, "_").toLowerCase() + "_from_sig.zip";
-    a.click();
-    setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+    window.ktaEnregistrerFichier(result.blob,
+      "plan_" + name.replace(/[^a-zA-Z0-9_-]/g, "_").toLowerCase() + "_from_sig.zip");
 
     status.style.color = "var(--kta-ok)";
     status.textContent = T("gen.sig.zipGenere", {

@@ -620,9 +620,11 @@ async function evacuationBrancard() {
     t("jonction coudée : hypot(longueur 2D totale, dénivelé) (" + Math.round(cibleC.totalDistance) +
       " px, attendu " + Math.round(attenduC) + ")", proche(cibleC.totalDistance, attenduC));
     const ilJ = fs.readFileSync(path.join(ROOT, "js/interPlanLinks.js"), "utf8");
-    t("câblage inter-plans : l'étape distante passe les profondeurs de son plan",
+    t("câblage inter-plans : l'étape distante passe les profondeurs (et les niveaux noyés) de son plan",
       ip.includes("profondeurs: ctx.profondeurs") && ip.includes("profondeurs: routingB.profondeurs || {}") &&
-      ilJ.includes("return { roads: roads, zones: zones, murs: murs, scale: scale, profondeurs: profondeurs };"));
+      ip.includes("niveauxNoyes: ctx.noyes") && ip.includes("niveauxNoyes: routingB.noyes || []") &&
+      ilJ.includes("return { roads: roads, zones: zones, murs: murs, scale: scale, profondeurs: profondeurs, " +
+        "noyes: noyes };"));
 
     // Feuille de route : arrêt au portail, puis UNE ligne par plan suivant (`road.suite`).
     const w2 = bac([R("principal", [[0, 500], [800, 500]])]);

@@ -16,9 +16,9 @@
 
 <img src="docs/architecture/overview.svg" alt="MyKTAMap — architecture générale" width="680">
 
-## 📦 Version courante — `v2.42.1` (20/12/2026)
+## 📦 Version courante — `v2.43.1` (27/12/2026)
 
-> 🛠️ **v2.42.1 — Correctifs après essai sur iPhone et iPad** : par-dessus la v2.42.0 (eau à sa profondeur en 3D, itinéraires comparés, calage au degré). **Évitements** : une case par profondeur d’eau, l’eau ne fait plus détourner l’itinéraire sans case (seule la Noyée, et l’urgence et le Secours contournent l’eau profonde), avertissement si le trajet traverse une eau profonde, bouton sous la croix du guidage, autre trajet en magenta sur ses seuls écarts et gardé à l’écran, mini-carte 3D comprise. **Guidage** : le bandeau ne se coupe plus sous le doigt sur iPhone. **3D** : deux eaux qui se touchent forment un seul plan d’eau. **Mémoire du navigateur pleine** : réglages et vue 3D retenus quand même, alerte, jauge dans l’Inspecteur, anciennes copies de session purgées plus tôt.
+> 🕳️ **v2.43.1 — Outil Sous-sol ouvert à tous, vue 3D sans à-coups, accueil fluide sur iPad** : par-dessus la v2.43.0 (vue 3D plus réaliste, niveau noyé, prise en main du tracker, plus de carte de surface hors ligne), jamais mise en prod seule. **Sous-sol** : résumé, liste triée, fiche à partager, fichiers CSV et GeoJSON. **Vue 3D** : matières préparées d’avance, murs bâtis pierre par pierre jusqu’à 30 m, échelle rouillée au bon gabarit. **Accueil** : un plan de plusieurs milliers de structures ne fige plus la carte. Crédits complétés.
 
 ---
 
@@ -42,7 +42,7 @@ Conçue pour le terrain : **100 % hors-ligne** par défaut (Service Worker + Ind
 |---|---|
 | Affichage plan image haute résolution (tiling runtime V1, 5 presets) | `map.js`, `tiling.js`, `config.js` |
 | **Tuiles V2** build-time type Google Maps (4 niveaux de zoom, WebP/PNG si source transparente) | `createConf.js > _genererTuilesV2`, `tiling.js` |
-| **Multi-niveau (M-LVL)** : étages, jonctions interniveau (fiche : note, niveaux reliés, suppression), filtre de niveau, niveau d'un objet modifiable, sol / hauteur de galerie / écart par niveau (Générateur, ⚙️ Réglages) | `interface.js`, `config.js`, `convertirObjet.js`, `profondeurNiveaux.js` |
+| **Multi-niveau (M-LVL)** : étages, jonctions interniveau (fiche : note, niveaux reliés, suppression), filtre de niveau, niveau d'un objet modifiable, sol / hauteur de galerie / écart par niveau (Générateur, ⚙️ Réglages), niveau **noyé** (obstacle dur de l'itinéraire, vague sur la pastille, eau jusqu'au plafond en vue 3D) | `interface.js`, `config.js`, `convertirObjet.js`, `profondeurNiveaux.js`, `pathfinder.js` |
 | Calques image (légende, surimpressions) + calibration 2 points | `map.js`, `imageLayerCalibration*.js` |
 | Calques de données (`devmap-data` JSON) | `utils.js > ajouterPointsDepuisJSON` |
 | Points d'intérêt : tags, notes, photos IDB (ré-encodées sans EXIF) | `editor.js`, `photos.js`, `photoViewer.js` |
@@ -63,6 +63,7 @@ Conçue pour le terrain : **100 % hors-ligne** par défaut (Service Worker + Ind
 |---|---|
 | Tracker PDR (capteurs mobile, expérimental) + timeline persistée par plan | `tracking.js`, `ktaPodometre.js`, `compass.js` |
 | Recalage : clic carte, « 📍 Je suis ici », arrivée de portail | `tracking.js` |
+| Prise en main du tracker en 4 étapes (capteurs, boussole, « Je suis ici », pas), proposée au premier démarrage, relançable | `trackerPriseEnMain.js` |
 | Itinéraire Dijkstra sur le réseau de tracés (waypoints, évitements par tag, pauses estimées) | `pathfinder.js`, `roadGraph.js`, `interfaceItineraire.js` |
 | **Itinéraire vivant** : replanification au recalage + validation d'étapes au passage | `interfaceItineraire.js`, `tracking.js` |
 | **Deuxième trajet comparé** : « Ajouter des évitements » après « Y aller » (deux tracés, écart de distance et de temps, Garder / Prendre) et autre sortie proposée à l'approche d'un carrefour quand elle évite un obstacle (carte et 3D) | `itiAlternative.js`, `itiGuidage.js` |
@@ -70,7 +71,7 @@ Conçue pour le terrain : **100 % hors-ligne** par défaut (Service Worker + Ind
 | Boussole / heading + calage par appareil + définition du nord du plan | `compass.js`, `boussoleCalage.js`, `northPicker.js` |
 | ⛑️ **« Je suis perdu »** (isochrone Dijkstra) · 🚨 **Panique** · sortie d'urgence la plus proche | `lostMode.js`, `emergencyMode.js`, `sortieUrgence.js` |
 | 🎤 Commandes vocales (BETA, push-to-talk, ~18 commandes FR) + synthèse vocale | `voiceCommand.js`, `voiceTts.js` |
-| 🧊 **Vue 3D** autour de sa position : plan en relief, déplacement à la règle du pas, tracés jonction marchés en galerie en pente (changement de niveau sans écran noir), 🔍 recherche de la carte qui y emmène en 3D, « Je suis ici ? » à la fermeture | `vue3d*.js` (huit fichiers et three.js dans `lib/three/`, chargés à la demande) |
+| 🧊 **Vue 3D** autour de sa position : plan en relief, déplacement à la règle du pas, tracés jonction marchés en galerie en pente (changement de niveau sans écran noir), 🔍 recherche de la carte qui y emmène en 3D, « Je suis ici ? » à la fermeture, plafond au-dessus de l'eau réglable par plan (Toujours / Noyée seule / Jamais), eau d'un sol abaissé creusée au fond du creux, pentes posées à la main sur une eau (autres bords à pic) | `vue3d*.js` (huit fichiers et three.js dans `lib/three/`, chargés à la demande) |
 
 ### 🌀 Multi-plans et inter-plan
 
@@ -136,7 +137,6 @@ Conçue pour le terrain : **100 % hors-ligne** par défaut (Service Worker + Ind
 | Cartes OSM (modale et widget de l'accueil) tournées à la main (deux doigts, Maj + molette, bouton nord), nord en haut à chaque ouverture | `osmView.js`, `osmHomePreview.js`, `mapBearing.js` |
 | Widget aperçu OSM sur la home | `osmHomePreview.js` |
 | Légende du plan en lecture seule depuis les deux cartes OSM (avertissement si plusieurs plans) | `interfaceLegende.js` |
-| Cache de tuiles OSM (IndexedDB) | `osmTilesCache.js` |
 
 ### 🎨 UI / UX
 
@@ -223,7 +223,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ---
 
-## 🟢 L'application : modules JS (182 modules)
+## 🟢 L'application : modules JS (197 modules)
 
 > 137 modules chargés par `index.html` + 3 hors `index.html`. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
@@ -250,6 +250,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `memInspector.js` | Inspecteur de ce que l'app garde en local (localStorage, IDB, cache PWA, runtime, orphelins) |
 | `modalLifecycle.js` | Helper opt-in du cycle de vie d'une modale (timers, écouteurs, blob URLs, async) |
 | `ktaFenetre.js` | Constructeur unique des fenêtres (`window.ktaFenetre` : fond, en-tête, croix, Échap, z-index, cycle de vie) |
+| `ktaFichier.js` | Enregistrer un fichier fabriqué par l'app (`ktaEnregistrerFichier`, `ktaEnregistrerFichiers`) : feuille de partage sur iPhone / iPad (fenêtre « Fichier prêt » quand l'export a attendu), sinon téléchargement ; `ktaEstIos` ; aussi chargé par `confadmin.html` |
 | `swInspector.js` | Inspecteur du cache PWA (attendu ↔ présent), récupération des manquants, auto-réparation au boot |
 | `statsGlobales.js` | Modale de statistiques du plan entier, export PDF et CSV |
 | `tutorial.js` | Cartes du premier lancement, réouvrables depuis la Documentation |
@@ -285,7 +286,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `imageLayerCalibrationPicker.js` | Modale de calage 2 ancres (deux mini-cartes source / plan) |
 | `mapBearing.js` | Rotation d'une carte Leaflet, une instance par carte : plan orienté pendant le suivi et rotation manuelle à deux doigts avec bouton nord sur la carte 2D, rotation manuelle seule pour les cartes OSM (`creerRotationManuelle`) ; pane intercalaire `.kta-rotate-pane` |
 | `map.js` | Carte Leaflet du plan (CRS.Simple), catalogue `TAGS_BUILTIN`, `_iconMap`, calques, filtre de niveau |
-| `fichePleinEcran.js` | Fiches des points, tracés, zones et structures en plein écran au téléphone : la popup Leaflet posée dans une fenêtre qui défile (réglage d'appareil) |
+| `fichePleinEcran.js` | Fiches des points, tracés, zones et structures en plein écran au téléphone : la popup Leaflet posée dans une fenêtre qui défile (réglage d'appareil) ; hauteur bornée d'une fiche de point dans la bulle (le corps défile, titre et actions restent visibles) |
 | `ktaPodometre.js` | Comptage des pas à partir de l'accéléromètre : calcul pur (comptage à seuil fixe et par pics, crans de sensibilité et d'allure, pas le long d'une galerie, conseil de calibrage, longueur de pas apprise des trajets, compteurs de diagnostic, relecture des traces de capteurs), chargé aussi par Node pour le banc de rejeu |
 | `tracking.js` | Tracker podométrique sans GPS : position, cap, recalage, map-matching, timeline du parcours |
 | `podoAssistant.js` | Outils autour du comptage des pas : panneau de diagnostic (mode debug), enregistreur de traces de capteurs sans position ni plan, calibrage guidé (20 pas, deux points), taille de pas proposée d'après les trajets |
@@ -364,9 +365,13 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 |---|---|
 | `kmzExport.js` | Export KMZ géolocalisé (GroundOverlay ou superoverlay V2) et moteur de calage plan ↔ GPS |
 | `fondsCarte.js` | Table unique des fonds de carte (OpenStreetMap, IGN aérien, IGN plan) et choix de l'appareil, partagé par les cartes |
-| `osmTilesCache.js` | Cache hors ligne des tuiles OpenStreetMap seules (IDB, servi par le SW) |
 | `osmView.js` | Modale Vue OSM : le plan projeté sur OpenStreetMap par son géoréférencement |
 | `fondOsmPlan.js` | Fond de carte (OSM ou IGN) sous le plan, dans la carte du plan, et son petit panneau (bouton carte du haut) |
+| `sousSolDonnees.js` | Outil Sous-sol, moteur sans interface : données publiques du BRGM autour d'un point, ville et altitude IGN, porte unique des requêtes, zones gardées (IDB) |
+| `sousSolFiches.js` | Outil Sous-sol, commun aux deux cartes : avertissement, fiches, altitude, regroupement, repères, crédit |
+| `sousSolResultats.js` | Outil Sous-sol, après une recherche : résumé, liste triée, fiche copiée ou partagée, fichiers CSV et GeoJSON (rien du plan) |
+| `sousSolCarte.js` | Outil Sous-sol, interface sur la carte de l'accueil : « Chercher ici », recherche par ville ou point, zones gardées |
+| `sousSolPlan.js` | Outil Sous-sol sur un plan calé : points posés par le géoréférencement, zone demandée élargie et arrondie, consultation seule |
 | `osmHomePreview.js` | Widget Vue OSM de l'accueil : plans géoréférencés empilés sur le fond choisi, sans charger de plan |
 | `kmzImport.js` | Import KMZ → ZIP de plan MyKTAMap |
 | `gpxIO.js` | Export / import GPX 1.1 de la session |
@@ -396,7 +401,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `pathfinder.js` | Itinéraire (Dijkstra) sur le réseau de tracés, isochrone du Mode Perdu |
 | `roadGraph.js` | Cache du graphe réseau par signature de contenu et map-matching de la navigation |
 | `galerieEmprise.js` | Emprise des galeries d'un niveau (tracés en couloirs : pièces, carrefours, parois ; en mode mixte, tubes ouverts près des structures), règles du pas des modes galerie et mixte de la vue 3D, galerie en pente d'un tracé jonction (dénivelé, part ouverte) |
-| `masseSol.js` | Sol d'une masse au sol (pleine hauteur sans rampe, pentes posées avec leur fin, hauteur atteinte à la demande, chevrons), règle unique de la vue 3D, de la fiche et de l'itinéraire |
+| `masseSol.js` | Sol d'une masse au sol (pleine hauteur sans rampe, pentes posées avec leur fin, hauteur atteinte à la demande, chevrons), règle unique de la vue 3D, de la fiche et de l'itinéraire ; découpe exacte de deux contours (eau à cheval sur un sol abaissé) |
 
 ### 🔄 Infra boot
 
@@ -447,6 +452,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `northPicker.js` | Calibrage du Nord du plan en 2 clics |
 | `interfaceConfig.js` | Modale ⚙️ Réglages du plan, Perf ULTRA, multi-niveau, géoréférencement, niveau de travail |
 | `trackerReglages.js` | Fenêtre « Réglages du tracker » : pas (taille, sensibilité, allure), calibrage, navigation intelligente, réglages à l'essai, diagnostic en mode développeur ; sections repliables, valeur en cours sur chaque titre ; ouverte par la tuile « Réglages » du menu Tracker et la ligne de ⚙️ Réglages |
+| `trackerPriseEnMain.js` | Prise en main du tracker en quatre étapes (capteurs, boussole, « Je suis ici », pas), panneau sur la carte : proposée au premier démarrage du suivi sur l'appareil, relancée depuis les Réglages du tracker et l'Aide |
 | `filterPanel.js` | Modale ≡ Filtres : calques, niveaux, filtres de tags et de types |
 
 ### 🆘 Secours et confort
@@ -494,6 +500,15 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `vue3dDeplacement.js` | Vue 3D : geste d'un passage, rendu mixte / structures / galerie, caméra plongeante, 🛡️ portée, lampe, pas, jamais coincé, changement de niveau — chargé avec `vue3d.js` |
 | `vue3dInterface.js` | Vue 3D : menus du haut, fiches, recherche, place montrée à l'équipe, DOM et écouteurs, tuile ⚙️, fenêtres de l'app et clavier — chargé avec `vue3d.js` |
 | `vue3dOutils.js` | Vue 3D : dessin en vue d'édition, guidage, survol de l'itinéraire, mini-carte, capture PNG, joystick — chargé avec `vue3d.js` |
+| `vue3dEnrichi.js` | Vue 3D : rendu enrichi (⚙️ Textures › Élevé ; Mixte et Structures) — ombres aux raccords, textures sans répétition, lampe, roche irrégulière — chargé avec `vue3d.js` |
+| `vue3dHumide.js` | Vue 3D : eau et roche mouillée du rendu enrichi (Élevé) — carte d'humidité qui suit la vue, rive fondue, teinte selon la profondeur, pierre plus sombre au bord de l'eau — chargé avec `vue3d.js` |
+| `vue3dRoche.js` | Vue 3D : roche redessinée du rendu enrichi (Élevé) — piliers et fronts en calcaire exploité à la main : bancs à l'altitude du monde, traces d'outil, fissures rares et silex tirés d'une planche de tuiles, case par case — chargé avec `vue3d.js` |
+| `vue3dMatieres.js` | Vue 3D : effondrement, remblai, sol et ciel du rendu enrichi (Élevé) — blocs enchevêtrés, terre et cailloux à moitié enfouis, sol lissé et creusé le long des tracés, ciel bombé aux fissures rares, tirés de planches de tuiles, case par case — chargé avec `vue3d.js` |
+| `vue3dMacon.js` | Vue 3D : maçonneries du rendu enrichi (Élevé) — murs, parpaings, parois de galerie, puits, pilier à bras, arc et margelles bâtis pierre par pierre, quelques images après l'ouverture — chargé avec `vue3d.js` |
+| `vue3dOuvrages.js` | Vue 3D : métal rouillé et bois usé du rendu enrichi (Élevé) — échelles, grille, garde-corps, rampe, portes de cavage, outil de carrier — chargé avec `vue3d.js` |
+| `vue3dGravats.js` | Vue 3D : gravats du rendu enrichi (Élevé) — petits cailloux et éclats de calcaire au pied des parois, jamais sur un tracé ni dans un passage — chargé avec `vue3d.js` |
+| `vue3dAvance.js` | Vue 3D : matières préparées avant d'être rencontrées (shaders compilés ensemble, textures peintes à l'arrêt), pour ne plus figer en marchant — chargé avec `vue3d.js` |
+| `vue3dMesure.js` | Vue 3D : « Mesurer la 3D » du Mode Développeur (temps d'image par cran et par effet, images en marchant, rapport à copier) — chargé avec `vue3d.js` |
 | `vue3dApi.js` | Vue 3D, dernier fichier : greffe d'un add-on, ouvrir / fermer, état relu par les checkups, `window.KtaVue3D` — chargé avec `vue3d.js` |
 
 ---
@@ -563,6 +578,8 @@ rejoue tout le pre-commit. Consultatif = appelé sans `|| exit`, il avertit sans
 | `check-connexion-serveur.js` | Validation de `serverConnection` divergente entre l'app et ConfAdmin, index injoignable pris pour OFF, requête parasite | pre-commit |
 | `check-constantes-orphelines.js` | Constante MAJUSCULE utilisée dans `js/` mais déclarée nulle part | pre-commit |
 | `check-couleurs-inline.js` | Couleur hex en dur dans un style posé par le JS au-delà du cliquet (la charte s'écrit `var(--kta-…)`) | pre-commit |
+| `check-css-syntaxe.js` | Commentaire CSS mal fermé ou accolade perdue dans `css/` et `addons/*/css/` : le navigateur jette la règle qui suit sans erreur | pre-commit |
+| `check-theme-clair.js` | Surcharge `.kta-theme-light` ajoutée dans `css/` ou dans une feuille posée par `js/`, au-delà du cliquet (une couleur claire = un jeton `--kta-*`) | pre-commit |
 | `check-csp-inline.js` | Script inline (`onclick=`, `javascript:`, `<script>` sans `src`) bloqué par la CSP stricte | pre-commit |
 | `check-data-hors-git.js` | Commit qui embarque un fichier de `data/` (relevés réels), sauf ligne `Data-deroge:` écrite par KARMA (ou, commit déjà poussé, son SHA complet dans `ci-derogations-data.txt`) | commit-msg + ci-commits |
 | `check-derogations-data.js` | `ci-derogations-data.txt` mal formé (SHA abrégé, motif vide), ou contrôle `data/` qui laisserait passer un commit non listé | pre-commit |
@@ -614,6 +631,7 @@ rejoue tout le pre-commit. Consultatif = appelé sans `|| exit`, il avertit sans
 | `check-osm-defaut.js` | Refus explicite de la Vue OSM réécrasé, ou deux lecteurs du réglage en désaccord | pre-commit |
 | `check-osm-etiquettes.js` | Ajout par étiquette dans la pile OSM de l'accueil sensible à la casse ou symétrique | pre-commit |
 | `check-osm-outils.js` | Outils mesure / coordonnées de la Vue OSM non exclusifs, différents entre les vues ou non démontés | pre-commit |
+| `check-sous-sol.js` | Outil Sous-sol : requête hors de la porte unique, case décochée, en incognito ou interrupteur `OUVERT_A_TOUS` baissé, texte qui le dirait réservé au Mode Développeur, domaine absent d'un texte de transparence ou d'une CSP | pre-commit |
 | `check-osm-pile.js` | Pile de plans du widget OSM : principal mal promu, groupes morts gardés | pre-commit |
 | `check-outils-dessin-sync.js` | Pastille d'outil de dessin qui ment après Ctrl+Z | pre-commit |
 | `check-pdf-texte.js` | Texte de PDF hors police (accents perdus, symboles) ou texte libre non filtré par `ktaTextePdf` | pre-commit |
@@ -626,7 +644,7 @@ rejoue tout le pre-commit. Consultatif = appelé sans `|| exit`, il avertit sans
 | `check-podometre-global.js` | Réglage de podomètre lu dans un plan-config au lieu du réglage global de l'appareil | pre-commit |
 | `check-poi-jonction.js` | POI entre niveaux (`jes` / `jpe` / `jps`) compté comme sortie de surface, jonctions absentes du graphe | pre-commit |
 | `check-niveaux-verticaux.js` | Géométrie verticale des niveaux (sol, hauteur de galerie, écart avec le dessus) : plan sans la donnée changé, pref locale qui ne gagne plus, écart stocké, consommateur qui relit les tables au lieu de `getNiveauVertical` | pre-commit |
-| `check-masse-sol.js` | Zone « Masse au sol » : grains qui ne suivent plus la part comblée, `comble` perdu par une copie ou à l'aller-retour KMZ / GeoJSON / SIG, fiche ou Tableur qui acceptent ≥ 1, défaut SIG d'un polygone non reconnu repassé en Comblé | pre-commit |
+| `check-masse-sol.js` | Zone « Masse au sol » : grains qui ne suivent plus la part comblée, `comble` perdu par une copie ou à l'aller-retour KMZ / GeoJSON / SIG, fiche ou Tableur qui acceptent ≥ 1, défaut SIG d'un polygone non reconnu repassé en Comblé, découpe de deux contours (`decouper`) qui perd un morceau | pre-commit |
 | `check-vue3d-fichiers.js` | Fichier de la vue 3D absent de la liste de chargement (`interface.js > VUE3D_FICHIERS`) ou du précache, nom d'un autre fichier lu sans être tiré de l'espace partagé, variable d'état partagée réécrite sans `V.poserEtat`, `KtaVue3D` posé avant la liaison | pre-commit |
 | `check-zones-niveaux.js` | Zone reliée à plusieurs niveaux (`niveaux`) affichée hors de ses niveaux, qui ne bloque plus l'itinéraire sur chacun, ou champ perdu à l'aller-retour session / KMZ / GeoJSON | pre-commit |
 | `check-verifier-plan.js` | « Vérifier le plan » qui ne dit plus la même chose que l'itinéraire (segments coupés), contrôles C1 à C10 ou « vu, normal » cassés (C4 à C10 éprouvés par falsification), test de zone dure écrit hors de la table unique, C12 cassé | pre-commit |
@@ -637,7 +655,9 @@ rejoue tout le pre-commit. Consultatif = appelé sans `|| exit`, il avertit sans
 | `check-reperes-releves.js` | Repères relevés : format du fichier qui dérive, fusion par uid fausse (plus ancien gagnant, repère supprimé qui ressuscite, deux repères pour un même point), relevé loin du plan écrit sans question (500 m), avertissement de la fiche au mauvais seuil, GPS jugé stable trop tôt ; câblage (session, fiche, Générateur, plan serveur déclaré) et dictionnaires | pre-commit |
 | `check-zones-cout.js` | Zone Comblé ou effondrée devenue bloquante, plus évitée quand un autre chemin existe, traversée sans le dire, distance gonflée par son coût, ou `inaccessible` plus dure | pre-commit |
 | `check-iti-passages.js` | Passage bas, chatière ou eau (tout cran) qui bloque l'itinéraire, n'est plus contourné quand sa case est cochée, n'est plus dit, ralentissement faux ; hauteur de chatière ou cran d'eau mal lus | pre-commit |
+| `check-niveau-noye.js` | Niveau noyé que l'itinéraire traverse (tracé du niveau, jonction ou POI de passage qui y arrive ou le traverse sans s'y arrêter), levé par autre chose que la case de la fenêtre Itinéraire (urgence, Évacuer, Secours, inter-plans), échec qui ne le nomme plus ; C15 de « Vérifier le plan » qui compte autrement que le graphe | pre-commit |
 | `check-popups-natives.js` | `alert` / `confirm` / `prompt` natifs (cliquet à 0) | pre-commit |
+| `check-telechargement.js` | Lien `download` posé à la main, jsPDF `.save()`, `saveAs`, partage de fichiers hors `ktaFichier.js` ; exceptions nommées au nombre exact (cliquet) | pre-commit |
 | `check-fenetres-main.js` | Fenêtre fabriquée à la main (overlay `kta-readme-modal-overlay` posé hors `window.ktaFenetre`), cliquet ; `ktaFenetre.js` chargé avant `utils.js` | pre-commit |
 | `check-portee-reglages.js` | Réglage global rangé dans la config du plan, ou réglage rapatrié inatteignable depuis l'accueil | pre-commit |
 | `check-position-confirmee.js` | Urgence / « Y aller » qui redemande une position déjà sûre (ou part d'une position non confirmée) | pre-commit |
@@ -690,6 +710,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/server.js` | Serveur statique local des harnais (Service Worker, `data/index.json`) |
 | `smoke/navigateur.js` | Lance le navigateur des harnais avec replis (shell headless, Chromium, Edge), suit chaque navigateur ouvert (`fermerTout()` à la sortie en erreur) et coupe un harnais bloqué au-delà de `KTA_DELAI_HARNAIS_MS` (45 min par défaut : navigateurs fermés, sortie 124) ; seul lanceur permis (`check-harnais-navigateur.js`) |
 | `smoke/attendre.js` | Attente d'une condition dans la page compatible avec la CSP (remplace `waitForFunction`) |
+| `smoke/contrastes.js` | Contraste d'un menu déroulant (texte, flèche) mesuré sur les pixels de sa capture, commun aux checkups de l'accueil et de la vue 3D |
 | `smoke/planV2Fictif.js` | Plan tuilé V2 fictif fabriqué en mémoire pour les harnais (tuiles, plan-config, index ; rien sur disque) |
 | `smoke/repro-import.js` | Reproduction manuelle : l'import d'un profil complet ne reste pas bloqué |
 | `smoke/releve-theme.js` | Outil de mesure : surcharges claires sans effet (CSSOM), relevé du style calculé avant / après, clair et sombre, états forcés |
@@ -727,6 +748,12 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-recaler-niveau.js` | « Dans quel niveau es-tu ? » au recalage sur la carte et au picker « Où es-tu ? » (plan multi-niveau) |
 | `smoke/checkup-home-scroll.js` | Accueil atteignable en petite fenêtre PC |
 | `smoke/checkup-icone-defaut.js` | Icône d'un point sans tag quand le plan-config déclare l'ancien pin par défaut |
+| `smoke/checkup-accueil-structures.js` | Carte de l'accueil, plans fictifs aux milliers de structures : une toile par plan, éléments de page et dessins comptés (glissé, zoom, bascule, épaisseur), rendu lu au pixel, plans superposés, vue tournée (Chromium puis WebKit) |
+| `smoke/checkup-accueil-icones-poi.js` | Carte de l'accueil, plan serveur fictif sans table `icons` ou aux `icons` partielles : icônes du catalogue, icône du plan gardée, icône rangée sous `icon/` dans le dossier du plan trouvée là (sondée ou déclarée), aucun rond (Chromium puis WebKit) |
+| `smoke/checkup-accueil-fiche-poi.js` | Fiche d'un POI de la carte de l'accueil, plan serveur fictif multi-niveau : description entière, tag et niveau, photos du point, « Ouvrir le plan sur ce point » (plan centré, niveau actif, fiche du plan ouverte), fenêtre au téléphone selon la case (Chromium et WebKit, 1024 et 390 px) |
+| `smoke/checkup-goto-fiche.js` | « Ouvrir le plan sur ce point » sur un plan déjà visité : fiche ouverte tout de suite, session, tracker et vue laissée ne gagnent jamais sur la cible (processeur × 6, calque lent, niveau laissé), ni recentrage ni fiche si l'utilisateur a bougé la carte |
+| `smoke/checkup-tracker-niveau-plan.js` | Niveau du tracker au changement de plan : jamais celui du plan quitté, celui laissé sur le plan retrouvé avec sa trace |
+| `smoke/checkup-accueil-select.js` | Sélecteur de plan de la Vue carte de l'accueil : contraste mesuré sur les pixels (WebKit peint un `<select>` natif sans lire son fond), flèche, 32 px au doigt, sombre et clair |
 | `smoke/checkup-icones-ui.js` | Icônes SVG de l'interface (accueil, Configuration et ses fenêtres, barre de la carte, Tracker, export, fenêtres d'outils de la carte, barres du haut et du bas, fiche d'un point, Mode Secours, vue 3D, Générateur, Tableur, Mes photos, tutoriel, pied de page, Profil et son export, sélection multiple, recalage, rapport de session, recherche multi-plans, Mes liaisons, calibrage, ConfAdmin) sans emoji ; Documentation et Aide : bonne icône pour 🧭 Tracker / 🧭 Boussole, aucun emoji migré hors « autre sens » |
 | `smoke/checkup-icones-zip.js` | Icônes personnalisées embarquées dans un plan ZIP |
 | `smoke/checkup-import-masse.js` | Copie réelle (lisible) d'un ZIP mémorisé par l'import multiple |
@@ -755,13 +782,16 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-raccourcis.js` | Fiche des raccourcis : chaque ligne affichée (carte 2D, actions globales, vue 3D) jouée et son effet vérifié, téléphone compris, Chromium et WebKit |
 | `smoke/checkup-mesure-annulable.js` | Mesure 📐 annulable (⏪ / ⏩) tant que l'outil est armé, entrées purgées à sa fermeture, pile partagée avec une zone, vue 3D comprise, Chromium et WebKit |
 | `smoke/checkup-mur-dessous.js` | Un mur sous les piliers et fronts de son niveau (session × calque, mur en ligne × front, autre niveau) : ordre du canvas et pixel au croisement, sur la carte et dans les exports image |
+| `smoke/checkup-structures-recoupe.js` | Niveaux entremêlés sur la carte 2D (Chromium et WebKit) : au niveau du dessus seul, structures du dessous (session et calque) en grisé de la charte, sous le canvas, sans fiche ni sommets, absentes des exports image ; filtre Types de structures, calque masqué, édition, sols changés et thème clair suivis ; au niveau du dessous seul, l'autre sens (structure du dessus qui descend grisée, niveau du dessus sans recouvrement ignoré) |
 | `smoke/checkup-inaccessible-sous-structures.js` | Zones (inaccessible comprise) sous les structures sur le canvas commun après chargement, édition, ⏪ et filtre ; hachures en CanvasPattern ; fiche au clic |
 | `smoke/checkup-niveau-objet.js` | Changer le niveau d'un objet de session sur un plan multi-niveau |
 | `smoke/checkup-fiches-gps-precis.js` | Ligne GPS des fiches du plan, de la Vue OSM et de l'accueil : position du point précis, copie (Chromium et WebKit) |
 | `smoke/checkup-fiche-plein-ecran.js` | Fiches dans une fenêtre au téléphone, Chromium et WebKit : case de la Configuration (défaut selon l'appareil, choix gardé après rechargement), fiche longue d'un point ouverte au toucher dans une boîte centrée sur un voile flouté, qui défile dans la boîte, en-tête au nom du point, carte immobile, « Y aller », ✕, Échap, toucher le voile, fiches d'un tracé, d'une zone et d'une structure, « Convertir » par-dessus, « Repositionner » puis toucher la carte, intervention Secours en cours ; bulle habituelle au PC ; captures avec `FPE_SHOTS=<dossier>` |
 | `smoke/checkup-fond-osm.js` | Fond OSM sous le plan : bouton grisé sans géoréf, interrupteur, transparence de l'image du plan, calage au pixel au zoom max, plan orienté, extinction, hors ligne, OSM refusé et incognito sans requête, « Ma position » |
 | `smoke/checkup-fond-osm-dezoom.js` | Fond sous le plan au dézoom sur PC (1920 × 1080, réseau OSM simulé à délai variable) : aucune tuile cachée avec du contenu dessiné, contenu visible bien avant la plus lente, second dézoom repris du cache RAM (200 images sur PC, 48 au téléphone émulé), aucune lecture IndexedDB sans tuile enregistrée |
-| `smoke/checkup-fonds-carte.js` | Fonds de carte (OSM, IGN aérien, IGN plan ; tuiles fabriquées) de la Vue OSM, du widget de l'accueil et du briefing Secours : sélecteur, attribution, sauvegarde hors ligne grisée en IGN, repli OSM hors couverture, choix partagé, suivi en direct et retenu, capture du briefing lisible avec les tuiles IGN, aucune requête IGN sans la case Vue OSM ni en incognito, sélecteurs à 390 px |
+| `smoke/checkup-fonds-carte.js` | Fonds de carte (OSM, IGN aérien, IGN plan ; tuiles fabriquées) de la Vue OSM, du widget de l'accueil et du briefing Secours : sélecteur, attribution toujours visible, anciennes tuiles retirées, repli OSM hors couverture, choix partagé, suivi en direct et retenu, capture du briefing lisible avec les tuiles IGN, aucune requête IGN sans la case Vue OSM ni en incognito, sélecteurs à 390 px |
+| `smoke/checkup-sous-sol.js` | Outil Sous-sol (réponses BRGM et IGN fabriquées) : ouvrir, bouger la carte et changer le rayon sans requête, « Chercher ici » = la zone du cercle, case décochée et incognito sans requête, calques, fiches, pannes, CSP, zones gardées hors ligne, transparence, icône au téléphone, résumé, liste, fichiers, volume maximal, 390 px et tablette |
+| `smoke/checkup-sous-sol-plan.js` | Outil Sous-sol sur un relevé fictif calé en mémoire (réponses fabriquées) : zone envoyée élargie et arrondie, points à leur place, altitude au toucher, plan orienté, plan non calé, hors ligne, rien dans la session ni les groupes du plan, forage face aux niveaux, bas du plan au-dessus de la bande par un vrai glissé, 390 px et PC, sombre et clair |
 | `smoke/checkup-osm-empilement.js` | Vue OSM : les POI restent au-dessus des tuiles du plan |
 | `smoke/checkup-osm-legende.js` | Légende du plan en lecture seule depuis les deux cartes OSM |
 | `smoke/checkup-home-outils-fermes.js` | Outils de la carte de l'accueil (Mesurer, Coordonnées, « 📍 Moi », plein écran) fermés à l'ouverture d'un plan |
@@ -781,6 +811,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-poi-jonction.js` | POI entre niveaux : raccords proposés et validés, itinéraire |
 | `smoke/checkup-podometre.js` | Comptage des pas dans l'app, capteurs simulés : réglages d'usine = le banc Node pas pour pas, diagnostic et enregistreur, crans, chaque réglage à l'essai allumé puis éteint, calibrage, taille de pas proposée (proposition, refus, remise à zéro, plan à l'échelle douteuse) |
 | `smoke/checkup-tracker-reglages.js` | Fenêtre « Réglages du tracker », PC puis téléphone 390 px : tuile du menu Tracker, sections repliées et valeur sur chaque titre, réglage écrit comme avant (pas en global, navigation intelligente au plan) et gardé au rechargement, toast au-dessus, fermetures, ligne de ⚙️ Réglages sans les anciens champs, Diagnostic en mode développeur, ouverture devant la vue 3D |
+| `smoke/checkup-tracker-prise-en-main.js` | Prise en main du tracker, Chromium et WebKit, PC 1024 px puis téléphone 390 px : proposition au 1er ▶️ avant l'avertissement, « Démarrer directement » = chemin d'aujourd'hui et choix gardé, 4 étapes avec Passer et Précédent, capteurs autorisés ou refusés, « Je suis ici » posé au toucher de la carte, pas écrits comme les Réglages du tracker, calibrage proposé, départ à la fin, relances des Réglages et de l'Aide, Secours sans proposition, commande vocale jamais sans avertissement, thème clair |
 | `smoke/checkup-point-precis.js` | Point précis d'un POI : pose depuis la fiche, pointillé 2D, session, itinéraire |
 | `smoke/checkup-masse-sol.js` | Masse au sol : motif par part comblée sur la carte, légende, fiche (segment Relevé / Abaissé, crans appliqués au toucher, ⏪, passage en Comblé), Tableur, KMZ relu |
 | `smoke/checkup-sol-relief.js` | Outil « Sol et relief » de la barre et fiche en étapes d'un sol (relevé fictif, PC 1300 × 850, téléphone 390 × 844 et couché 667 × 375) : place du groupe entre l'ajout de point et Tracés, panneau (Sol relevé, Sol abaissé, Zone jonction, outils), panneau Zones sans masse au sol ni jonction, zone dessinée à −½ ou sans `comble` selon l'entrée ; fiche : titre, segment du sens, crans et mètres, « Jusqu'en bas », « Autre » (±, ✓, Entrée, refus, Comblé), une entrée ⏪ par geste, fiche restée ouverte, lignes repliées gardées ouvertes, lecture seule, fiche hébergée hors de la carte (hôte de la vue 3D simulé) réécrite sur place ; dessin 2D allégé (liseré avant la zone, export image au voile léger) ; téléphone : barre de droite sans débordement, fiche en fenêtre, crans ≥ 44 px, toucher au doigt |
@@ -797,6 +828,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-detection.js` | Détecter piliers et fronts : pipette, cadre, aperçu, Valider en une étape ⏪, doublons, multi-niveau, deux entrées, sur une scène fabriquée |
 | `smoke/checkup-largeur-osm-home.js` | Fronts, tracés et contours des piliers et murs à la loi de largeur sur la carte OSM de l'accueil (plan principal et plan empilé, très dézoomé, de près, après re-rendu) et dans la Vue OSM, sur un relevé fictif dense fabriqué ; réglage « Épaisseur des traits » à ×2 sur les deux cartes, itinéraire de la Vue OSM compris |
 | `smoke/checkup-rails-toucher.js` | Zone de toucher des rails latéraux de la carte (tactile et souris) |
+| `smoke/checkup-cibles-accueil.js` | Cibles d'au moins 32 px au doigt sur l'accueil et la fenêtre Filtres, densité gardée à la souris (Chromium puis WebKit) |
 | `smoke/checkup-dessin-sans-fiche.js` | Outil armé (dessin, mesure, ajout de point, pickers) : tout toucher pose au point touché, aucune fiche, un seul outil à la fois (2D et 3D, doigt et souris) |
 | `smoke/checkup-raccords.js` | Règle stricte des jonctions (galeries parallèles : pas de traversée du mur) et « 🔗 Raccords à vérifier » : Raccorder, Ctrl+Z, Ignorer retenu au rechargement |
 | `smoke/checkup-verifier-plan.js` | « Vérifier le plan » depuis l'Éditeur de données : liste par gravité, clic qui centre et ouvre la fiche, Précédent / Suivant, « vu, normal » retenu au rechargement, avertissement à la saisie, C4 à C10 (piliers détectés en double, Raccorder), renvoi des liaisons |
@@ -806,6 +838,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-comble-itineraire.js` | Comblé et effondrement sur le relevé fictif : évités quand un détour existe, traversés et dits sinon (résultat, toast de « Y aller »), sortie d'urgence et brancard, `inaccessible` toujours dure, C12 de « Vérifier le plan » en « À revoir » |
 | `smoke/checkup-recalage-scan.js` | « Recaler des données sur un autre scan » sur des jeux fictifs |
 | `smoke/checkup-ktafenetre.js` | Constructeur `window.ktaFenetre` (Chromium et WebKit) : cadre de la charte, croix en haut à droite, Échap / croix / fond et leur `onClose`, écouteurs et minuteries retirés au close, sous-modale à 100001, `ktaConfirm` ou overlay maison par-dessus, fenêtre cachée, refus de fermeture, même id, overlay retiré ailleurs, aide contextuelle ; les 11 fenêtres migrées ouvertes puis fermées par Échap et par la croix à 390 et 1280 px |
+| `smoke/checkup-telechargements.js` | Enregistrement des fichiers fabriqués (`ktaEnregistrerFichier`), Chromium et WebKit : 15 familles d'export (session, PNG, PDF, statistiques, GPX, Secours, favoris, profil, plans, journal) et ConfAdmin produisent leur fichier ; iPhone simulé : partage dans le geste, fenêtre « Fichier prêt » hors geste (390 px), plusieurs fichiers en une feuille, replis sur le lien |
 | `smoke/checkup-recaler-secteur.js` | « Recaler une partie du plan » sur le relevé fictif calé en mer : carte grisée sans calage, contour par vrais clics, repères GPS (décimal, DMS, écarts en mètres), aperçu, Appliquer (secteur à sa vraie position, jonction étirée, une étape ⏪), ⏪ qui remet tout, lecture seule |
 | `smoke/checkup-reperes-releves.js` | Repères relevés sur le relevé fictif calé en mer, GPS simulé : ancien plan sans requête ni changement, relevé GPS instable (« Garder quand même ») puis stable sur un point déjà repéré (remplacer : Oui même uid, Non rien), relevé loin du plan (40 km, GPS et DMS ; plan non calé sans question), croix en haut à droite à 390 px, POI inchangé, seuil de la fiche des deux côtés (DMS, décimal), fenêtre (export relu, import fusionné, retirer, Vider), rechargement, « Effacer la session » qui garde la liste, plan ZIP lu, Générateur (fusion d'office, Importer, ZIP qui contient et déclare le fichier, Vider) |
 | `smoke/checkup-galeries.js` | Fenêtre « Détecter les galeries » (outil Tracés, Éditeur de données) : distincte de celle des structures, pipette et cadre sur la planche fabriquée, réseau connexe sans étoile ni doublon, pilier contourné, raccord exact, réglages sans relecture, Valider en une étape ⏪, Remplir au clic dans une galerie blanche ; Chromium et WebKit |
@@ -841,6 +874,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-distance-totale.js` | 📏 Distance totale : niveau affiché compté, case « Tous les niveaux » retenue par plan, changement de niveau, 3D, plan à un niveau |
 | `smoke/checkup-volume-exploite.js` | ⛏️ Volume exploité : secteur ♦️, piliers de session et de calque coupés, remblais, hauteur retenue pour le niveau mesuré |
 | `smoke/checkup-niveaux-verticaux.js` | Sol, hauteur et écart par niveau : Générateur (ZIP rouvert puis relu), `getNiveauVertical`, ⚙️ Réglages (écart négatif saisi et signalé, pref, ↺), téléphone |
+| `smoke/checkup-niveau-noye.js` | Niveau noyé, Chromium et WebKit, 1024 et 390 px : colonne « Noyé » du Générateur (ZIP rouvert puis relu) et des Réglages (pref), badge vague de la pastille et de la fenêtre Niveaux, message à l'arrivée, itinéraire refusé qui le dit, C15, vue 3D qui s'ouvre |
 | `smoke/checkup-rendu-3d-defaut.js` | Rendu 3D par défaut d'un plan : Générateur (champ, ZIP généré relu), vue 3D ouverte sur le rendu du plan-config, choix retenu prioritaire après rechargement, repli Mixte (absent, inconnu) |
 | `smoke/mesure-ouverture-3d.js` | Outil de mesure : première ouverture de la vue 3D en téléphone émulé (processeur ×4, relevé fictif) — fichiers prêts, analyse et exécution des scripts, ouverture, première image ; médiane de N passages |
 | `smoke/checkup-visionneuse-pdf.js` | Visionneuse PDF : Mode Histoire et Carnet (12 pages jsPDF, canvas non blanc, rendu paresseux, zoom bouton et Ctrl + molette, plein écran, libération à la fermeture), appareil sans les API du build moderne (pas de visionneuse, jamais d'iframe : « Ouvrir / Enregistrer » ou lien), hors ligne par le précache (Chromium) ; WebKit sans Carnet ni hors ligne (limites du banc) |
@@ -851,6 +885,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-vue3d-vue-retenue.js` | Vue d'édition de la 3D retenue par plan, au doigt sur iPad émulé : retour à hauteur d'yeux retenu, stockage du site plein (vue gardée pour la page, autres préférences intactes, un seul toast « mémoire pleine »), Chromium et WebKit |
 | `smoke/checkup-jauge-stockage.js` | Jauge du stockage local de l'Inspecteur, téléphone 390 px, Chromium et WebKit : total = somme recalculée (nom + valeur, compte de WebKit), plus grosses clés dans l'ordre, autres clés groupées sans nom, alerte à 95 %, 100 % au refus réel du navigateur, rappel en tête après une écriture refusée |
 | `smoke/checkup-compte-stockage.js` | Un seul compte du localStorage, IndexedDB coupé, Chromium et WebKit : session avec apostrophe typographique et emoji, même total pour la mesure des sessions, la jauge de l'Inspecteur et le module de stockage (compte de WebKit, 5 Mio), alerte au-delà de son seuil avant le refus réel du navigateur |
+| `smoke/checkup-prefs-stockage-plein.js` | Préférences gardées pour la page quand le localStorage est plein (Chromium et WebKit, iPhone émulé) : croix et tuile 🪧 du guidage, bandeau qui ne revient pas, un seul toast « mémoire pleine », notifications, épaisseur des traits, add-ons ; place libérée → écriture au stockage |
 | `smoke/checkup-purge-anciennes-copies.js` | Anciennes copies de session en localStorage, téléphone 390 px, Chromium et WebKit : garde de 7 jours, date de première copie gardée après un démarrage en repli, purge d'urgence dès 80 % après Backup, réglage refusé → un événement `mktm:stockage-plein` et une purge, session refusée en repli → une seule fenêtre « Mémoire des sessions pleine » |
 | `smoke/checkup-vue-3d.js` | Vue 3D : rien au démarrage, tuile grisée sans échelle, ouverture depuis la tuile, scène, mur sous le pilier, butée, vue plongeante, perte et reprise du contexte WebGL, « Je suis ici ? », WebGL absent, collisions (6 obstacles, 12 angles, pas rapides), pas rapide, inclinaison, boussole, modes galerie et mixte (galerie qui débouche sur une chambre), halo des dangers, ⭐ des favoris, membres d'une extension factice, réglages ⚙️ Portée et Lampe (intensité, faisceau, Plein jour), cavage comblé jusqu'aux structures, zoom de la vue plongeante, scène refaite quand les données changent vue ouverte (session, annulation, calque rapatrié puis restitué, légende, rafale, geste), dessin en vue plongeante avec les outils de la carte (§ 28 : pilier, murs, zone, tracé, mesure, niveau de la 3D, gestes, extinction, greffe, lecture seule, plan au sol), zone reliée à plusieurs niveaux (§ 29 : vue et obstacle sur chacun des siens, scène refaite au décochage), vue d'édition (§ 30 : caméra libre au doigt, ⌖, survol, niveau sans passage, bandeau, segments et angles de la mesure, panneaux lisibles, plan au sol au point visé, parois et sol unis 🧱 coupé, vue retenue par plan, tuile ⚙️ sur la colonne 🛠️) ; mesures sur un plan dense synthétique (portée de 20 à 100 m, plongée dézoomée, scène refaite, `KTA_V3D_PERF=dessin`) |
 
@@ -955,6 +990,36 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 > Journal complet, du plus récent au plus ancien — l'historique de référence avec les commits Git. À chaque release, la nouvelle entrée s'ajoute **en tête de cette section** (le reste du README reste stable).
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
+
+#### v2.43.1 (27/12/2026) — Outil Sous-sol ouvert à tous, vue 3D sans à-coups, accueil fluide sur iPad (branche `Karma_dev`)
+
+> Écart avec la prod v2.42.1 : tout ce qui suit **et** la v2.43.0 ci-dessous (jamais mise en prod seule). Le détail de ces lots a été ajouté au fil de l’eau dans l’entrée v2.43.0 ; ce résumé les regroupe.
+
+- 🕳️ **Outil Sous-sol ouvert à tous** (il était réservé au Mode Développeur) : résumé, liste triée, fiche à copier ou partager, fichiers CSV et GeoJSON, forage situé face aux niveaux du plan ; le bas du plan se remonte au-dessus de la bande.
+- ⚡ **Carte de l’accueil** : un plan est peint dans une seule toile, un plan de plusieurs milliers de structures ne fige plus la carte sur iPad.
+- ⚡ **Vue 3D sans à-coups** : matières préparées à l’ouverture et à l’arrêt ; « Mesurer la 3D » en Mode Développeur.
+- 🧱 **Murs pierre par pierre jusqu’à 30 m** en Élevé (`js/vue3dMacon.js` > `PRES`, 10 m avant) : le passage du mur droit au mur bâti ne se voit plus en marchant.
+- 🪜 **Échelle d’un puits** : 45 cm au-dessus du sol au lieu d’un mètre, un seul dessin à tous les crans, rouillée en Élevé.
+- 🙏 **Crédits** : IGN, BRGM, PDF.js et Lucide.
+- 🧹 **Qualité SonarQube** : écritures signalées sur le nouveau code reprises, sans changement de comportement.
+
+#### v2.43.0 (26/12/2026) — Vue 3D plus réaliste, niveau noyé, prise en main du tracker, fonds de carte en règle (branche `Karma_dev`)
+
+> Écart avec la prod v2.42.1.
+
+- 🪨 **Menu « Textures » de la vue 3D** (`js/vue3dEnrichi.js`, `vue3dHumide.js`, `vue3dRoche.js`, `vue3dMacon.js`, `vue3dMatieres.js`, `vue3dOuvrages.js`, `vue3dGravats.js`, nouveaux) : quatre crans qui se contiennent (Couleurs de la légende, Bas, Moyen, Élevé), retenus sur l’appareil. **Élevé** : ombres aux raccords, piliers et fronts en calcaire exploité à la main (bancs, traces d’outil, fissures), murs maçonnés bâtis pierre par pierre, effondrements en gros blocs, remblais en terre et cailloux, sol lissé le long des tracés, ciel légèrement bombé, métal rouillé et bois usé (grilles, garde-corps, portes), gravats au pied des parois, textures sans répétition visible, lampe plus réelle, eau et pierre mouillée ; Mixte et Structures, la Galerie garde le dessin de Moyen. Finesse baissée d’elle-même si l’appareil peine, compteur d’images par seconde en Mode Développeur.
+- ⚡ **Vue 3D sans à-coups** (`js/vue3dAvance.js`, nouveau) : les matières se préparent à l’ouverture et à l’arrêt, au lieu de figer l’image au premier pilier, à la première eau ou à la première porte (jusqu’à 380 ms sur PC, 17 ms au pire ensuite) ; première image deux fois plus rapide ; ombres de contact, voile et ciel dessinés en une passe (temps processeur du rendu −40 % en Élevé, même image). **Échelle d’un puits** : elle dépasse de 45 cm au-dessus du sol au lieu d’un mètre. **Mesurer la 3D** (`js/vue3dMesure.js`, nouveau, Mode Développeur) : temps d’image de chaque cran et de chaque effet sur l’appareil, rapport à copier sans plan ni position.
+- 💧 **Eau en 3D** (`vue3dEau.js`) : bassin creusé au fond d’un sol abaissé, la rampe fait la berge ; pentes posées à la main, autres bords à pic ; découpe exacte au bord des sols ; Noyée à cheval sur un creux en un seul siphon ; échelle, puits et colimaçon dont le pied est dans l’eau ; débouché au-dessus d’une eau ; œil sans saut. **Plafond sur l’eau** réglable par plan (Toujours, Noyée seule, Jamais) : par défaut, seule une Noyée abaisse le plafond, **ce qui change l’allure des plans existants**.
+- 🌊 **Niveau noyé** : case de la table des niveaux ; obstacle dur pour l’itinéraire, traversées et urgence comprises ; vague sur la pastille et dans la fenêtre Niveaux, message à l’arrivée, contrôle C15 de Vérifier le plan ; en 3D, eau jusqu’au plafond sur tout le niveau.
+- 🎓 **Prise en main du tracker** (`js/trackerPriseEnMain.js`, nouveau) : quatre étapes dans un panneau sur la carte (avertissement et capteurs, boussole, Je suis ici, pas), proposée au premier démarrage, relançable des Réglages et de l’Aide ; la commande vocale suit le même chemin.
+- 📱 **Enregistrer un fichier** (`js/ktaFichier.js`, nouveau) : un seul chemin pour tous les exports, feuille de partage sur iPhone et iPad, fenêtre « Fichier prêt » quand l’export a pris un moment ; `check-telechargement.js`.
+- 🗺️ **Accueil et carte** : fiche complète d’un POI sur la carte de l’accueil, « Ouvrir le plan sur ce point » ; « Moi » montre ta position où que tu sois, avec la distance au plan sélectionné ; icônes du catalogue pour les plans serveur ; cibles d’au moins 32 px au doigt ; structures grisées d’un niveau entremêlé qui recoupe le niveau affiché, dans les deux sens.
+- ⚡ **Carte de l’accueil fluide avec un plan chargé** (`js/osmHomePreview.js` > `_creerToile`, `checkup-accueil-structures.js`) : chaque pilier, mur, front, tracé et zone était un élément SVG de la page, deux par arc ; un plan de plusieurs milliers de structures figeait la carte sur iPad. Un plan est désormais peint dans une seule toile, réduite à sa partie visible : rien n’est redessiné pendant un déplacement, une fois à la fin du geste et au zoom. Même image, plans superposés, transparence, légende par plan et rotation compris.
+- ☀️ **Thème clair** : surcharges réécrites en jetons `--kta-*` communs aux deux thèmes ; `check-theme-clair.js` (cliquet).
+- 🧊 **Stockage local plein** : réglages du guidage, des notifications et de l’interface gardés pour la page.
+- ⚖️ **Fonds de carte en règle** (`fondsCarte.js`, `osmView.js`, `osmHomePreview.js`, `fondOsmPlan.js`, `sw.js`) : la licence suit chaque crédit (OSM : ODbL ; IGN et BRGM : Licence Ouverte 2.0) ; l’enregistrement hors ligne des tuiles OpenStreetMap et la case « Masquer les crédits des cartes » sont **retirés**, interdits par les règles de leur serveur de tuiles ; `js/osmTilesCache.js` supprimé ; la base `myktamap_osm_tiles` est effacée à l’ouverture, avec un message si elle contenait des tuiles.
+- 🙏 **Crédits complétés** (`index.html`, `js/interfaceDocs.js`, `bienvenue.merci.l3`, guides) : IGN, BRGM, PDF.js et Lucide au splash, au pied de l’accueil et de la Documentation ; polices dans les guides ; licence de Lucide jointe (`icon/LICENSE-lucide.txt`) ; les trois listes tenues identiques par `check-icones-ui.js`.
+- 🕳️ **Outil Sous-sol** (`js/sousSolDonnees.js`, `sousSolFiches.js`, `sousSolResultats.js`, `sousSolCarte.js`, `sousSolPlan.js`, nouveaux) : forages, carrières, mouvements de terrain et cavités du BRGM autour de l’endroit montré, d’une ville ou d’un point, sur la carte de l’accueil, et autour d’un plan calé ; altitude de l’IGN quand le BRGM ne la donne pas. Résumé (le plus proche, le plus profond), liste triée, fiche à copier ou partager, fichiers CSV et GeoJSON, forage situé face aux niveaux dont la profondeur est saisie. Repères en images partagées, posés par lots : glisser la carte coûte presque deux fois moins au volume maximal. Bande ouverte sur un plan : le bas du plan se remonte au-dessus. Ouvert à tous, icône de la carte comprise au téléphone ; rien ne part sans une recherche, et la case « Outil Sous-sol » coupe tout ; demande deux domaines de plus dans `connect-src` de la CSP du serveur.
 
 #### v2.42.1 (20/12/2026) — Correctifs après essai sur iPhone et iPad (branche `Karma_dev`)
 
@@ -10704,6 +10769,10 @@ Pattern `height: auto !important; max-height: 90vh !important;` appliqué sur 6 
 
 ### 🗂️ Résumés des versions précédentes
 
+> 🪨 **v2.43.0 — Vue 3D plus réaliste, niveau noyé, prise en main du tracker, plus de carte de surface hors ligne** : menu **Textures** en quatre crans, le nouveau cran **Élevé** redessine la roche, les murs, les effondrements, le sol, le ciel, le métal, le bois, l’eau et la lampe (Mixte et Structures) ; eau au fond d’un **sol abaissé**, **pentes** de l’eau posées à la main, plafond au-dessus de l’eau réglable par plan ; **niveau noyé** (l’itinéraire n’y entre jamais) ; **prise en main du tracker** en quatre étapes ; exports par la feuille de partage sur **iPhone** ; fiche complète d’un point sur la carte de l’accueil ; thème clair réécrit en jetons. **Fonds de carte** : licence affichée avec chaque crédit, et plus d’enregistrement hors ligne ni de case pour masquer les crédits (règles d’OpenStreetMap). Outil **Sous-sol** : forages, carrières, mouvements de terrain et cavités du BRGM autour d’un lieu, depuis l’accueil ou un plan calé.
+
+> 🛠️ **v2.42.1 — Correctifs après essai sur iPhone et iPad** : par-dessus la v2.42.0 (eau à sa profondeur en 3D, itinéraires comparés, calage au degré). **Évitements** : une case par profondeur d’eau, l’eau ne fait plus détourner l’itinéraire sans case (seule la Noyée, et l’urgence et le Secours contournent l’eau profonde), avertissement si le trajet traverse une eau profonde, bouton sous la croix du guidage, autre trajet en magenta sur ses seuls écarts et gardé à l’écran, mini-carte 3D comprise. **Guidage** : le bandeau ne se coupe plus sous le doigt sur iPhone. **3D** : deux eaux qui se touchent forment un seul plan d’eau. **Mémoire du navigateur pleine** : réglages et vue 3D retenus quand même, alerte, jauge dans l’Inspecteur, anciennes copies de session purgées plus tôt.
+
 > 💧 **v2.42.0 — L’eau à sa profondeur en 3D, itinéraires comparés, calage au degré** : en **vue 3D**, l’eau est **creusée** sous le sol selon sa profondeur (flaque, genoux, profonde), on y descend **en pente douce**, le plafond plonge avec le fond, on **marche au fond** et la vue passe **sous l’eau** ; surface animée ; nouveau cran **Noyée** (siphon) que l’itinéraire contourne toujours. **« Y aller » → Ajouter des évitements** : un deuxième trajet comparé sur la carte, et en marche l’autre sortie d’un carrefour proposée si elle évite un obstacle. **Calage de la boussole** au degré près. Correctifs : confirmations échappées par défaut, réglages 3D même stockage plein, effacement complet du plan ouvert à la déconnexion d’une extension, relevé des blocages en mode développeur.
 
 > 🧭 **v2.41.0 — Calage de la boussole, tablettes, Cavale au doigt** : **calage de la boussole** propre à l’appareil, un par sens d’écran (« Je regarde le Nord », moyenne de la dernière seconde, ou rose tournée de ±5° / ±90°), dans la boussole agrandie et les Réglages du tracker ; sur iPad, l’angle d’écran n’est plus ajouté à un cap d’iOS qui le suit déjà. **Tablettes** : accueil empilé en portrait, cibles au doigt sous `any-pointer: coarse` (tablette avec souris). **Cavale** : bandeau juste sous Safari, Quitter au doigt, tir à hauteur de pouce sur tablette, bouton **Accélérer** au volant.
@@ -10902,4 +10971,4 @@ Pattern `height: auto !important; max-height: 90vh !important;` appliqué sur 6 
 
 > Usage commercial interdit sans accord écrit préalable. Pour toute question : Instagram **@karma_kta** ou **contact@myktamap.fr** (usage pro / licence : **https://pro.myktamap.fr**).
 
-**Crédits librairies & algorithmes** — 🍃 Leaflet (cartographie) · 📦 JSZip (archives) · 📤 jsPDF (PDF imprimable) · 🧭 Dijkstra (chemin court) · 🌐 GPX 1.1 standard (interop outdoor).
+**Crédits librairies & algorithmes** — 🍃 Leaflet (cartographie) · 🧊 three.js (vue 3D) · 📦 JSZip (archives) · 📤 jsPDF (PDF imprimable) · 📸 html2canvas (captures) · 📄 PDF.js (lecture des PDF) · ✏️ Lucide (icônes, ISC) · 🎨 Twemoji (emoji, CC-BY 4.0) · 🌍 OpenStreetMap (ODbL), IGN et BRGM (Licence Ouverte 2.0) · 🧭 Dijkstra (chemin court) · 🌐 GPX 1.1 standard (interop outdoor). Versions et licences des librairies : `lib/VERSIONS.md`.

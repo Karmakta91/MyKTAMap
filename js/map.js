@@ -396,6 +396,24 @@ function creerIcones(iconConfig) {
   TZ.prototype._ktaFinPincement = true;
 })();
 
+// ── Redessin direct du canvas : l'image déjà programmée est annulée (toutes les cartes Leaflet) ──────────
+// 🩸 Leaflet programme un redessin (`_requestRedraw`, à chaque tracé ajouté) puis, à une vue reposée
+// (`_updatePaths`), appelle `_redraw` en direct, qui remet `_redrawRequest` à null sans annuler l'image : elle n'a
+// plus de propriétaire et map.remove() ne peut plus la retirer. Carte démontée avant qu'elle parte (retour à
+// l'accueil en pleine ouverture) : `_redraw` sans `_ctx` → « reading 'save' ». Carte gardée : un second redessin
+// complet pour rien. Rien n'est perdu : le redessin direct vient de tout peindre.
+// Garde-fou : scripts/smoke/checkup-ouvertures-enchainees.js (redessin orphelin provoqué).
+(function _ktaRedessinSansOrphelin() {
+  const C = typeof L !== "undefined" && L.Canvas;
+  if (!C || !C.prototype || C.prototype._ktaSansOrphelin) return;
+  const origine = C.prototype._redraw;
+  C.prototype._redraw = function() {
+    if (this._redrawRequest) L.Util.cancelAnimFrame(this._redrawRequest);
+    return origine.apply(this, arguments);
+  };
+  C.prototype._ktaSansOrphelin = true;
+})();
+
 // ── Nettoyage de la carte existante ──────────
 function cleanupExistingMap() {
   if (window.map) {

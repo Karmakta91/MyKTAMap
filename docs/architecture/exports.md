@@ -30,6 +30,34 @@ légende, même présence ; seule la géométrie diffère (un polygone reste un 
 
 Garde-fou de parcours : `scripts/smoke/checkup-zones-niveaux.js` § E6 (KMZ, GeoJSON, PNG / PDF, légendes comparés).
 
+### Enregistrer un fichier : `ktaEnregistrerFichier` (partage sur iPhone)
+
+Tout fichier fabriqué par l'app (session, Secours, PNG, PDF, KMZ, GPX, GeoJSON, GeoTIFF, CSV, ZIP du Générateur, profil,
+favoris, journal, réglages de ConfAdmin…) part par une seule fonction, `js/ktaFichier.js` (chargé par `index.html`
+avant `utils.js`, et par `confadmin.html`) :
+
+- `window.ktaEnregistrerFichier(blob, nom, surOk)` · `window.ktaEnregistrerFichiers([{ blob, nom }], surOk)` pour
+  plusieurs fichiers d'un coup (Recaler le scan, Dédoublonner du Tableur) : **une seule** feuille de partage, qui
+  ne peut pas s'ouvrir deux fois d'affilée. `surOk` part quand le fichier est parti (partagé ou lien cliqué), jamais
+  quand la feuille est fermée sans choix. Le nom et le type MIME sont ceux du Blob donné, jamais modifiés.
+- **iPhone / iPad** (`ktaEstIos`, et `navigator.canShare({ files })` vrai) : feuille de partage avec le fichier
+  (« Enregistrer dans Fichiers », Mail…). Le lien `download` d'un Blob y échoue ou ouvre un onglet sans retour, surtout
+  dans la PWA posée sur l'écran d'accueil. **Ailleurs** : lien `download` (navigateur sans cet attribut : nouvel
+  onglet) ; URL révoquée après 10 s (60 s pour l'onglet).
+- 🩸 **Geste perdu** : `navigator.share` exige une activation récente. Un export qui attend (ZIP généré, PDF, canvas,
+  lecture de fichier) l'a perdue et Safari refuse en `NotAllowedError` sans rien afficher : la fenêtre
+  « Fichier prêt » (`ktaFenetre`, sous-modale 100001, id `kta-fichier-pret`) montre le nom et un bouton
+  **Enregistrer** dont le toucher relance le partage. Feuille fermée sans choix : la fenêtre reste. Autre refus : lien.
+  Sans `ktaFenetre` (ConfAdmin) : lien directement.
+- jsPDF : `ktaEnregistrerFichier(pdf.output("blob"), nom)`, jamais `pdf.save(nom)` (téléchargement seul, sans repli).
+- **Exceptions** (lien `download` gardé) : la conf exemple `data/myktamap.zip` (fichier du serveur par son URL, pas un
+  Blob : Générateur et accueil) ; `utils.js > ktaActionPdf` (bouton Partager ou lien Télécharger **visibles**, que
+  l'utilisateur touche lui-même : Carnet, Mode Histoire).
+- 🛡️ `scripts/check-telechargement.js` (pré-commit et CI, bloquant) refuse un lien `download` posé à la main
+  (`x.download =`, `setAttribute("download")`, `<a … download` dans un gabarit), `pdf.save(`, `saveAs(` et
+  `navigator.share({ files })` hors de `ktaFichier.js` ; les exceptions y sont nommées avec leur nombre exact
+  d'occurrences (cliquet). Checkup : `scripts/smoke/checkup-telechargements.js` (Chromium et WebKit, iPhone simulé).
+
 ---
 
 ### 4. Export de session filtré — période et auteur (`js/sessionExporter.js`)
@@ -496,7 +524,7 @@ Les emojis dans la légende sont OK car la légende est rendue en image canvas (
 
 - `<script src="lib/jspdf.umd.min.js">` AVANT `<script src="js/pdfExport.js">` (jsPDF doit créer `window.jspdf` avant que le module check `_checkJsPDF`)
 - `sw.js > ASSETS_TO_CACHE` : `./lib/jspdf.umd.min.js` + `./js/pdfExport.js`
-- Crédits dans le splash + footer loader : `🍃 Leaflet · 📦 JSZip · 📤 jsPDF · 🧭 Dijkstra`
+- Crédits (splash, pied de l'accueil, pied de la Documentation) : `ui.md`, « Dijkstra (crédits) »
 
 #### 44.8 Pour ajouter une nouvelle taille (futur)
 
@@ -529,6 +557,10 @@ tardif passait sur le pilier d'un autre. Les deux pipelines canvas posent donc z
 **file** (`_poser(fn, structure)`), réordonnée par `ktaMursSousPiliers` puis peinte juste avant les cercles
 d'intersection ; les icônes restent dessinées après. Le **KMZ** passe sa liste de structures (session + calques) par la
 même fonction : l'ordre du document est celui que la plupart des lecteurs KML suivent, sans garantie du format.
+
+**Structures grisées d'un niveau entremêlé non affiché** (`rendering-leaflet.md` §0.2) : jamais exportées. Elles ne
+vivent que sur la carte (couches à part, dans aucun registre) ; les pipelines peignent les données, filtrées par
+`passeFiltreNiveau` (rapide) ou les niveaux cochés (`_itemPasseLevels`), où elles appartiennent à leur propre niveau.
 
 **Pour les futurs trous éventuels** : si un nouveau type d'annotation est ajouté (genre `notes` ou `photos_geo` à terme), bien penser à le câbler dans LES 4 PIPELINES :
 1. `utils.js > telechargerPlan` (PNG rapide ⚡) — session + embedded

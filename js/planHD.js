@@ -523,12 +523,7 @@
 
   // ── Fin : télécharger, ou ajouter à mes plans et ouvrir ──────────
   function _telecharger(blob, nom) {
-    const url = URL.createObjectURL(blob);
-    try {
-      const a = document.createElement("a");
-      a.href = url; a.download = nom;
-      a.click();
-    } finally { setTimeout(function () { URL.revokeObjectURL(url); }, 1000); }
+    window.ktaEnregistrerFichier(blob, nom);
   }
 
   function _fin(etat, blob, nomZip, infos) {

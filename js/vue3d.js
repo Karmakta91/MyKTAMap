@@ -9,10 +9,10 @@
 // la barre de droite (interface.js > _ouvrirVue3D, qui la charge à la demande avec css/vue3d.css) ; three.js
 // (lib/three/) n'est importé qu'à la première ouverture. Tout est précaché par sw.js (la 3D sert sous terre).
 // Expose : window.KtaVue3D = { ouvrir(opts) → Promise<bool>, fermer(opts) → Promise<bool recalé>, etat(o), parois(),
-//   textures(), mesurer(opts), basculerVue(), basculerSuivi(), basculerRendu(), basculerTextures(),
-//   basculerTexturesHD(), incliner(deg),
-//   zoomer(facteur), panner(dx, dz), surPlace(), niveauEdition(sens), reglerPortee(m), reglerLampe(%),
-//   reglerFaisceau(°), reglerPleinJour(bool), reglerNiveauxVus("voisins" | "tous" | "mien"), reglerEstomper(bool),
+//   textures(), mesurer(opts), basculerVue(), basculerSuivi(), basculerRendu(),
+//   reglerQualite("desactive" | "bas" | "moyen" | "eleve"), incliner(deg), zoomer(facteur), panner(dx, dz),
+//   surPlace(), niveauEdition(sens), reglerPortee(m), reglerLampe(%), reglerFaisceau(°),
+//   reglerPleinJour(bool), reglerNiveauxVus("voisins" | "tous" | "mien"), reglerEstomper(bool),
 //   changerNiveau(sens), avancer(m), tourner(deg), suivre(), placer(x, y, cap), reglerHauteur(m), origineItineraire(),
 //   placerSurTracker(), allerSurTracker(), trackerRecale(), charge(), gesteAnime(bool), greffer(g) (prise neutre
 //   d'un add-on, _ctxGreffe), viser(cx, cy) (colonne d'outils de la vue d'édition : outils de la carte, _poserSommet),
@@ -21,7 +21,8 @@
 //   checkup : sol en pente, niveaux entremêlés) } ;
 //   code « six vers le bas » : kta:vue3dCode ;
 //   opts : { distanceVue (m), tuiles (bool), depart {x, y, cap, niveau}, densiteMax, stats, attenteReprise (ms),
-//   retourFocus, cacheNiveaux (false : caches par niveau coupés, checkup avant / après),
+//   retourFocus, cacheNiveaux (false : caches par niveau coupés, checkup avant / après), avance (false : matières
+//   non préparées, checkup qui compte ce que tient le GPU),
 //   commandes ("joystick" | "pave" : sinon joystick au téléphone, pavé au PC ou option ⚙️, _commandesVoulues) }.
 // Scène (m : x = x image / scale, z = y image / scale, y = hauteur), trois rendus retenus par plan : MIXTE (défaut :
 // structures dressées partout, tracés en tubes seulement loin d'elles, ouverts en entrant dans une chambre),
@@ -59,6 +60,11 @@
 //   vue3dDeplacement.js (caméra, pas, portée et lampe, changement de niveau),
 //   vue3dInterface.js (DOM, menus, fiches, recherche, réglages ⚙️),
 //   vue3dOutils.js (dessin, guidage, survol, mini-carte, capture PNG, joystick),
+//   vue3dEnrichi.js (cran « Élevé » : ombres aux raccords, taches, lampe, roche irrégulière),
+//   vue3dHumide.js (cran « Élevé » : eau et roche mouillée), vue3dRoche.js (de même : roche redessinée),
+//   vue3dMatieres.js (de même : effondrement, remblai, sol et ciel), vue3dMacon.js (de même : maçonneries irrégulières),
+//   vue3dOuvrages.js (de même : métal et bois usés), vue3dGravats.js (de même : gravats au pied des parois),
+//   vue3dAvance.js (matières prêtes avant d'être rencontrées),
 //   vue3dApi.js (greffe, ouvrir / fermer, état, window.KtaVue3D).
 // Doc : docs/ETUDE_VUE_3D.md, vue3d.md § ui.md § Vue 3D · Garde-fous : scripts/smoke/checkup-vue-3d.js, scripts/check-vue3d-fichiers.js
 
@@ -82,9 +88,18 @@
   };
 
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
+  let MACON_MS, _finirMacon;   // vue3dMacon.js
+  V.aLier.push(function () { ({ MACON_MS, _finirMacon } = V); });
+  let _apresRendu, _avantRendu, _preparer;   // vue3dAvance.js
+  V.aLier.push(function () { ({ _apresRendu, _avantRendu, _preparer } = V); });
+  let _noterImage;   // vue3dMesure.js
+  V.aLier.push(function () { ({ _noterImage } = V); });
   let GABARIT, _aleaGraine, _altitudeVoisin, _annoncerNiveau, _appelGreffe, _appliquerPortee, _appliquerRendu,
-    _bassinsDuNiveau, _bordEau, _cielBassin, _eauCouvre, _eauDecoupe, _majEau, _planifierEau, _solBassin,
-    _basDalleEntre, _bitsVoisin, _bordDebouche, _cacheNiveau, _capArrivee, _centreM, _centreScene, _cleNiveau,
+    _bassinsDuNiveau, _bordEau, _casesAnneau, _cielBassin, _cotesBord, _eauCouvre, _eauDecoupe, _eauxSousDebouche,
+    _horsEaux, _majEau, _portionsPan,
+    _passageOuvert, _planifierEau, _plongerDansEau, _solBassin, _solHorsEaux, _basDalleEntre, _bitsVoisin,
+    _bordDebouche, _arriveeHorsTrou, _cacheNiveau, _capArrivee,
+    _centreM, _centreScene, _cleNiveau, _majEnrichi,
     _contremarche, _couleursIti, _dansRing, _degager, _dessusIti, _diagPlan, _distanceEnVigueur, _donneesMiniCarte, _enChute,
     _epDalleEntre, _estomper, _facteurGreffe, _gererTuiles, _gererVoisins, _gererVolumes, _grilleVolumes,
     _guidageAttend, _hachage,
@@ -93,23 +108,26 @@
     _majEquipe, _majGeste, _majGuidage, _majItiPentes, _majMarqueursIti, _majMiniCarte, _majNiveauEdition,
     _majPassage, _majRonds, _majSurvol, _matsTextures, _miniCarteAttend, _montresAlt, _morceauxIti, _niveauxEdition,
     _pas,
-    _passerEnLibre, _permisGreffe, _placerCamera, _poserTuilesIti, _prendreHauteurDuNiveau, _publierPosition,
+    _passerEnLibre, _permisGreffe, _placerCamera, _plageRoche, _poserTuilesIti, _prendreHauteurDuNiveau, _publierPosition,
     _puitsTraversants, _rattacher, _rayonScene, _redessinerPlaques, _refaireIti, _renduVoulu, _reprendreTuiles,
     _sceneGreffe, _sigVoisins, _structuresEmpruntees, _traceEnCours, _trackerActif, _versionDonnees, _videDebouche,
     _voisinsPreparer,
     _volumesDuNiveau, _volumesIti, _volumesItiAcces, _zoneDePente;
   V.aLier.push(function () { ({ GABARIT, _aleaGraine, _altitudeVoisin, _annoncerNiveau, _appelGreffe,
-    _bassinsDuNiveau, _bordEau, _cielBassin, _eauCouvre, _eauDecoupe, _majEau, _planifierEau, _solBassin,
-    _appliquerPortee, _appliquerRendu, _basDalleEntre, _bitsVoisin, _bordDebouche, _cacheNiveau, _capArrivee, _centreM,
-    _centreScene, _cleNiveau, _contremarche, _couleursIti, _dansRing, _degager, _dessusIti, _diagPlan,
-    _distanceEnVigueur, _donneesMiniCarte, _enChute, _epDalleEntre, _estomper, _facteurGreffe, _gererTuiles,
+    _bassinsDuNiveau, _bordEau, _casesAnneau, _cielBassin, _cotesBord, _eauCouvre, _eauDecoupe, _eauxSousDebouche,
+    _horsEaux, _majEau, _portionsPan,
+    _passageOuvert, _planifierEau, _plongerDansEau, _solBassin, _solHorsEaux, _appliquerPortee, _appliquerRendu,
+    _basDalleEntre, _bitsVoisin,
+    _arriveeHorsTrou, _bordDebouche, _cacheNiveau, _capArrivee, _centreM,
+    _centreScene, _cleNiveau, _majEnrichi, _contremarche, _couleursIti, _dansRing, _degager, _dessusIti,
+    _diagPlan, _distanceEnVigueur, _donneesMiniCarte, _enChute, _epDalleEntre, _estomper, _facteurGreffe, _gererTuiles,
     _gererVoisins,
     _gererVolumes, _grilleVolumes, _guidageAttend, _hachage, _hauteurDuNiveau, _horsTrace, _itiMiniCarte, _lancerGeste,
     _libererTuile, _libererVolume, _lireTracker, _lisse, _majBandeauNiveau, _majBoutonSuivre, _majConduits,
     _majDessin, _majDistTot, _majDonnees, _majEntreActif, _majEquipe, _majGeste, _majGuidage, _majItiPentes,
     _majMarqueursIti, _majMiniCarte, _majNiveauEdition, _majPassage, _majRonds, _majSurvol, _matsTextures,
     _miniCarteAttend, _montresAlt, _morceauxIti, _niveauxEdition, _pas, _passerEnLibre, _permisGreffe, _placerCamera,
-    _poserTuilesIti,
+    _plageRoche, _poserTuilesIti,
     _prendreHauteurDuNiveau, _publierPosition, _puitsTraversants, _rattacher, _rayonScene, _redessinerPlaques,
     _refaireIti, _renduVoulu, _reprendreTuiles, _sceneGreffe, _sigVoisins, _structuresEmpruntees, _traceEnCours,
     _trackerActif, _versionDonnees, _videDebouche, _voisinsPreparer, _volumesDuNiveau, _volumesIti, _volumesItiAcces,
@@ -194,18 +212,18 @@
   // Ordre de rendu du sol (carré qui suit et sol des galeries) : avant tout le reste, pour que le plan au sol
   // (PLAN_SOL.ordre) se pose dessus sans dépendre de la profondeur.
   const ORDRE_SOL = -0.6;
-  // Mode galerie : parois des galeries et des tubes en pierre de taille (🧱 Textures activé, PIERRE ci-dessous) ou
+  // Mode galerie : parois des galeries et des tubes en pierre de taille (🧱 textures activées, PIERRE ci-dessous) ou
   // en moellons de calcaire taillés (🧱 coupé : assises horizontales à joints décalés, dessinées dans un canvas comme
   // le grain du sol), liseré au sol de la couleur du tracé, POI proches seulement. Pierre plus claire et plus grise
   // que le sol, joints de mortier : la paroi se détache du sol.
   const MOELLON = { couleur: "#d4c9b2", l: 0.4, h: 0.25, joint: 0.015 };   // teinte de base ; bloc et joint en m
   const MOELLONS_MOTIF = { l: 4, h: 4 };   // blocs par motif (1,6 × 1 m), répété en mètres sur la paroi
   const MOELLON_PX_M = 160;                // px du motif par mètre de paroi
-  // Structures texturées (interrupteur 🧱 Textures de la tuile ⚙️, _textureDe) : appareil dessiné dans un canvas
-  // (couleur et normal map), motif carré de `m` m sur `px` px (puissance de 2 : mipmaps). Coordonnées de texture en
+  // Structures texturées (🧱 : dès le cran « Bas » de la qualité graphique, _textureDe) : appareil dessiné dans un
+  // canvas (couleur et normal map), motif carré de `m` m sur `px` px (puissance de 2 : mipmaps). Coordonnées de texture en
   // mètres / m, posées face par face (_prisme). ⚠️ `px` borne le temps de dessin à l'ouverture (~4 ms par texture
-  // de 256 px au PC, 4 fois plus au téléphone) : 512 px coûtait 0,4 s au téléphone ralenti, d'où le réglage
-  // « Textures HD » (HD ci-dessous), coupé par défaut au doigt.
+  // de 256 px au PC, 4 fois plus au téléphone) : 512 px coûtait 0,4 s au téléphone ralenti, d'où les
+  // Textures HD (HD ci-dessous) à partir du cran « Moyen », jamais par défaut au doigt.
   // Roche brute (piliers, fronts : la masse calcaire laissée en place, décision produit, jamais appareillée) :
   // motif de 3 m (85 px/m) — sans joints la répétition se voit plus, d'où un motif plus grand que l'appareil et des
   // taches à deux échelles ; strates tous les `strate` m (lit de `lit` m, ondulé de `onde` m), `fissures` fissures.
@@ -230,7 +248,7 @@
   // `essais` origines tirées par pan, la mieux raccordée en teinte gardée ; `ton` : cases par côté du motif pour
   // comparer les teintes (_tonRoche) ; `haut` : écart de v minimal (motifs) entre deux pans qui se suivent.
   const BRISE = { long: 2, pan: [1, 1.7], essais: 64, ton: 24, haut: 0.2 };
-  // Textures HD (réglage de l'appareil, config.js > getVue3DTexturesHD ; sans effet 🧱 coupé) : chaque texture est
+  // Textures HD (qualité graphique « Moyen » et « Élevé », config.js > getVue3DQualite) : chaque texture est
   // dessinée à `px` fois sa taille (512 px pour 256 ; jamais 1024 : seize fois les pixels), le même dessin plus fin
   // (longueurs en pixels et force du relief multipliées d'autant, tirages inchangés : _px, _fin), et un grain de
   // détail est mêlé de près à la couleur (_detailler) : petite texture `grainPx` px répétée tous les `grainM` m,
@@ -302,7 +320,9 @@
   // noir), échelons tous les 0,3 m. Dimensions (cage d'escalier, puits, aération, largeur de la galerie inclinée,
   // cadre doré) : KtaGalerie.PASSAGE, d'où le tube s'ouvre sur la même emprise (galerieEmprise.js). Escalier :
   // COLIMACON.
-  const VOLUME = Object.assign({ long: 6, echelon: 0.3 }, window.KtaGalerie.PASSAGE);
+  // `sortie` (décision produit) : les montants d'une échelle dépassent d'autant le sol où elle arrive, juste plus haut
+  // que la margelle d'un puits.
+  const VOLUME = Object.assign({ long: 6, echelon: 0.3, sortie: 0.45 }, window.KtaGalerie.PASSAGE);
   // Accès de surface sans passage (_volumeAcces) : formes et dimensions dans KtaGalerie (ACCES, ACCES_DIM), d'où
   // leurs obstacles (cône, porte fermée) sont la règle du pas. Ici, ce que seule la 3D dessine (m) :
   // dalle sombre d'un accès fermé (esf, pef) à `fermeY` au-dessus du plafond, de `fermeEp` ; puits comblé (pc, psf) :
@@ -874,15 +894,20 @@
 
   // Vis du volume v (forme « escalier », jamais un puits traversant) → { haut, bas (_volee | null), nHaut, nBas
   // (niveau lié de ce côté | null), hBas (m : hauteur du niveau lié dessous), toit (m : plus haute marche où l'on se
-  // tient, volée qui monte sans niveau lié ; null sinon) } ; gardée sur le volume.
+  // tient, volée qui monte sans niveau lié ; null sinon), pied (m, ≤ 0 : palier du niveau) } ; gardée sur le volume.
+  // ⚠️ contrat (vue3dNiveaux.js > _etenduePassage, pied dans l'eau) : la volée qui monte part de `pied`, le fond de
+  // l'eau sous l'escalier (0 hors de l'eau) : palier, marches, bout et seuils de bascule sont décalés d'autant ; la
+  // volée qui descend va jusqu'à X.bas, déjà au fond de l'eau du niveau du dessous.
   function _heliceDe(v) {
     if (v.helice) return v.helice;
     const X = v.ext || {}, lie = Number.isFinite(X.haut), C = COLIMACON;
     const monte = !!v.plafond && !v.grille && !Number.isInteger(v.traverse);
     const descend = !!v.sol && Number.isFinite(X.bas) && !Number.isInteger(v.traverse);
+    const pied = monte && !v.sol && Number.isFinite(X.pied) ? Math.min(X.pied, 0) : 0;
     v.helice = {
+      pied: pied,
       haut: !monte ? null
-        : _volee(lie ? Math.max(X.haut, C.min) : _e.hauteur + (v.ferme ? DIM_ACCES.fermeY : VOLUME.long)),
+        : _volee(lie ? Math.max(X.haut - pied, C.min) : _e.hauteur + (v.ferme ? DIM_ACCES.fermeY : VOLUME.long) - pied),
       bas: descend ? _volee(Math.max(-X.bas, C.min)) : null,
       nHaut: monte && lie && Number.isInteger(X.niveauHaut) ? X.niveauHaut : null,
       nBas: descend && Number.isInteger(X.niveauBas) ? X.niveauBas : null,
@@ -920,18 +945,18 @@
   // palier ou sol), bout (palier d'arrivée d'une volée) } ; false = nulle part (noyau, vide, trop près d'une paroi
   // hors de la tranche du niveau). La surface la plus proche de yRef parmi celles qui passent à cet angle.
   function _solColimacon(v, x, z, yRef) {
-    const C = COLIMACON, H = _heliceDe(v), q = _dansCage(v, x, z), T = 2 * Math.PI;
+    const C = COLIMACON, H = _heliceDe(v), q = _dansCage(v, x, z), T = 2 * Math.PI, p0 = H.pied;
     if (q.r < C.noyau + C.corps) return false;
     const norme = function (u) { u %= T; return u < 0 ? u + T : u; };
     let best = null, basse = Infinity;
     const voir = function (o) { if (!best || Math.abs(o.y - yRef) < Math.abs(best.y - yRef)) best = o; };
-    if (Math.abs(q.a) <= C.palier / 2) voir({ y: 0, vu: 0, k: 0, bout: false });
+    if (Math.abs(q.a) <= C.palier / 2) voir({ y: p0, vu: p0, k: 0, bout: false });
     let f = H.haut;
     if (f) {
       for (let u = norme(q.a - C.palier / 2); u < (f.n - 1) * f.delta + C.palier; u += T) {
         const k = Math.floor(u / f.delta + 1e-9) + 1;
-        const o = k >= f.n ? { y: f.H, vu: f.H, k: f.n, bout: true }
-          : { y: k * C.marche, vu: Math.min(f.H, C.marche * (u / f.delta + 0.5)), k: k, bout: false };
+        const o = k >= f.n ? { y: p0 + f.H, vu: p0 + f.H, k: f.n, bout: true }
+          : { y: p0 + k * C.marche, vu: p0 + Math.min(f.H, C.marche * (u / f.delta + 0.5)), k: k, bout: false };
         basse = Math.min(basse, o.y);
         if (H.toit === null || o.y <= H.toit + 1e-6) voir(o);
       }
@@ -945,10 +970,12 @@
             k: -j, bout: false });
       }
     }
-    // Sol du niveau dans la cage d'une volée qui monte seule (aucune bouche), là où aucune marche ne le couvre de près.
-    if (!v.sol && basse > C.tete + C.marche) voir({ y: 0, vu: 0, k: 0, bout: false });
+    // Sol du niveau (le fond de l'eau sous l'escalier) dans la cage d'une volée qui monte seule (aucune bouche), là
+    // où aucune marche ne le couvre de près.
+    if (!v.sol && basse - p0 > C.tete + C.marche) voir({ y: p0, vu: p0, k: 0, bout: false });
     if (!best) return false;
-    const m = Math.abs(best.y) > C.pas ? C.paroi : 0;
+    // Hors de la tranche du niveau (du palier à son sol) : à COLIMACON.paroi des parois de la cage.
+    const m = best.y - p0 > C.pas || best.y < Math.min(p0, 0) - C.pas ? C.paroi : 0;
     return q.r > v.a - m ? false : best;
   }
 
@@ -1008,7 +1035,14 @@
   // zone : seuls ses morceaux au-dessus du trou percé descendent, le reste garde son niveau (_morceauxLigne) ; un arc
   // de soutènement tient au plafond, il ne descend pas.
   // Niveau du dessous entremêlé (D < sa hauteur) : aucune roche, le trou suit l'union des vides.
-  // Garde-fou : scripts/smoke/checkup-debouche.js.
+  // Au-dessus d'une eau du niveau du dessous (décision produit : le trou donne dans l'eau) : le fond des cases percées
+  // n'est pas dessiné sur ses bassins (_maillageMasse, vue3dEau.js > _eauxSousDebouche) : la surface de l'eau du
+  // dessous est le fond du trou, à sa hauteur ; le ciel du bassin est ouvert sous le trou et le puits a ses parois de
+  // l'eau à la roche du plancher (vue3dEau.js > _cielEau). On y tombe : la caméra plonge depuis sa hauteur de chute,
+  // sans saut (vue3dEau.js > _plongerDansEau) ; sous le trou, le vide est ouvert vers le haut (_videMasse,
+  // _deboucheOuvert).
+  // L'itinéraire n'en sait rien : une Noyée reste un obstacle dur, même par un débouché.
+  // Garde-fous : scripts/smoke/checkup-debouche.js ; au-dessus d'une eau, checkup-vue-3d.js § 61 quater.
   const DEBOUCHE = { hyst: 0.15, sonde: 0.05, eps: 0.01 };
   // pas des maillages : masseSol.js (KtaMasseSol), la règle partagée avec la fiche et l'itinéraire.
   // Ruban d'un tracé sur une masse au sol (_rubanSol) : marche (m) au-delà de laquelle on cherche un front, nombre de
@@ -1081,6 +1115,21 @@
     const X = function (k) { return k >= g.nx ? g.x1 : g.x0 + k * g.pas; };
     const Z = function (k) { return k >= g.nz ? g.z1 : g.z0 + k * g.pas; };
     return [X(i), Z(j), X(i + 1), Z(j + 1)];
+  }
+
+  // Morceau de case `poly` (_decouperCase) → triangles [[i, j, k]] ; [] sans surface. 🩸 Quatre sommets ne font pas
+  // toujours un convexe (coin rentrant du contour dans la case) : l'éventail seulement si ses deux triangles tournent
+  // dans le même sens.
+  function _trisCase(poly) {
+    if (poly.length < 3) return [];
+    if (poly.length === 3) return [[0, 1, 2]];
+    if (poly.length === 4) {
+      const cote = function (a, b, c) { return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); };
+      if (cote(poly[0], poly[1], poly[2]) > 0 && cote(poly[0], poly[2], poly[3]) > 0) return [[0, 1, 2], [0, 2, 3]];
+    }
+    try {
+      return THREE.ShapeUtils.triangulateShape(poly.map(function (q) { return new THREE.Vector2(q[0], q[1]); }), []);
+    } catch (err) { return []; }
   }
 
   // Découpe (Sutherland-Hodgman) de l'anneau par la case [x0, x1] × [z0, z1] (convexe : l'anneau peut être concave).
@@ -1240,6 +1289,19 @@
       const m = l[i];
       if (!m.debouche || x < m.x0 || x > m.x1 || z < m.z0 || z > m.z1 || !_dansRing(m.ring, x, z)) continue;
       if (!m.decale || _perce(m.perces, x, z)) return m;
+    }
+    return null;
+  }
+
+  // Débouché du niveau du dessus, emprunté (m.decale = D), qui perce en (x, z) m au niveau de la scène, ou null : le
+  // plafond y est ouvert vers le niveau du dessus, même au-dessus d'une eau (son ciel y est ouvert : vue3dEau.js >
+  // _cielEau). Niveau actif seulement (e.masses).
+  function _deboucheOuvert(x, z) {
+    const l = (_e && _e.masses) || [];
+    for (let i = 0; i < l.length; i++) {
+      const m = l[i];
+      if (!m.decale || !m.debouche || x < m.x0 || x > m.x1 || z < m.z0 || z > m.z1) continue;
+      if (_dansRing(m.ring, x, z) && _perce(m.perces, x, z)) return m;
     }
     return null;
   }
@@ -1451,7 +1513,7 @@
       const m = _masseDe(z);
       if (m) out.push(m);
     });
-    // Eaux creusées (vue3dEau.js > _bassinDe) : la même règle du sol, des pieds des structures et des rubans.
+    // Eaux creusées (vue3dEau.js > _bassinsZone) : la même règle du sol, des pieds des structures et des rubans.
     return out.concat(_bassinsDuNiveau());
   }
 
@@ -1482,7 +1544,8 @@
       if (m.decale && !_perce(m.perces, x, z)) continue;
       const s = _solMasseDe(m, x, z);
       if (s > haut) { haut = s; mh = m; }
-      if (s < bas) { bas = s; mb = m; }
+      // À sol égal, la Noyée à cheval sur le creux : son fond peut être le sien (niveau du dessous trop proche).
+      if (s < bas || (s < 0 && s === bas && m.eau && m.eau.cheval)) { bas = s; mb = m; }
     }
     return haut > 0 ? { sol: haut, m: mh } : { sol: bas, m: mb };
   }
@@ -1525,18 +1588,42 @@
 
   // Vide restant (m) en (x, z) m au-dessus d'une masse, ou sous la dalle d'un niveau entremêlé du dessus (plafond
   // abaissé, _basDalleEntre) : la même règle pour les deux ; Infinity hors des deux, sur un sol abaissé sans dalle
-  // (plus de vide que le niveau : rien ne change) ou dans une galerie inclinée (sa règle).
+  // (plus de vide que le niveau : rien ne change) ou dans une galerie inclinée (sa règle). Sur la vis d'un colimaçon
+  // qui monte au travers de la dalle, celui de la dalle s'efface (_videVis).
   function _videMasse(x, z) {
     const e = _e, dalle = _basDalleEntre(x, z), masses = !!(e.masses && e.masses.length);
     if ((!masses && dalle === Infinity) || _surPente(x, z, 0)) return Infinity;
     const q = masses ? _masseSous(x, z) : { sol: 0, m: null };
-    // Débouché emprunté : le plafond du niveau est ouvert sur son contour, on monte vers le niveau du dessus.
-    if (q.m && q.m.decale) return Infinity;
+    // Débouché emprunté : le plafond du niveau est ouvert sur son contour, on monte vers le niveau du dessus. Jugé
+    // avant l'eau : au-dessus d'un bassin, le sol est le sien (_masseSous), mais le trou est là et le ciel du bassin y
+    // est ouvert (vue3dEau.js > _cielEau) — lire son siphon abaissait l'œil sous le trou.
+    if (q.m && (q.m.decale || (q.m.eau && _deboucheOuvert(x, z)))) return Infinity;
     // Eau : le ciel du bassin descend avec le fond (vue3dEau.js > _cielBassin, dalle comprise) — même vide qu'à la
-    // rive ; noyée : son ciel abaissé, jamais sous EAU.passage de vide.
-    if (q.m && q.m.eau) return q.m.eau.noyee ? _cielBassin(q.m, x, z) - q.sol : dalle;
+    // rive ; noyée : son ciel abaissé, jamais sous EAU.passage de vide, sauf au droit d'un passage qui monte
+    // (vue3dEau.js > _passageOuvert : ciel ouvert sur sa bouche) — le vide de la rive, celui de l'escalier à sec.
+    if (q.m && q.m.eau) {
+      // Le vide de la rive : sous une dalle, compté depuis le sol où l'eau est posée (le fond d'un creux compris).
+      return q.m.eau.noyee && !_passageOuvert(x, z) ? _cielBassin(q.m, x, z) - q.sol
+        : _videVis(x, z, dalle - (q.m.eau.base || 0));
+    }
     const v = q.sol > 0 ? e.hauteur - q.sol : Infinity;
-    return dalle === Infinity ? v : Math.min(v, dalle - q.sol);
+    return dalle === Infinity ? v : Math.min(v, _videVis(x, z, dalle - q.sol));
+  }
+
+  // ⚠️ contrat — vide `v` (m) sous la dalle d'un entremêlé du dessus, en (x, z) m, sur la vis d'un colimaçon qui la
+  // traverse en montant (sa cage en est le trou) : l'œil, baissé sous la face de la dalle au palier comme dans la
+  // galerie, se redresse à mesure que les pieds montent — rien de la baisse à la première marche, plus rien à la
+  // hauteur où la scène du dessus, sans dalle au-dessus de ses yeux, revient en descendant (seuil de bascule moins
+  // l'hystérésis et une marche : la hauteur lissée y suit la marche à 0,1 m près). 🩸 Sinon, la caméra sautait de la
+  // baisse (0,32 m sous une dalle à 1,5 m) à chaque bascule, dans les deux sens, à sec comme dans l'eau. Ailleurs : v.
+  function _videVis(x, z, v) {
+    const e = _e, c = _surColimacon(), C = COLIMACON;
+    if (!c || !Number.isFinite(v)) return v;
+    const w = c.v, H = _heliceDe(w), q = _dansCage(w, x, z);
+    if (!H.haut || H.nHaut === null || q.r > w.a) return v;
+    const a = H.pied + C.marche, b = H.pied + _seuilVolee(H.haut, e.hauteur - H.pied) - C.hyst - C.marche;
+    const f = b > a + 1e-6 ? Math.max(0, Math.min(1, (c.vu - a) / (b - a))) : (c.vu > a ? 1 : 0);
+    return v + f * Math.max(0, e.oeil + MASSE.marge - v);
   }
 
   // Œil (m au-dessus du sol) pour un vide `v` : debout (e.oeil, abaissé à v − marge), puis ramper sous MASSE.courbe,
@@ -1635,14 +1722,33 @@
     const R = db ? _e.pansDebouche || (_e.pansDebouche = { roche: 0, tranche: 0, ouverts: 0, flanc: 0, marches: 0,
       percees: 0, borgnes: 0 }) : null;
     const ciel = db ? Math.min(m.decale, m.decale - db.D + db.hDessous) : 0;
-    for (let i = 0; i < nx; i++) {
+    // Au-dessus d'une eau du niveau du dessous (contrat : DEBOUCHE) : bassins sous le contour, et le fond du trou (sol
+    // du niveau du dessous) ; une pente posée plus haut garde son dessus.
+    const eaux = db ? _eauxSousDebouche(m) : null, fondDb = db ? m.decale - db.D + DEBOUCHE.eps : 0;
+    // Sol abaissé qui porte une eau, fond d'une Noyée à cheval (vue3dEau.js > _solHorsEaux) : sur des contours exacts,
+    // chacun avec son sol, à la place de la grille ; coupé au contour d'une eau de rang plus haut.
+    const sec = _solHorsEaux(m);
+    (sec || []).forEach(function (r) {
+      _casesAnneau(r.ring, function (poly, tris) {
+        tris.forEach(function (t) {
+          _eauDecoupe(m, poly[t[0]], poly[t[1]], poly[t[2]]).forEach(function (T) {
+            const v = T.map(function (q) { return [q[0], r.sol(q[0], q[1]), q[1]]; });
+            tri(v[0], v[1], v[2]);
+          });
+        });
+      });
+    });
+    const colonnes = sec ? 0 : nx;
+    for (let i = 0; i < colonnes; i++) {
       for (let j = 0; j < nz; j++) {
         const c = _caseDe(g, i, j), x0 = c[0], z0 = c[1], x1 = c[2], z1 = c[3];
         if (dansRoche(x0, z0, x1, z1)) continue;
-        const poly = _decouperCase(m.ring, x0, z0, x1, z1);
-        if (poly.length < 3) continue;
+        const poly = _decouperCase(m.ring, x0, z0, x1, z1), tris = _trisCase(poly);
+        if (!tris.length) continue;
+        let surEau = false;
         if (db) {
           const perce = _perceCase(m.perces, i, j);
+          surEau = perce && eaux.length > 0;
           H = function (x, z) { return solCase(perce, x, z); };
           if (perce) R.percees++; else R.borgnes++;
           // Marche : côté de la case borgne partagé avec une case percée, de la roche du plancher (au plus bas le
@@ -1658,18 +1764,20 @@
           }
         }
         const v3 = poly.map(function (q) { return [q[0], H(q[0], q[1]), q[1]]; });
-        let tris;
-        if (poly.length === 3 || poly.length === 4) tris = poly.length === 3 ? [[0, 1, 2]] : [[0, 1, 2], [0, 2, 3]];
-        else {
-          try {
-            const v2 = poly.map(function (q) { return new THREE.Vector2(q[0], q[1]); });
-            tris = THREE.ShapeUtils.triangulateShape(v2, []);
-          } catch (err) { continue; }
-        }
         if (m.eau && m.eau.dessus.length) {
           // Eau recouverte en partie par une eau de rang plus haut : son fond s'arrête au contour de celle-ci.
           tris.forEach(function (t3) {
             _eauDecoupe(m, poly[t3[0]], poly[t3[1]], poly[t3[2]]).forEach(function (T) {
+              tri([T[0][0], H(T[0][0], T[0][1]), T[0][1]], [T[1][0], H(T[1][0], T[1][1]), T[1][1]],
+                [T[2][0], H(T[2][0], T[2][1]), T[2][1]]);
+            });
+          });
+        } else if (surEau) {
+          // Le trou donne dans l'eau : rien sur ses bassins, au fond du trou ; ailleurs le fond (ou la pente).
+          tris.forEach(function (t3) {
+            const a = v3[t3[0]], b = v3[t3[1]], c = v3[t3[2]];
+            if (a[1] > fondDb || b[1] > fondDb || c[1] > fondDb) { tri(a, b, c); return; }
+            _horsEaux(eaux, poly[t3[0]], poly[t3[1]], poly[t3[2]]).forEach(function (T) {
               tri([T[0][0], H(T[0][0], T[0][1]), T[0][1]], [T[1][0], H(T[1][0], T[1][1]), T[1][1]],
                 [T[2][0], H(T[2][0], T[2][1]), T[2][1]]);
             });
@@ -1680,17 +1788,25 @@
     // Sol abaissé qui débouche : ses bords suivent la roche et l'union des vides (_pansDebouche).
     if (m.debouche) _pansDebouche(P, m, pas, solCase);
     // Pans : le long de chaque bord, du sol (0) au dessus calculé (ou au fond, tournés vers l'intérieur, pour un sol
-    // abaissé) ; nuls (talus) là où le bord est ouvert. Eau contre une autre eau : du fond à celui de la voisine, ou
-    // rien (vue3dEau.js > _bordEau).
+    // abaissé) ; nuls (talus) là où le bord est ouvert ; aucun sur un pont vers un trou (masseSol.js >
+    // decouper). Eau contre une autre eau : du fond à celui de la voisine, ou rien (vue3dEau.js > _bordEau) ; Noyée à
+    // cheval sur un creux : ses bords et ceux du creux par portions (_portionsPan).
+    const bords = [];
     for (let i = 0; !m.debouche && i < m.ring.length; i++) {
-      const p = m.ring[i], q = m.ring[(i + 1) % m.ring.length];
+      if (m.ring.ponts && m.ring.ponts[i]) continue;
+      _portionsPan(m, m.ring[i], m.ring[(i + 1) % m.ring.length]).forEach(function (b) { bords.push(b); });
+    }
+    for (let i = 0; i < bords.length; i++) {
+      const p = bords[i][0], q = bords[i][1], cotes = m.eau ? _cotesBord(m, p[0], p[1], q[0], q[1]) : null;
       const dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz);
       if (l < 1e-6) continue;
       const k = Math.max(1, Math.ceil(l / pas)), n = m.H < 0 ? [-dz / l, 0, dx / l] : [dz / l, 0, -dx / l];
       for (let j = 0; j < k; j++) {
         const ax = p[0] + dx * j / k, az = p[1] + dz * j / k;
         const bx = p[0] + dx * (j + 1) / k, bz = p[1] + dz * (j + 1) / k;
-        const ha = H(ax, az), hb = H(bx, bz), bord = m.eau ? _bordEau(m, ax, az, bx, bz) : null;
+        const ha = m.eau ? _solBassin(m, ax, az, cotes[0]) : H(ax, az);
+        const hb = m.eau ? _solBassin(m, bx, bz, cotes[0]) : H(bx, bz);
+        const bord = m.eau ? _bordEau(m, ax, az, bx, bz, cotes) : null;
         if (m.eau && !bord) continue;
         const ta = bord ? bord[0] : 0, tb = bord ? bord[1] : 0, nn = bord && bord[2] ? [-n[0], 0, -n[2]] : n;
         if ((Math.abs(ha - ta) < 0.01 && Math.abs(hb - tb) < 0.01) || dansRoche(ax, az, bx, bz)) continue;
@@ -1724,6 +1840,14 @@
     return true;
   }
 
+  // Bas de la roche du plancher d'un débouché `m` (m, repère du contexte) : le plafond du niveau du dessous, ou entre
+  // deux niveaux entremêlés la face du dessous de la dalle (contrat de la dalle : la tranche du percement). Sous lui,
+  // au-dessus d'une eau, les parois du puits (vue3dEau.js > _cielEau).
+  function _toitDebouche(m) {
+    const d = m.debouche, b = m.decale, ciel = Math.min(b, b - d.D + d.hDessous);
+    return Math.min(ciel, b - _epDalleEntre(d.niveau, d.D, d.hDessous));
+  }
+
   // Bords d'un sol abaissé qui débouche (contrat : DEBOUCHE), par morceaux de `pas` m, dans le lot des pans `P`
   // ({ lot, col, tex, motif }). Repère du contexte : b = sol du niveau de la zone (m.decale), fond = b − D (sol du
   // niveau du dessous), ciel = fond + sa hauteur. Par morceau, la classe de la case juste dedans et son sol s :
@@ -1737,7 +1861,7 @@
   // etat().debouches.
   function _pansDebouche(P, m, pas, solCase) {
     const e = _e, d = m.debouche, b = m.decale, fond = b - d.D, ciel = Math.min(b, fond + d.hDessous);
-    const toit = Math.min(ciel, b - _epDalleEntre(d.niveau, d.D, d.hDessous));
+    const toit = _toitDebouche(m);
     const V = m.perces.V, R = e.pansDebouche;
     for (let i = 0; i < m.ring.length; i++) {
       const p = m.ring[i], q = m.ring[(i + 1) % m.ring.length];
@@ -1872,14 +1996,15 @@
   function _suivreDebouche() {
     const e = _e;
     if (e.mode !== "libre" || e.geste || e.vue === "plongee" || !Number.isInteger(e.niveau) || _enChute()) return false;
-    const x = e.pos.x / e.sc, z = e.pos.y / e.sc;
-    if (_surPente(x, z, 0)) return false;
-    const m = _masseDebouche(x, z);
+    const m = _basculeDebouche(e.pos.x / e.sc, e.pos.y / e.sc);
     if (!m) return false;
-    const d = m.debouche, s = _solMasseDe(m, x, z) - m.decale, hy = Math.min(DEBOUCHE.hyst, d.D / 8);
-    // s : sol dans le repère du niveau de la zone (0 en haut, −D au fond).
-    if (m.decale ? s <= -d.bascule + hy : s >= -d.bascule - hy) return false;
+    const d = m.debouche;
+    // 🩸 Hauteur de la caméra seulement si elle a été posée à ce niveau (vue3dDeplacement.js > _placerCamera,
+    // e.cameraNiveau) : arrivé dans le trou sans bord libre (colimaçon gravi à pied, _suivreColimacon ; ailleurs,
+    // posé au bord : vue3dDeplacement.js > _arriveeHorsTrou), la bascule tombe à l'image qui suit, caméra encore au
+    // niveau quitté ; son plongeon partait alors du plafond du dessous, voire de la dalle.
     const descend = !m.decale;
+    const yOeil = e.camera && e.cameraNiveau === e.niveau ? e.camera.position.y : null;
     const cfg = window.APP_CONFIG || {};
     e.niveauLibre = d.autre;
     e.actifVu = Number.isInteger(cfg.activeLevel) ? cfg.activeLevel : 0;
@@ -1887,11 +2012,27 @@
     e.debouchesFranchis = (e.debouchesFranchis || 0) + 1;
     console.log("[Vue3D] sol abaissé qui débouche : passage au niveau " + d.autre);
     _reindexer();
-    if (descend) _degager();
+    if (descend) {
+      _degager();
+      // Tombé dans une eau du niveau du dessous : la caméra part d'où elle était (repère du dessous : plus haut du
+      // dénivelé) et plonge (vue3dEau.js > _plongerDansEau) ; posée d'un coup à sa hauteur dans l'eau, elle sautait.
+      if (yOeil !== null) _plongerDansEau(yOeil + d.D);
+    }
     _majPassage();
     _annoncerNiveau();
     e.sale = true;
     return true;
+  }
+
+  // Débouché dont la place (x, z m) a les pieds au-delà de d.bascule (plus DEBOUCHE.hyst), hors d'une galerie
+  // inclinée : la scène y passerait au niveau d'en face (_suivreDebouche). → la masse, ou null.
+  function _basculeDebouche(x, z) {
+    if (_surPente(x, z, 0)) return null;
+    const m = _masseDebouche(x, z);
+    if (!m) return null;
+    const d = m.debouche, s = _solMasseDe(m, x, z) - m.decale, hy = Math.min(DEBOUCHE.hyst, d.D / 8);
+    // s : sol dans le repère du niveau de la zone (0 en haut, −D au fond).
+    return (m.decale ? s <= -d.bascule + hy : s >= -d.bascule - hy) ? null : m;
   }
 
   // Colimaçon gravi ou descendu à pied (contrat : COLIMACON) : les pieds passés au-delà du seuil de la volée, la scène
@@ -1900,18 +2041,17 @@
   // sur elle, la caméra ne saute pas. Seuil : l'œil à mi-épaisseur de la roche entre les deux niveaux (dans la cage
   // fermée, où les deux scènes dessinent la même chose) ; niveaux entremêlés : la mi-hauteur de la volée. Sans vis
   // superposable en face (volume absent) : l'arrivée d'un passage 🪜 (raccord validé, sinon le POI ; _degager,
-  // _capArrivee). Le niveau est tenu comme après 🪜 (niveauLibre). → true si basculé.
+  // _capArrivee). Arrivée dans le trou d'un sol abaissé qui débouche : posée au bord (_palierDansTrou). Le niveau est
+  // tenu comme après 🪜 (niveauLibre). → true si basculé (ou posé au bord).
   function _suivreColimacon() {
     const e = _e, c = _surColimacon(), C = COLIMACON;
     if (!c || e.geste || !Number.isInteger(e.niveau)) return false;
-    const v = c.v, H = _heliceDe(v);
-    const seuil = function (f, hDessous) {
-      if (f.H < 4 * C.hyst) return f.H / 2;
-      const y = f.H > hDessous ? (hDessous + f.H) / 2 - e.oeil : f.H / 2;
-      return Math.max(2 * C.hyst, Math.min(f.H - 2 * C.hyst, y));
-    };
+    if (_palierDansTrou(c)) return true;
+    const v = c.v, H = _heliceDe(v), seuil = _seuilVolee;
     let vers = null, f = null, sens = 0;
-    if (H.haut && H.nHaut !== null && c.y > seuil(H.haut, e.hauteur) + C.hyst) { vers = H.nHaut; f = H.haut; sens = 1; }
+    if (H.haut && H.nHaut !== null && c.y > H.pied + seuil(H.haut, e.hauteur - H.pied) + C.hyst) {
+      vers = H.nHaut; f = H.haut; sens = 1;
+    }
     else if (H.bas && H.nBas !== null && c.y < -H.bas.H + seuil(H.bas, H.hBas) - C.hyst) {
       vers = H.nBas; f = H.bas; sens = -1;
     }
@@ -1929,6 +2069,7 @@
       return o.forme === "escalier" && !Number.isInteger(o.traverse) && _memePoi(o.point, src);
     })[0] || null;
     const g = w ? (sens > 0 ? _heliceDe(w).bas : _heliceDe(w).haut) : null;
+    e.colimaconArrivee = null;
     if (g && g.n === f.n && Math.abs(g.delta - f.delta) < 1e-9 && Math.abs(w.a - v.a) < 1e-6) {
       // Monter : la vis d'en face est celle-ci tournée de −quarts de tour autour de son axe ; descendre : +quarts.
       const rot = -sens * f.quarts * Math.PI / 2, ca = Math.cos(rot), sa = Math.sin(rot);
@@ -1936,12 +2077,16 @@
       const x = w.cx + ux * s2 - uz * t2, z = w.cz + uz * s2 + ux * t2;
       e.pos.x = x * e.sc; e.pos.y = z * e.sc;
       e.cap = ((e.cap + ((w.dir || 0) - (v.dir || 0) + rot) * 180 / Math.PI) % 360 + 360) % 360;
-      _tenirColimacon(w, _solColimacon(w, x, z, c.y - sens * f.H));
+      // Hauteur des pieds dans le repère d'arrivée : le palier d'en face est au pied de la vis qui monte (_heliceDe).
+      _tenirColimacon(w, _solColimacon(w, x, z, sens > 0 ? c.y - H.pied - f.H : c.y + f.H + _heliceDe(w).pied));
+      // Son palier d'arrivée, une fois atteint, est jugé comme l'arrivée d'un 🪜 (_palierDansTrou).
+      if (!w.aCiel) e.colimaconArrivee = { point: src, niveau: vers };
     } else {
       if (cible && Number.isFinite(cible.x) && Number.isFinite(cible.y)) { e.pos.x = cible.x; e.pos.y = cible.y; }
       e.esc = null;
       _degager();
-      e.cap = _capArrivee();
+      const bord = _arriveeHorsTrou(_horsCage);
+      e.cap = _capArrivee(bord || undefined);
     }
     e.aBouge = true; e.libreBouge = true;
     _majPassage();
@@ -1949,6 +2094,40 @@
     e.sale = true;
     return true;
   }
+
+  // Seuil de bascule d'une volée `f` (m au-dessus de son pied), sous un niveau de `hDessous` m (contrat ci-dessus) :
+  // l'œil à mi-épaisseur de la roche entre les deux niveaux, la mi-hauteur de la volée s'ils sont entremêlés.
+  function _seuilVolee(f, hDessous) {
+    const C = COLIMACON;
+    if (f.H < 4 * C.hyst) return f.H / 2;
+    const y = f.H > hDessous ? (hDessous + f.H) / 2 - _e.oeil : f.H / 2;
+    return Math.max(2 * C.hyst, Math.min(f.H - 2 * C.hyst, y));
+  }
+
+  // ⚠️ contrat : ARRIVÉE HORS DU TROU, la règle du 🪜 (vue3dDeplacement.js > _arriveeHorsTrou), pour un colimaçon
+  // gravi à pied dont l'arrivée tombe dans la partie percée d'un sol abaissé qui débouche : sans vis en face, le
+  // raccord, dès la bascule (_suivreColimacon) ; avec elle, son palier d'arrivée, une fois atteint (on y restait
+  // au milieu du vide, sans pouvoir en descendre) — posé debout au bord libre le plus proche, hors de toute cage
+  // d'escalier (_horsCage : sinon au-dessus de la vis, au niveau du sol), dos au trou (_capArrivee). Escalier à ciel
+  // ouvert (aCiel) : son palier est au bord par construction, rien ne change. Aucun bord libre : l'arrivée reste où
+  // elle est. → true si la place a été posée au bord.
+  function _palierDansTrou(c) {
+    const e = _e, a = e.colimaconArrivee;
+    if (!a || c.k !== 0 || a.niveau !== e.niveau || !_memePoi(a.point, c.v.point)) return false;
+    // Le palier peut être à cheval sur le bord : jugé à chaque place tenue, jusqu'à celle qui est dans le trou.
+    const bord = _arriveeHorsTrou(_horsCage);
+    if (bord === null) return false;
+    e.colimaconArrivee = null;
+    if (!bord) return false;
+    e.esc = null;
+    e.cap = _capArrivee(bord);
+    e.aBouge = true; e.libreBouge = true;
+    _majPassage();
+    e.sale = true;
+    return true;
+  }
+
+  function _horsCage(px, py) { return !_colimaconEn(px / _e.sc, py / _e.sc); }
 
   // Même POI (objets relus à chaque scène : identifiant stable, sinon la place et le tag).
   function _memePoi(a, b) {
@@ -2362,7 +2541,23 @@
   // face (_tonRoche) — deux origines prises au hasard se raccordent sur des taches larges différentes, et la
   // jointure se lit comme une ligne verticale. Relevé du checkup : e.pans (face → pans et leurs origines).
   function _faceBrisee(lot, p, q, y0, y1, n, col, m) {
-    const dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz);
+    const dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz), tir = _pansFace(p, q, y0, y1, m);
+    let s = 0;
+    for (let i = 0; i < tir.pans.length; i++) {
+      const t = tir.pans[i], pan = t[0], u = t[1], dv = t[2], u1 = u + t[3] * pan / m;
+      const a = [p[0] + dx * s / l, p[1] + dz * s / l], b = [p[0] + dx * (s + pan) / l, p[1] + dz * (s + pan) / l];
+      if (lot.ombre) _faceOmbree(lot, a, b, y0, y1, n, col, u, u1, m, dv);
+      else {
+        lot.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], n, col,
+          [u, y0 / m + dv, u1, y0 / m + dv, u1, y1 / m + dv, u, y1 / m + dv]);
+      }
+      s += pan;
+    }
+  }
+
+  // Pans de la face p → q (_tirerPans), relevés pour le checkup.
+  function _pansFace(p, q, y0, y1, m) {
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
     const cle = p[0].toFixed(2) + "," + p[1].toFixed(2) + "," + q[0].toFixed(2) + "," + q[1].toFixed(2);
     const T = _tonRoche();
     // Découpage tiré une fois par page et par face exacte (_pansMemo) : le choix des origines (BRISE.essais tirages
@@ -2375,18 +2570,8 @@
       if (_pansMemo.size >= PANS_MEMO_MAX) _pansMemo.clear();
       _pansMemo.set(cleMemo, tir);
     }
-    let s = 0;
-    for (let i = 0; i < tir.pans.length; i++) {
-      const t = tir.pans[i], pan = t[0], u = t[1], dv = t[2], u1 = u + t[3] * pan / m;
-      const a = [p[0] + dx * s / l, p[1] + dz * s / l], b = [p[0] + dx * (s + pan) / l, p[1] + dz * (s + pan) / l];
-      if (lot.ombre) _faceOmbree(lot, a, b, y0, y1, n, col, u, u1, m, dv);
-      else {
-        lot.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], n, col,
-          [u, y0 / m + dv, u1, y0 / m + dv, u1, y1 / m + dv, u, y1 / m + dv]);
-      }
-      s += pan;
-    }
     _pansReleves().longues.set(cle, tir.sig);
+    return tir;
   }
 
   // Pans d'une face de longueur l (m) → { pans: [[longueur m, u, décalage de v, sens]], sig (relevé du checkup) }.
@@ -2452,8 +2637,12 @@
   }
 
   // Origine du motif sur un contour (m) : tirée de la position de son premier sommet, deux volumes voisins ne montrent
-  // pas le même dessin. ⚠️ contrat : la même pour un remblais en chambre (_prisme) et découpé au tube (_remblaisGalerie).
-  function _origineMotif(ring, m) { return ((ring[0][0] * 0.37 + ring[0][1] * 0.61) % m + m) % m; }
+  // pas le même dessin. ⚠️ contrat : la même pour un prisme (_prisme) et pour une structure dessinée par morceaux
+  // (vue3dNiveaux.js).
+  // Roche redessinée (vue3dRoche.js) : chaque contour a en plus sa plage à lui, ses tirages ne reviennent sur aucun autre.
+  function _origineMotif(ring, m) {
+    return ((ring[0][0] * 0.37 + ring[0][1] * 0.61) % m + m) % m + (m === ROCHE.m ? _plageRoche(ring[0]) * m : 0);
+  }
 
   // Mur d'épaisseur réelle le long d'une polyligne : un pavé par segment, prolongé d'une demi-épaisseur aux deux
   // bouts pour fermer les angles. `m` : texture comme _prisme, l'appareil suit la longueur parcourue.
@@ -2461,7 +2650,7 @@
   // bouts.
   function _murLigne(lot, points, sc, ep, h, col, m, etendue) {
     const p0 = points[0], O = lot.ombre;
-    let parcouru = m && p0 ? ((p0.x / sc * 0.37 + p0.y / sc * 0.61) % m + m) % m : 0;
+    let parcouru = m && p0 ? _origineMotif([[p0.x / sc, p0.y / sc]], m) : 0;
     if (etendue && O) lot.ombre = Object.assign({}, O, { sol: etendue[0], plafond: etendue[1] });
     try {
       _pavesLigne(points, sc, ep).forEach(function (q) {
@@ -2749,12 +2938,14 @@
   function _razCompteurs() {
     const e = _e;
     e.poiMasques = 0; e.zonesDecoupees = {}; e.rideaux = []; e.facesRemblais = 0; e.facesEboulis = 0; e.rubans = {};
+    e.paroisIrregulieres = 0; e.trianglesIrreguliers = 0;
     e.liseres = {}; e.zonesTube = 0; e.poiTube = 0; e.halos = 0; e.itiChevrons = 0;
   }
 
   // Tuiles refaites sur place (hauteur, affichage) : même index, position, cap, niveau et rendu gardés.
   function _refaireTuiles() {
     const e = _e;
+    _majEnrichi();
     e.tuiles.forEach(_libererTuile);
     _razCompteurs();
     _majEntreActif();
@@ -2909,8 +3100,10 @@
   // à construire, données en attente de la fin de leur rafale, mini-carte ou guidage en retard sur la place (leur
   // cadence), greffe posée (surImage et
   // veille du refus de terrain à chaque image, comme avant). Sinon la boucle s'endort : aucune image JS.
-  // Seule exception au repos : de l'eau en vue (vue3dEau.js > _planifierEau) redemande une image par minuterie, à
-  // EAU.ips images par seconde au plus ; rien sans eau à l'écran, page cachée ou vue fermée.
+  // Exceptions au repos : de l'eau en vue (vue3dEau.js > _planifierEau) redemande une image par minuterie, à
+  // EAU.ips images par seconde au plus ; rien sans eau à l'écran, page cachée ou vue fermée. L'œil lissé dans
+  // l'eau pas encore à sa hauteur (vue3dEau.js > _lisserOeilEau) : une minuterie à la fin du délai de repos, puis
+  // `sale` jusqu'à l'arrivée.
   // Réveil (_reveiller, une image demandée) : toute écriture vraie d'un drapeau d'état (`sale`, filtres, itinéraire,
   // ronds, distance, guidage, scène, données, mini-carte : _armerReveil, posé par vue3dApi.js > ouvrir et
   // vue3dOutils.js > _monterMiniCarte), tout geste, touche, saisie ou molette sur le document, taille ou orientation
@@ -2950,7 +3143,7 @@
     if (k.av || k.ar || k.tg || k.td || k.ga || k.dr) return true;
     if ((e.stick && e.stick.m > 0) || e.geste || e.chute || e.atterri) return true;
     if (e.survol && !e.survol.pause) return true;
-    if (e.tuilesReste || e.voisinsReste) return true;
+    if (e.tuilesReste || e.voisinsReste || e.maconReste) return true;
     if (e.donnees.signal && !_traceEnCours()) return true;
     if (e.greffe) return true;
     return _miniCarteAttend() || _guidageAttend();
@@ -3034,9 +3227,11 @@
   // veille : ronde de la minuterie (_veille), dt = 0, rien n'est dessiné. Première image après un sommeil : dt d'une
   // image à 60 Hz (le temps endormi ne compte pas, et un pas tenu avance dès cette image).
   function _imageCorps(e, ts, veille) {
+    e.dessinee = false;
+    if (e.mesure) { e.tsPrec = 0; return; }   // « Mesurer la 3D » dessine elle-même
+    const brut = !veille && e.tsPrec && !e.endormie ? ts - e.tsPrec : 0;
     const dt = veille ? 0 : e.tsPrec && !e.endormie ? Math.min(0.1, (ts - e.tsPrec) / 1000) : e.endormie ? 1 / 60 : 0;
     if (!veille) { e.tsPrec = ts; e.endormie = false; }
-    e.dessinee = false;
     const k = e.touches;
     const rapide = _permisGreffe("course") && (k.Shift || (k.av && e.avDepuis > 0 && ts - e.avDepuis > APPUI_LONG));
     const vit = VITESSE * _facteurGreffe("vitesse") * (rapide ? FACTEUR_RAPIDE : 1);
@@ -3075,7 +3270,10 @@
       // Sur les marches d'un colimaçon, sa bascule seule : dans un sol abaissé qui débouche, le sol sous la vis
       // est celui du trou, pas celui des pieds.
       if (_surColimacon()) _suivreColimacon();
-      else if (!_suivrePente()) _suivreDebouche();
+      else {
+        e.colimaconArrivee = null;
+        if (!_suivrePente()) _suivreDebouche();
+      }
       _majPassage();
     }
     const niv = _niveauCourant();
@@ -3123,12 +3321,14 @@
       _gererVoisins(false);
       _gererVolumes();
     } else e.construitesImage = 0;
+    if (e.maconReste) _finirMacon(MACON_MS);
     _majBandeauNiveau(ts);
     _majEquipe();
     _publierPosition();
     _majGuidage(ts);
     _majMiniCarte(ts);
     if (e.perdu) return;
+    _preparer(ts);
     _redimensionner();
     if (veille) return;
     if (e.greffe) { e.greffe.appels.image++; _appelGreffe("surImage", dt); }
@@ -3136,15 +3336,20 @@
     e.sale = false;
     _placerCamera();
     _majEau(ts);
+    _avantRendu();
     e.renderer.render(e.scene, e.camera);
+    _apresRendu();
     e.images++;
     e.dessinee = true;
     _mesurerImage(ts, dt);
     if (e.compteur) {
-      e.compteurN++;
-      if (ts - e.compteurT0 > 1000) {
+      _noterImage(brut);
+      // Images qui se suivent seulement : la boucle dort au repos, un trou ne compte pas ; la dernière valeur reste.
+      if (ts - e.compteurVu > 250) { e.compteurT0 = ts; e.compteurN = 0; } else e.compteurN++;
+      e.compteurVu = ts;
+      if (ts - e.compteurT0 > 600) {
         e.compteur.textContent = _t("vue3d.stats", { ips: Math.round(e.compteurN * 1000 / (ts - e.compteurT0)),
-          tri: e.renderer.info.render.triangles, appels: e.renderer.info.render.calls });
+          dens: e.renderer.getPixelRatio() });
         e.compteurN = 0; e.compteurT0 = ts;
       }
     }
@@ -3157,7 +3362,9 @@
   // l'image est plafonnée à 30 Hz (économie d'énergie) a une base de 33 ms et ne descend pas sans charge réelle.
   // Base plafonnée à 34 ms (aucun affichage n'est plus lent que 30 Hz) : un appareil chargé dès l'ouverture, sans
   // image rapide à mesurer, descend quand même. Jamais sous 1,25.
-  const DENSITE = { paliers: [1.5, 1.25], fenetre: 30, seuilMs: 25, seuilBasMs: 18, stables: 3, stablesMax: 12,
+  // 🩸 Le cran change ici, la toile avant l'image suivante (_redimensionner) : la redimensionner après le rendu l'efface,
+  // et une image noire passe à l'écran. `stablesMax` long : une remontée qui échoue se voit (netteté qui bat).
+  const DENSITE = { paliers: [1.5, 1.25], fenetre: 30, seuilMs: 25, seuilBasMs: 18, stables: 3, stablesMax: 96,
     memoire: 10, facteurHaut: 1.5, facteurBas: 1.15, baseMax: 34 };
 
   // Densité voulue : celle de l'écran (relue : la fenêtre peut changer d'écran), plafonnée, puis le cran adaptatif.
@@ -3192,12 +3399,10 @@
         // Descente aussitôt après une remontée : la remontée suivante attend deux fois plus (pas de pompage).
         if (d.monte) d.requis = Math.min(DENSITE.stablesMax, d.requis * 2);
         d.cran++; d.monte = false; e.sale = true;
-        e.renderer.setPixelRatio(_densiteCible());
       }
     } else if (med < Math.max(DENSITE.seuilBasMs, DENSITE.facteurBas * base) && d.cran > 0) {
       if (++d.bas >= d.requis) {
         d.cran--; d.bas = 0; d.monte = true; e.sale = true;
-        e.renderer.setPixelRatio(_densiteCible());
       }
     } else d.bas = 0;
   }
@@ -3217,17 +3422,19 @@
     e.sale = true;
   }
 
-  Object.assign(V, { AMBIANCE, APPUI_LONG, BLANC, BLOCAGE, BRUIT_CAP, CHATIERE, CLAVEAU, COULEUR_CALCAIRE, DEBOUCHE,
-    COLIMACON, DIM_ACCES, EBOULIS, EPURE, GESTE, HD, INCLINAISON, ITI, LAMPE, LARGEUR_ITI, LARGEUR_TRACE, Lot, MASSE,
-    MASSE_SOL_SOMBRE, MOELLON, MOELLONS_MOTIF, MUR_PIERRE, ORDRE_SOL, PANNEAU_REDUIT, PARPAING, PASSAGE, PENOMBRE,
-    PENTE, PIERRE, PLAQUE, POI_GALERIE, PORTAIL, PORTEE, RAFALE, RAILS, RAYON_CORPS, RECUL, REGLAGE_LAMPE, REMBLAIS,
-    ROCHE, SOL, SOLEIL, SOL_PAR_RECUL, SURLIGNE, TUILE, VEILLE_MS, VOLUME, DRAPEAUX_REVEIL, _alerte, _anneau,
+  Object.assign(V, { AMBIANCE, APPUI_LONG, BLANC, BLOCAGE, BRISE, BRUIT_CAP, CHATIERE, CLAVEAU, COULEUR_CALCAIRE,
+    DEBOUCHE, COLIMACON, DIM_ACCES, EBOULIS, EPURE, GESTE, HD, INCLINAISON, ITI, LAMPE, LARGEUR_ITI, LARGEUR_TRACE, Lot,
+    MASSE, MASSE_SOL_SOMBRE, MOELLON, MOELLONS_MOTIF, MUR_PIERRE, OMBRE_CONTACT, ORDRE_SOL, PANNEAU_REDUIT, PARPAING,
+    PASSAGE, PENOMBRE, PENTE, PIERRE, PLAQUE, POI_GALERIE, PORTAIL, PORTEE, RAFALE, RAILS, RAYON_CORPS, RECUL, REGLAGE_LAMPE,
+    REMBLAIS, ROCHE, SOL, SOLEIL, SOL_PAR_RECUL, SURLIGNE, TUILE, VEILLE_MS, VOLUME, DRAPEAUX_REVEIL, _alerte, _anneau,
     _appareils, _appareilsMs, _armerReveil, _boucle,
     _chargerCss, _chargerPolicePlaques, _chargerThree, _colimaconEn, _collecter, _couleur, _croisement, _dansCage,
-    _dansDebouche, _caseDe, _decouperCase, _grilleMasse, _maillageMasse, _masseDe, _masseSous, _zoneSurNiveau,
+    _bitsPlansDe, _dansDebouche, _deboucheOuvert, _debouchesEmpruntes, _polysPerces, _toitDebouche, _caseDe,
+    _decouperCase, _grilleMasse, _maillageMasse, _masseDe, _masseSous, _trisCase, _zoneSurNiveau,
     _densiteCible, _dessus, _echelle, _empreinteDonnees, _epaisseurLigne, _estLigne, _etendueDebouche, _faceOmbree,
     _filtrer, _fmtNiveau, _fondPied, _heliceDe, _horsDebouchesActifs, _image, _indexer, _itiDuNiveau, _masseBloque,
-    _masseDebouche, _masseSol, _moellons, _monteIci, _murLigne, _murLigneMemo, _niveauCourant, _oeilMasse, _origineMotif,
+    _basculeDebouche, _masseDebouche, _masseSol, _moellons, _monteIci, _murLigne, _murLigneMemo, _niveauCourant,
+    _oeilMasse, _origineMotif, _pansFace,
     _pavesLigne, _pentesDuNiveau, _perce, _percesDe, _plongeIci, _poiMasques, _pointsDuNiveau, _pointsMontres,
     _police, _premierTag, _prisme, _prismeEtendu, _prismePied, _ralentiMasse, _razCompteurs, _redimensionner,
     _refaireTuiles, _reveiller, _sigFiltres, _structuresZonesMontrees, _veille,

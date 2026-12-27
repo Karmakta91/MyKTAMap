@@ -9,7 +9,8 @@
 // =====================================================================
 // Mini-carte du HOME (plein écran au ⛶, Échap pour réduire), sans charger le plan en mode carte. Un plan
 // principal (liste déroulante) + d'autres empilés (modale « Plans & filtres » : ordre, opacité, filtres).
-// Expose : window.OsmHomePreview = { mount, refresh, selectPlan, openFullScreen, fermerOutils, getRotation }.
+// Expose : window.OsmHomePreview = { mount, refresh, selectPlan, openFullScreen, fermerOutils, getRotation,
+//   ouvrirSousSol }.
 // Rotation manuelle (deux doigts, Maj + molette, bouton nord ; pas de cap) : _brancherRotation, nord en haut à
 // chaque carte recréée.
 // Données : plans de PlanRegistry, géoréf par KmzExport.getCalibration puis registre (p.georef) ; contenu
@@ -33,7 +34,6 @@
   const LS_LAST_SEL_KEY = "myktamap_osm_home_last_selected_plan";
   let _mapInstance   = null;  // mini-carte
   let _fondLayer     = null;  // fond de carte (couche de KtaFondsCarte.creerCouche)
-  let _statsCount    = 0;     // tuiles du cache hors ligne, relu par _majPied
   let _markerLayer   = null;  // markers du géoréf + ligne
   let _dataLayer     = null;  // parent des sous-couches par catégorie
   let _poiSubLayer       = null;
@@ -133,23 +133,28 @@
     "effondrement": { stroke: "#cc0000", fill: "#ff3333" },
     "inaccessible": { stroke: "#5a0a0a", fill: "#b8743c" }
   };
-  // 🩸 Les plans sont dessinés en SVG (un renderer par plan) : le CanvasPattern du canon n'y vaut rien. Motif SVG
-  // équivalent (styleResolver.js > zones.inaccessible._motif : fond, voile rouge à 45 %, raies sombres à 45° tous
-  // les 14 px), déclaré une fois dans la page ; Leaflet pose `fill="url(#…)"` tel quel.
-  const ID_HACHURES = "kta-osm-home-hachures";
-  function _urlHachures() {
-    if (!document.getElementById(ID_HACHURES)) {
-      const ns = "http://www.w3.org/2000/svg";
-      const svg = document.createElementNS(ns, "svg");
-      svg.setAttribute("width", "0"); svg.setAttribute("height", "0"); svg.setAttribute("aria-hidden", "true");
-      svg.style.position = "absolute";
-      svg.innerHTML = '<defs><pattern id="' + ID_HACHURES + '" patternUnits="userSpaceOnUse" width="14" height="14" ' +
-        'patternTransform="rotate(45)"><rect width="14" height="14" fill="#5a0a0a"/>' +
-        '<rect width="14" height="14" fill="#cc0000" fill-opacity="0.45"/>' +
-        '<line x1="0" y1="0" x2="0" y2="14" stroke="#1a1f2e" stroke-width="4"/></pattern></defs>';
-      document.body.appendChild(svg);
-    }
-    return "url(#" + ID_HACHURES + ")";
+  // Hachures de la zone inaccessible : les couleurs du canon (styleResolver.js > zones.inaccessible._motif : fond, voile
+  // rouge à 45 %, raies sombres à 45° tous les 14 px), raie plus fine. Pas de ktaResolveStyle ici (cf. légende
+  // ci-dessous). Tuile à la densité de l'écran, ramenée à sa taille par setTransform : raies nettes. null (pas de
+  // canvas) : l'aplat du type.
+  let _hachures;
+  function _motifHachures() {
+    if (_hachures !== undefined) return _hachures;
+    _hachures = null;
+    try {
+      const k = Math.min(3, Math.max(1, Math.ceil(window.devicePixelRatio || 1)));
+      const T = Math.round(14 * Math.SQRT2 * k);   // des raies à 45° espacées de 14 px s'y raccordent bord à bord
+      const c = document.createElement("canvas");
+      c.width = T; c.height = T;
+      const g = c.getContext("2d");
+      g.fillStyle = "#5a0a0a"; g.fillRect(0, 0, T, T);
+      g.globalAlpha = 0.45; g.fillStyle = "#cc0000"; g.fillRect(0, 0, T, T); g.globalAlpha = 1;
+      g.strokeStyle = "#1a1f2e"; g.lineWidth = 2 * k;
+      for (let i = 0; i <= 2; i++) { g.beginPath(); g.moveTo(i * T + T, -T); g.lineTo(i * T - 2 * T, 2 * T); g.stroke(); }
+      _hachures = g.createPattern(c, "repeat");
+      if (_hachures) _hachures.setTransform(new DOMMatrix().scale(14 * Math.SQRT2 / T));
+    } catch (e) { console.warn("[OsmHomePreview] hachures :", e); }
+    return _hachures;
   }
   // ── Overrides de légende PAR PLAN ──────────
   // 🩸 Pas de ktaResolveStyle ici (contrairement à osmView) : le canon applique l'état LIVE de
@@ -418,33 +423,6 @@
     return (typeof navigator === "undefined") || navigator.onLine !== false;
   }
 
-  // Cache OSM hors ligne : « au moins une tuile en cache quelque part » (synchrone). Au mount(), décide si le
-  // widget est bloqué hors ligne (cache vide partout) ou monté, selectPlan() arbitrant plan par plan.
-  // Rafraîchi en async par getStats() : boot, après chaque cache, événement.
-  let _anyCachePresent = false;
-  async function _refreshAnyCachePresent() {
-    try {
-      if (!window.OsmTilesCache) { _anyCachePresent = false; return; }
-      const s = await window.OsmTilesCache.getStats();
-      const before = _anyCachePresent;
-      _anyCachePresent = (s.count > 0);
-      // de « rien » à « quelque chose » hors ligne : re-mount pour rendre le widget accessible
-      if (!before && _anyCachePresent && !_isOnline()) {
-        refresh();
-      }
-    } catch(e) {}
-  }
-
-  // Bbox approximative d'un plan d'après ses 2 points calibrés (pour hasCacheForBbox).
-  function _bboxFromGeoref(georef) {
-    try {
-      if (!_isValidGeoref(georef)) return null;
-      return L.latLngBounds(
-        [georef.pointA.lat, georef.pointA.lng],
-        [georef.pointB.lat, georef.pointB.lng]
-      );
-    } catch(e) { return null; }
-  }
   // 🔒 Comme la modale OsmView : en incognito, aucune tuile OSM.
   function _isIncognitoOn() {
     try { return !!(window.IncognitoMode && window.IncognitoMode.isActive && window.IncognitoMode.isActive()); }
@@ -503,6 +481,61 @@
     }
   }
 
+  // ── Outil Sous-sol (sousSolCarte.js) ──────────
+  // La carte passe en plein écran (en petit, la bande la mangerait) et porte la bande, prête à chercher ; réduire ferme l'outil. Il marche SANS plan calé,
+  // Vue carte coupée (carte nue, aucune tuile) et hors ligne : mount() saute alors les cas qui remplacent la carte
+  // par un message. Résultats gardés par sousSolCarte.js : rouvrir ne redemande rien au réseau.
+  let _sousSol = false;
+  // L'icône de l'outil : dans le bandeau de la carte, ou sous le message qui la remplace (aucun plan calé, hors ligne :
+  // l'outil marche sans plan et relit ses zones gardées). Son nom : infobulle et libellé accessible.
+  function _boutonSousSol() {
+    return '<button class="kta-osm-home-fullscreen kta-osm-home-soussol" id="ktaOsmHomeSousSolBtn" type="button" ' +
+      'data-kta-sous-sol="1" hidden title="' + _escapeHtml(window.I18n.t("soussol.btn.ouvrirTitre")) + '" ' +
+      'aria-label="' + _escapeHtml(window.I18n.t("soussol.nom")) + '">' + window.ktaIcone("m-sous-sol") + "</button>";
+  }
+  function _brancherSousSol(container) {
+    const b = container.querySelector("#ktaOsmHomeSousSolBtn");
+    if (b) b.addEventListener("click", function () { ouvrirSousSol(); });
+    if (window.KtaSousSolCarte) window.KtaSousSolCarte.majVisibilite();
+  }
+  function _ajouterSousSol(container) {
+    const vide = container.querySelector(".kta-osm-home-empty");
+    if (!vide) return;
+    vide.insertAdjacentHTML("beforeend", _boutonSousSol());
+    _brancherSousSol(container);
+  }
+  function _marquerSousSol(oui) {
+    const box = document.getElementById("ktaOsmHomeBox");
+    if (box) box.classList.toggle("kta-osm-soussol-ouvert", oui);
+  }
+  function ouvrirSousSol() {
+    const C = window.KtaSousSolCarte;
+    if (!C || !window.KtaSousSol.enService()) return;
+    // 🔒 Incognito : ni requête, ni zone gardée relue, comme le reste de la carte.
+    if (_isIncognitoOn()) { _showHomeToast(C.texteErreur("incognito"), 4500, "warn"); return; }
+    _sousSol = true;
+    _marquerSousSol(true);
+    if (!_mapInstance || !_mapInstance.getContainer().isConnected) mount();
+    if (!_isFullscreen) openFullScreen();
+    _monterSousSol();   // carte encore à naître (50 ms après le montage du widget) : sa création monte l'outil
+  }
+  function _monterSousSol() {
+    const bande = document.getElementById("ktaSousSolBande");
+    if (!_sousSol || !_mapInstance || !_mapInstance.getContainer().isConnected || !bande) return;
+    window.KtaSousSolCarte.monter(_mapInstance, {
+      bande: bande, zoneVue: _zoneVue, surCredit: _majPied,
+      fermer: function() { if (_isFullscreen) openFullScreen(); else _quitterSousSol(); }
+    });
+  }
+  function _quitterSousSol() {
+    if (!_sousSol) return;
+    _sousSol = false;
+    _marquerSousSol(false);
+    if (window.KtaSousSolCarte) window.KtaSousSolCarte.demonter(_mapInstance);
+    // Carte montée pour l'outil seul : le widget reprend son cas normal (message, ou colonne masquée).
+    if (!_selectedPlanId || !_isOptedIn() || !_isOnline()) mount();
+  }
+
   // ── Rendus des cas particuliers ──────────
   function _renderOptInNeeded(container) {
     // colonne entièrement masquée (pas de placeholder) ; on active OSM par ⚙️ Configuration
@@ -518,6 +551,7 @@
           window.I18n.t("osm_home.offline.body") +
         '</div>' +
       '</div>';
+    _ajouterSousSol(container);
   }
 
   // 🔒 Incognito : bloqué, aucune trace d'un plan géoréférencé chargé.
@@ -561,6 +595,7 @@
           window.I18n.t("osm_home." + cle + ".body") + extra +
         '</div>' +
       '</div>';
+    _ajouterSousSol(container);
   }
 
   // ── Widget complet (carte) ──────────
@@ -588,13 +623,14 @@
   }
 
   function _renderWidget(container, plans, selectedId) {
-    const sel = plans.find(function(p) { return p.id === selectedId; }) || plans[0];
+    // null : carte sans plan, pour l'outil Sous-sol seulement (mount)
+    const sel = plans.find(function(p) { return p.id === selectedId; }) || plans[0] || null;
     const _prevPrimary = _selectedPlanId;
-    _selectedPlanId = sel.id;
+    _selectedPlanId = sel ? sel.id : null;
     // 🩸 Ce chemin ne passe pas par selectPlan : le principal doit entrer dans _stackOrder (sinon ni curseur
     // d'opacité ni tags dans la modale), et l'ANCIEN principal en sortir (sinon fantôme inamovible) — même
     // règle que selectPlan.
-    _remplacerPrincipalDansPile(_stackOrder, _prevPrimary, sel.id);
+    if (sel) _remplacerPrincipalDansPile(_stackOrder, _prevPrimary, sel.id); else _stackOrder.length = 0;
 
     // bandeau (liste + ⛶) + mini-carte + pied
     let optionsHtml = "";
@@ -608,20 +644,15 @@
 
     container.innerHTML =
       '<div class="kta-osm-home-bandeau">' +
-        '<select id="ktaOsmHomePlanSelect" title="' + _escapeHtml(window.I18n.t("osm_home.select.title")) + '">' +
-          optionsHtml +
-        '</select>' +
+        (sel
+          ? '<select id="ktaOsmHomePlanSelect" title="' + _escapeHtml(window.I18n.t("osm_home.select.title")) + '">' +
+              optionsHtml +
+            '</select>'
+          : '<span class="kta-osm-home-sansplan">' + _escapeHtml(window.I18n.t("soussol.sansPlan")) + '</span>') +
         // « Moi » : un fix ponctuel, rien stocké
         '<button class="kta-osm-home-fullscreen" id="ktaOsmHomeMyGpsBtn" type="button" ' +
-                'title="' + _escapeHtml(window.I18n.t("osm_home.gps.btnTitle")) + '" ' +
-                'style="background: rgba(0,212,255,0.12); border-color: rgba(0,212,255,0.4); color: #00d4ff;">' +
+                'title="' + _escapeHtml(window.I18n.t("osm_home.gps.btnTitle")) + '">' +
           window.ktaIcone("locate-fixed") +
-        '</button>' +
-        // cache hors ligne (partagé avec la modale Vue OSM et le Mode Secours, store IDB myktamap_osm_tiles)
-        '<button class="kta-osm-home-fullscreen" id="ktaOsmHomeCacheBtn" type="button" ' +
-                'title="' + _escapeHtml(window.I18n.t("osm_home.cache.btnTitle")) + '" ' +
-                'style="background: rgba(166,215,133,0.10); border-color: rgba(166,215,133,0.35); color: var(--kta-ok);">' +
-          window.ktaIcone("save") +
         '</button>' +
         // Multi-plans (priorités, opacités, filtres par plan) : dans une MODALE, rien sur la carte.
         // Mesure : en vue OSM elle ne dépend d'AUCUN calibrage (les coordonnées sont déjà des lat/lng), donc plus
@@ -635,37 +666,38 @@
                 'title="' + _escapeHtml(window.I18n.t("osm.coords.btnTitle")) + '">' +
           window.ktaIcone("crosshair") +
         '</button>' +
+        _boutonSousSol() +
         // légende en lecture seule (≡ est déjà « Plans & filtres ») : l'icône de la Légende du mode plan
-        '<button class="kta-osm-home-fullscreen" id="ktaOsmHomeLegendeBtn" type="button" ' +
+        (sel ? '<button class="kta-osm-home-fullscreen" id="ktaOsmHomeLegendeBtn" type="button" ' +
                 'title="' + _escapeHtml(window.I18n.t("osm_home.legende.btnTitle")) + '" ' +
                 'aria-label="' + _escapeHtml(window.I18n.t("osm_home.legende.btnTitle")) + '">' +
           window.ktaIcone("list") +
-        '</button>' +
-        '<button class="kta-osm-home-fullscreen" id="ktaOsmHomeFiltersBtn" type="button" ' +
+        '</button>' : '') +
+        (sel ? '<button class="kta-osm-home-fullscreen" id="ktaOsmHomeFiltersBtn" type="button" ' +
                 'title="' + _escapeHtml(window.I18n.t("osm_mode.filters.btnTitle")) + '" ' +
                 'style="background: rgba(244,197,66,0.10); border-color: rgba(244,197,66,0.4); color: var(--kta-accent-texte);">' +
           '≡' +
-        '</button>' +
+        '</button>' : '') +
         '<button class="kta-osm-home-fullscreen" id="ktaOsmHomeFullBtn" type="button" ' +
-                'title="' + _escapeHtml(window.I18n.t("osm_home.fullscreen.enterTitle")) + '">' +
-          '⛶' +
+                'title="' + _escapeHtml(window.I18n.t(_isFullscreen ? "osm_home.fullscreen.exitTitle" : "osm_home.fullscreen.enterTitle")) + '">' +
+          (_isFullscreen ? '✕' : '⛶') +
         '</button>' +
       '</div>' +
       // Recherche PROPRE au mode OSM (plein écran seulement, CSS .kta-osm-home-fullscreen-active). 100 % LOCALE :
       // les plans géoréférencés et leurs POI (cache RAM) — aucune recherche d'adresse, aucune requête réseau.
-      '<div class="kta-osm-home-search" id="ktaOsmHomeSearch">' +
+      (sel ? '<div class="kta-osm-home-search" id="ktaOsmHomeSearch">' +
         '<input type="search" id="ktaOsmHomeSearchInput" ' +
                'placeholder="' + _escapeHtml(window.I18n.t("osm_mode.search.placeholder")) + '" autocomplete="off">' +
         '<div class="kta-osm-home-search-results" id="ktaOsmHomeSearchResults" style="display:none;"></div>' +
-      '</div>' +
+      '</div>' : '') +
 
       // opacité par plan, filtres globaux et tags vivent dans la modale « 🎚️ Plans & filtres »
       '<div class="kta-osm-home-map" id="ktaOsmHomeMap"></div>' +
-      // pied : domaine contacté et attribution du fond affiché (_majPied), stats du cache hors ligne
+      '<div id="ktaSousSolBande"></div>' +   // bande de l'outil Sous-sol, vide tant qu'il est fermé
+      // pied : domaine contacté et attribution du fond affiché (_majPied)
       '<div class="kta-osm-home-footer">' +
         '<span id="ktaOsmHomeTuiles"></span> ' +
-        '<span id="ktaOsmHomeAttr" class="kta-osm-home-attr"></span> · ' +
-        '<span id="ktaOsmHomeCacheStats" title="' + _escapeHtml(window.I18n.t("osm_home.cache.statsTitle")) + '">📦 …</span>' +
+        '<span id="ktaOsmHomeAttr" class="kta-osm-home-attr"></span>' +
       '</div>';
 
     const dropdown = container.querySelector("#ktaOsmHomePlanSelect");
@@ -714,17 +746,13 @@
     if (myGpsBtn) {
       myGpsBtn.addEventListener("click", _showMyGpsPositionHome);
     }
-    const cacheBtn = container.querySelector("#ktaOsmHomeCacheBtn");
-    if (cacheBtn) {
-      cacheBtn.addEventListener("click", _runCacheTilesHome);
-    }
+    _brancherSousSol(container);
     _majPied();
-    _refreshCacheStatsHome();
 
     // mini-carte initialisée en différé (le DOM se peint d'abord)
-    setTimeout(function() { _initMiniMap(sel.georef); }, 50);
+    setTimeout(function() { _initMiniMap(sel ? sel.georef : null); }, 50);
 
-    _saveLastSelected(sel.id);
+    if (sel) _saveLastSelected(sel.id);
   }
 
   // ── Mini-carte Leaflet ──────────
@@ -764,6 +792,7 @@
     }
 
     _mapInstance = L.map(mapDiv, {
+      ktaFiches: true,   // fiches des POI en fenêtre au téléphone (fichePleinEcran.js)
       worldCopyJump: false,
       attributionControl: false, // mention compacte dans le pied du widget
       zoomControl: false,   // boutons +/− selon le réglage (ktaBoutonsZoom)
@@ -785,7 +814,9 @@
     // conteneur : celle du body appartient au mode plan.
     mapDiv.style.setProperty("--kta-marker-scale", "1");
     _mapInstance.on("zoom zoomend", _majTailleIconesHome);
+    _lastFitGeoref = null;   // carte sans plan : pas de recadrage sur le plan d'avant
     _renderGeorefMarkers(georef);
+    _monterSousSol();
     // 🩸 Leaflet mesure le conteneur AVANT que le DOM du HOME soit stable (rendu progressif ; sur mobile PWA à
     // froid, dimensions stables après 0,5 à 1,5 s) : tuiles OSM jamais chargées. Trois filets redondants :
     //   1. requestAnimationFrame après le prochain paint ;
@@ -972,6 +1003,11 @@
       return null;
     }
     if (typeof window.resolveServerPaths === "function") config = window.resolveServerPaths(config, dir);
+    // Icône propre au plan rangée sous `icon/` dans son dossier : la même résolution que le mode plan (config.js >
+    // loadAppConfig), sinon elle est cherchée à la racine de l'app. Pas de sonde si le plan déclare ce qu'il embarque.
+    if (typeof window.resoudreIconesPlanServeur === "function") {
+      config = await window.resoudreIconesPlanServeur(config, dir);
+    }
     config._baseDir = dir;
 
     // ── calques de données ──
@@ -1030,7 +1066,8 @@
       }
     }
 
-    // ── icônes : déjà des URLs après resolveServerPaths (config.js > resoudreIconesPlanServeur) ──
+    // ── icônes : celles du plan (chemins réécrits et valeurs impossibles retirées par resolveServerPaths, `icon/` du
+    // dossier du plan résolu plus haut), puis le catalogue de l'app pour chaque tag qu'il ne déclare pas ──
     const iconUrls = {};
     if (config.icons) {
       Object.keys(config.icons).forEach(function (tag) {
@@ -1038,6 +1075,7 @@
         if (typeof u === "string" && u) iconUrls[tag] = u;
       });
     }
+    await _completerParCatalogue(iconUrls);
 
     console.log("[OsmHomePreview] plan serveur chargé en HTTP :", plan.id,
                 "— " + dataLayers.length + " calque(s)" + (tilesOverview ? ", aperçu tuilé" : ""));
@@ -1151,6 +1189,25 @@
     }
   }
 
+  // Repli commun des deux branches (ZIP et serveur) : chaque tag du catalogue de l'app que le plan ne déclare pas
+  // reçoit l'icône du catalogue, puis l'icône par défaut de l'app (POI sans tag, tag personnalisé sans icône),
+  // comme utils.js > getIconUrlForPoint en mode plan. Une icône déclarée par le plan garde la priorité.
+  // `resoudre(tag, chemin)` (branche ZIP) cherche d'abord le fichier dans le ZIP ; sans lui, URL de l'app telle quelle.
+  async function _completerParCatalogue(iconUrls, resoudre) {
+    // `window._ktaBuiltinIconUrls` (map.js), copie locale en repli seulement
+    const CATALOGUE = window._ktaBuiltinIconUrls || TAGS_BUILTIN_HOME;
+    for (const tag in CATALOGUE) {
+      if (iconUrls[tag]) continue;
+      if (resoudre) await resoudre(tag, CATALOGUE[tag]);
+      else iconUrls[tag] = CATALOGUE[tag];
+    }
+    // remplace aussi l'ancien pin Leaflet écrit par le Générateur
+    if (!iconUrls.default || /marker-icon\.png$/.test(iconUrls.default)) {
+      iconUrls.default = window._ktaIconeDefaut || "icon/default.png";
+    }
+    return iconUrls;
+  }
+
   // Icônes des POI : config.icons (tag → fichier, du Générateur), puis le catalogue built-in.
   // ⚠️ Les chemins "icon/…" ou "lib/leaflet/…" sont des URLs de l'APPLI (servies et mises en cache par le
   // SW), pas des fichiers du ZIP : le Générateur n'y met que les icônes personnalisées. Donc : chemin présent
@@ -1186,16 +1243,8 @@
         await _resolveIcon(tag, config.icons[tag]);
       }
     }
-    // 2. catalogue built-in : `window._ktaBuiltinIconUrls` (map.js), copie locale en repli seulement
-    const CATALOGUE = window._ktaBuiltinIconUrls || TAGS_BUILTIN_HOME;
-    for (const tag in CATALOGUE) {
-      if (iconUrls[tag]) continue;
-      await _resolveIcon(tag, CATALOGUE[tag]);
-    }
-    // 3. repli : icône par défaut de l'app (POI sans tag) ; remplace l'ancien pin Leaflet écrit par le Générateur
-    if (!iconUrls.default || /marker-icon\.png$/.test(iconUrls.default)) {
-      iconUrls.default = window._ktaIconeDefaut || "icon/default.png";
-    }
+    // 2. catalogue de l'app, puis icône par défaut
+    await _completerParCatalogue(iconUrls, _resolveIcon);
     console.log("[OsmHomePreview] Icons résolus : " + Object.keys(iconUrls).length + " tag(s) (" + nFromZip + " depuis ZIP custom · " + nFromApp + " depuis URLs app)");
     return iconUrls;
   }
@@ -1262,8 +1311,8 @@
   // (structures.js) : le widget empile plusieurs plans et s'ouvre très dézoomé, une largeur fixe fusionne
   // tout. Résolution Web Mercator (latitude + zoom). Contours des piliers et murs affinés comme en mode plan
   // (structures.js > ktaBordSurfacePourLargeur) ; les zones gardent leur trait.
-  // 🩸 Les tracés d'un plan sont dans le renderer SVG de SON pane (_panePour) : un `options.weight` muté en
-  // place n'y change rien (le SVG ne relit le style qu'à setStyle), d'où setStyle, seulement si la valeur change.
+  // Épaisseurs mutées en place, puis UN redessin par toile de plan (_ClasseToile > repeindre), jamais un par objet :
+  // un relevé porte des milliers de structures.
   // 🩸 Les sous-groupes (_structSubLayer, _roadsSubLayer, g.struct, g.roads), pas _dataLayer / g.data : ceux-là
   // ne contiennent que des groupes, qui n'ont pas de trait.
   function _majLargeurFrontsHome() {
@@ -1278,10 +1327,11 @@
     const wTrace = ep(Math.max(1, Math.round(w * 0.6 * 10) / 10));
     // arc rayé : même loi qu'en mode plan (structures.js > ktaLargeurRayePourRatio : 0,6 × front, plancher 2 px)
     const wRaye = ep(Math.max(2, Math.round(w * 0.6 * 10) / 10));
+    const toiles = new Set();
     const appliquer = function (grp, largeur) {
       if (!grp || typeof grp.eachLayer !== "function") return;
       grp.eachLayer(function (lay) {
-        if (!lay || !lay.options || typeof lay.setStyle !== "function") return;
+        if (!lay || !lay.options) return;
         let cible = largeur;
         if (lay.options.fill === true) {
           if (lay._ktaWOrig === undefined) lay._ktaWOrig = lay.options.weight;
@@ -1290,7 +1340,13 @@
           cible = wRaye;
         }
         if (lay.options.weight === cible) return;
-        lay.setStyle(lay.options.ktaRayeDessus ? { weight: cible, dashArray: _tiretsRayures(cible) } : { weight: cible });
+        const r = lay._renderer;
+        lay.options.weight = cible;
+        if (lay.options.ktaRayeDessus) {
+          lay.options.dashArray = _tiretsRayures(cible);
+          if (r) r._updateDashArray(lay);
+        }
+        if (r) toiles.add(r);
       });
     };
     // le principal ET chaque plan empilé (sinon les autres restent en aplat)
@@ -1302,6 +1358,7 @@
       appliquer(g.struct, wLigne);
       appliquer(g.roads, wTrace);
     });
+    toiles.forEach(function (r) { r.repeindre(); });
   }
 
   // Réglage 📐 (map.js > ktaEchelleMarqueurs, même loi qu'en mode plan) relu à chaque zoom. Une échelle PAR
@@ -1327,6 +1384,90 @@
   // Réglage d'épaisseur changé à l'accueil : traits de la carte repeints tout de suite.
   window.addEventListener("kta:epaisseurTraitsChange", function () { _majLargeurFrontsHome(); });
 
+  // ── Fiche d'un POI ──────────
+  // Haut de la fiche du plan (utils.js > ktaFichePointTeteHtml : nom, description entière, ligne GPS projetée par le
+  // calage du marqueur, danger, chatière, photos), puis tag et niveau, le badge d'un point de session et « Ouvrir le
+  // plan sur ce point ». Pas les actions du plan (Je suis ici, Y aller…) : elles agissent sur le plan chargé.
+  // ⚠️ La racine porte `kta-popup-point` : style, copie GPS et lecture (utils.js > _ktaPopupAction) en dépendent.
+  function _fichePoiHtml(p, tag, layer, planId, proj, isMultiLevel) {
+    const nom = p.nom || p.label || p.name || window.I18n.t("osm_home.poi.noName");
+    const lvl = (typeof p.level === "number") ? p.level : 0;
+    const lvlSfx = isMultiLevel ? window.I18n.t("osm_home.poi.levelSuffix", { lvl: lvl }) : '';
+    const meta = '<div class="kta-popup-desc kta-tx-muted">' + window.ktaIcone("tag") + ' ' + _escapeHtml(tag) +
+      _escapeHtml(lvlSfx) + '</div>';
+    const versGps = function (x, y) { return proj.planToLatLng(x, y); };
+    const tete = typeof window.ktaFichePointTeteHtml === "function"
+      ? window.ktaFichePointTeteHtml(p, { nom: nom, versGps: versGps, apresDesc: meta, planCourant: false,
+        parties: true })
+      : { titre: '<b>' + _escapeHtml(nom) + '</b>', corps: meta };
+    const plan = window.PlanRegistry && typeof window.PlanRegistry.findById === "function"
+      ? window.PlanRegistry.findById(planId) : null;
+    const uidAttr = (typeof p.uid === "string" && p.uid) ? ' data-kta-uid="' + _escapeHtml(p.uid) + '"' : '';
+    // Titre (1er <b> : en-tête de la fiche en fenêtre), corps qui défile seul (fichePleinEcran.js > borner), bouton
+    // toujours visible.
+    return '<div class="kta-popup-point"' + uidAttr + '>' + tete.titre +
+      '<div data-kta-fiche-corps="1">' + tete.corps +
+      // le point de session est NOMMÉ comme tel : la Vue OSM montre l'état enregistré
+      (layer.estSession
+        ? '<div class="kta-popup-desc kta-tx-accent">' + window.ktaIcone("pencil-line") + ' ' +
+          _escapeHtml(window.I18n.t("osm_home.session.badge")) + '</div>'
+        : '') +
+      '</div>' +
+      (plan
+        ? '<div class="kta-popup-actions"><button class="kta-popup-btn" type="button" data-kta-ouvrir-plan="1" ' +
+            'title="' + _escapeHtml(window.I18n.t("osm_home.poi.ouvrirPlanTitre", { plan: plan.name || planId })) + '">' +
+            window.ktaIcone("map-pinned") + ' ' + _escapeHtml(window.I18n.t("osm_home.poi.ouvrirPlan")) +
+          '</button></div>'
+        : '') +
+      '</div>';
+  }
+
+  // Ouverture d'une fiche : photos du point (celles de la fiche du plan, lues pour CE plan sans le charger), bouton
+  // « Ouvrir le plan sur ce point ». Hauteur bornée, en bulle comme en fenêtre (`ktaBorneFenetre`), par
+  // fichePleinEcran.js > borner, avant la mise en page de Leaflet et à chaque redimensionnement de la carte.
+  function _brancherFiche(marker, p, planId) {
+    const pp = marker.getPopup && marker.getPopup();
+    // ⚠️ Posée au `contentupdate`, juste avant la mise en page qui borne la fiche (elle lit cette marge). Marge haute de
+    // l'autoPan : 60 px en plein écran (la barre de recherche couvre le haut de la carte), 12 px dans le widget, où la
+    // carte est courte (téléphone) et rien ne la recouvre.
+    if (pp) pp.on("contentupdate", function () {
+      pp.options.autoPanPaddingTopLeft = L.point(20, _isFullscreen ? 60 : 12);
+    });
+    marker.on("popupopen", function (ev) {
+      const popup = ev.popup, el = popup && popup.getElement && popup.getElement();
+      if (!el) return;
+      const b = el.querySelector("[data-kta-ouvrir-plan]");
+      if (b) b.addEventListener("click", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        _ouvrirPlanSurPoint(p, planId);
+      });
+    });
+    if (typeof window.attachPopupPhotos === "function") {
+      window.attachPopupPhotos(marker, String(p.id || p.uid || ""), p.uid, { planId: planId });
+    }
+  }
+
+  // Même chemin que la recherche multi-plans (crossPlanSearch.js) : InterPlanLinks.goTo charge le plan, centre sur le
+  // point, met son niveau actif et ouvre sa fiche (`fiche`). L'ouverture ferme l'accueil et ses outils
+  // (main.js > _libererRessourcesPlanPrecedent → fermerOutils).
+  function _ouvrirPlanSurPoint(p, planId) {
+    const IPL = window.InterPlanLinks;
+    if (!IPL || typeof IPL.goTo !== "function") return;
+    const plan = window.PlanRegistry && window.PlanRegistry.findById ? window.PlanRegistry.findById(planId) : null;
+    try { if (_mapInstance) _mapInstance.closePopup(); } catch (e) { /* fiche déjà fermée */ }
+    const planAffiche = typeof window.ktaPlanAffiche === "function" && window.ktaPlanAffiche();
+    IPL.goTo(planId, {
+      x: p.x, y: p.y,
+      level: Number.isInteger(p.level) ? p.level : undefined,
+      tag: (Array.isArray(p.tags) && p.tags[0]) || undefined,
+      uid: (typeof p.uid === "string" && p.uid) ? p.uid : undefined,
+      fiche: true,
+      planName: (plan && plan.name) || planId,
+      label: p.nom || p.label || p.name || (p.x + "," + p.y)
+    }, { confirm: planAffiche });
+  }
+
   function _renderDataLayersOnMiniMap(data, georef, cible, planIdPourPane) {
     // Sans `cible` : groupes du MODULE (plan principal, clear inclus). Avec `cible` ({data, poi, roads, zones,
     // struct}) : groupes d'un plan AJOUTÉ de la pile ; ceux du module ne sont pas touchés.
@@ -1350,7 +1491,7 @@
     zonesL.clearLayers();
     structL.clearLayers();
     if (!data || !Array.isArray(data.dataLayers)) return;
-    // ⚠️ pane du plan : markers via `pane`, chemins SVG via un `renderer` dédié (un L.Path ignore `pane`)
+    // ⚠️ pane du plan : markers via `pane`, chemins via la toile du plan (`renderer` : un L.Path ignore `pane`)
     const planIdFx = planIdPourPane || _selectedPlanId; // overrides par plan
     const paneCtx = _panePour(planIdFx);
     const optsPane = paneCtx ? { pane: paneCtx.nom } : {};
@@ -1381,8 +1522,12 @@
       // plan (⊞ Calques), et la Vue OSM n'a pas de bascule par calque — les sauter les rendrait inaccessibles.
       // Ici décident les filtres (catégories globales et par plan, tags).
 
-      // POI : icônes natives, popup, filtres
-      const isMultiLevel = !!(window.APP_CONFIG && window.APP_CONFIG.multiLevel);
+      // POI : icônes natives, popup, filtres. Multi-niveau : celui de CE plan (choix de l'appareil, puis plan-config),
+      // pas APP_CONFIG, qui garde le dernier plan ouvert à l'accueil.
+      const cfgPlan = data.config && data.config.plan;
+      const isMultiLevel = (window.PlanRegistry && typeof window.PlanRegistry.getMultiLevel === "function")
+        ? !!window.PlanRegistry.getMultiLevel(planIdFx, !!(cfgPlan && cfgPlan.multiLevel === true))
+        : !!(cfgPlan && cfgPlan.multiLevel === true);
       for (const p of layer.points) {
         if (typeof p.x !== "number" || typeof p.y !== "number") continue;
         const ll = proj.planToLatLng(p.x, p.y);
@@ -1392,52 +1537,36 @@
         if (!_passeNiveau(p)) continue;
         if (_homeTagFilter && _homeTagFilter.size > 0 && !_homeTagFilter.has(tag)) continue;
         const icon = _getOrBuildIcon(tag) || _getOrBuildIcon("default");
-        // popup : nom, description, puis tag en petit (et niveau en multi-niveau)
-        const nom  = p.nom || p.label || p.name || window.I18n.t("osm_home.poi.noName");
-        const lvl  = (typeof p.level === "number") ? p.level : 0;
-        const lvlSfx = isMultiLevel ? window.I18n.t("osm_home.poi.levelSuffix", { lvl: lvl }) : '';
-        const desc = (p.description || "").trim();
-        // Ligne GPS de la fiche du plan (utils.js > ktaLigneGpsHtml) : point précis s'il existe, sinon l'icône,
-        // projeté par le même calage que le marqueur. ⚠️ La racine porte `kta-popup-point` : style et copie en dépendent.
-        const gpsHtml = typeof window.ktaLigneGpsHtml === "function"
-          ? window.ktaLigneGpsHtml(p, function (x, y) { return proj.planToLatLng(x, y); })
-          : '';
-        const popupHtml =
-          '<div class="kta-popup-point" style="font-size:13px; min-width:140px; max-width:260px;">' +
-            '<b>' + _escapeHtml(nom) + '</b><br>' +
-            '<span style="color:var(--kta-texte-2); font-size:12px;">' +
-              (desc ? _escapeHtml(desc) : _escapeHtml(tag)) + lvlSfx +
-            '</span>' +
-            (desc ? '<br><span style="color:var(--kta-texte-3); font-size:10.5px;">' + window.ktaIcone("tag") + ' ' + _escapeHtml(tag) + '</span>' : '') +
-            gpsHtml +
-            // le point de session est NOMMÉ comme tel : la Vue OSM montre l'état enregistré
-            (layer.estSession
-              ? '<br><span style="color:var(--kta-accent-texte); font-size:10.5px;">' + window.ktaIcone("pencil-line") + ' ' +
-                _escapeHtml(window.I18n.t("osm_home.session.badge")) + '</span>'
-              : '') +
-          '</div>';
+        const popupHtml = _fichePoiHtml(p, tag, layer, planIdFx, proj, isMultiLevel);
         let marker;
         if (icon) {
-          marker = L.marker(ll, Object.assign({ icon: icon, interactive: true }, optsPane));
+          // 🩸 Leaflet donne à un marqueur le z-index de sa hauteur à l'écran, négatif après un déplacement : sans
+          // décalage, les POI du haut de la carte passent sous la toile du plan.
+          marker = L.marker(ll, Object.assign({ icon: icon, interactive: true, zIndexOffset: 1000000 }, optsPane));
           nPoiWithIcon++;
         } else {
           marker = L.circleMarker(ll, Object.assign({
             radius: 4, color: "#fff", weight: 1,
             fillColor: "#f4c542", fillOpacity: 0.85, interactive: true
-          }, optsRendu));
+          }, paneCtx ? { renderer: _svgPour(paneCtx) } : {}));   // touchable : pas dans la toile, qui laisse passer
           nPoiFallback++;
           unmatchedTags[tag] = (unmatchedTags[tag] || 0) + 1;
         }
-        // autoPan + marges : la popup tient dans la mini-carte
+        // autoPan + marges : la popup tient dans la mini-carte. ⚠️ `ktaFiche` : au téléphone, fenêtre comme la fiche
+        // du plan (fichePleinEcran.js, carte créée avec `ktaFiches`).
         marker.bindPopup(popupHtml, {
           closeButton: true,
           autoClose: true,
           autoPan: true,
           autoPanPaddingTopLeft: L.point(20, 60),
           autoPanPaddingBottomRight: L.point(20, 20),
-          maxWidth: 240,
-          className: "kta-osm-popup"
+          minWidth: 200,
+          maxWidth: 260,
+          className: "kta-osm-popup",
+          ktaFiche: true,
+          ktaBorneFenetre: true   // un seul bouton sous le corps : borné aussi en fenêtre (fichePleinEcran.js > borner)
         });
+        _brancherFiche(marker, p, planIdFx);
         marker.addTo(poiL);
         nPoi++;
       }
@@ -1468,7 +1597,7 @@
         // hachures seulement sur le style du type (aucune couleur d'objet ni de légende : elles priment)
         const hachures = cols === ZONE_STYLES_DATA_HOME.inaccessible;
         L.polygon(lls, Object.assign({
-          color: cols.stroke, fillColor: hachures ? _urlHachures() : cols.fill,
+          color: cols.stroke, fillColor: (hachures && _motifHachures()) || cols.fill,
           fillOpacity: (typeof z.fillOpacity === "number") ? z.fillOpacity * 0.7 : (hachures ? 0.6 : 0.25),
           weight: 1.5, opacity: 0.85, interactive: false
         }, optsRendu)).addTo(zonesL);
@@ -1507,15 +1636,14 @@
         const raye = _couleurRayuresHome(s.type);
         L.polyline(lls, Object.assign({
           color: style.color, weight: style.weight, opacity: style.opacity, interactive: false, ktaRaye: !!raye,
-          className: raye ? "kta-osm-arc" : undefined
+          ktaRayeDessus: false
         }, optsRendu)).addTo(structL);
-        // Arc : rayé de rouge comme en mode plan, sinon on le confond avec le mur en ligne. Les panes de ce widget
-        // sont en SVG (pas de rayures peintes par structures.js) : une seconde polyligne en tirets par-dessus.
+        // Arc : rayé de rouge comme en mode plan, sinon on le confond avec le mur en ligne. Seconde
+        // polyligne en tirets par-dessus (couleurs du plan, pas celles de structures.js > ktaPolylineStructure).
         if (raye) {
           L.polyline(lls, Object.assign({
             color: raye, weight: style.weight, opacity: style.opacity, interactive: false,
-            dashArray: _tiretsRayures(style.weight), lineCap: "butt", ktaRaye: true, ktaRayeDessus: true,
-            className: "kta-osm-arc kta-osm-arc-rayures"
+            dashArray: _tiretsRayures(style.weight), lineCap: "butt", ktaRaye: true, ktaRayeDessus: true
           }, optsRendu)).addTo(structL);
         }
       } else {
@@ -1733,7 +1861,7 @@
     });
   }
 
-  // Bbox GPS du plan sélectionné (4 coins projetés), pour le garde « GPS hors champ » du bouton 📍.
+  // Bbox GPS du plan sélectionné (4 coins projetés) : « Moi » dit la distance quand on est loin de ce plan.
   function _getPlanGpsBboxHome() {
     if (!_selectedPlanId) return null;
     const data = _planDataCache[_selectedPlanId];
@@ -1798,24 +1926,13 @@
         const lat = pos.coords.latitude;
         const lng = pos.coords.longitude;
         const acc = pos.coords.accuracy || 0;
-        // 🔒 fix à plus de 50 % au-delà de la bbox du plan sélectionné : refusé
+        // La carte de l'accueil n'est pas celle d'un seul plan (outil Sous-sol, plusieurs plans) : la position s'y
+        // montre partout. Loin du plan sélectionné (plus de 50 % au-delà de sa bbox), la bulle dit la distance.
         const bbox = _getPlanGpsBboxHome();
-        if (bbox) {
-          const padded = bbox.pad(0.5);
-          if (!padded.contains([lat, lng])) {
-            const center = bbox.getCenter();
-            const distKm = _haversineKmHome(lat, lng, center.lat, center.lng);
-            const msg = window.I18n.t("osm_home.gps.outOfBounds", { km: distKm.toFixed(1) });
-            if (window.OOMGuard && window.OOMGuard.showToast) {
-              window.OOMGuard.showToast(msg, "warn");
-            } else { window.ktaAlerte(msg); }
-            console.log("[OsmHomePreview] GPS rejeté : hors bbox plan (",
-                        lat.toFixed(5), ",", lng.toFixed(5),
-                        "→ distance centre", distKm.toFixed(2), "km)");
-            if (btn && originalHtml != null) { btn.disabled = false; btn.innerHTML = originalHtml; }
-            return;
-          }
-        }
+        const centre = bbox && !bbox.pad(0.5).contains([lat, lng]) ? bbox.getCenter() : null;
+        const loin = centre ? window.I18n.t("osm_home.gps.loinDuPlan", {
+          dist: window.formatDistance(_haversineKmHome(lat, lng, centre.lat, centre.lng) * 1000, 0)
+        }) : "";
         try {
           if (_myGpsMarkerHome && _mapInstance.hasLayer(_myGpsMarkerHome)) _mapInstance.removeLayer(_myGpsMarkerHome);
         } catch(e) {}
@@ -1838,6 +1955,7 @@
             '<span style="font-size:11.5px; color:var(--kta-texte-3);">' +
               lat.toFixed(5) + ", " + lng.toFixed(5) + '<br>' +
               window.I18n.t("osm_home.gps.accuracy", { acc: Math.round(acc) }) +
+              (loin ? '<br>' + window.ktaEsc(loin) : "") +
             '</span>' +
           '</div>',
           { closeButton: true, autoClose: true }
@@ -1942,7 +2060,7 @@
   // ajoutés), comme osmView.js (flip Y de CRS.Simple : k = 1 = tuile la plus basse, au sud).
   // 🩸 Opacité sur un SOUS-CALQUE du pane du plan, pas tuile par tuile : la vue d'ensemble et les tuiles
   // hi-res se superposent par construction (50 % + 50 % ≈ 75 %, rectangle plus sombre). Tuiles opaques,
-  // opacité sur le sous-calque, sous les tracés du plan (même pane, renderer SVG).
+  // opacité sur le sous-calque, sous les tracés du plan (même pane, _ClasseToile).
   function _paneTuiles(paneNom, op) {
     if (!_mapInstance || !paneNom) return null;
     const nom = paneNom + "_tuiles";
@@ -1956,7 +2074,7 @@
       // (translateZ + will-change), le remède au clignotement d'un calque semi-transparent.
       parent.insertBefore(pane, parent.firstChild);
       // 🩸 z-index 0 explicite : Leaflet donne 400 à TOUT pane créé (CSS .leaflet-pane), qui l'emporte sur l'ordre du
-      // DOM → tracés (svg sans z-index) et POI du haut de l'écran (z-index = y à l'écran < 400) passaient SOUS les
+      // DOM → tracés (z-index 100 de la toile) et POI du haut de l'écran (z-index = y à l'écran < 400) passaient SOUS les
       // tuiles, de façon variable selon le zoom.
       pane.style.zIndex = "0";
       pane.style.transform = "translateZ(0)";
@@ -2251,10 +2369,112 @@
   // Plusieurs relevés voisins sur la même carte, avec ordre et opacité PAR PLAN ; le plan de la liste reste
   // le principal, les autres s'ajoutent par le panneau 🗂️ (plein écran).
   // 🩸 UN PANE LEAFLET PAR PLAN (zIndex sur le pane), TOUT le contenu du plan dedans : les zIndex
-  // d'imageOverlay n'ordonnent que les images (les tracés SVG partagent un renderer dans l'overlayPane), et
-  // l'image du plan A cacherait les tracés du plan B. Dans un pane, le SVG vient après les tuiles : les tracés
+  // d'imageOverlay n'ordonnent que les images (des tracés sur un renderer partagé sont dans l'overlayPane), et
+  // l'image du plan A cacherait les tracés du plan B. Dans un pane, la toile vient après les tuiles : les tracés
   // d'un plan restent au-dessus de sa propre image.
-  let _panesParPlan = {};   // planId → { nom, pane, renderer, map }
+
+  // ── Toile d'un plan : tracés, zones et structures peints dans UN canvas, posé dans le pane du plan ──
+  // 🩸 Jamais un élément SVG par objet : un relevé porte des milliers de structures, et Safari paie chaque élément à
+  // chaque déplacement de la carte (iPad : carte presque figée, fluide structures coupées).
+  // Canvas de Leaflet, sauf :
+  //   - réduit à la partie VISIBLE du plan (`_etendue` = emprise des objets posés) ; vide ou hors de la vue : 0 px ;
+  //   - densité de l'écran (Leaflet s'arrête à 2), bornée par la surface qu'accepte Safari et par un budget commun aux
+  //     plans empilés ;
+  //   - transparent au toucher : une toile couvrirait les POI des plans du dessous. Rien n'y est touchable.
+  // ⚠️ mapBearing.js élargit `options.padding` pendant la rotation : la vue passe toujours par lui.
+  // Garde-fou : scripts/smoke/checkup-accueil-structures.js.
+  const TOILE_MAX = 16777216;       // px réels d'une toile : surface maximale d'un canvas sous Safari iOS (4096²)
+  const TOILES_BUDGET = 33554432;   // px réels de toutes les toiles (128 Mo) : 4 plans superposés en plein écran d'iPad
+  const TOILE_MARGE = 40;           // px autour de l'emprise : demi-épaisseur du trait le plus large
+  let _ClasseToile = null;
+  function _creerToile(nom) {
+    if (_ClasseToile) return new _ClasseToile({ pane: nom });
+    const R = L.Renderer.prototype, C = L.Canvas.prototype;
+    _ClasseToile = L.Canvas.extend({
+      _initContainer: function () {
+        C._initContainer.call(this);
+        this._container.style.pointerEvents = "none";   // z-index 100 (leaflet.css) : au-dessus des tuiles, sous les POI
+      },
+      _destroyContainer: function () {
+        const c = this._container;
+        C._destroyContainer.call(this);
+        // 🩸 Leaflet annule l'image programmée sans l'oublier : reposée, la toile ne se redessinerait plus.
+        this._redrawRequest = null;
+        this._redrawBounds = null;
+        c.width = c.height = 0;   // Safari garde la mémoire d'un canvas détaché tant qu'il n'est pas vidé
+      },
+      _initPath: function (couche) {
+        C._initPath.call(this, couche);
+        const b = couche.getBounds();
+        if (this._etendue && this._etendue.contains(b)) return;
+        this._etendue = (this._etendue || L.latLngBounds([])).extend(b);
+        this._aCadrer = true;
+      },
+      _removePath: function (couche) {
+        C._removePath.call(this, couche);
+        if (!this._drawFirst) { this._etendue = null; this._aCadrer = true; }
+      },
+      // Emprise changée depuis le dernier cadrage : `_update` recadre, puis redessine tout.
+      _redraw: function () {
+        if (this._aCadrer && this._map && !this._map._animatingZoom) { this._update(); return; }
+        C._redraw.call(this);
+      },
+      _update: function () {
+        const m = this._map;
+        if (m._animatingZoom && this._bounds) return;
+        this._aCadrer = false;
+        R._update.call(this);
+        const vue = this._bounds;
+        let min = vue.min, max = vue.min;
+        if (this._etendue) {
+          const no = m.latLngToLayerPoint(this._etendue.getNorthWest());
+          const se = m.latLngToLayerPoint(this._etendue.getSouthEast());
+          const x0 = Math.max(vue.min.x, Math.floor(no.x) - TOILE_MARGE);
+          const y0 = Math.max(vue.min.y, Math.floor(no.y) - TOILE_MARGE);
+          const x1 = Math.min(vue.max.x, Math.ceil(se.x) + TOILE_MARGE);
+          const y1 = Math.min(vue.max.y, Math.ceil(se.y) + TOILE_MARGE);
+          if (x1 > x0 && y1 > y0) { min = L.point(x0, y0); max = L.point(x1, y1); }
+        }
+        this._coin = min.subtract(vue.min);
+        this._bounds = L.bounds(min, max);
+        const c = this._container, w = max.x - min.x, h = max.y - min.y, ctx = this._ctx;
+        const autres = Object.keys(_panesParPlan).filter((id) => {
+          const r = _panesParPlan[id].renderer;
+          return r !== this && r._container && r._container.width > 0;
+        }).length;
+        const d = w ? Math.min(window.devicePixelRatio || 1,
+          Math.sqrt(Math.min(TOILE_MAX, TOILES_BUDGET / (autres + 1)) / (w * h))) : 1;
+        L.DomUtil.setPosition(c, min);
+        c.width = Math.round(w * d); c.height = Math.round(h * d);   // vide aussi la toile
+        c.style.width = w + "px"; c.style.height = h + "px";
+        if (w) { ctx.scale(c.width / w, c.height / h); ctx.translate(-min.x, -min.y); }
+        this.fire("update");
+      },
+      // Même calcul que Leaflet (coin de la vue élargie), décalé du coin de la toile.
+      _updateTransform: function (centre, zoom) {
+        const m = this._map, k = m.getZoomScale(zoom, this._zoom);
+        const p = this._coin.subtract(m.getSize().multiplyBy(0.5 + this.options.padding)).multiplyBy(k)
+          .add(m.project(this._center, zoom)).subtract(m._getNewPixelOrigin(centre, zoom));
+        if (L.Browser.any3d) L.DomUtil.setTransform(this._container, p, k);
+        else L.DomUtil.setPosition(this._container, p);
+      },
+      // Styles changés en place : tout repeindre une fois, à la prochaine image (annulée si un déplacement ou un zoom
+      // redessine d'ici là, map.js > _ktaRedessinSansOrphelin).
+      // ⚠️ La vue entière, pas `null` : une demande partielle qui suivrait borderait le dessin à son rectangle.
+      repeindre: function () {
+        if (!this._map || !this._ctx) return;
+        this._redrawBounds = L.bounds(this._bounds.min, this._bounds.max);
+        this._redrawRequest = this._redrawRequest || L.Util.requestAnimFrame(this._redraw, this);
+      }
+    });
+    return new _ClasseToile({ pane: nom });
+  }
+  // Repli SVG du plan, pour ce qui doit rester touchable (POI sans icône).
+  function _svgPour(e) {
+    if (!e.svg) e.svg = L.svg({ pane: e.nom });
+    return e.svg;
+  }
+  let _panesParPlan = {};   // planId → { nom, pane, renderer (toile), svg?, map }
 
   function _panePour(planId) {
     if (!_mapInstance || !planId) return null;
@@ -2271,7 +2491,7 @@
       if (_rotation && _rotation.getBearing()) _rotation.reappliquer();
     }
     pane.style.zIndex = String(_zIndexPour(planId));
-    e = { nom: nom, pane: pane, renderer: L.svg({ pane: nom }), map: _mapInstance };
+    e = { nom: nom, pane: pane, renderer: _creerToile(nom), map: _mapInstance };
     _panesParPlan[planId] = e;
     return e;
   }
@@ -2580,6 +2800,8 @@
           (window.KtaFondsCarte
             ? '<div class="kta-osm-filters-fond">' + window.KtaFondsCarte.htmlSelecteur("ktaOsmFiltersFond") + '</div>'
             : '') +
+          '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small" id="ktaOsmFiltersSousSol" data-kta-sous-sol="1" hidden>' +
+            window.ktaIcone("m-sous-sol") + ' ' + _escapeHtml(window.I18n.t("soussol.btn.ouvrir")) + '</button>' +
           '<p class="kta-osm-filters-hint">' + _escapeHtml(window.I18n.t("osm_mode.filters.hint")) + '</p>' +
           '<div class="kta-osm-filters-sect">' + _escapeHtml(window.I18n.t("osm_mode.filters.global")) + '</div>' +
           '<div class="kta-osm-multi-cats kta-osm-filters-globaux" id="ktaOsmFiltersGlobaux"></div>' +
@@ -2606,6 +2828,12 @@
     if (window.KtaFondsCarte) window.KtaFondsCarte.brancherSelecteur(overlay.querySelector("#ktaOsmFiltersFond"));
     overlay.addEventListener("click", function(e) { if (e.target === overlay) _fermerModalFiltresOsm(); });
     document.addEventListener("keydown", _escFiltresOsm, true);
+
+    overlay.querySelector("#ktaOsmFiltersSousSol").addEventListener("click", function() {
+      _fermerModalFiltresOsm();
+      ouvrirSousSol();
+    });
+    if (window.KtaSousSolCarte) window.KtaSousSolCarte.majVisibilite();
 
     const multiAdd = overlay.querySelector("#ktaOsmMultiAdd");
     if (multiAdd) {
@@ -3080,7 +3308,7 @@
     const box = document.getElementById("ktaOsmHomeBox");
     if (!box) return;
     if (_isFullscreen) {
-      _avertirPerfModeOsm();   // une fois, à la première ouverture du mode
+      if (!_sousSol) _avertirPerfModeOsm();   // une fois, à la première ouverture du mode ; Sous-sol n'empile pas de plans
       box.classList.add("kta-osm-home-fullscreen-active");
       document.body.classList.add("kta-osm-home-fs-lock");
       // Échap pour réduire
@@ -3091,6 +3319,7 @@
       };
       document.addEventListener("keydown", _fsEscapeHandler);
     } else {
+      _quitterSousSol();
       box.classList.remove("kta-osm-home-fullscreen-active");
       document.body.classList.remove("kta-osm-home-fs-lock");
       if (_fsEscapeHandler) {
@@ -3151,7 +3380,7 @@
     // ⚠️ Au retour d'un plan, la pile repart de zéro avec ce seul plan. `preferId` n'est renseigné que par
     // main.js > refresh(planId) au retour à l'accueil.
     // 🩸 Règle posée au POINT D'ENTRÉE, pas dans _initMiniMap : les chemins qui ne recréent pas la carte
-    // (hors ligne sans cache, incognito, pas de #ktaOsmHomeMap) garderaient des plans aux couches mortes.
+    // (hors ligne, incognito, pas de #ktaOsmHomeMap) garderaient des plans aux couches mortes.
     // Les groupes de couches sont démontés au passage ; `_extraOpacity` est conservé (survit à un re-ajout).
     if (preferId) _reinitialiserPileAuRetour(preferId);
 
@@ -3160,6 +3389,16 @@
 
     // la colonne d'abord (un mount précédent a pu la masquer)
     _setOsmColumnVisible(true);
+
+    // Outil Sous-sol ouvert : il lui faut une carte, sans plan, Vue carte coupée (_fondPermis : aucune tuile) ou hors
+    // ligne. L'incognito a déjà refusé l'outil (ouvrirSousSol).
+    if (_sousSol && !_isIncognitoOn()) {
+      const cales = _listGeorefPlans();
+      const garde = _selectedPlanId || preferId || _getLastSelectedFromLs();
+      _renderWidget(container, cales, garde);
+      _afficherBandeauDefaut(container);
+      return;
+    }
 
     // Cas 1 : pas d'opt-in → colonne masquée.
     // 🩸 Le SEUL chemin sans bandeau, voulu : rien où l'afficher, rien à annoncer — le refus est respecté en
@@ -3174,16 +3413,11 @@
       _afficherBandeauDefaut(container);
       return;
     }
-    // Cas 2 : hors ligne → message SEULEMENT si aucun cache OSM n'existe ; sinon le widget se monte et
-    // selectPlan() arbitre plan par plan.
+    // Cas 2 : hors ligne → message, aucun fond ne s'enregistre
     if (!_isOnline()) {
-      // rafraîchissement async ; si le cache existe, _refreshAnyCachePresent appelle refresh()
-      _refreshAnyCachePresent();
-      if (!_anyCachePresent) {
-        _renderOffline(container);
-        _afficherBandeauDefaut(container);
-        return;
-      }
+      _renderOffline(container);
+      _afficherBandeauDefaut(container);
+      return;
     }
     // Cas 3 : aucun plan géoréférencé → message
     const plans = _listGeorefPlans();
@@ -3199,7 +3433,7 @@
     if (!initialId || !plans.find(function(p) { return p.id === initialId; })) {
       initialId = plans[0].id;
     }
-    // le plan quitté devient la sélection COURANTE pour les re-montages suivants (langue, cache…)
+    // le plan quitté devient la sélection COURANTE pour les re-montages suivants (langue…)
     if (preferId && initialId === preferId) _saveLastSelected(preferId);
     _renderWidget(container, plans, initialId);
     _afficherBandeauDefaut(container);
@@ -3251,8 +3485,6 @@
     _renderPortails();   // la pile a changé : les liaisons traçables aussi
     _saveLastSelected(planId);
     _renderGeorefMarkers(sel.georef);
-    // hors ligne : overlay « plan non mis en cache » si ce plan n'a pas de tuiles (sinon le SW les sert)
-    _maybeShowNotCachedOverlay(planId, sel.georef);
     _loadPlanDataForPreview(planId).then(function(data) {
       // 🩸 autre plan sélectionné pendant l'extraction : pas de rendu (le nouveau fait le sien)
       if (planId !== _selectedPlanId) return;
@@ -3287,122 +3519,6 @@
     window.I18n.onChange(function() { try { mount(); } catch(e) {} });
   }
 
-  // ── Overlay « ce plan n'est pas en cache hors ligne » ──────────
-  // Plan sélectionné hors ligne sans tuiles dans le store global : message clair + action suggérée.
-
-  async function _maybeShowNotCachedOverlay(planId, georef) {
-    _clearNotCachedOverlay();
-    if (_isOnline()) return; // en ligne : rendu normal
-    if (!window.OsmTilesCache) return;
-    const bbox = _bboxFromGeoref(georef);
-    if (!bbox) return;
-    try {
-      // sans 2e argument : scan des zooms 10 à 18 (pas seulement 14)
-      const has = await window.OsmTilesCache.hasCacheForBbox(bbox);
-      // 🩸 autre plan sélectionné pendant la lecture IDB : abandon
-      if (planId !== _selectedPlanId) return;
-      if (has) return; // plan en cache : rendu normal
-      _showNotCachedOverlay();
-    } catch(e) {}
-  }
-
-  function _showNotCachedOverlay() {
-    const mapDiv = document.getElementById("ktaOsmHomeMap");
-    if (!mapDiv) return;
-    let ov = mapDiv.querySelector(".kta-osm-home-notcached");
-    if (!ov) {
-      ov = document.createElement("div");
-      ov.className = "kta-osm-home-notcached";
-      ov.style.cssText =
-        "position:absolute; inset:0; background:rgba(10,13,24,0.92); " +
-        "color:var(--kta-texte); display:flex; flex-direction:column; align-items:center; " +
-        "justify-content:center; text-align:center; padding:20px; z-index:500; " +
-        "border-radius:6px; gap:8px;";
-      ov.innerHTML =
-        '<div style="font-size:32px; line-height:0;">' + window.ktaIcone("wifi-off") + '</div>' +
-        '<div style="font-weight:600; color:var(--kta-accent-texte);">' + window.I18n.t("osm_home.notcached.title") + '</div>' +
-        '<div style="font-size:12.5px; color:var(--kta-texte-2); max-width:280px; line-height:1.4;">' +
-          window.I18n.t("osm_home.notcached.body") +
-        '</div>';
-      mapDiv.style.position = "relative";
-      mapDiv.appendChild(ov);
-    }
-    ov.style.display = "flex";
-  }
-
-  function _clearNotCachedOverlay() {
-    const mapDiv = document.getElementById("ktaOsmHomeMap");
-    if (!mapDiv) return;
-    const ov = mapDiv.querySelector(".kta-osm-home-notcached");
-    if (ov) ov.style.display = "none";
-  }
-
-  // ── Cache OSM hors ligne (bouton 💾 du widget) ──────────
-  // Délégué à OsmTilesCache. Store IDB GLOBAL (myktamap_osm_tiles, z/x/y) partagé avec la modale Vue OSM et le
-  // Mode Secours : aucune duplication.
-
-  async function _refreshCacheStatsHome() {
-    const span = document.getElementById("ktaOsmHomeCacheStats");
-    if (!span || !window.OsmTilesCache) return;
-    try {
-      const s = await window.OsmTilesCache.getStats();
-      _statsCount = s.count;
-      span.textContent = s.count > 0
-        ? window.I18n.t("osm_home.cache.statsCount",
-          { count: s.count, size: window.OsmTilesCache.formatBytes(s.sizeBytes) })
-        : window.I18n.t("osm_home.cache.statsEmpty");
-      _majPied();
-    } catch(e) {
-      span.textContent = "📦 ?";
-    }
-  }
-
-  async function _runCacheTilesHome() {
-    if (!window.OsmTilesCache || !_mapInstance) return;
-    const btn = document.getElementById("ktaOsmHomeCacheBtn");
-    // 🔒 Fond IGN : bouton grisé mais touchable, la raison s'affiche (au téléphone, pas de survol pour la lire)
-    if (!_fondEnregistrable()) {
-      _showHomeToast(window.I18n.t("fondscarte.horsLigne.osmSeul"), 4500, "warn");
-      return;
-    }
-    if (!navigator.onLine) {
-      _showHomeToast(window.I18n.t("osm_home.cache.noConnection"), 3500);
-      return;
-    }
-    const oldHtml = btn ? btn.innerHTML : null;
-    if (btn) { btn.disabled = true; btn.innerHTML = window.ktaIcone("loader-circle"); }
-    try {
-      const result = await window.OsmTilesCache.cacheVisibleTiles(_mapInstance, {
-        onProgress: function(done, total) {
-          if (btn) btn.innerHTML = window.ktaIcone("loader-circle") + " " + done + "/" + total;
-        }
-      });
-      let msg = window.I18n.t("osm_home.cache.cached", { cached: result.cached });
-      if (result.skipped) msg += window.I18n.t("osm_home.cache.skipped", { skipped: result.skipped });
-      if (result.failed)  msg += window.I18n.t("osm_home.cache.failed", { failed: result.failed });
-      if (result.capped)  msg += window.I18n.t("osm_home.cache.capped");
-      _showHomeToast(msg, 4500);
-    } catch(e) {
-      _showHomeToast(window.I18n.t("osm_home.cache.error", { err: (e.message || e) }), 4000);
-    } finally {
-      if (btn && oldHtml != null) { btn.disabled = false; btn.innerHTML = oldHtml; }
-      await _refreshCacheStatsHome();
-      // la gate hors ligne de la modale Vue OSM est prévenue
-      try {
-        if (window.OsmView && typeof window.OsmView.recheckOfflineCache === "function") {
-          window.OsmView.recheckOfflineCache();
-        }
-      } catch(e) {}
-      // flag globale + plan courant (retire l'overlay si le plan vient d'être mis en cache)
-      _refreshAnyCachePresent();
-      if (_selectedPlanId) {
-        const plans = _listGeorefPlans();
-        const cur = plans.find(function(p) { return p.id === _selectedPlanId; });
-        if (cur) _maybeShowNotCachedOverlay(_selectedPlanId, cur.georef);
-      }
-    }
-  }
-
   function _showHomeToast(msg, durationMs, type) {
     durationMs = durationMs || 3500;
     if (window.OOMGuard && window.OOMGuard.showToast) {
@@ -3431,19 +3547,19 @@
   }
 
   // ── Fond de carte (table js/fondsCarte.js) ──────────
-  // 🔒 Hors ligne = OSM seul : la couche OSM lit le cache « Save Offline » (sw.js), une tuile IGN partirait au
-  // réseau pour rien. Les portes (opt-in, incognito) sont celles de mount : sans elles, pas de carte, pas de couche.
-  function _idFondAffiche() {
-    const F = window.KtaFondsCarte;
-    return (F && _isOnline()) ? F.courant().id : "osm";
-  }
-  function _fondEnregistrable() { return !window.KtaFondsCarte || window.KtaFondsCarte.estOsm(); }
+  // 🔒 Les portes (opt-in, incognito) sont celles de mount : sans elles, pas de carte, pas de couche.
+  function _idFondAffiche() { return window.KtaFondsCarte ? window.KtaFondsCarte.courant().id : "osm"; }
+  // 🔒 Porte des tuiles : mount() ne monte pas de carte sans elle, sauf pour l'outil Sous-sol, sur fond nu.
+  function _fondPermis() { return _isOptedIn() && !_isIncognitoOn(); }
 
   // Couche du fond affiché : remplace la précédente (tilePane, donc sous les tuiles du plan et les données).
   function _poserFond() {
     const F = window.KtaFondsCarte;
     if (!_mapInstance || !F) return;
     if (_fondLayer) { try { _mapInstance.removeLayer(_fondLayer); } catch(e) {} }
+    _fondLayer = null;
+    // Sans couche de tuiles, Leaflet ne borne plus le zoom : même plafond que les fonds.
+    if (!_fondPermis()) { _mapInstance.setMaxZoom(19); _majPied(); return; }
     _fondLayer = F.creerCouche(_idFondAffiche());
     // ⚠️ La carte n'a pas de contrôle d'attribution (pied du widget) : le premier remplacement d'une tuile IGN
     // par OSM se lit ici, au chargement de la tuile de remplacement.
@@ -3454,8 +3570,7 @@
     _majPied();
   }
 
-  // Pied et bouton 💾 selon le fond : domaine contacté, attribution (plus celle d'OSM après un remplacement),
-  // cache refusé avec sa raison en fond IGN.
+  // Pied selon le fond : domaine contacté, attribution (plus celle d'OSM après un remplacement).
   function _majPied() {
     const F = window.KtaFondsCarte;
     if (!F) return;
@@ -3463,26 +3578,16 @@
     const repli = affiche.id !== F.OSM && !!(_fondLayer && _fondLayer.ktaReplis);
     const tuiles = document.getElementById("ktaOsmHomeTuiles");
     if (tuiles) {
-      tuiles.textContent = window.I18n.t("osm_home.footer.tiles", {
-        domaine: affiche.domaine + (repli ? ", " + F.fond(F.OSM).domaine : "") });
+      tuiles.textContent = _fondPermis() ? window.I18n.t("osm_home.footer.tiles", {
+        domaine: affiche.domaine + (repli ? ", " + F.fond(F.OSM).domaine : "") }) : window.I18n.t("soussol.fondCoupe");
     }
     const attr = document.getElementById("ktaOsmHomeAttr");
     // innerHTML : attributions de la table (constantes du module, liens compris), rien de l'utilisateur
     if (attr) {
-      attr.innerHTML = affiche.attribution + (repli ? " · " + F.ATTR_OSM : "");
+      const sousSol = window.KtaSousSolCarte ? window.KtaSousSolCarte.creditHtml() : "";
+      attr.innerHTML = [_fondPermis() ? affiche.attribution + (repli ? " · " + F.ATTR_OSM : "") : "", sousSol]
+        .filter(Boolean).join(" · ");
       attr.setAttribute("data-fond", affiche.id);
-    }
-    const ok = _fondEnregistrable();
-    const btn = document.getElementById("ktaOsmHomeCacheBtn");
-    if (btn && !btn.disabled) {
-      btn.classList.toggle("kta-osm-home-indispo", !ok);
-      btn.setAttribute("aria-disabled", ok ? "false" : "true");
-      btn.title = window.I18n.t(ok ? "osm_home.cache.btnTitle" : "fondscarte.horsLigne.osmSeul");
-    }
-    const stats = document.getElementById("ktaOsmHomeCacheStats");
-    if (stats) {
-      stats.style.color = (ok && _statsCount > 0) ? "var(--kta-ok)" : "var(--kta-texte-3)";
-      stats.title = window.I18n.t(ok ? "osm_home.cache.statsTitle" : "fondscarte.horsLigne.osmSeul");
     }
   }
 
@@ -3493,19 +3598,13 @@
 
   window.addEventListener("kta:osmOptInChange", refresh);
 
-  // _anyCachePresent initialisée au boot, après OsmTilesCache.init() ; cache + hors ligne → refresh() auto
-  setTimeout(function() {
-    if (window.OsmTilesCache && typeof window.OsmTilesCache.init === "function") {
-      window.OsmTilesCache.init().then(_refreshAnyCachePresent);
-    }
-  }, 1500);
-
   window.OsmHomePreview = {
     mount:          mount,
     refresh:        refresh,
     selectPlan:     selectPlan,
     openFullScreen: openFullScreen,
     fermerOutils:   fermerOutils,
+    ouvrirSousSol:  ouvrirSousSol,
     // rotation manuelle de la mini-carte (null avant la première carte) : harnais
     getRotation:    function() { return _rotation; }
   };

@@ -178,7 +178,8 @@
 
   // Dessine le bloc dans `el` et le tient à jour tant qu'il est dans le document (sens d'écran, capteur, cap).
   // opts.titre : titre « Calage de la boussole » en tête · opts.cap : ligne « Cap affiché » (pas de rose autour) ·
-  // opts.onChange : appelé après chaque calage (titre de section à relire).
+  // opts.onChange : appelé après chaque calage (titre de section à relire) · opts.nordDiscret : « Je regarde le Nord »
+  // en bouton secondaire, quand l'hôte a déjà son action principale (prise en main du tracker : « Suivant »).
   function rendre(el, opts) {
     if (!el) return;
     opts = opts || {};
@@ -202,7 +203,7 @@
         "</div>" +
         '<div class="kta-bcal-actions" data-bcal="actions">' +
         _bouton('data-bcal-action="nord"', "crosshair", t("compass.calage.nord"), t("compass.calage.nord"),
-          "kta-btn-primary kta-bcal-nord") +
+          (opts.nordDiscret ? "kta-btn-ghost" : "kta-btn-primary") + " kta-bcal-nord") +
         '<div class="kta-bcal-pas">' +
           pas.map(function (p) {
             const titre = t(p[0] < 0 ? "compass.calage.tournerGauche" : "compass.calage.tournerDroite",

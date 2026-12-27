@@ -881,3 +881,6 @@ demander. Une confirmation `ktaConfirm` dit ce que fait le mode à chaque passag
 (`…_unlock_v1`, `…_tries_v1`) sont effacées au chargement. Rien de ce qu'il ouvre n'est secret (`confadmin.html` et les
 pages de la prise `outilsDev` sont publiques, le reste lit l'appareil) : `check-devmode-docs.js` refuse le retour d'un
 hash ou d'un champ de mot de passe, qui ferait croire le contraire.
+
+Outils du mode : logs détaillés, journal, images par seconde de la vue 3D (`config.js > getVue3DIps`, lu à l'ouverture de
+la vue ; sans effet mode éteint) et, dans la vue, « Mesurer la 3D » (`vue3d.md` § Mesurer la 3D), ConfAdmin, inspecteur du Service Worker, pages de la prise `outilsDev`.

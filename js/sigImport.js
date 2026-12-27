@@ -587,9 +587,9 @@
   // Part comblée d'une masse au sol lue dans la colonne `cle` (facultative) : « 0,5 » ou 0.5 = part ; « 50 % » ou un
   // nombre de 1 à 100 = pourcentage ; signe moins = sol abaissé (« -0,5 », « -50 % »). Vide, illisible, nulle, sous
   // −1 ou ≥ 1 (un Comblé) → null : la zone garde le défaut (½).
-  // Rampes d'une masse au sol (colonne `rampes` de l'export GeoJSON de l'app) : liste d'entiers, de { bord, fin: [lng,
-  // lat] } (fin en WGS84, reprojetée par `g2p(lat, lng)`) ou « 0,2 » → [{ bord, fin? }] (bords dans [0, n[, chacun une
-  // fois) ; rien de lisible → null.
+  // Pentes posées d'une masse au sol ou d'une eau (colonne `rampes` de l'export GeoJSON de l'app) : liste d'entiers, de
+  // { bord, fin: [lng, lat] } (fin en WGS84, reprojetée par `g2p(lat, lng)`) ou « 0,2 » → [{ bord, fin? }] (bords dans
+  // [0, n[, chacun une fois) ; rien de lisible → null.
   function rampesDe(props, n, g2p) {
     const k = props ? _trouverCle(props, "rampes") : null;
     if (!k || props[k] == null) return null;
@@ -968,6 +968,9 @@
         if (c !== null) o.comble = c;
         if (natureDe(z.props) && !(c !== null && c < 0)) o.nature = "non-exploitee";
         if (c !== null && c < 0 && deboucheDe(z.props)) o.debouche = true;
+      }
+      // Pentes posées d'une masse au sol ou d'une eau (colonne `rampes` de l'export GeoJSON de l'app).
+      if (rZ.type === "masse-sol" || rZ.type === "eau") {
         const rp = rampesDe(z.props, pts.length, g2p);
         if (rp) o.rampes = rp;
       }

@@ -2845,13 +2845,8 @@
     };
     try {
       const txt = JSON.stringify(payload, null, 2);
-      const blob = new Blob([txt], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
       const filename = "Secours_" + _slug(s.nom) + "_" + _shortDate() + ".mkmsec.json";
-      const a = document.createElement("a");
-      a.href = url; a.download = filename; a.style.display = "none";
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+      window.ktaEnregistrerFichier(new Blob([txt], { type: "application/json" }), filename);
       _toast(t("secours.toast.planExporte", { filename: filename }), "info");
       return filename;
     } catch(e) {
@@ -5126,14 +5121,9 @@
     if (!reportData) return null;
     try {
       const txt = JSON.stringify(reportData, null, 2);
-      const blob = new Blob([txt], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
       const slug = _slug(reportData.scenario.nom || "rapport");
       const filename = "Rapport_" + slug + "_" + reportData.scope + "_" + _shortDate() + ".mkmsec.report.json";
-      const a = document.createElement("a");
-      a.href = url; a.download = filename; a.style.display = "none";
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+      window.ktaEnregistrerFichier(new Blob([txt], { type: "application/json" }), filename);
       _marquerRapportExporte(reportData);
       return filename;
     } catch(e) {
@@ -5510,7 +5500,7 @@
 
       const slug = _slug(r.scenario.nom || "rapport");
       const filename = "Rapport_" + slug + "_" + r.scope + "_" + _shortDate() + ".pdf";
-      pdf.save(filename);
+      window.ktaEnregistrerFichier(pdf.output("blob"), filename);
       _marquerRapportExporte(r);
       return filename;
     } catch(e) {
@@ -5570,9 +5560,8 @@
     }
   }
 
-  // Fond du repli hors écran : null (aucune tuile) sans la case Vue OSM ou en incognito ; hors ligne, OSM (le
-  // service worker sert les tuiles enregistrées, une tuile IGN partirait au réseau pour rien) ; sinon le choix
-  // de l'appareil.
+  // Fond du repli hors écran : null (aucune tuile) sans la case Vue OSM, en incognito ou hors
+  // ligne ; sinon le choix de l'appareil.
   // 🔒 null = aucune couche de tuiles créée : ni OSM ni IGN, la capture garde le cadre du plan et les équipes sur fond
   //   blanc (promesse de NETWORK_AUDIT : la case coupe tous les fonds de carte).
   function _idFondBriefing() {
@@ -5583,7 +5572,7 @@
     catch(e) { incognito = false; }
     if (!autorise || incognito || !F) return null;
     const enLigne = typeof navigator === "undefined" || navigator.onLine !== false;
-    return enLigne ? F.courant().id : F.OSM;
+    return enLigne ? F.courant().id : null;
   }
 
   // Crédit du fond de la dernière capture (texte brut, pour la légende du PDF) ; null = capture sans tuile.
@@ -6209,7 +6198,7 @@
                margin, pageH - 6);
       pdf.setTextColor(0);
       const filename = "Briefing_pompiers_" + _slug(s.nom || "scenario") + "_" + _shortDate() + ".pdf";
-      pdf.save(filename);
+      window.ktaEnregistrerFichier(pdf.output("blob"), filename);
       _toast(t("secours.toast.briefingExporte", { filename: filename }), "success");
       return filename;
     } catch(e) {
@@ -7250,7 +7239,7 @@
                  margin, pdf.internal.pageSize.getHeight() - 6);
       }
       const filename = "Secours_" + _slug(s.nom) + "_" + _shortDate() + ".pdf";
-      pdf.save(filename);
+      window.ktaEnregistrerFichier(pdf.output("blob"), filename);
       if (window.OOMGuard) {
         window.OOMGuard.showToast(t("secours.toast.pdfGenerePages", { n: s.groupes.length }), "info");
       }
@@ -7740,11 +7729,7 @@
         return;
       }
       const filename = "Secours_" + _slug(s.nom) + "_" + _shortDate() + ".kmz";
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url; a.download = filename; a.style.display = "none";
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+      window.ktaEnregistrerFichier(blob, filename);
       if (window.OOMGuard) {
         window.OOMGuard.showToast(t("secours.toast.kmzExporte", { filename: filename }), "info");
       }
@@ -10318,10 +10303,11 @@
     corps.querySelectorAll('[data-action="suivre-parcours"]').forEach(function(btn) {
       btn.addEventListener("click", function() {
         // « Suivre » démarre aussi le suivi (sinon bandeau de guidage vide), ICI dans le geste : iOS n'accorde la
-        // permission des capteurs que sur un geste. Même chemin que la tuile de lancement du tracker.
+        // permission des capteurs que sur un geste. Même chemin que la tuile de lancement du tracker, sans la
+        // proposition de prise en main (une intervention n'est pas le moment).
         const actif = (typeof window.getTrackingActif === "function") && window.getTrackingActif();
         if (!actif && typeof window.ktaDemarrerSuivi === "function") {
-          try { window.ktaDemarrerSuivi(); } catch(e) { console.warn("[SecoursMode] démarrage du suivi :", e); }
+          try { window.ktaDemarrerSuivi({ priseEnMain: false }); } catch(e) { console.warn("[SecoursMode] démarrage du suivi :", e); }
         }
         _suivreParcours(s.id, btn.getAttribute("data-gid"));
       });

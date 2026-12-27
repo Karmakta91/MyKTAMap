@@ -18,7 +18,8 @@
 //   ensemble par `respecterInaccessibles: false` (case de la modale) ; aucune autre structure ne compte. Zones À
 //   COÛT (TYPES_ZONES_COUT) : évitées dès qu'un autre chemin existe, jamais bloquantes. Masse au sol : coût selon
 //   le vide restant, passage coupé sous 0,5 m (_coutMasseSegment, sol de masseSol.js). Eau et chatières ralentissent ;
-//   cases eviterBas / eviterChatieres / eviterEauCrans (eau par cran) = évités comme une zone à coût.
+//   cases eviterBas / eviterChatieres / eviterEauCrans (eau par cran) = évités comme une zone à coût. Niveau NOYÉ :
+//   obstacle dur à part (_lienNoye), levé par `respecterNiveauxNoyes: false` (même case, computeRoute seulement).
 // ⚠️ computeRoute → { path:[{x, y, level}], totalDistance, segmentCount, snappedPoints, raccords, carrefours, cout,
 //   zonesTraversees:[{ type, longueurPx, objet }] } ; `cout` ≠ `totalDistance` dès qu'une zone à coût est traversée.
 //   `level` = entier du niveau s'il est UNIVOQUE, sinon null (nœud fusionné multi-niveaux, milieu de jonction).
@@ -639,6 +640,32 @@
     return _zonesQuiBloquent(p1, p2, segLevel, zonesInacc, false).length > 0;
   }
 
+  // ── Niveau noyé (contrainte DURE) ──────────
+  // ⚠️ contrat (décision produit) : un niveau noyé (config.js > getNiveauxNoyes, tout le niveau sous l'eau) est un
+  // obstacle dur : aucun tracé du niveau n'entre au graphe, et un lien vertical (tracé jonction, maillon d'un POI de
+  // passage) qui y ARRIVE ou le TRAVERSE sans s'y arrêter (puits du 0 au −2 à travers le −1 noyé) est refusé. Il voyage
+  // dans la liste des obstacles durs sous la forme { niveauNoye: n } (_obstaclesNoyes, rangé par _preparerObstacles).
+  // Seul computeRoute le lève, par `respecterNiveauxNoyes: false` (la case « Respecter… » de la fenêtre Itinéraire) ;
+  // computeReachable (Secours, Perdu), la sortie d'urgence, Évacuer et l'inter-plans le gardent toujours. « Vérifier
+  // le plan » lit la même règle (controle.lienNoye, controle.niveauxNoyesDuPlan).
+  function _niveauxNoyesDuPlan() {
+    if (typeof window.getNiveauxNoyes !== "function") return [];
+    try { return (window.getNiveauxNoyes() || []).filter(Number.isInteger); } catch (e) { return []; }
+  }
+  function _obstaclesNoyes(liste) {
+    return (Array.isArray(liste) ? liste : []).filter(Number.isInteger).map(function(n) { return { niveauNoye: n }; });
+  }
+  // Lien vertical de `a` à `b` → null s'il passe, sinon { niveau, motif: "arrive" | "traverse" } (le plus haut des
+  // niveaux noyés en cause, un bout noyé d'abord). `noyes` : Set ou tableau d'entiers.
+  function _lienNoye(a, b, noyes) {
+    if (!noyes || !Number.isInteger(a) || !Number.isInteger(b)) return null;
+    const has = function(n) { return typeof noyes.has === "function" ? noyes.has(n) : noyes.indexOf(n) >= 0; };
+    if (has(a)) return { niveau: a, motif: "arrive" };
+    if (has(b)) return { niveau: b, motif: "arrive" };
+    for (let n = Math.max(a, b) - 1; n > Math.min(a, b); n--) if (has(n)) return { niveau: n, motif: "traverse" };
+    return null;
+  }
+
   // ── Murs en ligne (contrainte DURE) ──────────
   // Un segment de tracé qui CROISE un `mur-ligne` de son niveau n'entre pas au graphe, comme pour une zone
   // inaccessible. Le rôle tient à la CLÉ du type : renommé ou recoloré en légende, il reste un obstacle.
@@ -649,12 +676,16 @@
   const TYPE_MUR_LIGNE = "mur-ligne";
   const GRILLE_MUR_PX = 64;
 
-  // Obstacles durs → { polys: zones à tester une à une, grille: Map "niveau|cx,cy" → segments de murs | null }.
-  // Plan sans multi-niveau : un seul étage (« * »), comme pour les zones.
+  // Obstacles durs → { polys: zones à tester une à une, grille: Map "niveau|cx,cy" → segments de murs | null,
+  // noyes: Set des niveaux noyés }. Plan sans multi-niveau : un seul étage (« * »), comme pour les zones.
   function _preparerObstacles(obstacles) {
-    const polys = [], murs = [];
-    (obstacles || []).forEach(function(o) { if (o) (o.ligne ? murs : polys).push(o); });
-    if (murs.length === 0) return { polys: polys, grille: null };
+    const polys = [], murs = [], noyes = new Set();
+    (obstacles || []).forEach(function(o) {
+      if (!o) return;
+      if (Number.isInteger(o.niveauNoye)) noyes.add(o.niveauNoye);
+      else (o.ligne ? murs : polys).push(o);
+    });
+    if (murs.length === 0) return { polys: polys, grille: null, noyes: noyes };
     const mlOn = !!(window.APP_CONFIG && window.APP_CONFIG.multiLevel === true);
     const grille = new Map();
     murs.forEach(function(m) {
@@ -671,7 +702,7 @@
         });
       }
     });
-    return { polys: polys, grille: grille };
+    return { polys: polys, grille: grille, noyes: noyes };
   }
 
   // Segments "transit" (milieu de jonction) jamais coupés : ce sont des points « en l'air » dans un puits.
@@ -957,6 +988,7 @@
       bouts:      new Set(),  // 1er et dernier sommets des tracés
       boutsLibres: new Set(), // ceux qui ne touchent aucun autre tracé (_boutsLibres) : seuls à avoir la tolérance
       boutsCoupes: [],        // bouts libres dont tout lien de jonction est coupé par un obstacle dur (enrichissement)
+      refusNoye:  [],         // tracés et liens verticaux refusés pour un niveau noyé : { niveau, motif }
       traces:     [],         // traces[i] = indices des tracés qui passent par le nœud i (sommets intérieurs voisins)
       noeudsTrace: []         // noeudsTrace[r][k] = nœud du k-ième sommet du tracé r (raccordsTraces.js)
     };
@@ -1268,6 +1300,12 @@
       const toLvl = isJonction
         ? (Number.isInteger(road.toLevel) ? road.toLevel : 0)
         : null;
+      // Niveau noyé : le tracé du niveau, ou le lien vertical qui y arrive ou le traverse, n'entre pas au graphe.
+      if (obstacles.noyes.size) {
+        const refus = isJonction ? _lienNoye(fromLvl, toLvl, obstacles.noyes)
+          : (obstacles.noyes.has(segLevel) ? { niveau: segLevel, motif: "trace" } : null);
+        if (refus) { graph.refusNoye.push(refus); continue; }
+      }
       const lastPointIdxInRoad = road.points.length - 1;
       const partsDeniv = isJonction ? _partsDenivJonction(road.points) : null;
 
@@ -1881,6 +1919,7 @@
     if (!(window.APP_CONFIG && window.APP_CONFIG.multiLevel === true)) return;
     const PJ = window.KtaPoiJonction;
     if (!PJ) return;
+    const noyes = (graph.obstacles && graph.obstacles.noyes) || new Set();
     pois.forEach(function(p) {
       const inj = _poiInjectable(p, ctx);
       if (!inj) return;
@@ -1895,10 +1934,14 @@
       });
       for (let i = 1; i < niveaux.length; i++) {
         const a = puits[niveaux[i - 1]], b = puits[niveaux[i]];
+        // Maillon qui arrive sur un niveau noyé ou le traverse : refusé (_lienNoye).
+        const refus = noyes.size ? _lienNoye(niveaux[i - 1], niveaux[i], noyes) : null;
+        if (refus) { graph.refusNoye.push(refus); continue; }
         _addEdge(graph, a, b, _poidsPuits(niveaux[i - 1], niveaux[i], tag, ctx));
         graph.segments.push({ a: a, b: b, roadType: "jonction", level: "transit", road: null, poi: info });
       }
       acc.forEach(function(r) {
+        if (noyes.has(r.level)) return;   // pas de galerie au graphe sur un niveau noyé : pas un raccord perdu
         const pose = _insererSurNiveau(graph, r, r.level, PROXIMITY_TOLERANCE);
         if (!pose) { graph.raccordsPerdus++; return; }
         const n = graph.nodes[pose.nodeIdx];
@@ -2007,6 +2050,10 @@
     return out.sort(function(a, b) { return b.longueurPx - a.longueurPx; });
   }
 
+  function _nomNiveau(n) {
+    return typeof window.ktaFormatNiveau === "function" ? window.ktaFormatNiveau(n) : (n > 0 ? "+" + n : String(n));
+  }
+
   // ── Calcul interne, une passe ──────────
   // build + enrichissement + calage + Dijkstra ; computeRoute l'appelle en passe 1 puis 2 si besoin.
   // `echelle` (px/m) et `profondeurs` ({ "<niveau>": m|null }) facultatifs : ceux du plan du RÉSEAU
@@ -2029,6 +2076,19 @@
     const ctxPuits = { echelle: echelle, profondeurs: profondeurs, corde: !!(jonctions && jonctions.corde) };
     yield* _enrichirG(graph, jonctions && jonctions.pois, ctxPuits);
     _injecterJonctionsPoi(graph, jonctions && jonctions.pois, ctxPuits);
+
+    // Départ, étape ou arrivée sur un niveau noyé : refusé en le disant (calé ailleurs, il partirait d'un autre étage).
+    const noyes = graph.obstacles.noyes;
+    for (let i = 0; i < waypoints.length && noyes.size; i++) {
+      const lvl = waypoints[i] && waypoints[i].level;
+      if (Number.isInteger(lvl) && noyes.has(lvl)) {
+        const e = new Error("Le waypoint #" + (i + 1) + " est sur le niveau noyé " + lvl);
+        e.code = "NIVEAU_NOYE";
+        e.i18nKey = "iti.err.niveauNoye";
+        e.i18nParams = { n: (i + 1), niveau: _nomNiveau(lvl) };
+        throw e;
+      }
+    }
 
     const snapResults = [];
     for (let i = 0; i < waypoints.length; i++) {
@@ -2061,6 +2121,13 @@
         e.code = "NO_PATH";
         e.i18nKey = "iti.err.pasDeChemin";
         e.i18nParams = { a: (i + 1), b: (i + 2) };
+        // Un niveau noyé a écarté des tracés ou des passages : la cause probable est dite (rien d'autre n'est nommé).
+        if (graph.refusNoye.length) {
+          const nivs = [];
+          graph.refusNoye.forEach(function(r) { if (nivs.indexOf(r.niveau) < 0) nivs.push(r.niveau); });
+          e.i18nKey = "iti.err.pasDeCheminNoye";
+          e.i18nParams.niveaux = nivs.sort(function(x, y) { return y - x; }).map(_nomNiveau).join(", ");
+        }
         throw e;
       }
       // 🩸 LE NIVEAU VOYAGE AVEC LE CHEMIN (nécessaire au profil en long). `levels` peut avoir plusieurs
@@ -2364,8 +2431,11 @@
     // est un geste explicite) ; elle lève les deux ensemble.
     // ⚠️ Limité à computeRoute : computeReachable (Secours / Perdu) les garde toujours — une préférence
     // de confort n'élargit pas un périmètre de secours.
-    const zonesInacc = (opts.respecterInaccessibles === false)
-      ? [] : _collecterObstaclesDurs();
+    // Niveaux noyés : obstacle dur à part, levé par `respecterNiveauxNoyes: false` seul (la case de la fenêtre
+    // Itinéraire le passe ; urgence, Évacuer, parcours d'équipe et inter-plans ne le passent jamais).
+    const noyes = (opts.respecterNiveauxNoyes === false) ? [] : _niveauxNoyesDuPlan();
+    const zonesInacc = ((opts.respecterInaccessibles === false)
+      ? [] : _collecterObstaclesDurs()).concat(_obstaclesNoyes(noyes));
     if (opts.respecterInaccessibles === false) {
       console.log("[Pathfinder] zones inaccessibles et murs IGNORÉS (choix utilisateur)");
     }
@@ -2454,7 +2524,8 @@
   //   avoidPoints · avoidZonesResolved (zones objets, souple) · avoidRadius (px, 100) ·
   //   echelle (px/m de CE réseau : carrefours 3 m / 5 m et dénivelé) ·
   //   profondeurs ({ "<niveau>": m|null } de CE réseau ; fournie, même {}, fait foi ; absente = plan ouvert) ·
-  //   poisJonction (POI entre niveaux de CE réseau, absent = aucun) · corde.
+  //   poisJonction (POI entre niveaux de CE réseau, absent = aucun) · corde · niveauxNoyes (entiers, niveaux noyés de
+  //   CE réseau : toujours gardés, jamais levés par respecterInaccessibles).
   // Retour : même forme que computeRoute (+ usedFallback / avoidedThrough).
   function computeRouteOnRoads(waypoints, roads, opts) {
     if (!Array.isArray(waypoints) || waypoints.length < 2) {
@@ -2476,7 +2547,8 @@
     }).map(function(m) {
       return { points: m.points, level: Number.isInteger(m.level) ? m.level : 0, ligne: true };
     });
-    const zonesInacc = (opts.respecterInaccessibles === false) ? [] : zonesDures.concat(mursDurs);
+    const zonesInacc = ((opts.respecterInaccessibles === false) ? [] : zonesDures.concat(mursDurs))
+      .concat(_obstaclesNoyes(opts.niveauxNoyes));
     const zonesCout = _zonesCoutDe(opts.zones);
     const masses = _massesReseau(opts.zones, opts.echelle);
     if (masses) masses.eviterBas = opts.eviterBas === true;
@@ -2570,7 +2642,8 @@
     }
 
     const allowedTypes = ["principal", "secondaire", "chemin"];
-    const zonesInacc = _collecterObstaclesDurs();
+    // Obstacles durs ET niveaux noyés, toujours : une préférence de confort n'élargit pas un périmètre de secours.
+    const zonesInacc = _collecterObstaclesDurs().concat(_obstaclesNoyes(_niveauxNoyesDuPlan()));
 
     // Sans évitements (propres à l'itinéraire).
     const graph = _buildGraph(allRoads, allowedTypes, zonesInacc, [], 0);
@@ -2952,7 +3025,11 @@
       traverseesTrace: _traverseesTrace,
       projeter: _projectOnSegment,
       // boutsCoupes(roads, obstacles[, pois]) → bouts libres que l'itinéraire n'accroche pas à cause d'un obstacle dur
-      boutsCoupes: _boutsCoupesDe
+      boutsCoupes: _boutsCoupesDe,
+      // Niveaux noyés du plan ouvert, et lienNoye(a, b, noyes) → null | { niveau, motif: "arrive" | "traverse" } :
+      // la règle même du graphe pour un lien vertical (tracé jonction, maillon d'un POI de passage).
+      niveauxNoyesDuPlan: _niveauxNoyesDuPlan,
+      lienNoye: _lienNoye
     },
     computeRoute:      computeRoute,
     computeRouteOnRoads: computeRouteOnRoads,   // roads fournies (plan non chargé)

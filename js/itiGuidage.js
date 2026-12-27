@@ -641,15 +641,27 @@
   let _dernierRendu = "";
   let _etat = { visible: false };
 
+  // 🩸 Lu et écrit par utils.js > ktaStockageLocal : stockage plein, « jamais » (plus long que « auto ») est refusé,
+  // et une relecture au stockage rouvrait le bandeau dans la même seconde. Sans utils.js (filets) : le stockage.
+  function _lire(cle) {
+    const S = window.ktaStockageLocal;
+    if (S && typeof S.lire === "function") return S.lire(cle);
+    try { return localStorage.getItem(cle); } catch(e) { return null; }
+  }
+  function _ecrire(cle, v) {
+    const S = window.ktaStockageLocal;
+    if (S && typeof S.ecrire === "function") return S.ecrire(cle, v);
+    try { localStorage.setItem(cle, v); return true; } catch(e) { return false; }
+  }
   function getPref() {
-    try { return localStorage.getItem(LS_PREF) === "jamais" ? "jamais" : "auto"; } catch(e) { return "auto"; }
+    return _lire(LS_PREF) === "jamais" ? "jamais" : "auto";
   }
   // ⚠️ contrat (décision produit) : le SEUL interrupteur du guidage, en 2D comme en 3D (tuile 🪧 du menu Tracker,
   // croix du bandeau, 🪧 de la tuile ⚙️ de la vue 3D). Annonce `kta:guidagePrefChange` (window, detail { pref }) :
   // la vue 3D y relit son bouton, son bandeau et ses chevrons.
   function setPref(v) {
     const pref = v === "jamais" ? "jamais" : "auto";
-    try { localStorage.setItem(LS_PREF, pref); } catch(e) {}
+    _ecrire(LS_PREF, pref);
     _maj();
     try {
       if (typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
@@ -1303,10 +1315,9 @@
 
     // UNE suggestion, la première fois, si les mètres sont approximatifs.
     if (!_smartNav()) {
-      let dejaDit = false;
-      try { dejaDit = localStorage.getItem(LS_ASTUCE) === "1"; } catch(e) {}
-      if (!dejaDit) {
-        try { localStorage.setItem(LS_ASTUCE, "1"); } catch(e) {}
+      // Stockage plein : retenue pour la page, sinon l'astuce reviendrait à chaque position.
+      if (_lire(LS_ASTUCE) !== "1") {
+        _ecrire(LS_ASTUCE, "1");
         _toast(_t("guid.astuce.smartNav"), "info");
       }
     }

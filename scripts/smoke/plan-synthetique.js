@@ -76,8 +76,8 @@ function reponse(urlPath) {
   if (urlPath.indexOf("/data/test/") !== 0) return null;
   const f = urlPath.split("/").pop();
   if (f === "plan-config.json") {
-    // Icônes comme les écrit le Générateur (createConf.js : default et track toujours) : sans elles, le widget OSM
-    // de l'accueil dessine les POI d'un plan serveur en ronds, pas en icônes (aucun marqueur à toucher).
+    // Icônes comme les écrit le Générateur (createConf.js : default et track toujours). Un plan sans table `icons`
+    // a aussi ses icônes à l'accueil (catalogue de l'app) : checkup-accueil-icones-poi.js.
     const cfg = _poi ? Object.assign({}, CONFIG, {
       dataLayers: [{ id: "poi", label: "Points fictifs", file: "poi.json", visible: true }],
       icons: { default: "icon/default.png", track: "icon/iconetrack.png" }, iconsEmbarquees: [] }) : CONFIG;

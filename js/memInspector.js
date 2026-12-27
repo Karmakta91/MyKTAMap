@@ -106,7 +106,9 @@
     // Carnet des sorties (js/journal.js)
     { name: "myktamap_journal", stores: ["sorties"] },
     // Documents PDF du Mode Histoire (N par plan) — à garder ici, sinon ils pèsent sans apparaître.
-    { name: "myktamap_histoire_pdfs", stores: ["pdfs"] }
+    { name: "myktamap_histoire_pdfs", stores: ["pdfs"] },
+    // Zones gardées de l'outil Sous-sol (js/sousSolDonnees.js)
+    { name: "myktamap_sous_sol", stores: ["zones"] }
   ];
 
   function _openDb(name) {

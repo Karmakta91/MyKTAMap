@@ -291,6 +291,45 @@ function charger(win, fichiers) {
       M.chevrons({ points: zones[0].points, rampes: [{ bord: 3, fin: { x: 30, y: 30 } }] }, 10).some(function (p) {
         return p.length >= 2 && p.every(function (q) { return Math.abs(q.x - 30) < 1e-6; });
       }));
+    {
+      // Eau profonde, pente sans fin sur le bord ouest : chevrons sur la berge du cran (6,92 m), pas toute la zone.
+      const pz = zones[0].points, xMax = (l) => Math.max.apply(null, l.map(p => Math.max.apply(null, p.map(q => q.x))));
+      w.ktaProfondeurEau = (z) => z.profondeurEau || null;
+      const ce = M.chevrons({ type: "eau", profondeurEau: "profonde", points: pz, rampes: [{ bord: 3 }] }, 10);
+      const cm = M.chevrons({ type: "masse-sol", points: pz, rampes: [{ bord: 3 }] }, 10);
+      t("chevrons d'une eau : pente sans fin sur la berge de son cran (6,92 m), une masse au sol sur toute la zone",
+        Math.abs(M.bergeEau(1.5) - 6.9245) < 1e-3 && ce.length > 0 && xMax(ce) <= 69.3 && xMax(cm) > 75,
+        { eau: xMax(ce), masse: xMax(cm) });
+      // Découpe exacte (decouper) : aires des morceaux, m².
+      const R = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+      const S = (r) => r.reduce((s, p, i) => {
+        const q = r[(i + 1) % r.length];
+        return s + p[0] * q[1] - q[0] * p[1];
+      }, 0) / 2;
+      const D = (a, b) => {
+        const d = M.decouper(a, b);
+        return [d.dedans, d.dehors].map(l => l.map(r => +S(r).toFixed(1)).sort((x, y) => x - y));
+      };
+      const L = [[0, 0], [6, 0], [6, 2], [2, 2], [2, 6], [0, 6]];
+      const P2 = R(0, 0, 10, 4), D2 = (b) => D(P2, b);
+      t("decouper : à cheval, traversée, disjointes, dans un sens comme dans l'autre",
+        J(D2(R(6, -1, 12, 5))) === J([[16], [24]]) && J(D2(R(4, -1, 6, 5))) === J([[8], [16, 16]]) &&
+        J(D2(R(20, 0, 22, 4))) === J([[], [40]]) && J(D2(R(6, -1, 12, 5).reverse())) === J([[16], [24]]) &&
+        J(D(P2.slice().reverse(), R(6, -1, 12, 5))) === J([[16], [24]]), D2(R(4, -1, 6, 5)));
+      t("decouper : deux contours concaves (L et C), plusieurs morceaux",
+        J(D(L, [[1, 1], [8, 1], [8, 8], [1, 8], [1, 5], [5, 5], [5, 3], [1, 3]])) === J([[1, 6], [13]]));
+      t("decouper : même contour, bord commun, accolées, sommets à 0,5 mm du bord — aucun morceau fantôme",
+        J(D2(P2)) === J([[40], []]) && J(D2(R(-3, 0, 4, 4))) === J([[16], [24]]) &&
+        J(D2(R(10, 0, 14, 4))) === J([[], [40]]) &&
+        J(D2(R(-0.0005, 0.0004, 10.0005, 4.0004))) === J([[40], []]), [D2(P2), D2(R(-3, 0, 4, 4))]);
+      const trou = M.decouper(P2, R(4, 1, 6, 3)), h = trou.dehors[0] || [];
+      t("decouper : B tout entier dans A → un trou, relié par un aller-retour marqué (ponts)",
+        J(D2(R(4, 1, 6, 3))) === J([[4], [36]]) && (h.ponts || []).filter(Boolean).length === 2 &&
+        !trou.dedans[0].ponts && J(M.ponts(h)) === J(h.ponts), h.ponts);
+      t("berge de l'eau : la vue 3D lit la table de masseSol.js (BERGE_EAU), aucune copie",
+        /const BERGE = window\.KtaMasseSol\.BERGE_EAU;/.test(lire("js/vue3dEau.js")) &&
+        !/flaque: 0\.15/.test(lire("js/vue3dEau.js")));
+    }
     t("chevrons : un jeu par rampe, pointés vers le haut, dans le contour",
       M.chevrons({ points: zones[0].points, rampes: [{ bord: 3 }] }, 10).length > 0 &&
       M.chevrons({ points: zones[0].points, rampes: [{ bord: 3 }, { bord: 1 }] }, 10).length ===
@@ -298,8 +337,11 @@ function charger(win, fichiers) {
     t("fiche : poser l'ouest puis l'est (deux entrées ⏪, horodaté), le même bord refusé",
       C.ajouterRampe(zones[0], 3) && C.ajouterRampe(zones[0], 1) && !C.ajouterRampe(zones[0], 1) &&
       J(zones[0].rampes) === J([{ bord: 1 }, { bord: 3 }]) && notes.length === 2 && zones[0].updatedAt === 2);
-    t("fiche : bord hors du contour ou zone qui n'est pas une masse au sol refusés",
-      !C.ajouterRampe(zones[0], 7) && !C.ajouterRampe({ type: "eau", points: zones[0].points }, 0));
+    t("fiche : bord hors du contour ou zone sans pentes (ni masse au sol ni eau) refusés",
+      !C.ajouterRampe(zones[0], 7) && !C.ajouterRampe({ type: "remblais", points: zones[0].points }, 0));
+    t("pentes : la masse au sol et l'eau seules en portent (KtaMasseSol.pentesPermises, TYPES_PENTES)",
+      J(M.TYPES_PENTES) === J(["masse-sol", "eau"]) && M.pentesPermises({ type: "eau" }) &&
+      M.pentesPermises({ type: "masse-sol" }) && !M.pentesPermises({ type: "remblais" }) && !M.pentesPermises(null));
     t("fiche : retirer l'est, puis l'ouest → champ retiré (pleine hauteur)",
       C.retirerRampe(zones[0], 1) && J(zones[0].rampes) === J([{ bord: 3 }]) && C.retirerRampe(zones[0], 3) &&
       !("rampes" in zones[0]) && !C.retirerRampe(zones[0], 3));
@@ -345,6 +387,21 @@ function charger(win, fichiers) {
     t("changement de type : passer en Comblé retire les rampes",
       C.convertir("zones", zones[0], "zones", "remblais") === true &&
       zones.some(z => z.uid === "zn_r" && z.type === "remblais" && !("rampes" in z)));
+    // Eau : même saisie (poser, fin, retirer), gardée en passant de l'eau à la masse au sol et retour.
+    zones.push({ uid: "zn_w", type: "eau", level: 0, profondeurEau: "genoux",
+      points: [{ x: 0, y: 100 }, { x: 100, y: 100 }, { x: 100, y: 160 }, { x: 0, y: 160 }] });
+    const zw = () => zones.filter(z => z.uid === "zn_w")[0];
+    t("eau : poser une pente (bord 3), sa fin, puis une 2e (bord 1) ; le même bord refusé",
+      C.ajouterRampe(zw(), 3) && C.changerFinRampe(zw(), 3, { x: 40, y: 130 }) && C.ajouterRampe(zw(), 1) &&
+      !C.ajouterRampe(zw(), 1) && J(zw().rampes) === J([{ bord: 1 }, { bord: 3, fin: { x: 40, y: 130 } }]));
+    t("eau : retirer la pente du bord 1, la fin de l'autre gardée",
+      C.retirerRampe(zw(), 1) && J(zw().rampes) === J([{ bord: 3, fin: { x: 40, y: 130 } }]));
+    t("eau → masse au sol → eau : les pentes suivent la zone ; eau → Comblé : retirées",
+      C.convertir("zones", zw(), "zones", "masse-sol") === true &&
+      J(zw().rampes) === J([{ bord: 3, fin: { x: 40, y: 130 } }]) &&
+      C.convertir("zones", zw(), "zones", "eau") === true && zw().type === "eau" &&
+      J(zw().rampes) === J([{ bord: 3, fin: { x: 40, y: 130 } }]) &&
+      C.convertir("zones", zw(), "zones", "remblais") === true && !("rampes" in zw()));
   }
   {
     const w = contexte();
@@ -362,7 +419,9 @@ function charger(win, fichiers) {
         description: "MasseRampes" },
       { type: "masse-sol", comble: 0.5, rampes: [{ bord: 0, fin: { x: 1000, y: 1020 } }], points: carre(2000, 1000, 50),
         description: "MasseFin" },
-      { type: "masse-sol", points: carre(1500, 1000, 50), description: "MasseSansRampe" }
+      { type: "masse-sol", points: carre(1500, 1000, 50), description: "MasseSansRampe" },
+      { type: "eau", profondeurEau: "profonde", rampes: [{ bord: 2 }], points: carre(2500, 1000, 50),
+        description: "EauPente" }
     ] };
     const inc = { points: false, roads: false, zones: true, structures: false, jonctions: false, itineraire: false };
     const kml = KE.genererKml({ transform: tr, planName: "Test", include: inc, levels: null, data: data });
@@ -383,6 +442,11 @@ function charger(win, fichiers) {
     const g = fc.features.filter(x => x.properties.type === "masse-sol");
     t("GeoJSON : propriété rampes [1, 3] sur la zone à rampes, absente sur l'autre",
       g.some(x => J(x.properties.rampes) === "[1,3]") && g.some(x => !("rampes" in x.properties)));
+    t("KMZ : mkm:rampes « 2 » sur l'eau à pente", pmDe("EauPente").indexOf('mkm:rampes"><value>2<') >= 0);
+    t("KMZ relu : les pentes d'une eau reposées comme celles d'une masse au sol",
+      /pentesPermises\(\{ type: zoneType \}\) && _mkmData\.rampes/.test(ki));
+    t("GeoJSON : propriété rampes [2] sur l'eau à pente",
+      fc.features.some(x => x.properties.type === "eau" && J(x.properties.rampes) === "[2]"));
     const gf = g.filter(x => Array.isArray(x.properties.rampes) && typeof x.properties.rampes[0] === "object")[0];
     const gb = gf ? w.KmzExport.gpsToPlan(tr, gf.properties.rampes[0].fin[1], gf.properties.rampes[0].fin[0]) : null;
     t("GeoJSON : rampe à fin = { bord, fin: [lng, lat] }, au même point du plan (< 1 cm)",
@@ -403,6 +467,12 @@ function charger(win, fichiers) {
       { cleType: "type", mapZones: S.proposerMapping(["ms"], "zones") });
     t("SIG : aller-retour GeoJSON → masse au sol avec sa rampe", r.zones[0].type === "masse-sol" &&
       J(r.zones[0].rampes) === J([{ bord: 0 }]));
+    const pe = { props: { type: "eau", rampes: [2] },
+      coords: [{ lat: 1, lng: 1 }, { lat: 1, lng: 2 }, { lat: 2, lng: 2 }, { lat: 2, lng: 1 }] };
+    const re = S.ingest({ points: [], lignes: [], polygones: [pe] }, {},
+      { cleType: "type", mapZones: S.proposerMapping(["eau"], "zones") });
+    t("SIG : aller-retour GeoJSON → eau avec sa pente", re.zones[0].type === "eau" &&
+      J(re.zones[0].rampes) === J([{ bord: 2 }]), re.zones[0]);
     const g2p = (lat, lng) => ({ x: lng * 100, y: lat * 100 });
     t("SIG : { bord, fin: [lng, lat] } relu et reprojeté", J(S.rampesDe({ rampes: [{ bord: 2, fin: [1.5, 2.5] }, 0] }, 4, g2p)) ===
       J([{ bord: 0 }, { bord: 2, fin: { x: 150, y: 250 } }]));

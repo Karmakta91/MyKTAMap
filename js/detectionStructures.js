@@ -212,14 +212,21 @@ window.KtaDetectionUI = (function () {
   // ── Affiner les contours (ktaDetection.js > _affiner) ──
   // ⚠️ contrat (décision produit) : cochée par défaut ; s'applique à Remplir au clic et à la détection (recalcul de
   //   l'aperçu quand on la change) ; ce qui est déjà dans l'aperçu de Remplir reste tel quel.
-  function _affinerActif() {
-    try { return localStorage.getItem(CLE_AFFINER) !== "0"; } catch (err) { return true; }
+  // Cases lues et écrites par utils.js > ktaStockageLocal : stockage plein, elles valent pour la page.
+  function _caseLue(cle) {
+    const S = window.ktaStockageLocal;
+    if (S) return S.lire(cle) !== "0";
+    try { return localStorage.getItem(cle) !== "0"; } catch (err) { return true; }
   }
-  function _ecrireAffiner(actif) {
-    try { localStorage.setItem(CLE_AFFINER, actif ? "1" : "0"); } catch (err) {
-      console.warn("[Detection] case Affiner non retenue :", err && err.name);
+  function _caseEcrite(cle, actif) {
+    const S = window.ktaStockageLocal;
+    if (S) { S.ecrire(cle, actif ? "1" : "0"); return; }
+    try { localStorage.setItem(cle, actif ? "1" : "0"); } catch (err) {
+      console.warn("[Detection] case non retenue :", cle, err && err.name);
     }
   }
+  function _affinerActif() { return _caseLue(CLE_AFFINER); }
+  function _ecrireAffiner(actif) { _caseEcrite(CLE_AFFINER, actif); }
   // Tolérance du lissage pour le plan (px du plan), 0 = case décochée.
   function _toleranceAffiner() {
     return _affinerActif() ? window.KtaDetection.toleranceAffinage(_e.ctx.pxParM ? _e.ctx.pxParM() : null) : 0;
@@ -235,14 +242,8 @@ window.KtaDetectionUI = (function () {
   //   allongé (plus de 4 × son épaisseur) ou le cou étroit d'une masse restent entiers. Détection des masses
   //   seulement : ni Remplir au clic, ni les galeries ne passent par ce filtre (case absente de leurs bandeaux).
   // 🩸 Sur un plan aux galeries blanches, le filtre n'a rien à retirer et ne fait que découper les longs piliers.
-  function _bandesActif() {
-    try { return localStorage.getItem(CLE_BANDES) !== "0"; } catch (err) { return true; }
-  }
-  function _ecrireBandes(actif) {
-    try { localStorage.setItem(CLE_BANDES, actif ? "1" : "0"); } catch (err) {
-      console.warn("[Detection] case Bandes non retenue :", err && err.name);
-    }
-  }
+  function _bandesActif() { return _caseLue(CLE_BANDES); }
+  function _ecrireBandes(actif) { _caseEcrite(CLE_BANDES, actif); }
   function _caseBandes() {
     return '<label class="kta-detect-type" title="' + _esc(_t("detect.bandes.aide")) + '">' +
       '<input type="checkbox" data-detect-bandes' + (_bandesActif() ? " checked" : "") + "> " +
@@ -1152,9 +1153,12 @@ window.KtaDetectionUI = (function () {
       return typeof window.isStructurePolylineType === "function" && window.isStructurePolylineType(t);
     };
     if (!G || typeof G.showToast !== "function" || !poses.some(function (s) { return !ligne(s.type); })) return;
-    try { if (localStorage.getItem(CLE_ASTUCE)) return; } catch (err) { return; }
+    // Stockage plein : retenue pour la page (utils.js > ktaStockageLocal), sinon elle reviendrait à chaque pose.
+    const S = window.ktaStockageLocal;
+    try { if (S ? S.lire(CLE_ASTUCE) : localStorage.getItem(CLE_ASTUCE)) return; } catch (err) { return; }
     if (typeof G.toastAutorise === "function" && !G.toastAutorise("success")) return;
-    try { localStorage.setItem(CLE_ASTUCE, "1"); } catch (err) { /* stockage plein : l'astuce reviendra */ }
+    if (S) S.ecrire(CLE_ASTUCE, "1");
+    else try { localStorage.setItem(CLE_ASTUCE, "1"); } catch (err) { /* stockage plein : l'astuce reviendra */ }
     const action = typeof window.ktaOuvrirAideSection === "function"
       ? { libelle: _t("detect.astuce.aide"), onClick: function () { window.ktaOuvrirAideSection(SLUG_AIDE); } } : null;
     G.showToast(_t("detect.astuce.retouche"), "success", action ? { action: action } : undefined);

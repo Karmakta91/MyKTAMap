@@ -78,7 +78,7 @@
   <rect class="box-net" x="60" y="602" width="272" height="70" rx="4"/>
   <text class="tt tt-net" x="196" y="622">Vue OSM — widget accueil</text>
   <text class="ts ts-net" x="196" y="644">OsmHomePreview · OsmView</text>
-  <text class="ts ts-net" x="196" y="660">IDB myktamap_osm_tiles</text>
+  <text class="ts ts-net" x="196" y="660">tuiles : réseau seul</text>
   <rect class="box-off" x="348" y="602" width="272" height="70" rx="4"/>
   <text class="tt" x="484" y="622">Profil (surnom · avatar)</text>
   <text class="ts" x="484" y="644">UserProfile — bandeau du Home</text>

@@ -655,11 +655,7 @@ window.CalqueSession = (function () {
 
   function _telecharger(obj, nom) {
     try {
-      const url = URL.createObjectURL(new Blob([JSON.stringify(obj)], { type: "application/json" }));
-      const a = document.createElement("a");
-      a.href = url; a.download = nom;
-      a.click();
-      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      window.ktaEnregistrerFichier(new Blob([JSON.stringify(obj)], { type: "application/json" }), nom);
     } catch (e) {
       console.warn("[CalqueSession] telechargement impossible :", e);
     }

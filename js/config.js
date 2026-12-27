@@ -684,7 +684,7 @@ async function resoudreIconesPlanServeur(config, baseDir) {
 }
 
 // ⚠️ Exposé : planOffline.js doit énumérer EXACTEMENT les mêmes icônes que le chargement, sinon pré-cache et rendu
-// divergent.
+// divergent ; la carte de l'accueil (osmHomePreview.js > _loadPlanDataServeur) montre les mêmes icônes que le plan.
 window.resoudreIconesPlanServeur = resoudreIconesPlanServeur;
 
 async function loadAppConfig(planPath) {
@@ -1180,6 +1180,12 @@ function getPlanProfondeurs(planId) {
   return (duPlan && typeof duPlan === "object") ? duPlan : {};
 }
 
+// Sols, hauteurs, planchers ou noyés des niveaux changés : `kta:niveauxVerticauxChange` (la carte regrise les
+// structures d'un niveau entremêlé, structures.js > ktaPrevoirStructuresRecoupe ; la pastille suit l'état noyé).
+function _signalerNiveauxVerticaux() {
+  try { window.dispatchEvent(new CustomEvent("kta:niveauxVerticauxChange")); } catch (e) { /* vieux navigateur */ }
+}
+
 function setPlanProfondeurs(planId, table) {
   const pid = planId || window._currentLoadedPlanId || "default";
   if (!table || typeof table !== "object") return false;
@@ -1194,6 +1200,7 @@ function setPlanProfondeurs(planId, table) {
   const prefs = _readPlanPrefs(pid);
   prefs.niveauxProfondeur = propre;
   _writePlanPrefs(pid, prefs);
+  _signalerNiveauxVerticaux();
   console.log("[Config] profondeurs (plan " + pid + ") →", propre);
   return true;
 }
@@ -1238,6 +1245,9 @@ window.proposerProfondeurs  = proposerProfondeurs;
 //               dessous (galerieEmprise.js > denivele, la seule lecture : vue 3D, galerie inclinée, sol abaissé qui
 //               débouche). Niveau ENTREMÊLÉ (écart du niveau du dessous négatif) : le plancher réglé est l'épaisseur
 //               de la DALLE sous son sol (vue3dNiveaux.js > _epDalleEntre) ; sans réglage, DALLE_ENTRE_DEFAUT.
+//   noye     = niveau NOYÉ (tout le niveau sous l'eau, retenu par ses fronts) : obstacle dur de l'itinéraire
+//              (pathfinder.js > _niveauNoye), pastille de la carte ; sourceNoye = "pref" | "plan" | "defaut".
+//              ⚠️ Plan multi-niveau seulement : un plan à un niveau n'a jamais de niveau noyé (getNiveauxNoyes).
 // Une seule vérité verticale : le SOL (niveauxProfondeur, que l'itinéraire lit déjà) et la HAUTEUR (niveauxHauteur).
 // L'écart n'est jamais stocké : le garder en plus des sols ferait deux vérités qui se contredisent, le stocker à la
 // place ferait bouger les sols (donc les distances de l'itinéraire) à chaque hauteur changée. Saisir un écart
@@ -1245,6 +1255,8 @@ window.proposerProfondeurs  = proposerProfondeurs;
 // Cascade de la hauteur d'un niveau : pref du niveau (`niveauxHauteur`) → ancienne pref unique du plan
 // (`hauteurGalerieM`, plus écrite, relue pour ne rien perdre) → plan-config (`plan.niveauxHauteur`) → défaut.
 // Cascade du plancher : pref du niveau (`niveauxPlancher`) → plan-config (`plan.niveauxPlancher`) → défaut.
+// Cascade du noyé : pref du niveau (`niveauxNoye`, vrai OU faux : la pref peut lever un noyé du plan) → plan-config
+// (`plan.niveauxNoye`, vrai seulement) → faux.
 // 🩸 Plan à un seul niveau : le niveau `null` des appelants se range sous la clé "0".
 // Garde-fou : scripts/check-niveaux-verticaux.js
 const HAUTEUR_GALERIE_DEFAUT = 2;   // m, comme ⛏️ Volume exploité et la vue 3D
@@ -1335,6 +1347,61 @@ function calculerNiveauVertical(niveau, profondeurs, hauteurDe) {
   };
 }
 
+// ── Niveau noyé ──
+// Table propre { "<n>": booléen } ; `seulVrai` (plan-config) ne garde que les vrais : le plan ne dit que « noyé ».
+function _tableNoyePropre(t, seulVrai) {
+  const out = {};
+  if (!t || typeof t !== "object") return out;
+  Object.keys(t).forEach(function (k) {
+    if (!/^-?\d+$/.test(k)) return;
+    if (t[k] === true) out[k] = true;
+    else if (t[k] === false && !seulVrai) out[k] = false;
+  });
+  return out;
+}
+// Noyés du plan-config. 🩸 Même limite que _hauteursDuPlan : PLAN_CONFIG ne répond que pour le plan ouvert.
+function _noyesDuPlan(planId) {
+  if (planId && window._currentLoadedPlanId && planId !== window._currentLoadedPlanId) return {};
+  const p = window.PLAN_CONFIG && window.PLAN_CONFIG.plan;
+  return _tableNoyePropre(p && p.niveauxNoye, true);
+}
+// Résolution pure (pref du plan, plan-config) → { noye, source } : partagée avec l'inter-plans (interPlanLinks.js),
+// qui lit les tables d'un plan non chargé.
+function resoudreNiveauNoye(niveau, prefsNoye, planNoye) {
+  const k = _cleNiveau(niveau);
+  const pr = _tableNoyePropre(prefsNoye, false), pl = _tableNoyePropre(planNoye, true);
+  if (Object.prototype.hasOwnProperty.call(pr, k)) return { noye: pr[k], source: "pref" };
+  if (pl[k] === true) return { noye: true, source: "plan" };
+  return { noye: false, source: "defaut" };
+}
+// Niveaux noyés (entiers, du haut vers le bas) d'après les deux tables : `niveaux` = niveaux à juger (absent : ceux
+// qu'elles citent).
+function niveauxNoyesDe(prefsNoye, planNoye, niveaux) {
+  const vus = {};
+  (Array.isArray(niveaux) ? niveaux.map(String)
+    : Object.keys(_tableNoyePropre(prefsNoye, false)).concat(Object.keys(_tableNoyePropre(planNoye, true))))
+    .forEach(function (k) { if (/^-?\d+$/.test(k)) vus[k] = 1; });
+  return Object.keys(vus).filter(function (k) { return resoudreNiveauNoye(k, prefsNoye, planNoye).noye; })
+    .map(Number).sort(function (a, b) { return b - a; });
+}
+function _noyeResolu(niveau, planId) {
+  const pid = planId || window._currentLoadedPlanId || "default";
+  return resoudreNiveauNoye(niveau, _readPlanPrefs(pid).niveauxNoye, _noyesDuPlan(planId));
+}
+function _planMultiNiveau(planId) {
+  const ouvert = !planId || !window._currentLoadedPlanId || planId === window._currentLoadedPlanId;
+  return ouvert && !!(window.APP_CONFIG && window.APP_CONFIG.multiLevel === true);
+}
+// Niveaux noyés du plan ouvert (entiers, du haut vers le bas) ; [] pour un plan à un niveau.
+// ⚠️ contrat : la seule liste que lit l'itinéraire (pathfinder.js > _niveauxNoyesDuPlan) et Vérifier le plan.
+function getNiveauxNoyes(planId) {
+  if (!_planMultiNiveau(planId)) return [];
+  const pid = planId || window._currentLoadedPlanId || "default";
+  return niveauxNoyesDe(_readPlanPrefs(pid).niveauxNoye, _noyesDuPlan(planId));
+}
+// Niveau noyé d'après le plan-config seul (la valeur à laquelle « ↺ » revient).
+function getNiveauNoyeDuPlan(niveau, planId) { return _noyesDuPlan(planId)[_cleNiveau(niveau)] === true; }
+
 function getNiveauVertical(niveau, planId) {
   const r = _hauteurResolue(niveau, planId);
   const out = calculerNiveauVertical(niveau, getPlanProfondeurs(planId), function () { return r.m; });
@@ -1342,6 +1409,9 @@ function getNiveauVertical(niveau, planId) {
   const pl = _plancherResolu(niveau, planId);
   out.plancherM = pl.m;
   out.sourcePlancher = pl.source;
+  const ny = _noyeResolu(niveau, planId);
+  out.noye = ny.noye && _planMultiNiveau(planId);
+  out.sourceNoye = ny.source;
   return out;
 }
 
@@ -1357,6 +1427,8 @@ function getPlanNiveauxVerticaux(planId, niveaux) {
     Object.keys(_tableHauteursPropre(_readPlanPrefs(pid).niveauxHauteur)).forEach(function (k) { vus[k] = 1; });
     Object.keys(_planchersDuPlan(planId)).forEach(function (k) { vus[k] = 1; });
     Object.keys(_tableHauteursPropre(_readPlanPrefs(pid).niveauxPlancher)).forEach(function (k) { vus[k] = 1; });
+    Object.keys(_noyesDuPlan(planId)).forEach(function (k) { vus[k] = 1; });
+    Object.keys(_tableNoyePropre(_readPlanPrefs(pid).niveauxNoye, false)).forEach(function (k) { vus[k] = 1; });
     const lv = window.APP_CONFIG && window.APP_CONFIG.availableLevels;
     if (ouvert && Array.isArray(lv)) lv.forEach(function (n) { vus[String(n)] = 1; });
     liste = Object.keys(vus).filter(function (k) { return /^-?\d+$/.test(k); }).map(Number);
@@ -1398,6 +1470,7 @@ function setHauteurNiveau(niveau, value, planId) {
   t[_cleNiveau(niveau)] = v;
   prefs.niveauxHauteur = t;
   _writePlanPrefs(pid, prefs);
+  _signalerNiveauxVerticaux();
   return true;
 }
 
@@ -1414,6 +1487,7 @@ function setPlanHauteursNiveaux(planId, table) {
   delete prefs.hauteurGalerieM;
   if (Object.keys(garde).length) prefs.niveauxHauteur = garde; else delete prefs.niveauxHauteur;
   _writePlanPrefs(pid, prefs);
+  _signalerNiveauxVerticaux();
   console.log("[Config] hauteurs des niveaux (plan " + pid + ") →", garde);
   return true;
 }
@@ -1433,19 +1507,40 @@ function setPlanPlanchersNiveaux(planId, table) {
   const prefs = _readPlanPrefs(pid);
   if (Object.keys(garde).length) prefs.niveauxPlancher = garde; else delete prefs.niveauxPlancher;
   _writePlanPrefs(pid, prefs);
+  _signalerNiveauxVerticaux();
   console.log("[Config] planchers des niveaux (plan " + pid + ") →", garde);
   return true;
 }
 
-// « ↺ Valeurs du plan » : sols, hauteurs et planchers reviennent au plan-config (prefs retirées).
+// Correction de la table des noyés (⚙️ Réglages du plan) : `table` = { "<n>": booléen } de la saisie ; seul l'état
+// qui diffère du plan-config reste en pref (faux compris : la pref lève alors un noyé du plan).
+function setPlanNiveauxNoyes(planId, table) {
+  const pid = planId || window._currentLoadedPlanId || "default";
+  const propre = _tableNoyePropre(table, false);
+  const duPlan = _noyesDuPlan(planId);
+  const garde = {};
+  Object.keys(propre).forEach(function (k) {
+    if (propre[k] !== (duPlan[k] === true)) garde[k] = propre[k];
+  });
+  const prefs = _readPlanPrefs(pid);
+  if (Object.keys(garde).length) prefs.niveauxNoye = garde; else delete prefs.niveauxNoye;
+  _writePlanPrefs(pid, prefs);
+  _signalerNiveauxVerticaux();
+  console.log("[Config] niveaux noyés (plan " + pid + ") →", garde);
+  return true;
+}
+
+// « ↺ Valeurs du plan » : sols, hauteurs, planchers et noyés reviennent au plan-config (prefs retirées).
 function effacerReglagesNiveaux(planId) {
   const pid = planId || window._currentLoadedPlanId || "default";
   const prefs = _readPlanPrefs(pid);
   delete prefs.niveauxProfondeur;
   delete prefs.niveauxHauteur;
   delete prefs.niveauxPlancher;
+  delete prefs.niveauxNoye;
   delete prefs.hauteurGalerieM;
   _writePlanPrefs(pid, prefs);
+  _signalerNiveauxVerticaux();
   return true;
 }
 
@@ -1464,6 +1559,11 @@ window.DALLE_ENTRE_DEFAUT       = DALLE_ENTRE_DEFAUT;
 window.getPlancherNiveau       = getPlancherNiveau;
 window.getPlancherNiveauDuPlan = getPlancherNiveauDuPlan;
 window.setPlanPlanchersNiveaux = setPlanPlanchersNiveaux;
+window.getNiveauxNoyes         = getNiveauxNoyes;
+window.getNiveauNoyeDuPlan     = getNiveauNoyeDuPlan;
+window.setPlanNiveauxNoyes     = setPlanNiveauxNoyes;
+window.resoudreNiveauNoye      = resoudreNiveauNoye;
+window.niveauxNoyesDe          = niveauxNoyesDe;
 
 // ── Raccords ignorés (🔗 Raccords à vérifier, js/raccordsTraces.js) ──────────────────────
 // Par plan, pref `raccordsIgnores` = clés d'écart (chaînes) que l'auteur a déclarées voulues ; absente → [].
@@ -1540,6 +1640,41 @@ window.setPlanRenduVue3D = setPlanRenduVue3D;
 window.getPlanRenduVue3DDuPlan = getPlanRenduVue3DDuPlan;
 window.getRenduVue3D = getRenduVue3D;
 
+// ── Ciel qui descend sur l'eau (js/vue3dEau.js) : "toujours", "noyee" ou "jamais", retenu par plan ──────────────
+// Par plan, pref `vue3dCielEau` (le choix fait sur cet appareil) ; absente → null. Autre valeur refusée.
+// ⚠️ contrat : le cran à appliquer se lit par getCielEauVue3D, jamais en relisant pref ou plan-config :
+//   choix de l'appareil (getPlanCielEauVue3D) → plan-config `plan.vue3dCielEau` (Générateur) → "noyee" (décision
+//   produit : l'eau à l'air ne fait plus descendre le plafond, la Noyée garde son siphon).
+const CIELS_EAU_VUE3D = ["toujours", "noyee", "jamais"];
+function _cielEauValide(v) { return CIELS_EAU_VUE3D.indexOf(v) >= 0 ? v : null; }
+// 🩸 Même limite que getPlanRenduVue3DDuPlan : PLAN_CONFIG ne répond que pour le plan ouvert.
+function getPlanCielEauVue3DDuPlan(planId) {
+  if (planId && window._currentLoadedPlanId && planId !== window._currentLoadedPlanId) return null;
+  const p = window.PLAN_CONFIG && window.PLAN_CONFIG.plan;
+  return _cielEauValide(p && p.vue3dCielEau);
+}
+function getPlanCielEauVue3D(planId) {
+  const pid = planId || window._currentLoadedPlanId || "default";
+  return _cielEauValide(_readPlanPrefs(pid).vue3dCielEau);
+}
+function getCielEauVue3D(planId) {
+  return getPlanCielEauVue3D(planId) || getPlanCielEauVue3DDuPlan(planId) || "noyee";
+}
+// `value` null : le choix de l'appareil est retiré (le plan-config, sinon le défaut, revient).
+function setPlanCielEauVue3D(planId, value) {
+  if (value !== null && !_cielEauValide(value)) return false;
+  const pid = planId || window._currentLoadedPlanId || "default";
+  const prefs = _readPlanPrefs(pid);
+  if (value === null) delete prefs.vue3dCielEau; else prefs.vue3dCielEau = value;
+  _writePlanPrefs(pid, prefs);
+  return true;
+}
+window.CIELS_EAU_VUE3D = CIELS_EAU_VUE3D;
+window.getPlanCielEauVue3D = getPlanCielEauVue3D;
+window.getPlanCielEauVue3DDuPlan = getPlanCielEauVue3DDuPlan;
+window.getCielEauVue3D = getCielEauVue3D;
+window.setPlanCielEauVue3D = setPlanCielEauVue3D;
+
 // ── 📏 Distance totale : case « Tous les niveaux » (js/interfaceDistanceTotale.js), retenue par plan ──────────
 // Par plan, pref `distTotTousNiveaux` ; absente → false (le niveau affiché seul compte).
 function getPlanDistTotTousNiveaux(planId) {
@@ -1608,6 +1743,19 @@ function setVue3DPave(oui) {
 window.getVue3DPave = getVue3DPave;
 window.setVue3DPave = setVue3DPave;
 
+// ── Images par seconde de la vue 3D, réglage de CET appareil, proposé dans le Mode Développeur (devMode.js) ─────
+// localStorage["myktamap_v3d_ips_v1"] = "1" | "0" (défaut : éteint). Lu à l'ouverture de la vue (vue3dApi.js > ouvrir),
+// sans effet quand le Mode Développeur est éteint.
+const V3D_IPS_CLE = "myktamap_v3d_ips_v1";
+function getVue3DIps() {
+  return _lireReglageV3D(V3D_IPS_CLE) === "1";
+}
+function setVue3DIps(oui) {
+  return _ecrireReglageV3D(V3D_IPS_CLE, oui ? "1" : "0");
+}
+window.getVue3DIps = getVue3DIps;
+window.setVue3DIps = setVue3DIps;
+
 // ── Boussole de la vue 3D (rose en bas à gauche) : montrée ou non, réglage de CET appareil ─────────────────────
 // localStorage["myktamap_v3d_boussole_v1"] = "0" (masquée) | "1" ; absente → montrée. Réglée dans la tuile ⚙️ de la
 // vue (vue3dInterface.js > _basculerBoussole).
@@ -1652,37 +1800,39 @@ window.setVue3DLignesSol = setVue3DLignesSol;
 // reste ne coupe pas le guidage 2D d'un appareil à son insu (décision produit).
 try { localStorage.removeItem("myktamap_v3d_guidage_v1"); } catch (e) { /* stockage indisponible : rien à retirer */ }
 
-// ── Textures des structures dans la vue 3D (roche brute, parpaing) : actives ou non, réglage de CET appareil ──
-// localStorage["myktamap_v3d_textures_v1"] = "0" (couleurs de la légende) | "1" ; absente → textures. Réglé dans la
-// tuile ⚙️ de la vue (vue3dOutils.js > _basculerTextures). ⚠️ contrat : coupé, la vue rend exactement les couleurs de la
-// légende (couleurs choisies et types perso compris).
-const V3D_TEXTURES_CLE = "myktamap_v3d_textures_v1";
-function getVue3DTextures() {
-  return _lireReglageV3D(V3D_TEXTURES_CLE) !== "0";
+// ── Qualité graphique de la vue 3D, réglage de CET appareil ───────────────────────────────────────────────────────
+// localStorage["myktamap_v3d_qualite_v1"] = un cran de V3D_QUALITES, chacun contenant le précédent : "desactive"
+// (couleurs exactes de la légende, sol et plafond noirs), "bas" (textures), "moyen" (textures HD : 512 px et grain de
+// détail de près), "eleve" (rendu enrichi, vue3dEnrichi.js : Mixte et Structures). Réglé dans la tuile ⚙️ de la vue
+// (vue3dOutils.js > reglerQualite).
+// Absent → les trois réglages d'avant (V3D_QUALITE_AVANT), relus sans rien écrire et retirés au premier choix retenu ;
+// aucun touché → défaut selon l'appareil (décision produit) : "bas" au doigt (window.ktaAppareilTactile : en HD,
+// quatre fois plus de pixels à dessiner à l'ouverture et à garder en mémoire), "moyen" au pointeur fin.
+// ⚠️ contrat (décision produit) : "eleve" n'est le défaut d'aucun appareil.
+const V3D_QUALITE_CLE = "myktamap_v3d_qualite_v1";
+const V3D_QUALITES = ["desactive", "bas", "moyen", "eleve"];
+const V3D_QUALITE_AVANT = { textures: "myktamap_v3d_textures_v1", hd: "myktamap_v3d_textures_hd_v1",
+  enrichi: "myktamap_v3d_rendu_enrichi_v1" };
+function getVue3DQualite() {
+  const v = _lireReglageV3D(V3D_QUALITE_CLE);
+  if (V3D_QUALITES.indexOf(v) >= 0) return v;
+  if (_lireReglageV3D(V3D_QUALITE_AVANT.textures) === "0") return "desactive";
+  if (_lireReglageV3D(V3D_QUALITE_AVANT.enrichi) === "1") return "eleve";
+  const hd = _lireReglageV3D(V3D_QUALITE_AVANT.hd);
+  if (hd === "1" || hd === "0") return hd === "1" ? "moyen" : "bas";
+  return typeof window.ktaAppareilTactile === "function" && window.ktaAppareilTactile() ? "bas" : "moyen";
 }
-function setVue3DTextures(oui) {
-  return _ecrireReglageV3D(V3D_TEXTURES_CLE, oui ? "1" : "0");
+function setVue3DQualite(cran) {
+  if (V3D_QUALITES.indexOf(cran) < 0) return false;
+  if (!_ecrireReglageV3D(V3D_QUALITE_CLE, cran)) return false;
+  Object.keys(V3D_QUALITE_AVANT).forEach(function (k) {
+    try { localStorage.removeItem(V3D_QUALITE_AVANT[k]); } catch (e) { /* stockage indisponible : le cran est retenu */ }
+  });
+  return true;
 }
-window.getVue3DTextures = getVue3DTextures;
-window.setVue3DTextures = setVue3DTextures;
-
-// ── Textures HD de la vue 3D (512 px et grain de détail de près), réglage de CET appareil ───────────────────────
-// localStorage["myktamap_v3d_textures_hd_v1"] = "0" (coupé) | "1" ; absente → selon l'appareil (décision produit) :
-// coupé au doigt (window.ktaAppareilTactile : quatre fois plus de pixels à dessiner à l'ouverture et à garder en
-// mémoire, une lecture de texture de plus par pixel proche), allumé au pointeur fin. Réglé dans la tuile ⚙️ de la
-// vue (vue3dOutils.js > _basculerTexturesHD). ⚠️ contrat : sans effet tant que les textures sont coupées
-// (getVue3DTextures) ; le réglage est gardé tel quel pour le jour où elles reviennent.
-const V3D_TEXTURES_HD_CLE = "myktamap_v3d_textures_hd_v1";
-function getVue3DTexturesHD() {
-  const v = _lireReglageV3D(V3D_TEXTURES_HD_CLE);
-  if (v === "1" || v === "0") return v === "1";
-  return !(typeof window.ktaAppareilTactile === "function" && window.ktaAppareilTactile());
-}
-function setVue3DTexturesHD(oui) {
-  return _ecrireReglageV3D(V3D_TEXTURES_HD_CLE, oui ? "1" : "0");
-}
-window.getVue3DTexturesHD = getVue3DTexturesHD;
-window.setVue3DTexturesHD = setVue3DTexturesHD;
+window.V3D_QUALITES = V3D_QUALITES;
+window.getVue3DQualite = getVue3DQualite;
+window.setVue3DQualite = setVue3DQualite;
 
 // ── Fiches des objets au toucher dans la vue 3D (structure, zone, tracé), réglage de CET appareil ───────────────
 // localStorage["myktamap_v3d_fiches_objets_v1"] = "0" (coupé) | "1" ; absente → selon le pointeur (décision produit) :

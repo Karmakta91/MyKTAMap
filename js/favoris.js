@@ -248,11 +248,7 @@ window.Favoris = (function() {
     const payload = exportToJson(opts);
     const fname = (opts && opts.filename)
                   || ("myktamap_favoris_" + new Date().toISOString().slice(0, 10) + ".json");
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-    const url  = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url; a.download = fname; a.click();
-    setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+    window.ktaEnregistrerFichier(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }), fname);
     return payload;
   }
 

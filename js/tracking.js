@@ -110,6 +110,10 @@ function initTracking() {
   // Reset complet : la carte a pu changer (changement de plan).
   position.x = APP_CONFIG.startX;
   position.y = APP_CONFIG.startY;
+  // 🩸 Le niveau aussi : gardé du plan quitté, il masquait le tracker du plan ouvert (« Ta position est au niveau 1 »
+  // sur un plan jamais visité) et faisait partir ses itinéraires du mauvais niveau. Le niveau laissé sur ce plan
+  // revient ensuite avec sa trace (_rebuildTrailFromTimeline).
+  trackerLevel = (APP_CONFIG.multiLevel === true && Number.isInteger(APP_CONFIG.activeLevel)) ? APP_CONFIG.activeLevel : 0;
   stepCount  = 0;
   if (_podoAncien) _podoAncien.raz();
   if (_podoPics) _podoPics.raz();
@@ -298,9 +302,13 @@ function _appliquerFiltreNiveauSurTracker() {
   // Le tracé parcouru suit le niveau du tracker.
   if (polyline) try { polyline.setStyle({ opacity: visible ? 1 : 0 }); } catch(e) {}
   // 🩸 Un tracker masqué par le filtre de niveau ressemble à « ma position a disparu » : on le dit, une fois par
-  // bascule visible → masqué.
+  // bascule visible → masqué ; le message part dès que le niveau revient, sinon il dirait masqué un niveau affiché.
   if (!visible && !_trackerMasqueParNiveau && window.OOMGuard && typeof window.OOMGuard.showToast === "function") {
-    window.OOMGuard.showToast(window.I18n.t("tracker.toast.masqueNiveau", { lvl: trackerLevel }), "warn");
+    window.OOMGuard.showToast(window.I18n.t("tracker.toast.masqueNiveau", { lvl: trackerLevel }), "warn",
+      { cle: "tracker-niveau" });
+  }
+  if (visible && _trackerMasqueParNiveau && window.OOMGuard && typeof window.OOMGuard.retirerToast === "function") {
+    window.OOMGuard.retirerToast("tracker-niveau");
   }
   _trackerMasqueParNiveau = !visible;
 }

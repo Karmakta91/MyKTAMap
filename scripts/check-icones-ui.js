@@ -239,7 +239,7 @@ const CLES_C3 = {
   "js/interfaceDocs.js": ["aiia.titre"],
   "js/osmHomePreview.js": ["osm_home.gps.popupTitle", "osm_home.niveaux.titre", "osm_mode.filters.plans", "osm_mode.filters.tags",
       "osm_mode.multi.tagsTitre"],
-  "js/osmView.js": ["osm.btn.centerPlan", "osm.btn.centerTracker", "osm.btn.mygps", "osm.cache.btn", "osm.gps.popup.title",
+  "js/osmView.js": ["osm.btn.centerPlan", "osm.btn.centerTracker", "osm.btn.mygps", "osm.gps.popup.title",
       "osm.legende.btn", "osm.levels.label", "osm.modal.title", "osm.opacity.label", "osm.secours.tooltip.entree",
       "osm.secours.tooltip.iti", "osm.secours.tooltip.sortie", "osm.secours.tooltip.zone", "osm.tags.label",
       "osm.toggle.iti", "osm.toggle.plan", "osm.toggle.poi", "osm.toggle.roads", "osm.toggle.secours",
@@ -307,7 +307,7 @@ const CLES_C3_TEXTE = ["osm_mode.multi.addFolder", "docs.aiiaBtn", "gen.imp.aper
     "meminsp.runtime.tag.imageLayers", "meminsp.runtime.tag.itiActive", "meminsp.runtime.tag.legend",
     "meminsp.runtime.tag.measure", "meminsp.runtime.tag.mlvl", "meminsp.runtime.tag.perf", "meminsp.runtime.tag.tiled",
     "meminsp.runtime.tag.trackerOff", "meminsp.runtime.tag.trackerOn", "meminsp.runtime.titre", "meminsp.storage.titre",
-    "osm_home.cache.btnTitle", "osm_home.legende.btnTitle", "osm_mode.multi.add",
+    "osm_home.legende.btnTitle", "osm_mode.multi.add",
     "photosgal.supprimer.ok", "poi.editBtn", "poiPrecis.augmenter", "poiPrecis.deplacer", "poiPrecis.refaire",
     "secours.groupe.zonePolygone", "secours.groupe.zoneTraces", "secours.live.stepEntree", "secours.live.stepSortie",
     "secours.rappel.confirmTitre", "secours.retour.rappeleeA", "secours.retour.rentreeA", "secours.roleBandeau.equipe",
@@ -585,7 +585,16 @@ const SRC_INTERFACE = lire("js/interface.js");
   const pied = /class="kta-readme-modal-footer">([\s\S]*?)<\/div>/.exec(DOCS);
   const corpsPied = pied ? pied[1].replace(/<!--[\s\S]*?-->/g, "") : "";
   t("1 bis. Documentation : crédits du pied de fenêtre en SVG (ktaIcone), sans emoji",
-    !!pied && (corpsPied.match(/ktaIcone\("/g) || []).length === 8 && !EMO.test(corpsPied), corpsPied.trim().slice(0, 120));
+    !!pied && (corpsPied.match(/ktaIcone\("/g) || []).length === 12 && !EMO.test(corpsPied), corpsPied.trim().slice(0, 120));
+  // Mêmes crédits, dans le même ordre, au splash, au pied de l'accueil et au pied de la Documentation. Les données
+  // publiques (OSM, IGN, BRGM) en font partie : leurs licences demandent de citer la source.
+  const noms = (h) => (h || "").replace(/<!--[\s\S]*?-->/g, "").replace(/\$\{[^}]*\}|<[^>]*>|—/g, " ")
+    .replace(/&nbsp;/g, " ").split(/[·\n]/).map((x) => x.trim()).filter(Boolean).join(" · ");
+  const PAGE = lire("index.html");
+  const trois = [/<div id="splashLeafletCredit"[^>]*>([\s\S]*?)<\/div>/, /<div class="kta-loader-credits">([\s\S]*?)<\/div>/]
+    .map((re) => noms((re.exec(PAGE) || [])[1])).concat([noms(corpsPied.slice(corpsPied.indexOf("—")))]);
+  t("1 bis. crédits identiques au splash, au pied de l'accueil et de la Documentation, OSM, IGN et BRGM compris",
+    new Set(trois).size === 1 && ["OSM", "IGN", "BRGM"].every((n) => trois[0].split(" · ").includes(n)), trois.join("\n   "));
 }
 
 // ── 2. noms connus ─────────────────────────────

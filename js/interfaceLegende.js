@@ -299,6 +299,16 @@ function _ktaLegendeCorps(src, opts) {
   if (_avecRampe && _visible("zones", "masse-sol") && typeof window.ktaIcone === "function") {
     contenuZones += `<div class="kta-legende-ligne"><span class="kta-legende-trait kta-legende-rampe" style="${_echMasse ? `background:url(${_echMasse}) center/28px;` : ""} border:2px dashed ${_couleurTrait("zones", "masse-sol")}; color:${_couleurTrait("zones", "masse-sol")};">${window.ktaIcone("chevron-up")}</span><span class="kta-legende-label">${window.I18n.t("legendui.rampe")}</span></div>`;
   }
+  // Pente posée sur une eau (chevrons pointés vers le fond, couleur du contour) : seulement si une eau en porte une.
+  const _avecPenteEau = [].concat(typeof window.getZones === "function" ? (window.getZones() || []) : [],
+    typeof window.getAllEmbeddedZones === "function" ? (window.getAllEmbeddedZones() || []) : [])
+    .some(function (z) { return z && z.type === "eau" && Array.isArray(z.rampes) && z.rampes.length; });
+  if (_avecPenteEau && _visible("zones", "eau") && typeof window.ktaIcone === "function") {
+    const _cEau = _couleurTrait("zones", "eau");
+    contenuZones += `<div class="kta-legende-ligne"><span class="kta-legende-trait kta-legende-rampe" ` +
+      `style="border:2px solid ${_cEau}; color:${_cEau};">${window.ktaIcone("chevron-up")}</span>` +
+      `<span class="kta-legende-label">${window.I18n.t("legendui.rampeEau")}</span></div>`;
+  }
   // Masse non exploitée (appareil de blocs, styleResolver.js > ktaEchantillonType { nonExploitee }) : seulement si une
   // zone l'est (ktaMasseNonExploitee). Couleur remplacée par l'utilisateur : pas d'échantillon, pas de ligne
   // (aplat commun).

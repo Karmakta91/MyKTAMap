@@ -202,6 +202,7 @@
       roads: routing.roads, zones: routing.zones || [], murs: routing.murs || [],
       scale: (routing.scale && routing.scale > 0) ? routing.scale : 1,
       profondeurs: routing.profondeurs || {},   // jonctions pesées avec les profondeurs de CE plan
+      noyes: routing.noyes || [],               // niveaux noyés de CE plan (obstacle dur, toujours gardé)
       avoidPts: avoidPts, avoidZones: avoidZones, radius: prefs.radius, eviter: _eviterDe(prefs)
     };
   }
@@ -233,7 +234,8 @@
         zones: ctx.zones, murs: ctx.murs, avoidPoints: ctx.avoidPts,
         avoidZonesResolved: ctx.avoidZones, avoidRadius: ctx.radius,
         echelle: ctx.scale,   // carrefours et jonctions mesurés à l'échelle de CE plan
-        profondeurs: ctx.profondeurs
+        profondeurs: ctx.profondeurs,
+        niveauxNoyes: ctx.noyes
       }, ctx.eviter));
     }
     const distM = r.totalDistance / ctx.scale + _raccordsM(r, ctx.scale);
@@ -552,7 +554,7 @@
           Object.assign({ zones: routingB.zones, murs: routingB.murs || [], avoidPoints: avoidPtsB,
             avoidZonesResolved: avoidZonesB, avoidRadius: prefsB.radius,
             echelle: scaleB,   // carrefours et jonctions mesurés à l'échelle du plan B
-            profondeurs: routingB.profondeurs || {} }, _eviterDe(prefsB)));
+            profondeurs: routingB.profondeurs || {}, niveauxNoyes: routingB.noyes || [] }, _eviterDe(prefsB)));
       } catch(eB) {
         echecs.push({ portail: nomPortail, cote: "B", msg: eB.message || String(eB) });
         continue;

@@ -12,13 +12,13 @@
 // Une tuile est rendue à Leaflet dès sa première image posée, les autres suivent. Cache LRU d'images décodées : 48 au
 // téléphone, 200 sur un PC (pointeur fin, grand écran). Transparence : celle de l'image du plan (× curseur des filtres,
 // tiling.js > ktaAppliquerOpacitePlanDeBase) ; le fond reste opaque. Panneau : interrupteur, choix du fond
-// (js/fondsCarte.js), transparence, « Ma position », « Enregistrer hors ligne » (emprise du plan dans OsmTilesCache).
+// (js/fondsCarte.js), transparence, « Ma position », et l'entrée de l'outil Sous-sol (js/sousSolPlan.js).
 // Expose : window.FondOsmPlan = { basculerPanneau, fermerPanneau, allumer, eteindre, maPosition, majBouton, regler,
-//   facteurPlan, enregistrerHorsLigne, retirer, transferer, PREFIXE, etat }.
+//   facteurPlan, retirer, transferer, PREFIXE, etat }.
 // ⚠️ Interrupteur éteint à chaque plan ouvert ; transparence retenue PAR PLAN (décision produit).
-// 🔒 Réseau : domaines de la table des fonds, Vue OSM autorisée, hors incognito ; hors ligne, tuiles OSM enregistrées
-//   seulement. Fond IGN : tuile absente (404) remplacée par l'OSM. « Ma position » : un getCurrentPosition, refusé
-//   hors de l'emprise (pad 0,5) et en incognito, rien de persisté ni d'envoyé.
+// 🔒 Réseau : domaines de la table des fonds, Vue OSM autorisée, hors incognito ; hors ligne le fond reste vide
+//   (rien n'est enregistré). Fond IGN : tuile absente (404) remplacée par l'OSM. « Ma position » : un
+//   getCurrentPosition, refusé hors de l'emprise (pad 0,5) et en incognito, rien de persisté ni d'envoyé.
 // 🩸 Pane DANS le pane de rotation (plan orienté), couche inscrite dans `map._ktaGrillesSousRotation`.
 // 🩸 Mercator au zoom 19 ≈ 1e8 px : le canvas calcule en float32, tout se pose relatif au coin de la tuile.
 // Exports PNG / PDF / KMZ : redessinés depuis les données, sans le fond.
@@ -36,8 +36,6 @@
   // (≈ 50 Mo). 🩸 Un écran 1920 × 1080 montre ~80 images par zoom : à 48, un dézoom vidait déjà le cache et le
   // rezoom redemandait tout (checkup-fond-osm-dezoom.js).
   const CACHE_RAM    = window.ktaAppareilPc() ? 200 : 48;
-  const CACHE_ANCETRES = 16;           // tuiles enregistrées d'un zoom plus large, agrandies hors ligne
-  const REPLI_ZOOMS  = 6;              // hors ligne : jusqu'à 6 zooms plus larges (morceau ×64)
   const CLE_TRANSPARENCE = "myktamap_fond_osm_v1_";   // + planId : transparence retenue par plan
   const TRANSPARENCE_DEFAUT = 50;      // % de transparence de l'image du plan, fond allumé
 
@@ -53,13 +51,9 @@
   let _attrib       = null;            // { carte, textes } : crédits posés dans le contrôle d'attribution de la carte
   let _moi          = null;            // { marqueur, cercle } du dernier fix
   let _horsLigneDit = false;
-  const _images     = new Map();       // "z/x/y" → Promise<{ img, sx, sy, cote }|null> (ordre = LRU)
-  const _ancetres   = new Map();       // "z/x/y" → Promise<HTMLImageElement|null>, tuiles enregistrées seulement
-  let _enregistrement = null;          // { fait, total } pendant « Enregistrer hors ligne », sinon null
-  let _dernierEnregistrement = null;   // résultat du dernier enregistrement (diagnostic, lu par etat())
+  const _images     = new Map();       // "z/x/y" → Promise<HTMLImageElement|null> (ordre = LRU)
   const _enVol      = new Set();       // images réseau en cours (coupées à l'extinction)
   let _requetes     = 0;               // requêtes réseau lancées (diagnostic, lu par etat())
-  let _magasin      = null;            // Promise<number> : tuiles enregistrées (OsmTilesCache), relue à l'allumage
   let _replis       = 0;               // tuiles IGN remplacées par OSM (attribution OSM ajoutée, lu par etat())
 
   // Fond choisi sur l'appareil (table js/fondsCarte.js).
@@ -145,82 +139,33 @@
     return { z: z, matrice: matrice, tuiles: tuiles, recouvrement: 0.5 / echelle };
   }
 
-  // ── Images OSM : cache enregistré, puis réseau si permis ──────────
-  function _chargerImg(src, reseau) {
+  // ── Images du fond : réseau seul, si permis ──────────
+  function _chargerImg(src) {
     return new Promise(function(res) {
       const img = new Image();
       img.decoding = "async";
-      if (reseau) { img.crossOrigin = "anonymous"; _enVol.add(img); }
+      img.crossOrigin = "anonymous";
+      _enVol.add(img);
       img.onload = function() { _enVol.delete(img); res(img); };
       img.onerror = function() { _enVol.delete(img); res(null); };
       img.src = src;
     });
   }
   function _reseauPermis() { return _enLigne() && _osmAutorise() && !_incognito(); }
-  // Nombre de tuiles enregistrées, compté une fois (allumage, fin d'un enregistrement) ; 0 aussi si illisible.
-  function _compterMagasin() {
-    const C = window.OsmTilesCache;
-    _magasin = (C && typeof C.getStats === "function")
-      ? C.getStats().then(function(s) { return (s && s.count) || 0; }, function() { return 0; })
-      : Promise.resolve(0);
-  }
-  // Tuile enregistrée (« Enregistrer hors ligne »), décodée ; null si absente.
-  async function _imageEnregistree(z, x, y) {
-    let blob = null;
-    if (window.OsmTilesCache && typeof window.OsmTilesCache.getCachedTile === "function") {
-      try { blob = await window.OsmTilesCache.getCachedTile(z, x, y); } catch(e) { blob = null; }
-    }
-    if (!blob) return null;
-    const url = URL.createObjectURL(blob);
-    const img = await _chargerImg(url, false);
-    URL.revokeObjectURL(url);
-    return img;
-  }
-  function _ancetre(z, x, y) {
-    const cle = z + "/" + x + "/" + y;
-    if (!_ancetres.has(cle)) {
-      const p = _imageEnregistree(z, x, y);
-      _ancetres.set(cle, p);
-      while (_ancetres.size > CACHE_ANCETRES) _ancetres.delete(_ancetres.keys().next().value);
-    }
-    return _ancetres.get(cle);
-  }
-  // → { img, sx, sy, cote } : la tuile elle-même (cote 256), ou, sans réseau permis, le morceau d'une tuile
-  // enregistrée d'un zoom plus large, agrandi. 🩸 « Enregistrer hors ligne » ne garde que 3 zooms autour de
-  // l'emprise : sans ce repli, le fond hors ligne serait vide à tous les autres zooms.
-  // Fond IGN : la tuile IGN d'abord, réseau permis seulement ; absente (404 hors couverture, erreur), la suite est
-  // celle d'OSM. 🔒 Aucune tuile IGN n'est lue ni écrite dans le cache hors ligne.
-  // 🩸 Réseau permis et rien d'enregistré : pas de lecture IndexedDB (une par image, 25 à 30 ms chacune au dézoom
-  // d'un écran PC, avant même la requête). Le compte peut vieillir (tuiles enregistrées depuis la Vue carte) : en
-  // ligne, le service worker sert alors l'URL depuis le même cache ; hors ligne, la lecture se fait toujours.
+  // Fond IGN : la tuile IGN d'abord ; absente (404 hors couverture, erreur), celle d'OSM à la place.
   async function _imageOsm(z, x, y, gen) {
-    const fond = _fond();
-    if (fond.id !== window.KtaFondsCarte.OSM && _reseauPermis()) {
+    if (!_reseauPermis()) return null;
+    const F = window.KtaFondsCarte, fond = _fond();
+    if (fond.id !== F.OSM) {
       _requetes++;
-      const ign = await _chargerImg(_urlTuile(fond.id, z, x, y), true);
+      const ign = await _chargerImg(_urlTuile(fond.id, z, x, y));
       if (gen !== _generation) return null;
-      if (ign) return { img: ign, sx: 0, sy: 0, cote: TUILE };
+      if (ign) return ign;
       _replis++;
       if (_replis === 1 && _allume) _attribution(_carte, true);
     }
-    const enregistrees = (_magasin && _reseauPermis()) ? await _magasin : null;
-    const img = enregistrees === 0 ? null : await _imageEnregistree(z, x, y);
-    if (gen !== _generation) return null;
-    if (img) return { img: img, sx: 0, sy: 0, cote: TUILE };
-    if (_reseauPermis()) {
-      _requetes++;
-      const net = await _chargerImg(_urlTuile(window.KtaFondsCarte.OSM, z, x, y), true);
-      return net ? { img: net, sx: 0, sy: 0, cote: TUILE } : null;
-    }
-    for (let k = 1; k <= REPLI_ZOOMS && z - k >= 0; k++) {
-      const a = await _ancetre(z - k, x >> k, y >> k);
-      if (gen !== _generation) return null;
-      if (a) {
-        const cote = TUILE / Math.pow(2, k);
-        return { img: a, sx: (x - ((x >> k) << k)) * cote, sy: (y - ((y >> k) << k)) * cote, cote: cote };
-      }
-    }
-    return null;
+    _requetes++;
+    return _chargerImg(_urlTuile(F.OSM, z, x, y));
   }
   function _image(z, x, y) {
     const cle = z + "/" + x + "/" + y;
@@ -244,12 +189,12 @@
   // Tuile OSM à sa place exacte, puis sa dernière colonne et sa dernière ligne étirées d'un demi-pixel du canvas.
   // 🩸 Sans ces bandes, l'anticrénelage des bords laisse un liseré entre deux tuiles OSM voisines quand le plan est
   // tourné par rapport au nord ; étirer la tuile entière l'aurait déplacée (jusqu'à un demi-pixel au bord opposé).
-  function _poserTuile(ctx, src, t, plan) {
-    const e = plan.recouvrement, c = src.cote, u = c / TUILE;   // u : un pixel de destination dans la source
+  function _poserTuile(ctx, img, t, plan) {
+    const e = plan.recouvrement, c = TUILE;
     ctx.setTransform(plan.matrice[0], plan.matrice[1], plan.matrice[2], plan.matrice[3], 0, 0);
-    ctx.drawImage(src.img, src.sx, src.sy, c, c, t.dx, t.dy, TUILE, TUILE);
-    ctx.drawImage(src.img, src.sx + c - u, src.sy, u, c, t.dx + TUILE - 1, t.dy, 1 + e, TUILE + e);
-    ctx.drawImage(src.img, src.sx, src.sy + c - u, c, u, t.dx, t.dy + TUILE - 1, TUILE + e, 1 + e);
+    ctx.drawImage(img, 0, 0, c, c, t.dx, t.dy, c, c);
+    ctx.drawImage(img, c - 1, 0, 1, c, t.dx + c - 1, t.dy, 1 + e, c + e);
+    ctx.drawImage(img, 0, c - 1, c, 1, t.dx, t.dy + c - 1, c + e, 1 + e);
   }
 
   const CoucheFondOsm = (typeof L !== "undefined" && L.GridLayer) ? L.GridLayer.extend({
@@ -324,7 +269,7 @@
 
   // Crédit des données dans le contrôle d'attribution Leaflet de la carte du plan, visible seulement fond allumé
   // (KtaFondsCarte.montrerCredits ; le plan seul n'en montre aucun). Crédit du fond affiché ; celui d'OSM s'y ajoute
-  // dès qu'une tuile OSM remplace une tuile IGN, et hors ligne (seules les tuiles OSM enregistrées s'affichent).
+  // dès qu'une tuile OSM remplace une tuile IGN.
   // ⚠️ Le crédit OSM d'un repli reste jusqu'au changement de fond ou à l'extinction : les tuiles OSM sont dessinées
   //   dans les canvas de la couche, rien ne dit quand la dernière quitte l'écran.
   function _attribution(map, visible) {
@@ -339,7 +284,7 @@
     const ctrl = F.montrerCredits(map, true);
     if (!ctrl) return;
     const fond = _fond(), textes = [fond.attribution];
-    if (fond.id !== F.OSM && (_replis > 0 || !_enLigne())) textes.push(F.ATTR_OSM);
+    if (fond.id !== F.OSM && _replis > 0) textes.push(F.ATTR_OSM);
     textes.forEach(function(t) { ctrl.addAttribution(t); });
     _attrib = { carte: map, textes: textes };
   }
@@ -361,7 +306,6 @@
     const map = window.map;
     _generation++;
     _replis = 0;
-    _compterMagasin();
     _pane(map);
     _couche = new CoucheFondOsm();
     _couche.addTo(map);
@@ -387,8 +331,6 @@
     _enVol.forEach(function(img) { img.onload = img.onerror = null; img.src = ""; });
     _enVol.clear();
     _images.clear();
-    _ancetres.clear();
-    _magasin = null;
     if (_carte && _carte === window.map) _opacitePlan();
     _attribution(null, false);
     _carte = null;
@@ -474,6 +416,7 @@
   }
 
   // ── Panneau ancré au bouton ──────────
+  function _sousSolEnService() { return !!(window.KtaSousSolPlan && window.KtaSousSol.enService()); }
   function _construirePanneau() {
     const p = document.createElement("div");
     p.className = "kta-group-flyout kta-fond-osm-panneau";
@@ -507,14 +450,15 @@
         '<span class="kta-group-flyout-btn-icon">' + window.ktaIcone("locate-fixed") + '</span>' +
         '<span class="kta-group-flyout-btn-label">' + window.ktaEsc(_t("fondosm.moi")) + '</span>' +
       '</button>' +
-      '<button type="button" class="kta-group-flyout-btn" data-fond-osm="hors-ligne" title="' +
-        window.ktaEsc(_t("fondosm.cache.title")) + '">' +
-        '<span class="kta-group-flyout-btn-icon">' + window.ktaIcone("cloud-download") + '</span>' +
-        '<span class="kta-group-flyout-btn-label">' + window.ktaEsc(_t("fondosm.cache")) + '</span>' +
-        '<span class="kta-fond-osm-etat" data-fond-osm="hors-ligne-etat"></span>' +
+      // Indépendant du fond et de sa case : cachée tant que l'outil n'est pas en service (sousSolCarte.js > majVisibilite).
+      '<button type="button" class="kta-group-flyout-btn" data-fond-osm="sous-sol" data-kta-sous-sol="1"' +
+        (_sousSolEnService() ? "" : " hidden") + ' title="' + window.ktaEsc(_t("soussol.btn.ouvrirTitre")) + '">' +
+        '<span class="kta-group-flyout-btn-icon">' + window.ktaIcone("m-sous-sol") + '</span>' +
+        '<span class="kta-group-flyout-btn-label">' + window.ktaEsc(_t("soussol.btn.ouvrir")) + '</span>' +
+        '<span class="kta-fond-osm-etat" data-fond-osm="sous-sol-etat"></span>' +
       '</button>';
     p.addEventListener("click", function(e) {
-      // 🩸 button : l'icône et l'état sont des span marqués eux aussi (interrupteur-ico, etat, hors-ligne-etat) ;
+      // 🩸 button : l'icône et l'état sont des span marqués eux aussi (interrupteur-ico, etat) ;
       // le plus proche marqué serait le span, sans action, et le toucher resterait sans effet.
       const cible = e.target.closest("button[data-fond-osm]");
       if (!cible) return;
@@ -522,7 +466,7 @@
       if (role === "fermer") fermerPanneau();
       else if (role === "interrupteur") { if (_allume) eteindre(); else allumer(); }
       else if (role === "moi") maPosition();
-      else if (role === "hors-ligne") enregistrerHorsLigne();
+      else if (role === "sous-sol") { fermerPanneau(); window.KtaSousSolPlan.basculer(); }
     });
     p.querySelector("[data-fond-osm='fond']").addEventListener("change", function(e) {
       window.KtaFondsCarte.choisir(e.target.value);
@@ -549,7 +493,7 @@
     // Hors ligne : dit dans le panneau, tenu à jour par les événements online / offline (fin de fichier).
     const msg = _panneau.querySelector("[data-fond-osm='hors-ligne-msg']");
     msg.hidden = _enLigne();
-    msg.textContent = msg.hidden ? "" : _t(_fond().horsLigne ? "fondosm.horsLigne" : "fondscarte.horsLigne.fondIgn");
+    msg.textContent = msg.hidden ? "" : _t("fondosm.horsLigne");
     const etat = _panneau.querySelector("[data-fond-osm='etat']");
     const on = _t("fondosm.etat.on"), off = _t("fondosm.etat.off");
     etat.textContent = _allume ? on : off;
@@ -561,15 +505,13 @@
     _panneau.querySelector("[data-fond-osm='valeur']").textContent = _transparence + " %";
     const moi = _panneau.querySelector("[data-fond-osm='moi']");
     moi.disabled = _incognito();
-    const hl = _panneau.querySelector("[data-fond-osm='hors-ligne']");
-    const raison = _raisonEnregistrement();
-    hl.disabled = !!(raison || _enregistrement);
-    hl.setAttribute("aria-busy", _enregistrement ? "true" : "false");
-    _panneau.querySelector("[data-fond-osm='hors-ligne-etat']").textContent = _enregistrement
-      ? _t("fondosm.cache.enCours", { fait: _enregistrement.fait, total: _enregistrement.total })
-      : (raison ? _t("fondosm.cache.indispo." + raison) : "");
-    // raison complète au survol quand c'est le fond choisi qui empêche l'enregistrement
-    hl.title = _t(raison === "fond" ? "fondscarte.horsLigne.osmSeul" : "fondosm.cache.title");
+    const sol = _panneau.querySelector("[data-fond-osm='sous-sol']");
+    const solOuvert = !!(window.KtaSousSolPlan && window.KtaSousSolPlan.ouvert());
+    sol.classList.toggle("kta-actif", solOuvert);
+    sol.setAttribute("aria-pressed", solOuvert ? "true" : "false");
+    const solEtat = sol.querySelector("[data-fond-osm='sous-sol-etat']");
+    solEtat.textContent = solOuvert ? on : off;
+    solEtat.setAttribute("data-reserve", on.length >= off.length ? on : off);
   }
 
   function _placerPanneau() {
@@ -624,7 +566,11 @@
     if (_panneau) { fermerPanneau(); return; }
     _bouton = bouton || _bouton;
     const raison = _raisonIndispo();
-    if (raison) { _toast(_t("fondosm.indispo." + raison)); return; }
+    if (raison) {
+      _toast(_t("fondosm.indispo." + raison));
+      if (raison === "georef" && _sousSolEnService()) _toast(_t("soussol.plan.sansCalage"));
+      return;
+    }
     if (!_allume) _transparence = _lireTransparence();
     _panneau = _construirePanneau();
     document.body.appendChild(_panneau);
@@ -709,68 +655,12 @@
     } catch(e) { /* rien */ }
   }
 
-  // ── « Enregistrer hors ligne » : l'emprise du plan dans le cache OSM partagé (OsmTilesCache) ──────────
-  // Même garde que le bouton de la carte de l'accueil, plus OSM coupé et incognito : la commande est grisée
-  // avec sa raison. Zoom : le plus fin où l'emprise tient sur 3 zooms sous le plafond de 200 tuiles.
-  // 🔒 Fond IGN choisi : grisée (« OSM seulement »), jamais d'OSM enregistré en silence à sa place.
-  function _raisonEnregistrement() {
-    if (!_osmAutorise()) return "optin";
-    if (_incognito()) return "incognito";
-    if (!_fond().horsLigne) return "fond";
-    if (!_enLigne()) return "horsLigne";
-    const bbox = (window.OsmView && typeof window.OsmView.getPlanGpsBbox === "function")
-      ? window.OsmView.getPlanGpsBbox() : null;
-    if (!bbox || !window.OsmTilesCache || typeof window.OsmTilesCache.cacheTilesForBbox !== "function") {
-      return "georef";
-    }
-    return null;
-  }
-  function _recheckVueOsm() {
-    try {
-      if (window.OsmView && typeof window.OsmView.recheckOfflineCache === "function") {
-        window.OsmView.recheckOfflineCache();
-      }
-    } catch(e) { /* rien */ }
-  }
-  async function enregistrerHorsLigne() {
-    if (_enregistrement) return null;
-    const raison = _raisonEnregistrement();
-    if (raison) { _toast(_t("fondosm.cache.indispo." + raison)); return null; }
-    const bbox = window.OsmView.getPlanGpsBbox();
-    const z = window.OsmTilesCache.zoomPourBbox(bbox, 18);
-    _enregistrement = { fait: 0, total: 0 };
-    _majPanneau();
-    let res = null;
-    try {
-      res = await window.OsmTilesCache.cacheTilesForBbox(bbox, z, {
-        onProgress: function(fait, total) { _enregistrement = { fait: fait, total: total }; _majPanneau(); }
-      });
-      let msg = _t("osm_home.cache.cached", { cached: res.cached });
-      if (res.skipped) msg += _t("osm_home.cache.skipped", { skipped: res.skipped });
-      if (res.failed) msg += _t("osm_home.cache.failed", { failed: res.failed });
-      if (res.capped) msg += _t("osm_home.cache.capped");
-      _toast(msg, res.failed && !res.cached && !res.skipped ? "error" : "success");
-      res.zoom = z;
-    } catch(e) {
-      _toast(_t("osm_home.cache.error", { err: (e && e.message) || String(e) }), "error");
-    } finally {
-      _enregistrement = null;
-      _dernierEnregistrement = res;
-      if (_allume) _compterMagasin();
-      _majPanneau();
-      _recheckVueOsm();
-    }
-    return res;
-  }
-
   function etat() {
     return {
       disponible: !_raisonIndispo(), raison: _raisonIndispo(), allume: _allume, transparence: _transparence,
       imagesEnMemoire: _images.size, cacheRam: CACHE_RAM, requetesReseau: _requetes, panneauOuvert: !!_panneau,
       fond: _fond().id, replis: _replis,
-      position: _moi ? _moi.marqueur.getLatLng() : null,
-      enregistrement: _enregistrement, dernierEnregistrement: _dernierEnregistrement,
-      raisonEnregistrement: _raisonEnregistrement()
+      position: _moi ? _moi.marqueur.getLatLng() : null
     };
   }
 
@@ -801,7 +691,6 @@
       _enVol.forEach(function(img) { img.onload = img.onerror = null; img.src = ""; });
       _enVol.clear();
       _images.clear();
-      _ancetres.clear();
       _attribution(_carte, true);
       _couche.redraw();
     }
@@ -810,13 +699,12 @@
   window.addEventListener("kta:fondCarteChange", _surChangementFond);
   window.addEventListener("kta:georefChange", _surCalage);
   window.addEventListener("kta:osmOptInChange", _surRefus);
-  // Réseau perdu ou revenu : phrase du panneau, et attribution d'un fond IGN (OSM seul s'affiche hors ligne).
-  function _surReseau() {
-    if (_allume) _attribution(_carte, true);
+  // Réseau perdu ou revenu : phrase du panneau ; au retour, les tuiles manquées se redemandent.
+  window.addEventListener("online", function() {
+    if (_allume && _couche) _couche.redraw();
     _majPanneau();
-  }
-  window.addEventListener("online", _surReseau);
-  window.addEventListener("offline", _surReseau);
+  });
+  window.addEventListener("offline", _majPanneau);
   window.addEventListener("mktm:plan-ferme", _remiseAZero);
   window.addEventListener("mktm:plan-pret", function() { if (_carte !== window.map) _remiseAZero(); majBouton(); });
 
@@ -829,7 +717,6 @@
     majBouton:       majBouton,
     regler:          regler,
     facteurPlan:     facteurPlan,
-    enregistrerHorsLigne: enregistrerHorsLigne,
     retirer:         retirer,
     transferer:      transferer,
     PREFIXE:         CLE_TRANSPARENCE,

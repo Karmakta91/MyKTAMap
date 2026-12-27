@@ -31,7 +31,7 @@
 // =========================
 
 // ⚠️ Bumpé avec version.json > version et js/copyright.js > __MKM__.build (skill `release`).
-const CACHE_NAME = "myktamap-cache-v2.42.1";
+const CACHE_NAME = "myktamap-cache-v2.43.1";
 
 // CACHES DE PLAN HORS-LIGNE (un par plan serveur pré-téléchargé).
 // 🩸 POURQUOI UN CACHE À PART, et pas le cache principal :
@@ -283,6 +283,15 @@ const ASSETS_TO_CACHE = [
   "./js/vue3dDeplacement.js",
   "./js/vue3dInterface.js",
   "./js/vue3dOutils.js",
+  "./js/vue3dEnrichi.js",
+  "./js/vue3dHumide.js",
+  "./js/vue3dRoche.js",
+  "./js/vue3dMatieres.js",
+  "./js/vue3dMacon.js",
+  "./js/vue3dOuvrages.js",
+  "./js/vue3dGravats.js",
+  "./js/vue3dAvance.js",
+  "./js/vue3dMesure.js",
   "./js/vue3dApi.js",
   "./lib/three/three.module.js",
   "./lib/three/three.core.js",
@@ -337,6 +346,8 @@ const ASSETS_TO_CACHE = [
   "./js/memInspector.js",
   "./js/modalLifecycle.js",
   "./js/ktaFenetre.js",
+  // ktaFichier — enregistrer un fichier fabriqué (partage iPhone, sinon téléchargement)
+  "./js/ktaFichier.js",
   // SwInspector — inspecteur cache Service Worker (diff attendus vs présents)
   "./js/swInspector.js",
   // StatsGlobales — modale stats agrégées plan complet (session + embedded)
@@ -464,6 +475,11 @@ const ASSETS_TO_CACHE = [
   // Vue OSM (plan au-dessus OpenStreetMap)
   "./js/osmView.js",
   "./js/fondOsmPlan.js",
+  "./js/sousSolDonnees.js",
+  "./js/sousSolFiches.js",
+  "./js/sousSolResultats.js",
+  "./js/sousSolCarte.js",
+  "./js/sousSolPlan.js",
   "./js/osmHomePreview.js",
   "./js/kmzImport.js",
   // GPX import + export (réutilise calibrage KMZ)
@@ -496,7 +512,6 @@ const ASSETS_TO_CACHE = [
   "./js/planRegistry.js",
   "./js/planDenylist.js",
   "./js/fondsCarte.js",
-  "./js/osmTilesCache.js",
   "./js/sessionPersist.js",
   "./js/journal.js",
   "./js/journalUi.js",
@@ -567,6 +582,7 @@ const ASSETS_TO_CACHE = [
   "./js/interfaceConfig.js",
   // Fenêtre « Réglages du tracker » (pas, calibrage, navigation intelligente)
   "./js/trackerReglages.js",
+  "./js/trackerPriseEnMain.js",
   // FilterPanel (modale unifiée Filtres ≡)
   "./js/filterPanel.js",
   // Helper window._loadCssOnce(href, id).
@@ -1230,37 +1246,6 @@ function _scheduleEviction() {
   try { setTimeout(_run, 30000); } catch(e) { _run(); }
 }
 
-// Helper IDB lookup pour OSM tiles cache (cf js/osmTilesCache.js).
-// Doit être appelé depuis le fetch handler. Retourne Promise<Blob | null>.
-// IDB ouvert à chaque appel (overhead minime — IDB est rapide pour lookup
-// par primary key). Pas de cache mémoire pour éviter divergence avec
-// l'IDB modifié côté app.
-function _osmTilesCacheLookup(z, x, y) {
-  return new Promise(function(resolve) {
-    if (!self.indexedDB) { resolve(null); return; }
-    let req;
-    try { req = self.indexedDB.open("myktamap_osm_tiles", 1); }
-    catch(e) { resolve(null); return; }
-    req.onerror = function() { resolve(null); };
-    req.onsuccess = function() {
-      const db = req.result;
-      if (!db.objectStoreNames.contains("tiles")) { resolve(null); return; }
-      try {
-        const tx  = db.transaction("tiles", "readonly");
-        const st  = tx.objectStore("tiles");
-        const get = st.get(z + "/" + x + "/" + y);
-        get.onsuccess = function() {
-          const rec = get.result;
-          resolve(rec && rec.blob ? rec.blob : null);
-        };
-        get.onerror = function() { resolve(null); };
-      } catch(e) { resolve(null); }
-    };
-    // Pas d'upgradeneeded ici : si la DB n'existe pas encore (= jamais
-    // d'écriture côté app), on retourne juste null (miss).
-  });
-}
-
 // =========================
 // INSTALL LOG DB (SwInspector V2)
 // =========================
@@ -1557,7 +1542,9 @@ self.addEventListener("fetch", (event) => {
   // Le hors ligne des fonds de carte est OpenStreetMap seul (cache IndexedDB plus bas). Sans cette sortie, la branche
   // par défaut rangerait chaque tuile IGN dans CACHE_NAME (réponse CORS 200) : un hors ligne IGN en silence, et des
   // centaines d'entrées comptées dans le plafond du cache de l'app.
-  if (/^https?:\/\/data\.geopf\.fr\//i.test(reqUrl)) return;
+  // Même sortie pour l'outil Sous-sol (BRGM, recherche de ville et altitude IGN) : ses zones gardées vivent dans sa
+  // base (js/sousSolDonnees.js), et rien d'une zone cherchée ne doit rester dans CACHE_NAME.
+  if (/^https?:\/\/(?:data\.geopf\.fr|geoservices\.brgm\.fr|(?:[a-z]+\.)?tile\.openstreetmap\.org)\//i.test(reqUrl)) return;
 
   // PLAN ZIP DÉCLARÉ PAR L'INDEX (`"zip": "data/x.zip"`) : RÉSEAU SEUL.
   // Le hors-ligne d'un tel plan est la copie gardée en IndexedDB (PlanRegistry.saveBlob),
@@ -1633,45 +1620,6 @@ self.addEventListener("fetch", (event) => {
         }))
     );
     return;
-  }
-
-  // OSM TILES CACHE OFFLINE — Intercept des requêtes vers
-  // tile.openstreetmap.org pour servir depuis IndexedDB si l'user a
-  // pré-caché les tuiles via le bouton « 💾 Cacher pour offline » de
-  // Vue OSM (modale + Home widget). Permet d'utiliser Vue OSM en mode
-  // hors-réseau (= sortie terrain Mode Secours cellular faible/coupé).
-  // Architecture :
-  //   1. Match URL `*://*.tile.openstreetmap.org/{z}/{x}/{y}.png`
-  //   2. Lookup IDB store "myktamap_osm_tiles/tiles" (key="z/x/y")
-  //   3. Hit → return new Response(blob, {200, content-type:image/png})
-  //   4. Miss → fetch réseau (= comportement normal)
-  // Privacy : tout local, jamais transmis. Pattern cohérent avec
-  // Licence-pro.json et denylist.json (bypass conditionnel).
-  if (/(?:^https?:)?\/\/(?:[a-z]+\.)?tile\.openstreetmap\.org\/(\d+)\/(\d+)\/(\d+)\.png/.test(reqUrl)) {
-    const m = reqUrl.match(/(\d+)\/(\d+)\/(\d+)\.png/);
-    if (m) {
-      const z = m[1], x = m[2], y = m[3];
-      event.respondWith(
-        _osmTilesCacheLookup(z, x, y).then(function(blob) {
-          if (blob) {
-            return new Response(blob, {
-              status: 200,
-              headers: { "Content-Type": "image/png", "X-OSM-Cache": "hit" }
-            });
-          }
-          // Miss : fetch réseau normal (peut échouer si offline → tile vide)
-          return fetch(event.request, { mode: "cors", credentials: "omit" });
-        }).catch(function() {
-          // Fail-safe : tentative réseau ultime
-          return fetch(event.request, { mode: "cors", credentials: "omit" })
-            .catch(function() {
-              // Vraiment offline + pas en cache → réponse vide pour ne pas casser
-              return new Response("", { status: 504 });
-            });
-        })
-      );
-      return;
-    }
   }
 
   // Bypass cache TOTAL pour /denylist.json (kill-switch

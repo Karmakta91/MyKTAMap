@@ -10,11 +10,11 @@
 // Seconde carte Leaflet EPSG:3857 ; la carte principale (L.CRS.Simple) n'est pas touchée. Chaque tuile V2
 // du niveau choisi : 3 coins plan (flip Y) → KmzExport.planToGps → L.imageOverlay.rotated(url, tl, tr, bl).
 // Superpose POI, tracker, tracés, itinéraire, zones, structures, couche Mode Secours, filtres tag / niveau.
-// Fond au choix (OSM, IGN aérien, IGN plan : js/fondsCarte.js) ; « Sauvegarder hors-ligne » grisé hors OSM.
+// Fond au choix (OSM, IGN aérien, IGN plan : js/fondsCarte.js) ; jamais enregistré.
 // Expose : window.OsmView = { open, close, isAvailable, isOptedIn, setOptedIn, getPlanGpsBbox,
-// getGeorefEffectif, recheckOfflineCache }. Ouverte par le Mode Secours (l'accueil a son widget) ; le bouton
+// getGeorefEffectif }. Ouverte par le Mode Secours (l'accueil a son widget) ; le bouton
 // carte du plan pose le fond OSM sous le plan (fondOsmPlan.js) au lieu de l'ouvrir.
-// Prérequis : géoréf (plan-config ou Réglages), plan V2 tuilé, OSM autorisé, en ligne ou tuiles en cache.
+// Prérequis : géoréf (plan-config ou Réglages), plan V2 tuilé, OSM autorisé, en ligne.
 // 🩸 Plans V2 tuilés SEULEMENT : l'image complète en imageOverlay sature le GPU mobile (OOM silencieux).
 // 🩸 Niveau adaptatif + culling : au plus MAX_TILES_BASELINE tuiles au boot, puis delta de zoom OSM = delta
 // de niveau plan (doublement par cran partagé), tuile créée seulement si elle coupe la vue élargie.
@@ -181,46 +181,6 @@
     return (typeof navigator === "undefined") || navigator.onLine !== false;
   }
 
-  // Cache OSM hors ligne (js/osmTilesCache.js). _planHasCachedTiles : des tuiles existent pour la bbox du plan
-  // (échantillon) ; lue en SYNCHRONE par _isOnlineOrCached() (polling 2 s de refonteInterface).
-  // _recheckCachedForCurrentPlan la rafraîchit en async : changement de plan, après cacheVisibleTiles, au boot.
-  let _planHasCachedTiles = false;
-  let _recheckInFlight = false; // pas de rechecks concurrents (polling 2 s)
-  async function _recheckCachedForCurrentPlan() {
-    if (_recheckInFlight) return;
-    _recheckInFlight = true;
-    const before = _planHasCachedTiles;
-    try {
-      if (!window.OsmTilesCache) { _planHasCachedTiles = false; }
-      else {
-        const bbox = _getPlanGpsBbox();
-        if (!bbox) {
-          // ⚠️ bbox null (plan pas encore chargé) : on GARDE la dernière valeur, sinon le bouton disparaît à tort
-          // pendant un changement de plan ou un rechargement hors ligne.
-        } else {
-          // aucun zoom imposé : OsmTilesCache scanne 10→18 et répond dès qu'une tuile du centre est en cache
-          // (pas de faux négatif si le cache a été fait à un autre zoom)
-          _planHasCachedTiles = await window.OsmTilesCache.hasCacheForBbox(bbox);
-        }
-      }
-    } catch(e) {
-      // erreur : on garde la dernière valeur
-    } finally {
-      _recheckInFlight = false;
-    }
-    // flag changée : `kta:osmOptInChange` fait rafraîchir le bouton 🌍 tout de suite (refonteInterface.js)
-    if (before !== _planHasCachedTiles) {
-      try {
-        window.dispatchEvent(new CustomEvent("kta:osmOptInChange", {
-          detail: { reason: "cacheStateChanged", hasCachedTiles: _planHasCachedTiles }
-        }));
-      } catch(e) {}
-    }
-  }
-  // en ligne OU tuiles en cache : Vue OSM ouvrable hors ligne (sortie terrain, Mode Secours)
-  function _isOnlineOrCached() {
-    return _isOnline() || _planHasCachedTiles;
-  }
   // Plan V2 tuilé ? (Vue OSM réservée à ces plans, cf en-tête)
   function _isV2Plan() {
     const pc = window.PLAN_CONFIG;
@@ -230,11 +190,7 @@
   }
 
   function isAvailable() {
-    // Hors ligne avec cache OSM pour la bbox du plan : ouverture autorisée ; l'incognito reste bloquant.
-    // 🩸 Rafraîchit la flag en arrière-plan à CHAQUE appel (polling 2 s) : le recheck du boot peut tirer
-    // avant PLAN_CONFIG (bbox null) et la flag resterait fausse. Async : rejet capté par le .catch.
-    if (window.OsmTilesCache) _recheckCachedForCurrentPlan().catch(function() {});
-    return _hasGeoref() && isOptedIn() && !_isIncognitoOn() && _isOnlineOrCached();
+    return _hasGeoref() && isOptedIn() && !_isIncognitoOn() && _isOnline();
   }
 
   // ── Projection : pixels plan → latlng GPS ──────────
@@ -321,9 +277,6 @@
       const r = _osmMap._renderer;
       // 🩸 Renderer pas encore (ou plus) sur la carte : pas de canvas à repeindre.
       if (r && r._map && r._ctx && typeof r._redraw === "function") {
-        // 🩸 Redessin en attente ANNULÉ d'abord : `_redraw` remet `_redrawRequest` à null sans annuler l'image
-        // programmée, qui partirait ensuite sur un renderer démonté (modale fermée juste après un zoom).
-        if (r._redrawRequest) { L.Util.cancelAnimFrame(r._redrawRequest); r._redrawRequest = null; }
         // ⚠️ `_redrawBounds` à null, sinon `_draw` clippe sur une demande en attente et ne repeint qu'un
         // rectangle (gotchas.md).
         r._redrawBounds = null;
@@ -414,11 +367,10 @@
     if (el.style.getPropertyValue("--kta-marker-scale") !== v) el.style.setProperty("--kta-marker-scale", v);
   }
   // Calage modifié (KmzExport > appliquerCalageUtilisateur), fenêtre fermée : la projection mémorisée est oubliée,
-  // sinon getPlanGpsBbox (emprise de « Ma position » et d'« Enregistrer hors ligne » du fond OSM) garde l'ancienne.
+  // sinon getPlanGpsBbox (emprise de « Ma position » du fond OSM) garde l'ancienne.
   window.addEventListener("kta:georefChange", function () {
     if (_osmMap) return;
     _proj = null;
-    if (window.OsmTilesCache) _recheckCachedForCurrentPlan().catch(function() {});
   });
   // Réglage basculé pendant que la Vue est ouverte : la forme de l'icône change (map.js > ktaIconeOsm), re-rendu.
   window.addEventListener("kta:tailleIconesChange", function () {
@@ -1430,13 +1382,18 @@
   // Sur mobile le bandeau prend ~60 % de l'écran. État persisté en localStorage.
   const LS_CONTROLS_COLLAPSED_KEY = "myktamap_osm_controls_collapsed";
 
+  // Stockage plein : vaut pour la page (utils.js > ktaStockageLocal), sinon le 2e toucher ne replierait plus rien.
   function _getControlsCollapsed() {
+    const S = window.ktaStockageLocal;
+    if (S) return S.lire(LS_CONTROLS_COLLAPSED_KEY) === "1";
     try { return localStorage.getItem(LS_CONTROLS_COLLAPSED_KEY) === "1"; }
     catch(e) { return false; }
   }
 
   function _applyControlsCollapsed(collapsed) {
-    try { localStorage.setItem(LS_CONTROLS_COLLAPSED_KEY, collapsed ? "1" : "0"); } catch(e) {}
+    const S = window.ktaStockageLocal;
+    if (S) S.ecrire(LS_CONTROLS_COLLAPSED_KEY, collapsed ? "1" : "0");
+    else try { localStorage.setItem(LS_CONTROLS_COLLAPSED_KEY, collapsed ? "1" : "0"); } catch(e) { /* non retenu */ }
     const wrapper = document.getElementById("kta-osm-controls-wrapper");
     const btn     = document.getElementById("kta-osm-toggle-controls");
     if (wrapper) wrapper.style.display = collapsed ? "none" : "";
@@ -1499,10 +1456,6 @@
           '<button type="button" class="kta-btn kta-btn-ghost" id="kta-osm-legende" ' +
             'style="font-size:12px; padding:5px 10px;" title="' +
             _escapeHtml(window.I18n.t("osm.legende.btnTitle")) + '">' + window.ktaIcone("list") + " " + window.I18n.t("osm.legende.btn") + '</button>' +
-          // « Cacher pour hors ligne » : tuiles visibles + zoom ±1 en IDB. Cache GLOBAL (myktamap_osm_tiles, z/x/y)
-          // partagé avec la Vue OSM du HOME et le Mode Secours.
-          '<button type="button" class="kta-btn kta-btn-ghost" id="kta-osm-cache-btn" style="font-size:12px; padding:5px 10px;" title="' + _escapeHtml(window.I18n.t("osm.cache.btn.title")) + '">' + window.ktaIcone("save") + " " + window.I18n.t("osm.cache.btn") + '</button>' +
-          '<span id="kta-osm-cache-stats" style="color:var(--kta-texte-3); font-size:11.5px;" title="' + _escapeHtml(window.I18n.t("osm.cache.stats.title")) + '">' + window.I18n.t("osm.cache.stats.loading") + '</span>' +
           '<label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; cursor:pointer; user-select:none;" title="' + _escapeHtml(window.I18n.t("osm.toggle.plan.title")) + '">' +
             '<input type="checkbox" id="kta-osm-plan-toggle" ' + (_planTilesVisible ? "checked" : "") + ' style="margin:0;">' +
             window.ktaIcone("image") + " " + window.I18n.t("osm.toggle.plan") +
@@ -1576,13 +1529,7 @@
     overlay.querySelector("#kta-osm-legende").addEventListener("click", function() {
       if (typeof window.ktaLegendeLectureSeule === "function") window.ktaLegendeLectureSeule();
     });
-    const cacheBtn = overlay.querySelector("#kta-osm-cache-btn");
-    if (cacheBtn) {
-      cacheBtn.addEventListener("click", function() { _runCacheOsmTiles(cacheBtn); });
-    }
     if (window.KtaFondsCarte) window.KtaFondsCarte.brancherSelecteur(overlay.querySelector("#kta-osm-fond"));
-    _majBoutonCache();
-    _refreshOsmCacheStats();
     const planCb = overlay.querySelector("#kta-osm-plan-toggle");
     if (planCb) {
       planCb.addEventListener("change", function(e) {
@@ -1707,104 +1654,13 @@
     });
   }
 
-  // ── Cache OSM hors ligne (bouton « 💾 ») ──────────
-  // Délégué à js/osmTilesCache.js. Cache IDB GLOBAL : profite aussi à la Vue OSM du HOME et au Mode Secours.
-
-  async function _refreshOsmCacheStats() {
-    const span = document.getElementById("kta-osm-cache-stats");
-    if (!span || !window.OsmTilesCache) return;
-    try {
-      const s = await window.OsmTilesCache.getStats();
-      if (s.count > 0) {
-        span.textContent = window.I18n.t("osm.cache.stats.present", {
-          count: s.count,
-          size: window.OsmTilesCache.formatBytes(s.sizeBytes)
-        });
-        span.style.color = "var(--kta-ok)"; // vert = cache présent
-      } else {
-        span.textContent = window.I18n.t("osm.cache.stats.empty");
-        span.style.color = "var(--kta-texte-3)";
-      }
-    } catch(e) {
-      span.textContent = window.I18n.t("osm.cache.stats.error");
-    }
-  }
-
-  // 🔒 Hors ligne = OSM seul : fond IGN affiché, le bouton est grisé et dit pourquoi, au lieu d'enregistrer de
-  // l'OSM en silence.
-  function _fondEnregistrable() { return !window.KtaFondsCarte || window.KtaFondsCarte.estOsm(); }
-  function _majBoutonCache() {
-    const btn = document.getElementById("kta-osm-cache-btn");
-    if (!btn || btn.getAttribute("aria-busy") === "true") return;
-    const ok = _fondEnregistrable();
-    btn.disabled = !ok;
-    btn.title = window.I18n.t(ok ? "osm.cache.btn.title" : "fondscarte.horsLigne.osmSeul");
-    // Grisé visible (couleur de la charte, bord pointillé) et raison courte dans le bouton, comme « Enregistrer hors
-    // ligne » du panneau du bouton carte : le survol n'existe pas au doigt.
-    btn.classList.toggle("kta-osm-cache-indispo", !ok);
-    let raison = btn.querySelector(".kta-osm-cache-raison");
-    if (!ok && !raison) {
-      raison = document.createElement("span");
-      raison.className = "kta-osm-cache-raison";
-      btn.appendChild(raison);
-    }
-    if (raison) {
-      if (ok) raison.remove();
-      else raison.textContent = window.I18n.t("fondosm.cache.indispo.fond");
-    }
-  }
   // Couche du fond choisi : remplace la précédente (sous les tuiles du plan, pane dédié à 350).
   function _poserFond() {
     if (!_osmMap || !window.KtaFondsCarte) return;
     if (_fondLayer) { try { _osmMap.removeLayer(_fondLayer); } catch(e) {} }
     _fondLayer = window.KtaFondsCarte.creerCouche(window.KtaFondsCarte.courant().id).addTo(_osmMap);
   }
-  function _surChangementFond() {
-    _poserFond();
-    _majBoutonCache();   // le sélecteur suit seul (fondsCarte.js > htmlSelecteur)
-  }
-  window.addEventListener("kta:fondCarteChange", _surChangementFond);
-
-  async function _runCacheOsmTiles(btn) {
-    if (!window.OsmTilesCache || !_osmMap) return;
-    if (!_fondEnregistrable()) { _toast(window.I18n.t("fondscarte.horsLigne.osmSeul"), 4000); return; }
-    if (!btn) btn = document.getElementById("kta-osm-cache-btn");
-    const oldLabel = btn ? btn.innerHTML : "";   // icône SVG comprise
-    // télécharger exige le réseau
-    if (!_isOnline()) {
-      _toast(window.I18n.t("osm.cache.run.noNetwork"), 4000);
-      return;
-    }
-    if (btn) {
-      btn.disabled = true;
-      btn.setAttribute("aria-busy", "true");
-      btn.innerHTML = window.ktaIcone("loader-circle") + " 0/?";
-    }
-    try {
-      const result = await window.OsmTilesCache.cacheVisibleTiles(_osmMap, {
-        onProgress: function(done, total) {
-          if (btn) btn.innerHTML = window.ktaIcone("loader-circle") + " " + done + "/" + total;
-        }
-      });
-      let msg = window.I18n.t("osm.cache.run.done", { cached: result.cached });
-      if (result.skipped) msg += window.I18n.t("osm.cache.run.skipped", { skipped: result.skipped });
-      if (result.failed)  msg += window.I18n.t("osm.cache.run.failed", { failed: result.failed });
-      if (result.capped)  msg += window.I18n.t("osm.cache.run.capped");
-      _toast(msg, 5000);
-    } catch(e) {
-      _toast(window.I18n.t("osm.cache.run.error", { err: (e.message || e) }), 4000);
-    } finally {
-      if (btn) {
-        btn.disabled = false;
-        btn.setAttribute("aria-busy", "false");
-        _majBoutonCache();
-        btn.innerHTML = oldLabel || (window.ktaIcone("save") + " " + window.ktaEsc(window.I18n.t("osm.cache.btn")));
-      }
-      await _refreshOsmCacheStats();
-      // la flag hors ligne aussi : la modale s'ouvre maintenant sans réseau
-      await _recheckCachedForCurrentPlan();
-    }
-  }
+  window.addEventListener("kta:fondCarteChange", _poserFond);   // le sélecteur suit seul (fondsCarte.js > htmlSelecteur)
 
   // Toast dans l'overlay de la modale (elle peut passer au-dessus des toasts globaux).
   function _toast(msg, durationMs) {
@@ -2253,17 +2109,11 @@
       } else { window.ktaAlerte(window.I18n.t("osm.open.incognito.alert")); }
       return;
     }
-    // Hors ligne avec cache OSM du plan : ouverture en mode dégradé (le Service Worker sert les tuiles depuis
-    // IndexedDB). ⚠️ Recheck immédiat (await) avant de bloquer : la flag peut dater du boot (PLAN_CONFIG pas
-    // prêt) ; au clic, le plan est chargé et la bbox résolvable.
     if (!_isOnline()) {
-      try { await _recheckCachedForCurrentPlan(); } catch(e) {}
-      if (!_planHasCachedTiles) {
-        if (window.OOMGuard && window.OOMGuard.showToast) {
-          window.OOMGuard.showToast(window.I18n.t("osm.open.offlineNoCache.toast"), "warn");
-        } else { window.ktaAlerte(window.I18n.t("osm.open.offlineNoCache.alert")); }
-        return;
-      }
+      if (window.OOMGuard && window.OOMGuard.showToast) {
+        window.OOMGuard.showToast(window.I18n.t("osm.open.offline"), "warn");
+      } else { window.ktaAlerte(window.I18n.t("osm.open.offline")); }
+      return;
     }
     if (!isOptedIn()) {
       const yes = await window.ktaConfirm(window.I18n.t("osm.open.optInConfirm"));
@@ -2272,13 +2122,6 @@
     }
     // Ping fiable avant d'ouvrir : navigator.onLine a des faux négatifs (Wi-Fi connecté, FAI en panne).
     // Fetch HTTPS de /ping.html (même origine, 5 s) ; KO → toast et abandon (pas de modale aux tuiles vides).
-    // Cache OSM du plan présent → pas de ping (le SW sert depuis IDB ; en mode avion le ping échouerait à tort).
-    if (_planHasCachedTiles) {
-      if (_modalEl) close();
-      _modalEl = _buildModal();
-      setTimeout(_renderMap, 50);
-      return;
-    }
     _pingThenOpen();
   }
 
@@ -2400,19 +2243,9 @@
     getPlanGpsBbox: _getPlanGpsBbox,
     // géoréf effectif (même cascade que la fenêtre) pour le fond OSM sous le plan (fondOsmPlan.js)
     getGeorefEffectif: _getEffectiveGeoref,
-    // rafraîchit _planHasCachedTiles (lue par isAvailable) : main.js au boot, osmHomePreview après cache,
-    // secoursMode au besoin
-    recheckOfflineCache: _recheckCachedForCurrentPlan,
     // rotation manuelle de la carte ouverte (null avant la première ouverture) : harnais
     getRotation: function() { return _rotation; }
   };
-
-  // Recheck du cache différé : OsmTilesCache et PLAN_CONFIG doivent être prêts (~1 s après le boot).
-  setTimeout(function() {
-    if (window.OsmTilesCache && typeof window.OsmTilesCache.init === "function") {
-      window.OsmTilesCache.init().then(_recheckCachedForCurrentPlan);
-    }
-  }, 1500);
 
   console.log("[OsmView] Module chargé (v1.43.0).");
 })();

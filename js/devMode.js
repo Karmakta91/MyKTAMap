@@ -28,8 +28,17 @@
 
   function t(k, p) { return (window.I18n && window.I18n.t) ? window.I18n.t(k, p) : k; }
 
+  // Stockage plein : l'interrupteur vaut pour la page (utils.js > ktaStockageLocal), sinon il ne basculerait plus.
   function isActive() {
+    const S = window.ktaStockageLocal;
+    if (S) return S.lire(LS_ACTIVE) === "1";
     try { return localStorage.getItem(LS_ACTIVE) === "1"; } catch(e) { return false; }
+  }
+  function _poserActif(v) {
+    const S = window.ktaStockageLocal;
+    if (S) S.ecrire(LS_ACTIVE, v); else try { localStorage.setItem(LS_ACTIVE, v); } catch(e) { /* non retenu */ }
+    // Un outil réservé à ce mode (sousSolCarte.js, interrupteur baissé) paraît et disparaît sans recharger.
+    window.dispatchEvent(new CustomEvent("kta:modeDevChange", { detail: { actif: v === "1" } }));
   }
 
   // Confirmation d'activation : texte du dico, aucune donnée d'utilisateur.
@@ -62,6 +71,9 @@
           '</button>' +
           '<button class="loader-btn-secondary" type="button" id="kta-devmode-logs-show" style="width:100%; margin-top:8px;">' +
             window.ktaIcone("scroll-text") + ' ' + t("home.debug.showLogs") + '</button>' +
+          '<button class="loader-btn-secondary kta-debug-toggle" type="button" id="kta-devmode-ips" aria-pressed="' + (window.getVue3DIps() ? "true" : "false") + '" style="width:100%; margin-top:8px;">' +
+            window.ktaIcone("gauge") + ' ' + t("devmode.ips") + ' <strong>' + (window.getVue3DIps() ? "ON" : "OFF") + '</strong>' +
+          '</button>' +
           '<button class="loader-btn-secondary" type="button" id="kta-devmode-confadmin" style="width:100%; margin-top:8px;">' +
             window.ktaIcone("server-cog") + ' ' + t("devmode.confadmin") + '</button>' +
           '<button class="loader-btn-secondary" type="button" id="loaderSwInspectorBtn" style="width:100%; margin-top:8px;">' +
@@ -75,12 +87,12 @@
       const toggle = document.getElementById("kta-devmode-toggle");
       toggle.addEventListener("click", async function() {
         if (isActive()) {
-          try { localStorage.setItem(LS_ACTIVE, "0"); } catch(e) {}
+          _poserActif("0");
           rendre();
           return;
         }
         if (!(await _confirmerActivation())) return;
-        try { localStorage.setItem(LS_ACTIVE, "1"); } catch(e) {}
+        _poserActif("1");
         rendre();
       });
       if (actif) {
@@ -92,6 +104,10 @@
         });
         document.getElementById("kta-devmode-logs-show").addEventListener("click", function() {
           if (typeof window.afficherLogsDebug === "function") window.afficherLogsDebug();
+        });
+        document.getElementById("kta-devmode-ips").addEventListener("click", function() {
+          window.setVue3DIps(!window.getVue3DIps());
+          rendre();
         });
         document.getElementById("kta-devmode-confadmin").addEventListener("click", function() {
           // Page statique du dépôt, dans un onglet à part : elle ne doit pas remplacer la session en cours.

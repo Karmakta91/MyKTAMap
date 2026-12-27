@@ -43,8 +43,15 @@
     "m-sol-relief": '<path d="M2 13h3l2-5h4l2 10h4l2-5h3"/>',
     "m-sol-releve": '<path d="M2 19h4l2.5-7h7l2.5 7h4"/><path d="M12 8V3"/><path d="m9.5 5.5 2.5-2.5 2.5 2.5"/>',
     "m-sol-abaisse": '<path d="M2 5h4l2.5 7h7l2.5-7h4"/><path d="M12 16v5"/><path d="m9.5 18.5 2.5 2.5 2.5-2.5"/>',
+    // Sous-sol : le sol et un forage qui descend dans les couches (outil Sous-sol de l'accueil).
+    "m-sous-sol": '<path d="M2 6h20"/><path d="M12 3v17"/><path d="m9.5 17.5 2.5 2.5 2.5-2.5"/>' +
+      '<path d="M3 11.5h5M16 11.5h5M3 16.5h3.5M17.5 16.5H21"/>',
     // Pilier à bras : le carré barré de la carte (styleResolver.js > CANON.structures["pilier-bras"]).
     "m-pilier-bras": '<rect x="5" y="5" width="14" height="14" rx="1"/><path d="M5 5l14 14M19 5 5 19"/>',
+    // Niveau noyé (pastille du niveau, fenêtre Niveaux).
+    "waves": '<path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>' +
+      '<path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>' +
+      '<path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>',
     "m-pilier": '<rect x="6" y="3" width="12" height="18" rx="1"/><path d="M6 9h12M6 15h12M11 3v6M14 9v6M10 15v6"/>',
     "ruler": '<path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 ' +
       '0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 ' +
@@ -153,6 +160,8 @@
       '22h18a1 1 0 0 0 .948-1.316l-2-6a1 1 0 0 0-.949-.684h-3.712"/>',
     "braces": '<path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 ' +
       '2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/>',
+    "share-2": '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>' +
+      '<path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/>',
     "copy": '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 ' +
       '2-2h10c1.1 0 2 .9 2 2"/>',
     "cloud-download": '<path d="M12 13v8l-4-4"/><path d="m12 21 4-4"/><path d="M4.393 15.269A7 7 0 1 1 15.71 ' +
@@ -932,7 +941,7 @@
       // emoji-texte-ok (ligne suivante) : motif comparé au texte nettoyé, sans U+FE0F (_nettoyer).
       a: /^(?:de la ligne d'un plan|on a ☁ map's row|de la fila de un mapa ☁|on a map's row|of a map's row|de la línea de un mapa|de sa ligne|on its row|of its row|de su línea|de su fila|\((?:plan|map|mapa) 📁|\(📁 map|le garde sans l'ouvrir|keeps it without opening|lo guarda sin abrirlo|Mémoriser les plans|Store (?:the )?maps|Memorizar los mapas|Mémoire des sessions|Session memory|Memoria de (?:las )?sesiones)/ },
     { e: "💾", i: "cloud-download",
-      a: /^(?:(?:💾 )?(?:Sauvegarder hors-ligne|Save [Oo]ffline|Guardar sin conexión)|Disponibilité hors-ligne|Offline availability|Disponibilidad sin conexión|Rendre un plan serveur disponible|Mak(?:e|ing) a server map available|Hacer (?:que un mapa de servidor esté )?disponible)/ },
+      a: /^(?:Disponibilité hors-ligne|Offline availability|Disponibilidad sin conexión|Rendre un plan serveur disponible|Mak(?:e|ing) a server map available|Hacer (?:que un mapa de servidor esté )?disponible)/ },
     { e: "💾", i: "archive", a: /^(?:Télécharger le ZIP|Download the ZIP|Descargar el ZIP)/ },
     { e: "💾", i: "save" },
     { e: "🧭", i: "layout-dashboard",

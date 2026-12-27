@@ -407,53 +407,7 @@ function renderBannerCoherenceEchelle(planId, opts) {
 }
 window.renderBannerCoherenceEchelle = renderBannerCoherenceEchelle;
 
-// ── Capteurs refusés : rendu commun aux deux modales de réglages (plan et accueil) ──────────
-// 🩸 Un capteur indisponible reste AFFICHÉ, désactivé, avec sa raison — jamais masqué : sinon l'utilisateur
-// croit que l'option n'existe pas et ne sait pas que c'est son système qui refuse.
-window.ktaEstIos = function() {
-  try {
-    const ua = navigator.userAgent || "";
-    return /iPad|iPhone|iPod/.test(ua) ||
-           (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  } catch (e) { return false; }
-};
-
-// ── Enregistrer un fichier généré (Blob) : feuille de partage sur iPhone, sinon téléchargement ──────────
-// ⚠️ contrat : window.ktaEnregistrerFichier(blob, nom, surOk) — à appeler dans le geste (clic) : navigator.share et
-// window.open exigent une activation, un .then() avant eux la perdrait sur iOS. `surOk` est appelé quand le fichier
-// est parti (partagé ou lien cliqué), jamais si la feuille de partage est fermée sans choix.
-// iPhone / iPad : feuille de partage avec le fichier (Enregistrer dans Fichiers…), le lien `download` d'un Blob étant
-// capricieux dans la PWA posée sur l'écran d'accueil ; ailleurs lien `download` ; sans attribut `download`, le
-// fichier s'ouvre dans un nouvel onglet. Le partage refusé (hors geste, non supporté) retombe sur le lien.
-window.ktaEnregistrerFichier = function(blob, nom, surOk) {
-  const ok = function() { if (typeof surOk === "function") surOk(); };
-  const lien = function() {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    if ("download" in a) {
-      a.href = url; a.download = nom; a.style.display = "none";
-      document.body.appendChild(a); a.click(); a.remove();
-      ok();
-    } else {
-      window.open(url, "_blank", "noopener");
-    }
-    // Délai large : l'onglet ouvert lit encore l'URL après le retour de window.open.
-    setTimeout(function() { URL.revokeObjectURL(url); }, 60000);
-  };
-  let fichier = null;
-  try { fichier = new File([blob], nom, { type: blob.type }); } catch (e) { fichier = null; }
-  let partageable = false;
-  try {
-    partageable = window.ktaEstIos() && !!fichier && typeof navigator.share === "function" &&
-                  typeof navigator.canShare === "function" && navigator.canShare({ files: [fichier] });
-  } catch (e) { partageable = false; }
-  if (!partageable) { lien(); return; }
-  navigator.share({ files: [fichier], title: nom }).then(ok).catch(function(err) {
-    if (err && err.name === "AbortError") return;   // feuille fermée par l'utilisateur
-    console.warn("[Utils] partage du fichier impossible, téléchargement :", err);
-    lien();
-  });
-};
+// iPhone / iPad (ktaEstIos) et enregistrement d'un fichier fabriqué (ktaEnregistrerFichier) : js/ktaFichier.js.
 
 // ── Documents PDF (Mode Histoire, Carnet) : type, nom, contenu, et action « Ouvrir / Enregistrer » ──────────
 // 🩸 Un Blob sans type `application/pdf` (fichier extrait d'un ZIP, copie ancienne) : iframe qui télécharge au lieu
@@ -539,6 +493,8 @@ window.ktaAppareilPc = function() {
   } catch (e) { return false; }
 };
 
+// 🩸 Un capteur indisponible reste AFFICHÉ, désactivé, avec sa raison — jamais masqué : sinon l'utilisateur
+// croit que l'option n'existe pas et ne sait pas que c'est son système qui refuse.
 // Capteur refusé : ligne grisée, case décochée, raison affichée. Partagé par la config HOME (homeConfig.js)
 // et celle du plan (interfaceConfig.js) : un seul rendu pour les deux modales, deux copies finiraient par diverger.
 window.ktaCapteurRefuse = function(row, cb, hintEl, cleRaison) {
@@ -1433,16 +1389,18 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
   // le restent quand la fiche du MÊME objet est rouverte après un geste (utils.js > _plisFicheSol).
   function _pliOuvert(o, nom) { return !!o && !!o.uid && _plisFicheSol.uid === o.uid && !!_plisFicheSol[nom]; }
   // Profondeur d'une eau (zone `eau`) : crans nommés (styleResolver.js > KTA_CRANS_EAU) et « Inconnue » (champ
-  // absent), appliqués au choix (KtaConvertir.changerProfondeurEau, une entrée ⏪), la fiche reste ouverte. Lecture
-  // seule : le cran s'il est connu, rien sinon.
+  // absent), appliqués au choix (KtaConvertir.changerProfondeurEau, une entrée ⏪), la fiche reste ouverte ; puis ses
+  // pentes posées, la ligne repliée du sol abaissé (_rampesHtml). Lecture seule : le cran s'il est connu, le nombre
+  // de pentes s'il y en a, rien sinon.
   function _eauHtml() {
     const o = (opts.convertir && opts.convertir.obj) || opts.objet;
     if (!o || o.type !== "eau" || typeof window.ktaProfondeurEau !== "function") return "";
     const cran = window.ktaProfondeurEau(o), t = function (c) { return window.I18n.t(c); };
     if (!opts.convertir || mode === "readonly") {
-      return cran ? '<div class="kta-note-popup-eau"><span class="kta-note-popup-comble-titre">' +
-        _esc(t("eau.profondeur.titre")) + '</span><div class="kta-note-popup-eau-lue">' +
-        _esc(t("eau.cran." + cran)) + '</div></div>' : "";
+      const pentes = window.KtaMasseSol && window.KtaMasseSol.rampesValides(o).length ? _rampesHtml(o, false) : "";
+      const lu = cran ? '<span class="kta-note-popup-comble-titre">' + _esc(t("eau.profondeur.titre")) +
+        '</span><div class="kta-note-popup-eau-lue">' + _esc(t("eau.cran." + cran)) + '</div>' : "";
+      return cran || pentes ? '<div class="kta-note-popup-eau">' + lu + pentes + '</div>' : "";
     }
     const radio = function (val, coche) {
       return '<label class="kta-note-popup-nature-option"><input type="radio" name="kta-eau" value="' + val + '"' +
@@ -1454,7 +1412,7 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
                _esc(t("eau.profondeur.titre")) + '">' +
                radio("inconnue", !cran) +
                window.KTA_CRANS_EAU.map(function (c) { return radio(c, c === cran); }).join("") +
-             '</div></div>';
+             '</div>' + (window.KtaMasseSol ? _rampesHtml(o, true) : "") + '</div>';
   }
   // Sorte d'une masse au sol : Remblai (défaut) / Masse non exploitée, appliquée au choix (KtaConvertir.changerNature,
   // une entrée ⏪), la fiche reste ouverte. ⚠️ Cachée pour une part négative (sol abaissé : le champ n'a pas de sens).
@@ -1471,9 +1429,10 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
                radio("non-exploitee", "masseSol.nature.nonExploitee", ne) +
              '</div></div>';
   }
-  // Pentes (rampes) d'une masse au sol, ligne repliée « Pentes (n) » : dedans, une ligne par bord bas (« Pente 1 —
-  // monte vers ↗ », ✕ pour la retirer), « Placer une pente » (zones.js > ktaArmerRampe) ; sans pente, la pleine
-  // hauteur est rappelée. Lecture seule : le nombre.
+  // Pentes (rampes) d'une masse au sol ou d'une eau, ligne repliée « Pentes (n) » : dedans, une ligne par bord bas
+  // (« Pente 1 — monte vers ↗ », une eau : « descend vers »), ✕ pour la retirer, « Placer une pente » (zones.js >
+  // ktaArmerRampe) ; sans pente, la pleine hauteur (une eau : la berge douce) est rappelée ; avec, une eau rappelle
+  // ses autres bords à pic. Textes de l'eau : masseSol.js > clePente. Lecture seule : le nombre.
   // Sens de la montée d'une rampe (bord bas `b`) en flèche, dans le repère du plan (haut de l'image = ↑).
   function _sensRampe(o, b) {
     const sc = Number(window.APP_CONFIG && window.APP_CONFIG.scale) || 1;
@@ -1485,10 +1444,14 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
     return ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"][k];
   }
   function _rampesHtml(o, edit) {
-    const bords = window.KtaMasseSol ? window.KtaMasseSol.rampesValides(o) : [];
+    const M = window.KtaMasseSol, bords = M ? M.rampesValides(o) : [];
+    const cle = function (k) { return M ? M.clePente(o, k) : "masseSol.rampe." + k; };
     const titre = '<span class="kta-note-popup-comble-titre">' + _esc(window.I18n.t("masseSol.rampe.titre")) +
       '</span>';
-    const vide = '<div class="kta-note-popup-comble-metres">' + _esc(window.I18n.t("masseSol.rampe.aucune")) + '</div>';
+    const vide = '<div class="kta-note-popup-comble-metres">' + _esc(window.I18n.t(cle("aucune"))) + '</div>';
+    // Eau à pentes posées : ses autres bords sont à pic (vue3dEau.js, contrat EAU).
+    const pic = o.type === "eau" && bords.length
+      ? '<div class="kta-note-popup-comble-metres">' + _esc(window.I18n.t(cle("aPic"))) + '</div>' : "";
     if (!edit) {
       return '<div class="kta-note-popup-rampes">' + titre + ' <strong>' + bords.length + '</strong></div>';
     }
@@ -1496,8 +1459,8 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
     return '<details class="kta-sol-pli kta-note-popup-rampes" data-kta-pli="pentes"' +
       (_pliOuvert(o, "pentes") ? " open" : "") + '><summary><span>' +
       _esc(window.I18n.t("masseSol.pli.pentes", { n: bords.length })) + '</span></summary>' +
-      (bords.length ? bords.map(function (b, i) {
-        const lib = window.I18n.t("masseSol.rampe.ligne", { n: i + 1, sens: _sensRampe(o, b) });
+      (bords.length ? pic + bords.map(function (b, i) {
+        const lib = window.I18n.t(cle("ligne"), { n: i + 1, sens: _sensRampe(o, b) });
         const r = (o.rampes || []).filter(function (q) { return q && q.bord === b; })[0], aFin = !!(r && r.fin);
         // Fin : la poser ou la déplacer (un toucher), la retirer (la pente va alors jusqu'au bout de la zone).
         return '<div class="kta-note-popup-rampe"><span>' + _esc(lib) +
@@ -1506,7 +1469,7 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
           '<button class="kta-popup-btn kta-note-popup-rampe-fin" type="button" data-bord="' + b + '">' +
           _esc(window.I18n.t(aFin ? "masseSol.rampe.finDeplacer" : "masseSol.rampe.finPlacer")) + '</button>' +
           (aFin ? '<button class="kta-popup-btn kta-note-popup-rampe-sansfin" type="button" data-bord="' + b + '">' +
-            _esc(window.I18n.t("masseSol.rampe.finRetirer")) + '</button>' : "") +
+            _esc(window.I18n.t(cle("finRetirer"))) + '</button>' : "") +
           '<button class="kta-popup-btn kta-note-popup-rampe-retirer" type="button" data-bord="' + b + '" title="' +
           _esc(window.I18n.t("masseSol.rampe.retirer")) + '" aria-label="' +
           _esc(window.I18n.t("masseSol.rampe.retirer")) + ' ' + _esc(lib) + '">' + croix + '</button></span></div>';
@@ -1879,6 +1842,18 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
           _garderOuverte(obj, ll);
         });
       });
+      // Pentes d'une eau : sa ligne repliée garde son état ouvert d'un geste à l'autre, comme celle d'un sol.
+      popupRoot.querySelectorAll(".kta-note-popup-eau details.kta-sol-pli").forEach(function (d) {
+        const obj = opts.convertir && opts.convertir.obj;
+        if (!obj) return;
+        d.addEventListener("toggle", function () {
+          if (_plisFicheSol.uid !== obj.uid) { _plisFicheSol.uid = obj.uid; _plisFicheSol.raccord = false;
+            _plisFicheSol.pentes = false; }
+          _plisFicheSol[d.dataset.ktaPli] = d.open;
+          const pop = evt && evt.popup;
+          try { if (d.open && pop && typeof pop._adjustPan === "function") pop._adjustPan(); } catch (e) {}
+        });
+      });
       // Profondeur d'une eau : comme la sorte d'un sol relevé (popup fermée avant le setteur, fiche rouverte).
       popupRoot.querySelectorAll('.kta-note-popup-eau input[name="kta-eau"]').forEach(function (r) {
         if (!opts.convertir || !window.KtaConvertir || !window.KtaConvertir.changerProfondeurEau) return;
@@ -1901,7 +1876,8 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
           window.ktaProposerRaccordDebouche(opts.convertir.obj);
         });
       }
-      // Pentes d'une masse au sol : « Placer une pente » arme le toucher du bord bas (zones.js > ktaArmerRampe) ;
+      // Pentes d'une masse au sol ou d'une eau : « Placer une pente » arme le toucher du bord bas (zones.js >
+      // ktaArmerRampe) ;
       // ✕ retire cette pente (une entrée ⏪), la fiche se ferme (la zone est redessinée).
       const rpPlacer = popupRoot.querySelector(".kta-note-popup-rampe-placer");
       if (rpPlacer && opts.convertir && typeof window.ktaArmerRampe === "function") {
@@ -1923,7 +1899,9 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
           try { if (layer && layer.closePopup) layer.closePopup(); } catch(e) {}
           const ok = window.KtaConvertir.changerFinRampe(opts.convertir.obj, Number(bt.dataset.bord), null);
           if (ok && window.OOMGuard && typeof window.OOMGuard.showToast === "function") {
-            window.OOMGuard.showToast(window.I18n.t("masseSol.rampe.finRetiree"), "success");
+            const KMS = window.KtaMasseSol;
+            window.OOMGuard.showToast(window.I18n.t(KMS ? KMS.clePente(opts.convertir.obj, "finRetiree")
+              : "masseSol.rampe.finRetiree"), "success");
           }
         });
       });
@@ -2184,11 +2162,52 @@ window.ktaDetecterAlpha = function(source, mimeHint) {
   }
 };
 
+// Haut de la fiche d'un point, le même pour la fiche du plan (buildPointPopupHtml) et celle de la carte de l'accueil
+// (osmHomePreview.js) : nom (1er <b> : titre de la fiche en fenêtre), description entière (lecture à voix haute),
+// `o.apresDesc` (HTML déjà échappé de l'appelant), ligne GPS, lignes du tag (danger, chatière), slot des photos.
+// o = { versGps(x, y) → { lat, lng } | null, nom?, apresDesc?, planCourant, parties }. ⚠️ `planCourant` : l'avertissement
+// de repère relevé et les raccords d'un passage entre niveaux lisent le plan CHARGÉ ; hors de lui (accueil), omis.
+// `parties` : rend { titre, corps } (sans le <br> qui les sépare) pour un appelant qui fait défiler le corps seul.
+function ktaFichePointTeteHtml(point, o) {
+  o = o || {};
+  const esc = window.ktaEsc;
+  const nom  = String(o.nom || point.nom || "(sans nom)");
+  const desc = String(point.description || "");
+  // Lecture de la description (VoiceTts) si Speech Synthesis est dispo, jamais d'auto-lecture. Texte en
+  // data-tts-text (robuste aux sauts de ligne et apostrophes).
+  let ttsBtnHtml = "";
+  if (desc && window.VoiceTts && typeof window.VoiceTts.isSupported === "function" && window.VoiceTts.isSupported()) {
+    ttsBtnHtml = '<button class="kta-popup-tts-btn" type="button" ' +
+                   'data-tts-text="' + esc(desc) + '" data-kta-act="tts" ' +
+                   'title="' + window.I18n.t("poi.readNote") + '">' +
+                   _icoFiche("volume-2") +
+                 '</button>';
+  }
+  const KR = window.KtaReperes;
+  const repereAvert = (o.planCourant && KR && typeof KR.htmlFiche === "function") ? KR.htmlFiche(point) : "";
+  // Passage entre niveaux : niveaux desservis et raccords validés (poiJonction.js).
+  const jonctionHtml = (o.planCourant && window.KtaPoiJonction) ? window.KtaPoiJonction.htmlFiche(point) : "";
+  // POI danger : date de constat et mention de non-certification (poiDanger.js) ; chatière : hauteur libre.
+  const dangerHtml = window.KtaPoiDanger ? window.KtaPoiDanger.htmlFiche(point) : "";
+  const chatiereHtml = window.KtaPoiChatiere ? window.KtaPoiChatiere.htmlFiche(point) : "";
+  const gpsLineHtml = typeof window.ktaLigneGpsHtml === "function" ? window.ktaLigneGpsHtml(point, o.versGps) : "";
+  // Photos hydratées en async au popupopen (window.attachPopupPhotos) ; vide → masqué en CSS (:empty).
+  const photosSlot = '<div class="kta-popup-photos" data-pointid="' + esc(String(point.id || "")) + '"></div>';
+  const titre = '<b>' + esc(nom) + '</b>';
+  const corps = (desc ? '<span class="kta-popup-desc">' + ttsBtnHtml + esc(desc) + '</span>' : '') +
+         (o.apresDesc || "") +
+         gpsLineHtml +
+         repereAvert +
+         jonctionHtml +
+         dangerHtml + chatiereHtml +
+         photosSlot;
+  if (o.parties) return { titre: titre, corps: corps };
+  return titre + (desc ? '<br>' : '') + corps;
+}
+window.ktaFichePointTeteHtml = ktaFichePointTeteHtml;
+
 function buildPointPopupHtml(point, isEditorSession, layerInfo) {
   const nom  = String(point.nom || "(sans nom)");
-  const desc = String(point.description || "");
-  const safeName = window.ktaEsc(nom);
-  const safeDesc = window.ktaEsc(desc);
   const id     = String(point.id || "");
   const x = Number(point.x) || 0;
   const y = Number(point.y) || 0;
@@ -2241,10 +2260,9 @@ function buildPointPopupHtml(point, isEditorSession, layerInfo) {
   // du point).
   const _cib = window.KtaPoiPrecis ? window.KtaPoiPrecis.cible(point) : { x: x, y: y };
   const _cibAttr = 'data-kta-cx="' + _cib.x + '" data-kta-cy="' + _cib.y + '" ';
-  // Repères relevés (reperesReleves.js) : écart au calage au-delà du seuil, bouton « Relever ma position » (hors
-  // modification aussi : il écrit dans la liste des repères, jamais dans le point).
+  // Bouton « Relever ma position » des repères relevés (reperesReleves.js), hors modification aussi : il écrit dans la
+  // liste des repères, jamais dans le point.
   const KR = window.KtaReperes;
-  const repereAvert = (KR && typeof KR.htmlFiche === "function") ? KR.htmlFiche(point) : "";
   const repereRow = (KR && typeof KR.htmlBoutonFiche === "function") ? KR.htmlBoutonFiche(point) : "";
   const deleteRow = showSessionActions
     ? '<div class="kta-popup-actions kta-popup-actions-danger">' +
@@ -2254,29 +2272,6 @@ function buildPointPopupHtml(point, isEditorSession, layerInfo) {
         '</button>' +
       '</div>'
     : '';
-
-  // Photos hydratées en async au popupopen (window.attachPopupPhotos) ; vide → masqué en CSS (:empty).
-  const photosSlot = '<div class="kta-popup-photos" data-pointid="' + _escAttr(id) + '"></div>';
-
-  // Ligne GPS si le plan est calibré, pour tout point (session et data layer) : point précis s'il existe, copie.
-  // Passage entre niveaux : niveaux desservis et raccords validés (poiJonction.js).
-  const jonctionHtml = window.KtaPoiJonction ? window.KtaPoiJonction.htmlFiche(point) : "";
-  // POI danger : date de constat et mention de non-certification (poiDanger.js).
-  const dangerHtml = window.KtaPoiDanger ? window.KtaPoiDanger.htmlFiche(point) : "";
-  // POI chatière : hauteur libre (poiChatiere.js), « inconnue » sans valeur.
-  const chatiereHtml = window.KtaPoiChatiere ? window.KtaPoiChatiere.htmlFiche(point) : "";
-  const gpsLineHtml = typeof window.ktaLigneGpsHtml === "function" ? window.ktaLigneGpsHtml(point, _planXyToGps) : "";
-
-  // Lecture de la description (VoiceTts) si elle existe et si Speech Synthesis est dispo. Jamais
-  // d'auto-lecture. Texte passé en data-tts-text (robuste aux sauts de ligne et apostrophes).
-  let ttsBtnHtml = "";
-  if (safeDesc && window.VoiceTts && typeof window.VoiceTts.isSupported === "function" && window.VoiceTts.isSupported()) {
-    ttsBtnHtml = '<button class="kta-popup-tts-btn" type="button" ' +
-                   'data-tts-text="' + _escAttr(desc) + '" data-kta-act="tts" ' +
-                   'title="' + window.I18n.t("poi.readNote") + '">' +
-                   _icoFiche("volume-2") +
-                 '</button>';
-  }
 
   // Liaisons inter-plan (registre localStorage + liens embarqués `point.interPlanLinks`) et « Lier à un
   // autre plan ». Tout point est liable (js/interPlanLinks.js).
@@ -2289,14 +2284,10 @@ function buildPointPopupHtml(point, isEditorSession, layerInfo) {
   // uid du point, de session ou de calque : une extension y accroche ses actions (prise actionsObjet). ⚠️ Il ne
   // rend rien éditable : modifier, déplacer et supprimer restent liés à isEditorSession (ci-dessus).
   const _uidAttr = (typeof point.uid === "string" && point.uid) ? ' data-kta-uid="' + _escAttr(point.uid) + '"' : "";
+  // Titre (1er <b>), corps qui défile seul dans la bulle (fichePleinEcran.js > borner), actions toujours visibles.
+  const _tete = ktaFichePointTeteHtml(point, { versGps: _planXyToGps, planCourant: true, parties: true });
   return '<div class="kta-popup-point"' + _uidAttr + '>' +
-           '<b>' + safeName + '</b>' +
-           (safeDesc ? '<br><span class="kta-popup-desc">' + ttsBtnHtml + safeDesc + '</span>' : '') +
-           gpsLineHtml +
-           repereAvert +
-           jonctionHtml +
-           dangerHtml + chatiereHtml +
-           photosSlot +
+           _tete.titre + '<div data-kta-fiche-corps="1">' + _tete.corps + '</div>' +
            '<div class="kta-popup-actions">' +
              '<button class="kta-popup-btn kta-popup-btn-here" type="button" ' + _act("ici") + _niveauIci + _cibAttr +
                'title="' + window.I18n.t("poi.iAmHere") + '">' +
@@ -2499,9 +2490,11 @@ window.toggleFavoriPoint = function(pointId, x, y, nom, tag, layerId, layerLabel
   }
 };
 
-// ── Photos de la popup d'un point : attachPopupPhotos(marker, pointId) ──────────
+// ── Photos de la popup d'un point : attachPopupPhotos(marker, pointId, pointUid, opts) ──────────
 // Au popupopen, remplit le slot `.kta-popup-photos` (miniatures → visionneuse) ; aucune photo → slot vide
 // masqué en CSS. Idempotent (_ktaPhotosAttached). Les objectURLs sont révoquées au popupclose.
+// `opts.planId` : fiche d'un plan qui n'est pas chargé (carte de l'accueil) — photos de CE plan, sans le bouton
+// « à rattacher » (il compte les points du plan chargé, et rattacher est un geste du plan ouvert).
 // ⚠️ _ktaAllPhotoUrls : registre GLOBAL de toutes les objectURLs de photos (popups, éditeur, Secours),
 // vidé par _revokeAllPhotoObjectUrls() au changement de plan (main.js > _libererRessourcesPlanPrecedent) :
 // sans lui, les blobs des popups jamais fermées restent épinglés jusqu'au rechargement (crash mémoire iOS).
@@ -2530,8 +2523,9 @@ function _ktaCompterPointsNommes(nom) {
 }
 window._ktaCompterPointsNommes = _ktaCompterPointsNommes;
 
-function attachPopupPhotos(marker, pointId, pointUid) {
+function attachPopupPhotos(marker, pointId, pointUid, opts) {
   if (!marker || !pointId) return;
+  const _planHors = (opts && typeof opts.planId === "string" && opts.planId) ? opts.planId : null;
   if (marker._ktaPhotosAttached) return;
   marker._ktaPhotosAttached = true;
 
@@ -2563,12 +2557,12 @@ function attachPopupPhotos(marker, pointId, pointUid) {
     slot.innerHTML = "";
     slot.dataset.loaded = "0";
 
-    const planId = window._currentLoadedPlanId || "default";
+    const planId = _planHors || window._currentLoadedPlanId || "default";
     // double lecture : sous l'uid du point, puis sous son nom
     const _lecture = (pointUid && window.MyKTAMapPhotos.getPhotosForPointRef)
       ? window.MyKTAMapPhotos.getPhotosForPointRef(planId, { uid: pointUid, id: pid })
       : window.MyKTAMapPhotos.getPhotosForPoint(planId, pid);
-    const _nomAmbigu = !!pointUid && _ktaCompterPointsNommes(pid) > 1;
+    const _nomAmbigu = !_planHors && !!pointUid && _ktaCompterPointsNommes(pid) > 1;
     _lecture.then(function(arr) {
       if (!arr || arr.length === 0) {
         slot.innerHTML = "";
@@ -2904,6 +2898,8 @@ window._applyLevelFilterToDataZones = function() {
 window._applyLevelFilterToDataStructures = function() {
   if (!Array.isArray(window._ktaDataStructurePolygons)) return;
   window._ktaDataStructurePolygons.forEach(function(e) { _filtreNiveauSurPolygonData(e, "structs"); });
+  // Structures d'un niveau entremêlé du dessous, grisées (structures.js) : niveaux ou types affichés ont changé.
+  if (typeof window.ktaPrevoirStructuresRecoupe === "function") window.ktaPrevoirStructuresRecoupe();
 };
 
 // ── Tout ce que porte le plan : session + calques de données ──────────
@@ -3579,6 +3575,7 @@ function ajouterPointsDepuisJSON(url, layer) {
           window._ktaDataStructurePolygons.push(entry);
           _filtreNiveauSurPolygonData(entry);
         });
+        if (typeof window.ktaPrevoirStructuresRecoupe === "function") window.ktaPrevoirStructuresRecoupe();
       }
 
       // Zones embarquées en lecture seule. Ordre (KTA_ORDRE_ZONES) : jonction (arrière) → eau → masse au sol →
@@ -3601,7 +3598,7 @@ function ajouterPointsDepuisJSON(url, layer) {
           // la zone avec ses marques de niveau (_filtreNiveauSurPolygonData).
           const lisere = typeof window.ktaLisereZone === "function" ? window.ktaLisereZone(zone, layer, style) : [];
           const polygon = L.polygon(latlngs, polyOpts).addTo(layer);
-          // Masse au sol : chevrons de pente de ses rampes (zones.js > ktaChevronsRampes).
+          // Masse au sol, eau : chevrons de ses pentes posées (zones.js > ktaChevronsRampes).
           if (typeof window.ktaChevronsRampes === "function") window.ktaChevronsRampes(zone, layer, style.color);
           // Sol abaissé qui débouche : flèche ↓ sur son niveau, contour de l'ouverture sur celui du dessous ; les deux
           // jeux sont posés, _filtreNiveauSurPolygonData montre celui du niveau affiché.
@@ -3660,7 +3657,7 @@ function ajouterPointsDepuisJSON(url, layer) {
             nature:          (zone.type === "masse-sol" && zone.nature === "non-exploitee") ? zone.nature : undefined,
             // Sol abaissé qui débouche : case gardée telle quelle (lue par masseSol.js > debouche).
             debouche:        (zone.type === "masse-sol" && zone.debouche === true) ? true : undefined,
-            // Masse au sol : rampes (bords bas, masseSol.js > rampes), gardées telles quelles.
+            // Masse au sol, eau : pentes posées (bords bas, masseSol.js > rampes), gardées telles quelles.
             rampes:          Array.isArray(zone.rampes) && zone.rampes.length
                                ? zone.rampes.map(function (r) {
                                    return r.fin ? { bord: r.bord, fin: { x: r.fin.x, y: r.fin.y } } : { bord: r.bord };
@@ -4175,12 +4172,7 @@ async function telechargerPlan() {
             reject(new Error("toBlob null pour " + mime));
             return;
           }
-          const url = URL.createObjectURL(blob);
-          const link = document.createElement("a");
-          link.href = url;
-          link.download = (config.plan.name || "plan") + "_complet." + ext;
-          link.click();
-          setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+          window.ktaEnregistrerFichier(blob, (config.plan.name || "plan") + "_complet." + ext);
           resolve(mime);
         }, mime, quality);
       });
@@ -4371,7 +4363,7 @@ window.ktaCopierTexte = function (txt) {
   return Promise.resolve(repli());
 };
 
-// ── window.ktaStockageLocal : mémoire des sessions ──────────
+// ── window.ktaStockageLocal : mémoire des sessions et des préférences ──────────
 // Les sessions vivent en IndexedDB (js/sessionStore.js) : la limite qui compte est le QUOTA du site
 // (navigator.storage.estimate, plans, photos et caches compris). En repli localStorage (~5 Mo par site,
 // plein = QuotaExceededError sans prévenir), on MESURE l'occupation comme le navigateur.
@@ -4380,11 +4372,18 @@ window.ktaCopierTexte = function (txt) {
 //     donne pas : ratio 0), carSessions = total des sessions.
 //     mode « ls »  : car = octets du localStorage au compte de WebKit (sessionStore.js >
 //     ktaCompteLocalStorage, celui de la jauge de l'Inspecteur), limite = 5 Mio.
-//   ecrire(cle, valeur) → bool : écriture localStorage protégée ; plein → événement
-//     `mktm:stockage-plein` (une fois par page), jamais d'exception.
+//   ecrire(cle, valeur) → bool : écriture localStorage protégée, jamais d'exception. Refusée → valeur gardée
+//     pour la page (lire la rend) ; plein → config.js > ktaStockagePlein (toast « mémoire pleine » et
+//     événement `mktm:stockage-plein`, une fois par page). Réussie → la valeur de la page s'efface.
+//   lire(cle) → string | null : la valeur gardée pour la page si son écriture a été refusée, sinon le stockage.
+//   retirer(cle) : efface la clé et sa valeur de page.
+// 🩸 Une préférence qui écrit puis se relit au stockage revenait à l'ancienne valeur dès le repeint quand le
+// stockage est plein (croix du guidage : bandeau rouvert aussitôt). Une valeur plus courte passe encore, une plus
+// longue ou une clé nouvelle non. ⚠️ contrat : une préférence d'interface s'écrit ET se relit par ici.
 (function () {
   const PREFIXE_SESSION = "myktamap_session_v1_";
   let _signale = false;
+  const _page = Object.create(null);   // cle → valeur refusée par le stockage, pour cette page
 
   function _mesurerIdb(st) {
     const sessions = st.ids().map(function (id) { return { planId: id, car: st.taille(id) }; });
@@ -4424,15 +4423,31 @@ window.ktaCopierTexte = function (txt) {
   }
 
   function ecrire(cle, valeur) {
-    try { localStorage.setItem(cle, valeur); return true; }
+    const v = String(valeur);
+    try { localStorage.setItem(cle, v); delete _page[cle]; return true; }
     catch (e) {
-      if (_plein(e) && !_signale) {
+      _page[cle] = v;
+      if (!_plein(e)) return false;
+      // config.js (chargé avant) prévient une fois par page ; sans lui : l'événement seul.
+      const P = window.ktaStockagePlein;
+      if (typeof P === "function" && P(e, cle)) return false;
+      if (!_signale && !(P && typeof P.vu === "function" && P.vu())) {
         _signale = true;
         console.warn("[Stockage] localStorage plein : écriture de « " + cle + " » refusée");
         try { window.dispatchEvent(new CustomEvent("mktm:stockage-plein", { detail: { cle: cle } })); } catch (e2) { /* rien */ }
       }
       return false;
     }
+  }
+
+  function lire(cle) {
+    if (cle in _page) return _page[cle];
+    try { return localStorage.getItem(cle); } catch (e) { return null; }
+  }
+
+  function retirer(cle) {
+    delete _page[cle];
+    try { localStorage.removeItem(cle); } catch (e) { /* stockage inaccessible : rien à effacer */ }
   }
 
   // « 3,8 Mo » / « 1,2 Go » en Mio / Gio, comme la limite (5 Mio = « 5,0 Mo ») et la jauge de l'Inspecteur.
@@ -4444,6 +4459,6 @@ window.ktaCopierTexte = function (txt) {
   }
 
   // LIMITE lue à l'appel : charger ce fichier seul (garde-fous qui l'évaluent hors de la page) ne casse rien.
-  window.ktaStockageLocal = { mesurer: mesurer, ecrire: ecrire, mo: mo, SEUIL_ALERTE: 0.8,
+  window.ktaStockageLocal = { mesurer: mesurer, ecrire: ecrire, lire: lire, retirer: retirer, mo: mo, SEUIL_ALERTE: 0.8,
     get LIMITE() { return window.ktaCompteLocalStorage.LIMITE; } };
 })();

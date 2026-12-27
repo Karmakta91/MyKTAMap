@@ -69,10 +69,12 @@ const CSP = (function () {
 // calque de points, tracés et zone (fiches, itinéraire, popups OSM). Rien de réel.
 const CALQUE = (function () {
   const y = 1125;
-  const pts = [["Point A", 1250, "salle"], ["Point B", 1700, "pa"], ["Point C", 2150, "pc"], ["Point D", 2600, "salle"]];
+  // Deux sorties (« eso », « cao ») : fenêtre de la sortie d'urgence et ses alternatives.
+  const pts = [["Point A", 1250, "salle"], ["Point B", 1700, "pa"], ["Point C", 2150, "pc"], ["Point D", 2600, "salle"],
+    ["Point E", 2800, "eso"], ["Point F", 2040, "cao", y + 540]];
   return {
     data: pts.map(function (p, i) {
-      return { id: "P" + i, uid: "pt_releve_" + i, nom: p[0], x: p[1], y: y - 40, tags: [p[2]], level: 0,
+      return { id: "P" + i, uid: "pt_releve_" + i, nom: p[0], x: p[1], y: p[3] || y - 40, tags: [p[2]], level: 0,
         description: "Point fictif" };
     }),
     roads: [{ uid: "rd_releve_0", type: "principal", level: 0, points: [{ x: 1200, y: y }, { x: 2800, y: y }] },
@@ -223,7 +225,14 @@ function installer() {
       tc.sujets.set(u.key, els);
       const vis = els.some(visible);
       const couvrable = !r.custom && r.conds.every(condOk) && (p.ps === null || p.ps === "before" || p.ps === "after");
-      res[u.key] = { n: els.length, couv: couvrable && vis ? 1 : 0 };
+      // Queue = le sélecteur sans son préfixe de thème : présente sans que le sélecteur entier le soit, c'est un
+      // élément hors de <body> (préfixe body.) ou une condition du préfixe jamais remplie.
+      let q = 0;
+      const queue = p.sel.replace(/^(html|body)\.kta-theme-light(?:\.[\w-]+)*\s+/, "");
+      if (!els.length && queue !== p.sel) {
+        try { q = document.querySelectorAll(queue).length; } catch (e) { /* invalide */ }
+      }
+      res[u.key] = { n: els.length, couv: couvrable && vis ? 1 : 0, q: q };
     }
     tc.appliquer(sauve);
     return res;
@@ -415,7 +424,10 @@ async function parcourir(page, surEcran) {
     }
     await surEcran(e);
     try { if (e.ferme) await e.ferme(page); await ECRANS.fermer(page); } catch (err) { /* rechargé ci-dessous */ }
-    if (await ouverts(page)) { await amorcer(page); if (e.phase === "carte") await ECRANS.chargerPlan(page); }
+    if (e.recharger || await ouverts(page)) {
+      await amorcer(page);
+      if (e.phase === "carte") await ECRANS.chargerPlan(page);
+    }
   }
 }
 // États forcés par CDP : querySelectorAll et le style calculé les voient (Element.matches non).
@@ -445,6 +457,7 @@ async function chercher(sortie, larg, haut) {
   const R = new Set(prec.retirables ? prec.retirables.map(function (x) { return x.cle; }) : []);
   const REJ = prec.gardes || {}, COUV = prec.couverture || {}, UNITES = prec.unites || {}, REGLES = prec.regles || {};
   const ATTEINTS = prec.atteints || {};   // sélecteur → écrans où il désigne au moins un élément (visible ou non)
+  const QUEUES = prec.queues || {};       // sélecteur jamais atteint → écrans où sa queue (sans préfixe) l'est
   const { nav, page } = await demarrer("light", larg, haut);
   async function traiter(nom) {
     await page.evaluate(function () { window.__tc.base = new Map(); window.__tc.appliquer([]); window.__tc.collecter(); });
@@ -457,6 +470,7 @@ async function chercher(sortie, larg, haut) {
     const cov = await page.evaluate(function () { return window.__tc.apparier(); });
     const vus = [], couverts = [];
     for (const k in cov) {
+      if (cov[k].q > 0 && (QUEUES[k] = QUEUES[k] || []).indexOf(nom) < 0) QUEUES[k].push(nom);
       if (cov[k].n > 0) { vus.push(k); if ((ATTEINTS[k] = ATTEINTS[k] || []).indexOf(nom) < 0) ATTEINTS[k].push(nom); }
       if (cov[k].couv) { couverts.push(k); if ((COUV[k] = COUV[k] || []).indexOf(nom) < 0) COUV[k].push(nom); }
     }
@@ -478,7 +492,7 @@ async function chercher(sortie, larg, haut) {
       g.acq.length + ", gardés +" + g.rej.length + " · total retirables " + R.size);
     fs.writeFileSync(sortie, JSON.stringify({
       retirables: Array.from(R).sort().map(function (k) { return { cle: k, selecteur: UNITES[k], regle: REGLES[k.split("/")[0]] }; }),
-      gardes: REJ, couverture: COUV, atteints: ATTEINTS, unites: UNITES, regles: REGLES }, null, 1));
+      gardes: REJ, couverture: COUV, atteints: ATTEINTS, queues: QUEUES, unites: UNITES, regles: REGLES }, null, 1));
   }
   await parcourir(page, async function (e) {
     await traiter(e.nom);

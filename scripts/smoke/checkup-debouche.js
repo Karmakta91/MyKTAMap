@@ -1383,9 +1383,9 @@ function poserAides(page) {
     for (const rendu of ["structures", "mixte", "galerie"]) {
       const q2 = await page.evaluate(async function (rendu) {
         const D = window.__db, K = window.KtaVue3D, o = {};
-        // En haut, au bord du trou en face du POI (dans le tube du niveau 0 en rendu galerie) : 🪜 ▼ ; il pose au
-        // POI, au fond.
-        const zz = rendu === "galerie" ? 0.5 : 3;
+        // En haut, au bord du trou en face du POI (dans le tube du niveau 0 en rendus galerie et mixte : en mixte,
+        // hors du tube, c'est la roche entre ses parois) : 🪜 ▼ ; il pose au POI, au fond.
+        const zz = rendu === "structures" ? 3 : 0.5;
         await D.ouvrir3d(rendu, -7.2, zz, 90);
         K.placer(D.P(-7.2, zz).x, D.P(-7.2, zz).y, 90);
         await D.pause(300);

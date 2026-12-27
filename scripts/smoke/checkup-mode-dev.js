@@ -4,7 +4,7 @@
 // checkup-mode-dev.js — checkup (Playwright) : Mode Développeur sans mot de passe, journal à envoyer
 // =====================================================================
 // Appareil neuf : ⚙️ Configuration → Mode Développeur → la confirmation chartée s'ouvre (aucun champ de mot de
-// passe), Annuler laisse le mode éteint, Activer l'allume (boutons Logs détaillés, Afficher les logs, ConfAdmin,
+// passe), Annuler laisse le mode éteint, Activer l'allume (boutons Logs détaillés, Afficher les logs, Images par seconde en 3D, ConfAdmin,
 // inspecteur SW) ; Logs détaillés passe APP_CONFIG.debugMode à vrai ; Afficher les logs ouvre la fenêtre du journal,
 // non vide, Copier met le journal au presse-papier, Exporter (.txt) télécharge myktamap-journal-AAAAMMJJ-HHMM.txt
 // (en-tête version / date / navigateur / plan par empreinte, puis les lignes affichées, aucun nom de plan) et, iPhone
@@ -83,7 +83,7 @@ const etat = function () {
     actif: window.DevMode.isActive(),
     pressed: (document.getElementById("kta-devmode-toggle") || {}).getAttribute
       ? document.getElementById("kta-devmode-toggle").getAttribute("aria-pressed") : null,
-    boutons: ["kta-devmode-logs-toggle", "kta-devmode-logs-show", "kta-devmode-confadmin", "loaderSwInspectorBtn"]
+    boutons: ["kta-devmode-logs-toggle", "kta-devmode-logs-show", "kta-devmode-ips", "kta-devmode-confadmin", "loaderSwInspectorBtn"]
       .filter(function (id) { return !!document.getElementById(id); }).length,
     confirm: !!document.getElementById("kta-devmode-confirm"),
     mdp: !!document.querySelector("input[type=password]#kta-dev-gate-input, #kta-dev-gate-input"),
@@ -134,8 +134,19 @@ const etat = function () {
     await p.evaluate(function () { document.getElementById("kta-confirm-oui").click(); });
     await attendre(p, function () { return !!document.getElementById("kta-devmode-logs-show"); }, 5000).catch(function () {});
     e = await p.evaluate(etat);
-    verifier(e.actif && e.boutons === 4 && e.pressed === "true" && e.ls.active === "1",
-      "Activer : mode allumé, 4 outils rendus, état mémorisé", e);
+    verifier(e.actif && e.boutons === 5 && e.pressed === "true" && e.ls.active === "1",
+      "Activer : mode allumé, 5 outils rendus, état mémorisé", e);
+    const ips = await p.evaluate(function () {
+      const l = [], lire = function () {
+        const b = document.getElementById("kta-devmode-ips");
+        l.push([b.getAttribute("aria-pressed"), window.getVue3DIps(), localStorage.getItem("myktamap_v3d_ips_v1")]);
+        return b;
+      };
+      lire().click(); lire().click(); lire();
+      return JSON.stringify(l);
+    });
+    verifier(ips === JSON.stringify([["false", false, null], ["true", true, "1"], ["false", false, "0"]]),
+      "Images par seconde en 3D : éteint au départ, bascule et retient", ips);
 
     const debugAvant = await p.evaluate(function () { return !!(window.APP_CONFIG && window.APP_CONFIG.debugMode); });
     await p.evaluate(function () { document.getElementById("kta-devmode-logs-toggle").click(); });
@@ -289,7 +300,7 @@ const etat = function () {
     console.log("Appareil déjà déverrouillé");
     const B = await ouvrirPage(nav, Object.assign({}, LS_PREGATES, LS_ANCIEN));
     e = await B.page.evaluate(etat);
-    verifier(e.actif && e.boutons === 4 && !e.confirm, "mode toujours allumé, sans question", e);
+    verifier(e.actif && e.boutons === 5 && !e.confirm, "mode toujours allumé, sans question", e);
     verifier(e.ls.unlock === null && e.ls.tries === null && e.ls.active === "1",
       "clés de l'ancienne porte effacées, état actif gardé", e.ls);
     verifier(B.erreurs.length === 0, "appareil déverrouillé : aucune erreur de page", B.erreurs.slice(0, 4));

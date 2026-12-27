@@ -29,7 +29,7 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
 
 ## Fichiers de la vue 3D
 
-Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre de `interface.js > VUE3D_FICHIERS`
+Dix-huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre de `interface.js > VUE3D_FICHIERS`
 (téléchargés en parallèle, exécutés dans l'ordre : `async = false`). Un fichier en échec : rien n'est gardé
 (`KtaVue3D` retiré, scripts ôtés), le toucher suivant recharge le tout. Même liste dans `sw.js` et le `README.md`
 (`scripts/check-vue3d-fichiers.js`). Lignes et Ko : état du découpage (phase 1).
@@ -44,6 +44,15 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
 | `vue3dDeplacement.js` | Geste d'un passage, rendu mixte / structures / galerie, caméra plongeante, 🛡️ portée, lampe, pas, jamais coincé, changement de niveau | 1 561 | 82 |
 | `vue3dInterface.js` | Menus du haut, fiches, recherche, place montrée à l'équipe, DOM et écouteurs, tuile ⚙️, hauteur, fenêtres de l'app, clavier | 1 774 | 94 |
 | `vue3dOutils.js` | Visée et dessin en vue d'édition, ajuster, plan au sol, guidage, survol, mini-carte, capture PNG, joystick | 3 375 | 184 |
+| `vue3dEnrichi.js` | Rendu enrichi (cran Élevé) : ombres aux raccords, shaders des textures sans répétition, lampe, parois irrégulières (§ Qualité graphique) | 862 | 46 |
+| `vue3dHumide.js` | Eau et roche mouillée du rendu enrichi : carte d'humidité, rive, teinte, pierre assombrie (§ Eau et roche mouillée) | 259 | 16 |
+| `vue3dRoche.js` | Roche redessinée du rendu enrichi : textures des bancs, du grain et des formes (coups, fissures, silex), shader qui les pose, origine d'un contour (§ Roche redessinée) | 365 | 20 |
+| `vue3dMatieres.js` | Effondrement, remblai, sol et ciel du rendu enrichi : planches de tuiles, carte de passage, shaders (§ Sol, ciel, effondrement et remblai) | 468 | 30 |
+| `vue3dMacon.js` | Maçonneries du rendu enrichi : murs, parpaings, parois en pierre, blocs de pilier à bras, piédroits, margelles, bâtis après coup (§ Maçonneries irrégulières) | 691 | 41 |
+| `vue3dOuvrages.js` | Métal rouillé et bois usé du rendu enrichi : échelles, grille, garde-corps, rampe, porte, cadre, outil (§ Métal et bois) | 499 | 30 |
+| `vue3dGravats.js` | Gravats du rendu enrichi : places permises au pied des parois, tirage, pierres, cases autour de soi (§ Gravats) | 429 | 23 |
+| `vue3dAvance.js` | Matières préparées avant d'être rencontrées : shaders compilés ensemble, textures peintes à l'arrêt (§ Matières prêtes d'avance) | 213 | 10 |
+| `vue3dMesure.js` | « Mesurer la 3D » du Mode Développeur : compteur, relevé des images en marchant, mesure cran par cran et effet par effet (§ Mesurer la 3D) | 293 | 13 |
 | `vue3dApi.js` | Greffe d'un add-on, ouvrir / fermer, état relu par les checkups, liaison, `window.KtaVue3D` | 1 291 | 80 |
 
 - ⚠️ contrat **espace partagé** (en-tête de `vue3d.js`) : `vue3d.js` crée `window.KtaVue3DInterne` (`V`). Chaque
@@ -70,8 +79,9 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   l'écran **relue à chaque image** (fenêtre passée sur un autre écran), plafonnée à 2 (`densiteMax`), puis cran
   adaptatif : médiane du temps entre deux images dessinées d'affilée au-dessus de 25 ms sur 30 images **et** de
   1,5 × la période de base de l'appareil (plus petit p10 des 10 dernières fenêtres, plafonnée à 34 ms) → 1,5, puis 1,25 (jamais moins) ;
-  remontée d'un cran après 3 fenêtres sous max(18 ms, 1,15 × base) (6, 12 si la remontée vient d'échouer : pas de
-  pompage). Seules les images dessinées sur deux ticks successifs comptent (repos, onglet masqué ignorés). Un
+  remontée d'un cran après 3 fenêtres sous max(18 ms, 1,15 × base) (6, 12… jusqu'à 96, une minute environ, quand
+  la remontée échoue : pas de pompage). 🩸 Le cran change après le rendu, la toile n'est redimensionnée qu'avant l'image
+  suivante (`_redimensionner`) : la redimensionner tout de suite l'efface, et l'écran montre une image noire. Seules les images dessinées sur deux ticks successifs comptent (repos, onglet masqué ignorés). Un
   affichage plafonné à 30 Hz (économie d'énergie iOS) a une base de 33 ms : il ne descend que sous charge réelle
   (≥ 50 ms). `etat().densite` / `densiteCran` / `densiteBaseMs`. Panneaux de POI
   (`_panneau`) : carte coupée à la largeur du texte (`userData.part`), canvas source vidé (0 x 0) par
@@ -79,6 +89,11 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   sombres lus une fois par vue ; nom : celui du POI ; un changement de données refait le panneau, canvas neuf).
 
 ## Contrats
+
+- **Ouverture en panne** (`vue3dApi.js > ouvrir`, `_abandonner`) : une erreur au milieu du montage retire tout (DOM,
+  minuteries, écouteurs, état) et affiche `vue3d.ouvertureEchec`. 🩸 Les fichiers de la vue sont chargés à la demande :
+  une page ouverte avant une mise à jour de l'app marie ses anciens `js/config.js`… aux nouveaux fichiers 3D. Une
+  fonction neuve d'un fichier chargé avec la page se teste (`typeof … === "function"`) avant l'appel.
 
 - **Déplacement** = règle du pas du tracker (`ktaSegmentsBloquesParStructure(…, niveau, true)`,
   plus haut), jamais une copie, appliquée à un **corps de 0,8 m** : chaque pas est balayé par trois segments
@@ -120,8 +135,15 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   effondrement à 60 % ; `_volumeCreuse` retire le couloir du volume (dessus = zone moins les pièces, `_moinsConvexe` ;
   faces = bords de la zone hors des pièces et parois des pièces prises dans la zone, tournées vers le couloir,
   décollées de `COULOIR_FACE`) ; en galerie, le tube est le couloir : ses parois dans la zone sont tapissées de
-  remblai ou d'éboulis. L'itinéraire y passe au sol (`ITI_SUR` vide). Masse au sol : hors de ces zones (règle par
-  point, ci-dessous). Garde-fou : `checkup-vue-3d.js > sectionComble` (`KTA_V3D_SEUL=comble`). ⚠️ contrat : la 3D
+  remblai ou d'éboulis. ⚠️ contrat (décision produit) : chaque face descend au **sol le plus bas** sous elle
+  (`vue3dEau.js > _fondSous`, pas de `FOND_PAS` = 0,25 m, comme les parois de tube) : fond d'une eau creusée
+  (`_fondEauSous`) ou sol local d'un **sol abaissé**, rampes comprises (la règle de la nappe, `_solDesMasses` : un
+  relevé qui le couvre l'emporte). Le volume est planté dans l'eau et dans le creux, jamais posé à la hauteur de
+  l'ancien sol ; ailleurs la face part du sol du niveau (rien sous le sol) ; sur un sol relevé, son pied reste caché
+  dans le relief. Le dessus ne bouge pas ; bassin, masse au sol et itinéraire n'en savent rien. L'itinéraire y passe
+  au sol (`ITI_SUR` vide). Masse au sol : hors de ces zones (règle par point, ci-dessous). Garde-fou :
+  `checkup-vue-3d.js > sectionComble` (`KTA_V3D_SEUL=comble`) ; dans l'eau : § 61 bis ; dans un sol abaissé, sur sa
+  rampe, dans un relevé : § 61 ter (les deux : `KTA_V3D_SEUL=eaumasse`). ⚠️ contrat : la 3D
   seulement ; `ktaSegmentsBloquesParStructure` (pas du tracker), `versGalerie` (recalage), l'itinéraire, le guidage
   et la carte ne lisent aucune de ces zones (l'itinéraire 2D garde sa règle : seul l'inaccessible le coupe).
   Les **obstacles des accès** (cône d'un puits comblé `pc` / `psf`, cavage fermé `caf`, comblement d'un cavage,
@@ -135,7 +157,8 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   [{ bord, fin? }] ; `KtaMasseSol.rampes`) : elle monte linéairement de son bord bas (0) jusqu'à sa **fin** (|H|) — la
   projection de `fin` (px du plan) sur l'axe perpendiculaire au bord, sinon le point du contour le plus loin — puis
   reste plate au cran ; plusieurs rampes : le **minimum** des profils, plafonné au cran (on monte par n'importe
-  laquelle) ; négatif : même chose en descente. Formule partagée dans **`js/masseSol.js`** (`sol`, `atteinte`,
+  laquelle) ; négatif : même chose en descente (une eau porte les mêmes rampes, à son profil : § Eau, pentes
+  posées). Formule partagée dans **`js/masseSol.js`** (`sol`, `atteinte`,
   `masseCarte` ; aucune sonde de bord) avec la fiche de la carte et l'itinéraire (`pathfinder.js`). Fronts (décision
   produit) : un bord sans rampe se **monte et se descend partout**, quelle que soit sa hauteur, sur un tracé ou non ;
   la seule limite est la règle du vide (`_masseBloque` : moins de `MASSE.ramper` sous le plafond à l'arrivée, et moins
@@ -170,9 +193,11 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   grandit (rien n'arrête, on descend debout) ; le sol du niveau (ou du voisin construit, `e.bitsPlans`) est troué sur
   son contour par le gabarit, comme la bouche d'un puits ; fond, pentes et pans prennent le **sol de pierre du niveau**
   (matériau des sols des galeries sans gabarit, `_matsPente`, coordonnées en m / `SOL.m`, grain HD compris) ; en
-  galerie, le fond passe sous les parois jusqu'au contour. ⚠️ contrat : jamais plus bas que le plafond du niveau du
-  dessous + `MASSE.margeDessous` (0,3 m) (`_fondMasse`, `m.borne` ; sans niveau dessous, une hauteur de niveau), sauf
-  s'il débouche (ci-dessous).
+  galerie, le fond passe sous les parois jusqu'au contour. Une eau dessinée dedans est un bassin creusé au fond du
+  creux (§ Eau à sa profondeur, eau et sol abaissé) : le sol abaissé n'est dessiné que hors des bassins
+  (`_maillageMasse`, `vue3dEau.js > _solHorsEaux`), leur fond remplace le sien. ⚠️ contrat : jamais plus bas que le
+  plafond du niveau du dessous + `MASSE.margeDessous` (0,3 m) (`_fondMasse`, `m.borne` ; sans niveau dessous, une
+  hauteur de niveau), sauf s'il débouche (ci-dessous).
   **Sol abaissé qui débouche** (case de la fiche, `masseSol.js > debouche` ; décision produit, contrat dans
   `vue3d.js` § `DEBOUCHE`) : un **trou dans le plancher**. Le sol du niveau de la zone est ouvert sur tout le
   contour ; le trou ne **perce** jusqu'au sol du niveau du dessous (profondeur D = dénivelé des deux sols,
@@ -232,8 +257,26 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   (🪜) propose « remonter au bord du trou » (`_ciblesProches`, cible `bord`, relue à chaque toucher) ; le toucher,
   par le geste des passages, pose sur le sol du niveau de la zone à `REMONTEE.dehors` (0,7 m) hors du contour, en
   face du point du bord le plus proche (`_bordDebouche` : jamais dans un contour qui débouche, une structure de ce
-  niveau, une zone qui bouche ni hors de l'emprise des tubes en rendu galerie ; le point suivant le long du bord
-  sinon). Ni tracé ni POI requis, l'itinéraire n'en sait rien ; cachée avec la boîte des passages.
+  niveau, une zone qui bouche ni hors de l'emprise des tubes en rendu galerie ; en rendu mixte, la règle du pas de
+  ce niveau jugée avec son modèle — ni dans la roche entre les parois d'un tube, hors tube et chambre, à moins de
+  `smartNavRadiusM` d'un axe, ni un corps de 0,4 m qui touche une paroi ; le point suivant le long du bord sinon).
+  Regard d'arrivée : celui d'un 🪜 posé au bord (`_capArrivee` avec la direction du bord vers la place, cible
+  `dos`), jamais face au trou. Aucun bord libre à moins de 2 m (en face, la roche du mixte ou de la galerie) : pas
+  d'invite. Ni tracé ni POI requis, l'itinéraire n'en sait rien ; cachée avec la boîte des passages. Relevé : checkup
+  § 61 octies (`KTA_V3D_SEUL=remonter-mixte`).
+  **Arrivée d'un 🪜 ou d'un colimaçon dans le trou** (décision produit ; contrat `ARRIVÉE HORS DU TROU`,
+  `vue3dDeplacement.js > _arriveeHorsTrou`) : un passage dont l'arrivée (raccord validé ou POI) tombe dans la partie
+  percée d'un débouché du niveau d'arrivée y ferait retomber à l'image suivante. Elle est posée au **bord libre le
+  plus proche**, même étroit et à toute distance (`_bordDebouche` comme ci-dessus, plus la règle du pas du niveau
+  d'arrivée : `_coince`, qui écarte en rendu mixte une place hors des parois des tubes), debout sur le sol du niveau,
+  sans rebond ; cap : § Passages de niveau. **Aucun bord libre** (trou de paroi à paroi, entouré de structures) :
+  passage refusé, place et niveau quittés rendus, toast d'avertissement `vue3d.passageSansBord`. Même règle pour un
+  🪜 de la fiche du POI. **Colimaçon gravi à pied** (`vue3d.js > _suivreColimacon`, `_palierDansTrou`) : sans vis en
+  face, son raccord, dès la bascule ; avec elle, son palier d'arrivée dans le trou, dès que la place tenue sur lui y
+  entre (le palier peut être à cheval sur le bord ; on y restait au milieu du vide, sans pouvoir en descendre) —
+  posé au bord, hors de toute cage d'escalier (`_horsCage` : sinon au-dessus de la vis, à hauteur du sol). Escalier à
+  ciel ouvert : son palier est au bord par construction, rien ne change. Aucun bord libre : l'arrivée reste où elle
+  est (pas de refus à pied). Relevé : checkup § 61 nonies (`KTA_V3D_SEUL=colimacon-trou`).
   **POI de passage dans le contour** (escalier, puits à échelons ou sans échelon ; `masseSol.js > deboucheDuPoi`,
   `multilevel-pathfinding.md` § Sol abaissé qui débouche) : `_passages` le relie aux deux niveaux sans raccord —
   au niveau du dessous le 🪜 est au POI et remonte au bord du trou le plus proche de lui ; au niveau de la zone il
@@ -241,9 +284,27 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   colimaçon).
   Le tracé jonction qui sert de raccord à l'itinéraire n'est pas une galerie inclinée (`KtaGalerie.pente` nul).
   **Niveaux entremêlés** (D inférieur à la hauteur du niveau du dessous) : aucune roche, le trou suit l'union des
-  vides (fond borgne = le sol du niveau : rien n'est creusé au-dessus de la roche du dessous). 🩸 Limites : la
-  mini-carte et le survol de l'itinéraire ne connaissent pas le débouché ; « Le mien » (voisins coupés) ne montre pas
-  l'autre niveau au-delà du contour. Checkup : `scripts/smoke/checkup-debouche.js` (trois rendus).
+  vides (fond borgne = le sol du niveau : rien n'est creusé au-dessus de la roche du dessous).
+  **Au-dessus d'une eau** du niveau du dessous (décision produit : le trou donne dans l'eau ; tous crans, trois
+  rendus) : le fond des cases percées n'est pas dessiné sur ses bassins (`_maillageMasse`, `vue3dEau.js >
+  _eauxSousDebouche`) — la surface de l'eau du dessous est le fond du trou, à sa hauteur (3 cm sous le sol du
+  dessous) ; une pente posée garde son dessus. Bassins lus dans le contexte du niveau du dessous (`_bassinsDe`), et
+  seulement s'il est dessiné depuis là (`_bitsPlansDe`, la règle des trous de ses plans) : avec « Le mien » ou entre
+  deux voisins, le fond du trou reste. Le ciel du bassin est ouvert sous les cases percées et le puits a ses parois,
+  du ciel à la roche du plancher (`_toitDebouche`) : § Eau, le ciel. On y tombe : la chute finit à la surface, la
+  scène passe au niveau du dessous et la caméra **plonge** de sa hauteur de chute jusqu'à sa hauteur dans l'eau, à
+  `EAU.plongeon` (2 m/s, `vue3dEau.js > _plongerDansEau`) — posée d'un coup, elle sautait de 2 m. 🩸 Hauteur de chute
+  = celle de la caméra seulement si elle a été posée à ce niveau (`e.cameraNiveau`, `_placerCamera`) : arrivé dans le
+  trou sans bord libre (colimaçon gravi à pied, ci-dessus), on retombe à l'image qui suit, caméra encore au niveau
+  quitté ; sinon le plongeon partirait de la dalle, sans eau ni tête sous l'eau pendant 2 s. Là, posée à sa hauteur
+  dans l'eau.
+  Sous le trou, le
+  vide est ouvert vers le haut : `_videMasse` lit le débouché avant l'eau (`_deboucheOuvert`), ni siphon ni descente
+  anticipée ne bornent l'œil. ⚠️ contrat (décision produit) : l'itinéraire ne change pas, une **Noyée reste un
+  obstacle dur**, même par un débouché. Relevé : `checkup-vue-3d.js` § 61 quater.
+  🩸 Limites : la mini-carte et le survol de l'itinéraire ne connaissent pas le débouché ; « Le mien » (voisins
+  coupés) ne montre pas l'autre niveau au-delà du contour. Checkup : `scripts/smoke/checkup-debouche.js` (trois
+  rendus).
   ⚠️ contrat : un pilier, un mur ou un front posé dans un sol abaissé est **une** géométrie qui descend jusqu'au fond
   (`_prismePied` : même nuance, coordonnées de texture calées au monde, ombre de contact au nouveau pied ; niveau actif
   seulement, un voisin montré garde son pied au sol du niveau).
@@ -410,7 +471,7 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   proche (jamais coincé, ci-dessus). Parti d'en dehors des galeries (tracker hors tracé), on se déplace librement pour y entrer.
 - **Scène galerie** : sol et plafond = les pièces, sol damé et ciel de carrière posés en coordonnées monde (pièces
   superposées sans couture, § Sol et ciel de carrière) ; parois (galeries, tubes du mixte, puits et tranchées des passages : un seul matériau `paroi`) en
-  **pierre de taille** quand 🧱 Textures est activé (`_paroiTexturee` : `_appareil` + `_assisesPierre`, `PIERRE` :
+  **pierre de taille** quand 🧱 est activé (`_paroiTexturee` : `_appareil` + `_assisesPierre`, `PIERRE` :
   256 px, motif de 2 m, assises de hauteur tirée, blocs de longueur tirée, joints irréguliers, arêtes émoussées,
   normal map `_carteNormale`). 🧱 coupé (décision produit, révisée : `ETUDE_VUE_3D.md`) : parois des galeries et
   des tubes **unies à la couleur de légende du type de tracé** de leur pièce (`_couleurParoi` → `_couleur("traces",
@@ -428,9 +489,9 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   la bascule ne remplace que la carte du matériau (aucun matériau de plus) ; liseré au sol de 15 cm, couleur de la
   légende (`ktaResolveStyle`) ; itinéraire en ruban lumineux ; un tracé jonction n'est pas un tube : c'est une
   galerie inclinée qu'on marche (ci-dessous). Structures (intégrées et perso)
-  ni dessinées ni bloquantes (sauf en rendu mixte, ci-dessus). Zones découpées à chaque pièce (Sutherland-Hodgman, CPU, par tuile) : eau **creusée à sa profondeur, entière** (§ Eau à sa profondeur ; sans bassin, la nappe à 4 cm, matériau
-  à profondeur stricte, sinon les recouvrements se mélangent deux fois), Comblé (jusqu'au ciel) et effondrement (60 %) avec une
-  face seulement là où ils donnent sur la galerie (`_remblaisGalerie`), inaccessible au sol + **rideau rouge hachuré en travers du tube** à chaque point où le
+  ni dessinées ni bloquantes (sauf en rendu mixte, ci-dessus). Zones découpées à chaque pièce (Sutherland-Hodgman, CPU, par tuile) : eau **creusée à sa profondeur, entière** (§ Eau à sa profondeur ; sans bassin, la nappe 4 cm au-dessus du sol réel, matériau
+  à profondeur stricte, sinon les recouvrements se mélangent deux fois), Comblé (jusqu'au ciel) et effondrement (60 %) : les
+  parois du tube prises dans la zone tapissées de remblai ou d'éboulis (`_volumeCreuse`, le tube est le couloir), inaccessible au sol + **rideau rouge hachuré en travers du tube** à chaque point où le
   contour coupe l'axe (`_hachurer`), perso au sol. **POI** à moins de 10 m de l'axe d'un tracé, ramenés
   contre la paroi la plus proche (8 cm devant) s'ils sont au-delà ; plus loin, masqués ; toujours sans test de
   profondeur. Vue d'édition : plafond des pièces masqué, parois vues des deux côtés.
@@ -442,9 +503,13 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   une liste s'il y en a plus d'un de chaque côté. La fiche du POI jonction propose les mêmes niveaux (ci-dessous).
   Un tracé `jonction` n'a pas de 🪜 : il se marche (galerie inclinée, ci-dessous).
   Arrivée (`_basculerNiveau`) : raccord validé du niveau, sinon le point (s'il est
-  à plus de 2 m) ; ramenée dans le tube si elle tombe à côté (`_degager`) ; cap (`_capArrivee`) le long de
+  à plus de 2 m) ; ramenée dans le tube si elle tombe à côté (`_degager`) ; dans le trou d'un sol abaissé qui
+  débouche : au bord libre le plus proche, sinon passage refusé (§ Sol abaissé qui débouche, arrivée d'un 🪜 dans le
+  trou) ; cap (`_capArrivee`) le long de
   l'itinéraire s'il passe à moins de 3 m (`apercu > capTrajet`, vers sa prochaine consigne), sinon le long de l'axe de
-  galerie le plus proche, du côté où il est le plus long, sinon gardé. ⚠️ contrat (décision produit) : la 3D change
+  galerie le plus proche, du côté où il est le plus long, sinon gardé. Posée au bord d'un trou, sans itinéraire :
+  l'axe dans le sens qui **s'éloigne du trou** s'il le quitte à moins de 60°, sinon son côté le plus long (il longe le
+  bord) ; sans axe, dos au trou — jamais le regard dans le trou où le premier pas ferait retomber. ⚠️ contrat (décision produit) : la 3D change
   seulement **son** niveau (`niveauLibre`, oublié si le niveau actif de la carte change ou en repassant en suivi) ; ni
   le tracker ni la carte 2D ne bougent pendant la 3D. **Ouverture en libre** sur la place d'un tracker recalé
   (`getTrackingPositionEtat().confirmee`) : `niveauLibre` = niveau du **tracker** (un « Je suis ici » sur un POI du −1
@@ -527,8 +592,15 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   un niveau lié au-dessus, les deux entre trois niveaux ; **altitudes réelles** (`_etenduePassage`, décision produit) :
   parois (matériau des galeries) de notre sol au plafond du niveau lié le plus proche dessous (au moins jusqu'à la face
   du dessous de la dalle sous notre sol, § Niveaux entremêlés), vis de l'escalier jusqu'au sol du
-  niveau lié (au moins 0,3 m), échelle d'un sol à l'autre (montants d'un mètre au-delà, même quand le sol du dessus
-  est sous notre plafond : niveaux entremêlés) — la même altitude que les niveaux voisins montrés. **Vers le haut** (`_sommetPlafond`, décision produit), le niveau du dessus est le niveau lié
+  niveau lié (au moins 0,3 m), échelle d'un sol à l'autre (`_echellePuits` : montants de `VOLUME.sortie`
+  au-delà, 45 cm, juste plus haut que la margelle, vu du haut comme du bas, même quand le sol du dessus est sous notre
+  plafond : niveaux entremêlés) — la même altitude que les niveaux voisins montrés. **Pied dans
+  l'eau** (décision produit, tous crans ; `_etenduePassage`, `_piedDansEau`) : le bas d'un passage qui part d'un niveau
+  ayant de l'eau à sa place est le **fond** de cette eau (`vue3dEau.js > _fondEauNiveau`, eaux montrées par les filtres,
+  niveau montré ou non) — `ext.pied` au niveau qui ne fait qu'en monter, `ext.bas` abaissé d'autant vu du niveau du
+  dessus quand le passage s'arrête au niveau de l'eau (`basFin`) ; un passage qui traverse un niveau en eau y garde
+  son palier au sol (limite). Échelle, palier et vis, cadre doré : au fond ; le ciel de l'eau est ouvert au droit de la
+  bouche (§ Eau). **Vers le haut** (`_sommetPlafond`, décision produit), le niveau du dessus est le niveau lié
   le plus proche au-dessus, ou, sans niveau lié (aération `pa` d'un seul niveau), le niveau juste au-dessus, montré
   ou non.
   Toute la bouche sous une galerie de ce niveau (son vide ; en structures, ses galeries et chambres ; en mixte et en
@@ -643,7 +715,9 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   (28,8°) tel que palier + (n − 1) marches fasse un **nombre entier de quarts de tour** (le palier d'arrivée tombe sur
   un quart de la cage, et la vis vue du niveau d'en face se superpose à celle-ci) et que le **passage de tête** reste
   ≥ 1,9 m sous toute marche et tout palier (2 m : 23,3° ; 5 m : 27,5° ; 10 m : 28,2°). Altitudes réelles
-  (`_etenduePassage`) : du sol du niveau au sol du niveau lié ; sans niveau lié au-dessus (`eso` vers le jour, `esf`
+  (`_etenduePassage`) : du sol du niveau au sol du niveau lié — du fond de l'eau quand le pied y est (`_heliceDe >
+  pied` : palier, marches, bout et seuils de bascule décalés d'autant, la même vis vue des deux niveaux) ; sans niveau
+  lié au-dessus (`eso` vers le jour, `esf`
   sous sa dalle), la vis est dessinée sur la hauteur du niveau plus 6 m (2,5 m pour `esf`), mais **le pas s'arrête au
   plafond du niveau** (`_heliceDe > toit` : aucune marche plus haute ne se tient ; rien ne se gravit sans issue). Le
   **noyau s'arrête au dessus du palier le plus haut** : vu du niveau d'arrivée, rien du colimaçon ne dépasse de son
@@ -676,8 +750,14 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   entremêlés : la mi-hauteur de la volée ; hystérésis 0,15 m), la scène passe au niveau lié ; place et cap sont
   reportés sur la vis de ce niveau, tournée du nombre de quarts de tour de la volée — la caméra ne saute pas, même
   quand les deux niveaux rangent l'escalier dans des niches différentes. Sans vis superposable en face : l'arrivée
-  d'un passage 🪜. Escalier posé dans un sol abaissé qui débouche : sur ses marches, cette bascule passe avant celle du trou (le sol
-  sous la vis est celui du trou, pas celui des pieds). Le 🪜 reste le raccourci. Vue
+  d'un passage 🪜. Arrivée (raccord ou palier d'en face) dans la partie percée d'un sol abaissé qui débouche : posée
+  au bord du trou (§ Sol abaissé qui débouche, arrivée dans le trou). Escalier posé dans un sol abaissé qui débouche : sur ses marches, cette bascule passe avant celle du trou (le sol
+  sous la vis est celui du trou, pas celui des pieds). Niveaux entremêlés : sous la face de la dalle du dessus,
+  l'œil est baissé au palier comme dans la galerie ; sur la vis qui monte au travers (sa cage en est le trou), il se
+  redresse à mesure que les pieds montent, de la première marche au seuil de bascule moins l'hystérésis et une
+  marche (`vue3d.js > _videVis`), et la scène du dessus le prend debout — sans cela, la caméra sautait de la baisse
+  (0,32 m sous une dalle à 1,5 m) à chaque bascule, à sec comme dans l'eau (checkup § 61 decies,
+  `KTA_V3D_SEUL=colimacon-saut` ; § 61 septies). Le 🪜 reste le raccourci. Vue
   d'édition, suivi du tracker, itinéraire, survol, urgence, greffe d'add-on (`ctx.libre`, `ctx.sol`) : inchangés.
   🩸 Limite : rien n'empêche de passer sous les premières marches d'une volée qui monte seule là où elles sont à
   plus de 2,1 m. Checkup : § 14 undecies (dont rien au-dessus du palier du haut, pas arrêté au plafond vers le
@@ -1145,8 +1225,8 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   dans la clé des caches par niveau) ; son matériau est reculé en profondeur (`polygonOffset`) : là où il chevauche un
   pilier ou un front de son niveau, c'est le pilier ou le front qui se voit, sans scintillement. `etat().yMax.murs` =
   la hauteur montrée. Checkup `sectionMurPlafond` (`KTA_V3D_SEUL=murplafond`).
-- **Textures des structures et des parois** (interrupteur 🧱 de la tuile ⚙️, `config.js > getVue3DTextures`, actif
-  par défaut) : parois des galeries et des tubes en pierre de taille (§ Scène galerie ; coupé : couleur de légende du
+- **Textures des structures et des parois** (🧱 dans ce document : activé dès le cran Bas de § Qualité graphique,
+  coupé en Désactivé) : parois des galeries et des tubes en pierre de taille (§ Scène galerie ; coupé : couleur de légende du
   tracé) ;
   piliers (sauf le pilier à bras, maçonné : ci-dessous) et fronts en **roche brute** (décision produit : la masse
   calcaire laissée en place, jamais appareillée —
@@ -1215,26 +1295,24 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   dans la vue : 🧱 coupé (le mode simple) rend le **prisme d'origine** à la couleur de la légende, comme tout pilier.
   Relevé `etat().piliersBras` (uid → assises, blocs, triangles, débord, empreinte de la forme). Checkup
   `checkup-pilier-bras-3d.js` (300 piliers, joints au rayon, deux ouvertures identiques, 🧱 coupé, temps avant/après).
-- **Textures HD** (bouton **HD** de la tuile ⚙️, sur la ligne de 🧱 ; `config.js > getVue3DTexturesHD`, réglage de
-  l'appareil : **coupé par défaut au doigt** (`ktaAppareilTactile`), allumé au pointeur fin ; grisé et sans effet 🧱
-  coupé, le réglage est gardé) : chaque texture dessinée (roche, parpaing, pierre, remblais, éboulis, sol, ciel)
+- **Textures HD** (dès le cran Moyen de § Qualité graphique ; `_hdActif`) : chaque texture dessinée (roche, parpaing, pierre, remblais, éboulis, sol, ciel)
   passe de 256 à **512 px** (`HD.px`, `_px`, `_fin` ; jamais 1024) et un **grain de détail** est mêlé de près à la
   couleur (`_detailler` : texture de 64 px répétée tous les 25 cm, ± 18 %, pleine jusqu'à 1,2 m de l'œil, éteinte à
   4 m, une lecture de plus pour ces pixels seulement). ⚠️ contrat : le dessin HD est **le même, plus fin** — les
   longueurs écrites en pixels (rayon d'un creux, pas d'une fissure, pore, force du relief) sont multipliées par la
   finesse, jamais le nombre de tirages : fissures et blocs restent à leur place quand on bascule. ⚠️ contrat : HD
   coupé, `onBeforeCompile` ne touche à rien et la clé de programme est vide (les shaders de three.js, sans une ligne
-  de plus). Bascule **sur place** (`_basculerTexturesHD` → `_refaireCartes`) : les matériaux reçoivent le dessin de
+  de plus). Bascule **sur place** (`_changerQualite` → `_refaireCartes`) : les matériaux reçoivent le dessin de
   l'autre taille (`e.habits`, `_habiller`), les anciennes textures sont libérées, aucune géométrie ni tuile n'est
   refaite (coordonnées de texture en mètres) ; copies du sol (pente, voiles, sol voilé) resynchronisées, voisins par
   leur signature. Un dessin par finesse et par page (`_appareils` : « roche », « roche@2 »). Bois des battants et
   moellons : toujours 256 px. Mesures (checkup § 24 quater ; salle fictive de 2 025 piliers pour le temps par
   image) : premier dessin des cinq textures ~95 ms en 256 px et ~250 ms en 512 px au PC, ~350 ms et ~1,05 s au
-  téléphone ralenti × 4 (d'où le défaut coupé au doigt ; la bascule y fige l'écran une seconde) ; mémoire des
+  téléphone ralenti × 4 (d'où le défaut Bas au doigt ; la bascule y fige l'écran une seconde) ; mémoire des
   textures 3,3 → 13,3 Mo ; temps par image inchangé au PC (0,7 ms à 30 m, 0,9 ms à 100 m, avec ou sans HD), au
   téléphone émulé (processeur × 4, écran × 3, carte graphique du PC) 512 px seul sans surcoût, grain ~ + 0,3 ms
   par image. Jamais mesuré sur la carte graphique d'un vrai téléphone.
-- **Mur tracé en ligne en pierre de taille** (même interrupteur 🧱 ; décision produit : la surface fermée garde le
+- **Mur tracé en ligne en pierre de taille** (même réglage 🧱 ; décision produit : la surface fermée garde le
   parpaing, le tracé est bâti en pierre ; la forme est portée par le type, `isStructurePolylineType`) : le
   `mur-ligne` (épaisseur `EPAISSEUR_MUR_LIGNE`, jusqu'au plafond) prend la carte et le relief de la pierre de
   taille des parois (`PIERRE`, `e.texPierre`) — même teinte, sans nuance par structure, ombre de contact au pied,
@@ -1251,7 +1329,7 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   0,67 Mo, 2,67 en HD) ; un appel de dessin de plus pour une tuile qui porte à la fois un mur en surface et un mur
   en ligne, aucun sinon ; même programme que la roche et le parpaing. 🧱 coupé : couleur de la légende, inchangé.
   Garde-fou : § 24 quater (murs).
-- **Nuance de roche par structure** (même interrupteur 🧱, `NUANCE_ROCHE`, `_nuanceRoche`) : chaque pilier, front ou
+- **Nuance de roche par structure** (même réglage 🧱, `NUANCE_ROCHE`, `_nuanceRoche`) : chaque pilier, front ou
   type perso en roche reçoit une teinte à lui — celle de sa masse (blanc, `TEINTE_MASSE_2`) assombrie de 0 à 16 % et
   tirée de ± 6 % vers le chaud ou le froid — posée par sommet comme la 2e masse : deux piliers voisins ne sortent
   plus du même moule, la 2e masse reste reconnaissable (les plages des deux masses ne se recouvrent pas : rapport
@@ -1260,7 +1338,7 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   `Math.random` : la même à chaque reconstruction de tuile, à chaque ouverture, sur chaque appareil. Murs sans
   nuance (parpaing : un appareil régulier ; pierre de taille : la teinte des parois). Aucun coût : une couleur de
   sommet déjà écrite.
-- **Ombre de contact** (même interrupteur 🧱, `OMBRE_CONTACT`) : au pied des piliers, des fronts, des murs et des
+- **Ombre de contact** (même réglage 🧱, `OMBRE_CONTACT`) : au pied des piliers, des fronts, des murs et des
   parois des galeries et des tubes, la teinte descend à 50 % au contact du sol et revient à 100 % en 28 cm (au plus
   le tiers de la hauteur) : les volumes tiennent au sol. Au pied seul (décision produit) : en tête, l'ombre dessinait
   un collier sombre sous le dessus des piliers en vue d'édition, où le plafond est caché. ⚠️ contrat (décision
@@ -1275,7 +1353,7 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   PC) : sommets de la scène × 1,7 (79 300 → 136 100 à 100 m de portée, 8 800 → 14 900 à 30 m), triangles dessinés au
   plus 9 500 → 16 100, temps par image 0,6 → 0,7 ms ; aucun appel de dessin ni matériau de plus. Coupé : géométrie
   d'origine.
-- **Sol et ciel de carrière** (même interrupteur 🧱 ; coupé : noirs, ci-dessous) : deux textures distinctes, couleur
+- **Sol et ciel de carrière** (même réglage 🧱 ; coupé : noirs, ci-dessous) : deux textures distinctes, couleur
   et normal map, dessinées dans un canvas comme les autres (`_texturesPeintes`, aucune image). **Sol** (`SOL`,
   `_solDame`) : calcaire damé en bosses douces, plages de terre plus lisses et à peine plus sombres (35 % de la
   surface, bord fondu, teinte tirée d'au plus `terreForce` vers la terre), cailloutis d'éclats de 1 à 3,5 cm serrés
@@ -1303,17 +1381,16 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   vue texturée de la page (`_cartesSol` : sol ~33 ms, ciel ~15 ms au PC ; ~100 et ~55 ms au téléphone ralenti × 4),
   quatre canvas de 256 px (1 Mo dans la page, 1,4 Mo de textures avec leurs mipmaps) ; `KtaVue3D.textures()` rend
   `sols`, `motifs` et `calage`.
-- **Remblais et effondrements texturés** (même interrupteur 🧱) : `remblais` en terre et sable calcaire tassés avec
+- **Remblais et effondrements texturés** (même réglage 🧱) : `remblais` en terre et sable calcaire tassés avec
   cailloux et blocs anguleux à moitié enfouis (`REMBLAIS` : motif de 2 m, du gravier de 1 cm aux blocs de 25 cm),
   `effondrement` en éboulis de fontis (`EBOULIS` : motif de 4 m, gros blocs cassés jusqu'à 60 cm, empilés, fissurés,
   peu de terre, relief plus fort). Un seul dessin pour les deux (`_pierraille` : blocs convexes en demi-plans,
   hauteur en facettes, la plus haute surface gardée ; `_poserBloc`), normal map `_carteNormale`. Forme : deux
   volumes : Comblé jusqu'au ciel, effondrement à 60 % de la hauteur (`HAUTEUR_ZONE` ; on voit par-dessus l'éboulis), creusés le long des tracés (`_volumeCreuse`). Un matériau par type (`_matZone` :
   `remblais`, `eboulis`), fait à la première zone du type, un lot par tuile (chambres et tubes ensemble). ⚠️ contrat :
-  coordonnées de texture en mètres, comme `_prisme` : dessus projeté au sol, flancs u = abscisse sur le contour de
-  la zone depuis la même origine (`_origineMotif`), v = hauteur ; découpé au tube (`_remblaisGalerie`), un flanc
-  prend l'abscisse de son bord sur le contour entier (`_abscisse`) : une zone coupée par le tube garde le dessin
-  qu'elle aurait en chambre. Un type de zone perso `cust-…` garde sa couleur (décision : son entrée de légende n'a ni
+  coordonnées de texture en mètres, en chambre comme au tube (`_volumeCreuse`) : dessus projeté au sol, chaque face
+  u = abscisse le long de la face depuis une origine tirée de son premier point, v = hauteur (la part sous le sol,
+  dans l'eau ou un sol abaissé, comprise). Un type de zone perso `cust-…` garde sa couleur (décision : son entrée de légende n'a ni
   type de base ni forme propre — toutes les zones sont des polygones — et il est dessiné au sol, pas en volume ; rien
   ne permet de le rattacher au remblais). Eau et hachures de l'inaccessible inchangées. Coupé : lots et matériau
   `opaque` d'origine, couleur de la légende exacte, volume gardé.
@@ -1399,17 +1476,43 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   locale. Sol et plafond : `COULEUR_CALCAIRE` (sable calcaire, couleur de la scène, hors charte de l'UI), motif
   procédural de 128 px répété tous les 2 m, fixe sous les pieds. Lampe Normale : intensité 24, décroissance 1,2,
   portée = la portée réglée ; brouillard noir de 45 % à 100 % de la portée (§ Portée, § Lampe ci-dessus).
-- **Textes** : clés `vue3d.*` et `ui.vue3d.title`, lues au rendu (ligne de statistiques `vue3d.stats`, option
-  `stats` des mesures).
+- **Textes** : clés `vue3d.*` et `ui.vue3d.title`, lues au rendu (ligne `vue3d.stats` : images par seconde des
+  images qui se suivent, densité ; option `stats` des mesures, ou Mode Développeur et
+  `getVue3DIps` allumés, relus à l'ouverture) ; dessous, « Mesurer la 3D » (§ Mesurer la 3D).
 
 ## Eau à sa profondeur (QCM du 19/12/2026)
 
 `js/vue3dEau.js` (contrat en tête du fichier, constantes `EAU`). Une zone `eau` n'est plus une nappe posée sur le sol :
 elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfondeurEau`, `KTA_CRANS_EAU`).
 
+- **Niveau noyé** (case « Noyé » de la table des niveaux, `config.js > getNiveauxNoyes`, plan multi-niveau seulement ;
+  QCM du 23 et du 24/12/2026, contrat « niveau noyé » de `vue3dEau.js`) : l'eau monte **jusqu'au plafond du lieu**
+  sur tout le niveau (`_hautNoye` : le plafond du niveau, ou la face du dessous de la dalle d'un entremêlé du dessus,
+  jamais au-delà) ; le plafond **reste à sa hauteur**, aucun ciel ne descend. ⚠️ contrat (décision produit) : la case
+  **l'emporte** sur les eaux dessinées du niveau — ni bassin, ni nappe, ni ciel en S (`_groupeEau`, `_bassinDe`,
+  `_bassinsAuNiveau`, `_nappe` ; la liste est relue une fois par plan, `kta:niveauxVerticauxChange` la vide) ; le sol
+  reste plat, un passage qui en part a son pied au sol. **Vue sous l'eau** dès que l'œil est sous le haut de l'eau
+  (`_majSousEau`) : brouillard, fond et lampe d'une Noyée (`_eauNoyeeDe`, sa couleur par le canon) ; l'œil garde sa
+  hauteur (on marche au fond, décision prise comme la Noyée : rien ne l'abaisse, le plafond ne descend pas). Vue
+  d'édition : hors de l'eau. **Surface** : au niveau actif, le carré du plafond à `EAU.surface` sous lui, à sa place
+  et à son échelle (`_majEauNoyee`, matériau `e.mats.eauNoyee` : la surface sans couleur ni profondeur par sommet), qui
+  teste le gabarit comme le plafond, sans le bit de la transparence (sous un voisin montré en transparence, l'eau
+  reste) : trouée sous la dalle d'un entremêlé (sa face est le haut de l'eau), dans les bouches et les trous des
+  débouchés ; là, une surface au même endroit, dessinée par celui qui construit l'ouverture, vue des deux niveaux —
+  bouche d'un passage (`_eauNoyeePassage`, appelé par `vue3dObjets.js > _construireVolume` : passage qui monte du
+  niveau noyé, ou qui descend vers lui, au plafond du dessous ou sous la face de la dalle de notre sol) et cases
+  percées d'un débouché (`_eauNoyeeDebouche`, appelé avec `_masseSol` : masse empruntée par le niveau noyé, ou trou
+  vu du niveau de la zone). En montant un passage, la tête sort de l'eau au passage du plafond ; sous le trou d'un
+  débouché, au-dessus du haut de l'eau, on est hors de l'eau. Caché en vue d'édition (il couvrirait le niveau), comme
+  le plafond. `etat().eau.noye` : `{ haut, surface }`. Limites : un voisin noyé n'a pas de surface hors de ses
+  ouvertures (vu en transparence, rien ne dit l'eau) ; la surface d'une ouverture ne s'anime que si de l'eau est
+  par ailleurs en vue. Garde-fou : § 61 undecies (`sectionNiveauNoye3D`, `KTA_V3D_SEUL=niveau-noye-3d`).
+
 - **Modèle « trou creusé »** (décision produit) : la **surface** reste au niveau du sol du niveau (`EAU.surface` =
-  3 cm dessous, pour une rive nette) ; le **fond** est creusé sous le sol : Flaque 0,15 m · Genoux-cuisses 0,6 m ·
-  Profonde 1,5 m · Noyée 1,5 m (`EAU.prof` ; moins dans une zone courte, ci-dessous) ; **eau sans cran = flaque**.
+  3 cm dessous, pour une rive nette ; dans un sol abaissé, au sol du creux : ci-dessous) ; le **fond** est creusé sous le sol : Flaque 0,15 m · Genoux-cuisses 0,6 m ·
+  Profonde 1,5 m · Noyée 1,5 m (`EAU.prof`, lu dans `masseSol.js > BERGE_EAU` avec la pente et la forme de la berge :
+  la carte y pose les chevrons d'une pente sans fin ; moins dans une zone courte, ci-dessous) ; **eau sans cran =
+  flaque**.
   Le bassin est une **masse au sol négative** (`_bassinDe` : mêmes champs que `vue3d.js > _masseDe`, plus `m.eau`)
   rangée dans `e.masses` par
   `_massesDuNiveau` : le sol sous les pieds (`_solMasseDe` → `_solBassin`), le pied des structures (`_fondPied` : un
@@ -1437,7 +1540,10 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   l'**extérieur** est praticable dans le rendu affiché et **hors de toute autre eau** du niveau (`_bordsDe` : point à
   `EAU.dehors` m dehors, jugé par `vue3dNiveaux.js > _videDe`). Un bord pris dans la roche (contour dessiné au-delà
   d'une paroi de galerie) n'en est pas une : le fond y garde sa profondeur, fermé par un pan — sans cette règle, une
-  eau de la largeur de la galerie serait un V. Rendu structures : tout le contour hors des autres eaux est une rive.
+  eau de la largeur de la galerie serait un V. Rendus **structures et mixte** : une
+  structure montrée (pilier, mur, front) entre le bord et ce point ferme le bord de même (`_pleinsDuNiveau`, lue à trois
+  distances : un mur est plus mince que `EAU.dehors`) — sans elle, l'eau d'un couloir de 1 m entre deux piliers perdait
+  les deux tiers de sa profondeur. Zone dessinée à plus de 0,3 m de la paroi : la bande sèche est une vraie rive.
 - **Eaux voisines : un seul plan d'eau** (décision produit) — les bassins d'un niveau sont calculés ensemble
   (`_groupeEau`). Un bord dont l'extérieur (à `EAU.dehors`, 0,3 m) est dans une autre eau montrée **n'est pas une
   rive** : avant, chaque bassin remontait vers la surface au bord commun, et les deux berges (et les deux ciels qui les
@@ -1463,17 +1569,146 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   sienne seule (`_teinteEau`, une couleur par sommet : `vue3d.js > Lot.prototype.tri` accepte [ca, cb, cc]) : ~1 m de
   fondu, aucune couture. Bord commun = le contour de l'eau de plus haut rang (celui qu'on voit). Le fond garde sa
   teinte unique (uniforme du matériau).
-- **Pas de bassin → la nappe d'origine** (4 cm au-dessus du sol, matériaux `transp` / `eauGalerie`, découpée aux
-  pièces en galerie) : eau sur un **sol en pente** (galerie inclinée, zone jonction) ou sur une **masse au sol**
-  (`_eauEnPente` ; hors lot, `BACKLOG.md` id `vue3d-eau-pente`), fond borné à moins de 5 cm.
-- **Le ciel descend avec le fond** (décision produit : même hauteur de galerie) : sur **tout** bassin, le plafond du
+- **Pas de bassin → la nappe** (`_nappe`, `EAU.nappe` = 4 cm au-dessus du sol **réel**, matériaux `transp` /
+  `eauGalerie`, découpée aux pièces en galerie) : eau sur un **sol en pente** (galerie inclinée, zone jonction :
+  `_eauEnPente`), sur une **masse au sol** qui n'est pas un creux pour elle (`_partsEau` : recouvrement d'au moins
+  `EAU.aireMin` = 0,05 m² ; se toucher par un bord ne compte pas ; le creux : ci-dessous), ou dont le fond serait borné
+  à moins de 5 cm. ⚠️ contrat (décision produit) : toujours visible, sans profondeur. Une part d'eau peut être une
+  nappe à côté d'un bassin (`_eauCreusee` rend les contours qui restent à poser). Sur une masse au sol (sol abaissé
+  ou relevé, rampes comprises), chaque sommet est posé
+  à son sol local (`_solDesMasses`, la règle de `vue3d.js > _masseSous` ; maille de `_grilleMasse`) ; à cheval
+  sur un bord, la nappe est coupée au contour de la masse (distance signée, `_demiPoly` ; un coin de la masse pris
+  dans un triangle en devient un sommet, `_eventailCoins`) et fait la marche du front : jamais enterrée dans un
+  relevé, jamais en l'air au-dessus d'un abaissé. Sans masse sous le contour, à plat (galerie inclinée comprise :
+  `BACKLOG.md` id `vue3d-eau-pente`).
+- **Eau et sol abaissé : l'eau est coupée par sol, sauf une Noyée** (QCM du 24 et du 25/12/2026, contrat de `vue3dEau.js >
+  _partsEau`) — une eau qui ne recouvre qu'**une** masse au sol, un **sol abaissé sans débouché** de son niveau, est
+  coupée à son contour : chaque morceau **dans le creux** est un bassin **au fond du creux**, chaque morceau
+  **dehors** un bassin au sol du niveau, le front du creux entre les deux. Une seule zone (fiche, POI, itinéraire),
+  autant de bassins que de morceaux (`_candidats`, `_bassinsZone`). Au fond du creux : la **surface** au sol du creux
+  (`m.eau.base` = `m.H` de la masse, 3 cm dessous), le **fond** creusé dessous selon le cran, toutes les
+  règles d'un bassin comptées depuis cette base (berge, zone courte, fond borné par le niveau du dessous ou la dalle
+  — `_fondEau`, la profondeur possible est base − borne —, ciel selon « Plafond sur l'eau », siphon de la Noyée,
+  tête sous l'eau, rideau d'une Noyée pleine ; un niveau noyé l'emporte). ⚠️ contrat : `m.H` d'un bassin est sa
+  profondeur sous la surface, `m.eau.base` le sol où elle est posée (0 ailleurs) ; `_solBassin` = base − profondeur,
+  et en « Toujours » le ciel descend de la profondeur (`_cielBassin` : la hauteur libre du creux est gardée, le
+  plafond reste continu à la rive).
+  **Découpe exacte** (`masseSol.js > decouper(A, B)` → `{ dedans, dehors }`) de deux contours quelconques, concaves
+  compris : les bords des deux mis en réseau (sommets à 1 mm d'un autre sommet ou d'un bord posés dessus, croisements
+  ajoutés aux deux), un tronçon gardé si ses deux côtés ne sont pas du même avis, puis rechaîné ; sommets posés par
+  l'aimant sur le bord, bords confondus et mêmes contours compris. Un trou (creux tout entier dans l'eau, bassin tout
+  entier dans le creux) est relié à son contour par un aller-retour, `ring.ponts[i]` : jamais une rive, un pan ni un
+  rideau. Coût : ~10 ms pour deux contours de 300 sommets, à la construction seulement (cache des bassins).
+  **Noyée à cheval : un seul siphon** (décision produit, `m.eau.cheval`) — cran Noyée, au moins une part gardée dans le
+  creux et une dehors (`_partsEau`) : la zone n'est pas coupée, un seul bassin de base 0. **Surface** au sol du niveau
+  partout ; dans le creux l'eau monte de son fond jusqu'à elle, sur sa rampe aussi (aucune bande sèche au milieu).
+  **Fond** : le sol qu'elle recouvre (`_solHote` : 0 dehors, le sol du creux dedans) moins le même profil de berge
+  (`_profBassin`), donc plus bas dans le creux de la hauteur du front ; borné par le niveau du dessous
+  (`m.eau.fondMin`), au pire celui du creux lui-même (`_masseSous` : à sol égal, l'eau l'emporte). **Ciel** : le profil
+  seul, comme sans le creux — il descend une fois depuis les rives de l'ensemble et passe le front sans marche ; le
+  front est sous l'eau dès que l'eau y est profonde (près d'une rive, le plafond n'est pas encore descendu, comme dans
+  toute Noyée). « Jamais » : pleine d'un seul tenant, « Toujours » : le même siphon. **Dessin** : fond sur un contour de
+  chaque côté du front (`_solHorsEaux`), front dessiné entre les deux fonds seulement (`_frontSousEau`), pans du creux
+  pris dans le siphon supprimés (`_portionsPan`) ; là où l'eau finit au milieu d'un creux à sec, un **rideau d'eau** du
+  sol du creux à la surface (`_rideauxEau`) : l'eau s'arrête à son contour, elle n'envahit pas le reste du creux.
+  Une autre eau au fond du même creux est recouverte par le siphon là où ils se croisent (`m.eau.dessus`), séparée par
+  ce rideau ailleurs. **À pied** : l'œil garde dans le creux la hauteur qu'il aurait dehors, ou plus bas si le fond l'y
+  met (`_teteSousEau`) — la tête ne remonte pas au passage du front ; descendre un front en eau peu profonde est un
+  plongeon, le remonter une montée hissée (`_poseEau`, `e.poseEau`). Sol en pente ou fond impossible au sol du niveau :
+  la coupe par sol.
+  **Rampes du creux** : la part dedans s'arrête au **fond plat**, à la fin de chaque rampe : la rampe sort de l'eau et
+  y fait la rive (la surface reste plane, la rampe la coupe) ; ce qui monte dessus reste **sec**, le sol y est plus
+  haut que la surface. **Petites parts** : moins de `EAU.partMin` (0,25 m²), ou trop étroite pour un fond (moins de
+  ~26 cm de large ; `_partLarge` pour une Noyée, dont la profondeur n'est jamais réduite), une part reste sèche à côté
+  d'une autre creusée : un trait de travers sur le bord du creux ne fait ni une flaque de plus, ni une Noyée à cheval.
+  Le bord au contour du creux est une rive comme une autre, des deux côtés (dehors praticable) : la berge part du pied
+  du front dans le creux, de son arête dehors. À pied, passer le front vers le creux est un **plongeon** (aucune chute
+  comptée : `_lisserOeilEau`, bases comparées), le remonter une **montée** hissée (`_chuteDepuis`) ; sortir de l'eau
+  par-dessus un front qui descend, une chute.
+  Dessin : le sol abaissé n'est dessiné que sur ce qui reste hors des bassins (`vue3d.js > _maillageMasse`,
+  `_solHorsEaux` : la même découpe) ; pans du bassin du fond à la base (`_bordEau`) ; parois de tube prolongées du fond
+  à la base (`_paroiSousEau`, `_fondEauSous(...).base`). Seules les eaux posées à la **même base** sont voisines (un
+  seul plan d'eau) : une eau du creux et une eau du sol du niveau ne se fondent jamais ; la part dehors et une eau
+  voisine du même sol, si ; deux Noyées pleines (« Jamais ») n'ont pas de rideau entre elles, quelle que soit leur
+  base (`_rideauxEau`). Restent une nappe : l'eau entière sur un **sol relevé** (décision prise : la règle actuelle,
+  la masse du dessus gagnerait sur le bassin dans `_masseSous`), sur deux masses (creux dans un creux), dans un
+  **débouché** (son fond est le sol du niveau du dessous) ; la seule part concernée s'il n'y a plus rien de plat sous
+  elle (toute sur la rampe) ou de creusable (roche du dessous trop proche). L'itinéraire et la fiche ne lisent que le
+  cran (`pathfinder.js > _cranEau`) : rien ne change pour eux. `etat().eau.bassins[].base` (un relevé par bassin, même
+  `uid`) et `.cheval`. Garde-fou : § 61 terdecies (`sectionEauSolAbaisse`, `KTA_V3D_SEUL=eau-sol-abaisse`) ; eau
+  accrochée au bord du creux : § 61 terdecies bis (`sectionEauCreuxBord`, `KTA_V3D_SEUL=eau-creux-bord`) ; eau à cheval : § 61 terdecies ter
+  (`sectionEauDecoupe`, `KTA_V3D_SEUL=eau-decoupe`) ; découpe seule : `check-masse-sol.js`.
+- **Pentes posées à la main** (QCM du 24/12/2026, contrat EAU de `vue3dEau.js`) — une eau porte les `rampes` d'un sol
+  abaissé (`[{ bord, fin? }]`, même saisie : fiche de l'eau, « Placer une pente », bord puis fin ou « Sans fin » ;
+  `masseSol.js > pentesPermises`, `data-formats.md`). **Aucune pente** (champ absent ou liste vide) : la berge
+  automatique ci-dessus, inchangée. **Au moins une** : seules les pentes descendent, en S (`_lisse`), de leur bord (0)
+  jusqu'à leur fin projetée sur la normale du bord — sans fin, sur la longueur de berge du cran (1,5 × profondeur /
+  tan 18°) ; plusieurs : la moins avancée l'emporte, comme le minimum des rampes d'un sol abaissé (`_pentesEau`,
+  `_partPentes`, lus par `_partFond`). ⚠️ contrat (décision produit : « bord à pic ») : tous les autres bords sont **à
+  pic** — le fond y garde toute sa profondeur, fermé par un pan (`_bordEau`), jamais de profondeur réduite d'une zone
+  courte ; on y entre en tombant (la caméra plonge depuis sa dernière hauteur à l'air : `_lisserOeilEau`, `e.oeilAir`,
+  aucune chute comptée) et l'on en remonte **hissé, comme d'un front de sol abaissé** (décision produit) : le pas qui
+  sort de l'eau sur un sol plus haut de plus de `MASSE.marche` lance la même montée (`vue3dDeplacement.js >
+  _chuteDepuis` : durée `MASSE.chute[0]` + 0,1 × h bornée à `MASSE.chute`, compte `e.montees`), l'œil lissé de l'eau
+  oublié ; seule limite, la règle du vide (`_masseBloque`). D'une eau à l'autre au même sol, ni chute ni montée (la
+  berge).
+  **Ciel** : il suit au plus le profil de la berge
+  automatique (`_partRive`, `_cielBassin`) — en « Toujours », pas de plafond qui pend au bord à pic (la hauteur libre y
+  grandit) ; en « Noyée seule », plafond du lieu sur l'eau à l'air, siphon de la Noyée qui part du plafond à chaque rive
+  (le ciel borné par le fond est compté au plus bas pour la descente anticipée : `_descenteNoyee`) ; « Jamais » : la
+  Noyée pleine ; niveau noyé : la case l'emporte. **Dans un sol abaissé** : même découpe du contour (`_partsEau`), la
+  pente part du fond du creux (`m.eau.base`), un bord à pic retient au-dessus du fond du creux ; eau à cheval : la
+  règle vaut pour toute la zone, la pente se prolonge dans son axe d'une part à l'autre et les autres bords de chaque
+  part, front du creux compris, sont à pic. Carte : chevrons
+  pointés vers le fond (`zones.js > ktaChevronsRampes`), ligne de légende « Pente d'une eau ». L'itinéraire ne lit
+  que le cran (`pathfinder.js > _cranEau`) : un bord à pic s'y franchit dans les deux sens, comme en 3D et comme un
+  front de sol abaissé. `etat().eau.bassins[].pentes`.
+  Garde-fou : § 61 quattuordecies (`sectionEauPentes`, `KTA_V3D_SEUL=eau-pentes`) ; carte : `checkup-masse-sol.js` § H.
+- **Plafond au-dessus de l'eau : trois crans** (QCM du 24/12/2026, contrat « ciel qui descend » de `vue3dEau.js`) —
+  réglage par plan, cascade `config.js > getCielEauVue3D` : choix de cet appareil (pref `vue3dCielEau`, les trois
+  pastilles « Plafond sur l'eau » de la tuile ⚙️, `reglerCielEau` : retenu, scène refaite) → plan-config
+  `plan.vue3dCielEau` (Générateur) → **« Noyée seule »** (décision produit, contre la reco « inchangé » : les plans qui
+  n'ont rien réglé ont changé de rendu pour l'eau à l'air). Relu une fois par scène (`e.cielEau`, dans la clé du cache
+  des bassins). **Toujours** : la règle ci-dessous, telle qu'avant le réglage (`m.eau.descend`). **Noyée seule** :
+  l'eau à l'air ne fait plus descendre le plafond (ni trou, ni ciel : `_cielBassin` rend le plafond du lieu), la
+  hauteur libre au-dessus de l'eau grandit ; la Noyée garde son siphon, son ciel part du plafond (et non plus de
+  « plafond + fond ») au bord commun avec une eau à l'air (`_cielBassin`, `_descentePartage`). **Jamais** : aucune
+  descente ; une Noyée est **pleine** (`m.eau.plein`, `m.eau.noyee` faux : ni siphon, ni descente anticipée de
+  l'œil) — fond creusé comme d'habitude, surface au ras du plafond du lieu (`_surfaceEau` : plafond ou face de la
+  dalle d'un entremêlé, à plat par case au plus bas de ses sommets), **rideau d'eau** vertical sur son contour, de la
+  surface du sol à ce haut, sauf contre une autre eau pleine (`_rideauxEau`), vue sous l'eau dans la zone quand l'œil
+  est sous ce haut (`_majSousEau`) ; un passage qui en part a son pied au fond, l'eau au fond de son puits (la surface
+  couvre la bouche). Un **niveau noyé** l'emporte quel que soit le cran (ci-dessus). Les sections du checkup écrites
+  avant le réglage sont jouées en « Toujours » (`pageNiveauxFictifs`). `etat().eau.cielMode`, et par bassin `plein`,
+  `descend`. Garde-fou : § 61 duodecies (`sectionCielEau`, `KTA_V3D_SEUL=ciel-eau`).
+- **Le ciel descend avec le fond** (cran « Toujours » ; décision produit d'origine : même hauteur de galerie) : sur
+  **tout** bassin, le plafond du
   niveau est troué sur le contour (gabarit) et remplacé par un ciel qui suit le fond, même profil (`_cielBassin`,
   `_cielEau`) : hauteur libre du niveau partout dans l'eau, surface toujours au niveau du sol. Sous la dalle d'un
-  entremêlé du dessus, c'est la face du dessous de la dalle qui descend (`_basDalleEntre`). Le ciel ne monte jamais :
+  entremêlé du dessus, c'est la face du dessous de la dalle qui descend (`_basDalleEntre`), que le niveau de l'eau
+  soit le niveau actif ou un voisin montré : un voisin est construit avec les dalles au-dessus de lui
+  (`vue3dNiveaux.js > _dallesVoisin`, `v.dalles`, dans sa signature) — sans elles, vu du niveau du dessus, le ciel de
+  l'eau du dessous partait de sa hauteur nominale et sortait du sol du dessus (jusqu'à 1 m, tous crans). Le ciel est
+  donc le même vu des deux niveaux. Le ciel ne monte jamais :
   aucun niveau du dessus n'est coupé, la dalle d'un entremêlé reste entière (le fond, lui, est borné ci-dessus). La
   règle du vide ne change pas dans l'eau (`_videMasse` : même vide qu'à la rive). Conséquence assumée : en Profonde,
   1 m d'air entre la surface et le plafond au centre (niveau de 2,5 m). Ciel en famille `plafond` : caché en vue
-  d'édition.
+  d'édition. **Sous un sol abaissé du niveau du dessus qui débouche ici** (§ Contrats, au-dessus d'une eau) : le ciel
+  est ouvert sur ses cases percées (`_horsPuits` : coupé au contour de la zone, coins compris, puis aux cases borgnes)
+  et le **puits** a ses parois le long du bord des cases percées, du ciel du bassin au bas de la roche du plancher
+  (`_paroisPuits`, même matériau que le ciel : pierre mouillée pour une noyée), tournées vers le trou ; au-dessus de
+  la roche du niveau (rendu galerie), la tranche du débouché ferme déjà le haut : la paroi s'arrête au sol. Sous le
+  trou, la surface reste au niveau du sol et l'air monte jusqu'au niveau du dessus. **Au droit d'un passage qui
+  monte** depuis l'eau (escalier, puits à échelons ou à corde, puits de surface ; pied au fond : § Contrats,
+  pied dans l'eau des passages) : le
+  ciel est ouvert sur sa bouche (`_passagesCiel`, même découpe que sous un débouché) et le puits a ses parois le long
+  de la bouche, du ciel au plafond qu'il remplace — celui du niveau ou la face du dessous de la dalle d'un entremêlé,
+  là où les parois du volume reprennent (`_paroisPassage`, matériau du ciel). Vu du niveau du dessus, la même
+  ouverture : le voisin construit lit les passages du niveau actif qui descendent jusqu'à lui ; on voit l'eau au fond
+  du puits, l'échelle et la vis y descendent. À pied, au droit de la bouche, ni siphon ni descente anticipée ne
+  bornent l'œil (`_passageOuvert`, lu par `_videMasse`, `_cielIci`, `_lisserOeilEau`) ; sur la vis, la tête sort de
+  l'eau en proportion de la hauteur des marches sous la surface (`_teteSousEau`) et la caméra suit la vis sans le
+  lissage de l'eau (la vis l'est déjà ; lissée, elle traînait derrière les marches et sautait à la bascule).
 - **Noyée (siphon)** : le ciel descend en S du plafond à la rive jusqu'à `EAU.ciel` (0,3 m) **sous** la surface au
   centre, sur toute la distance du centre à la rive (`m.eau.cielBerge`, au moins la berge du fond : sur un fond peu
   profond, borné par un niveau dessous, le plafond ne tombe pas de 2 m sur la seule berge) ; le passage noyé garde `EAU.passage` (0,8 m) de haut (1,2 m au centre d'une noyée de 1,5 m) —
@@ -1494,11 +1729,24 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   la surface au fond — noyée : jusqu'à `MASSE.marge` sous son ciel ; le plus bas de cet abaissement et de celui du
   vide (`_placerCamera`), jamais leur somme. L'œil descend donc avec le fond, d'un même S : 0,04 m (profonde) et
   0,046 m (noyée) par 0,1 m de marche, jamais posé au ras de l'eau, où le plan proche couperait la surface en travers
-  de l'écran. **Lissage** (`_lisserOeilEau`, dans l'eau seulement) : la caméra ne monte ni ne descend de plus de
-  `EAU.oeilPente` (0,48 m) par mètre parcouru — sans effet sur une berge à 18°, il tient la caméra sur une berge à
-  30° d'une zone courte ; arrêté plus de `EAU.oeilRepos` (0,3 s), elle rejoint sa hauteur à `EAU.oeilVitesse`
-  (0,4 m/s) ; jamais sous le sol + 0,3 m ni au-dessus du ciel d'une noyée − 0,1 m ; hauteur exacte hors de l'eau,
-  en vue d'édition, ou après un déplacement de plus de 2 m d'un coup. Caméra sous la surface d'un bassin
+  de l'écran. Sous un débouché qui perce (`_deboucheOuvert`), ni le ciel d'une noyée ni sa descente anticipée ne
+  bornent l'œil (`_cielIci`) : on y voit le trou. **Plongeon** (`_plongerDansEau`) : tombé dans l'eau par un
+  débouché, la caméra part de sa hauteur de chute et descend à `EAU.plongeon` (2 m/s) jusqu'à sa hauteur dans l'eau,
+  sans attendre le repos ; de même, entré dans l'eau d'un pas depuis plus haut (par-dessus le front d'un sol abaissé
+  qui la porte, à l'air ou depuis la part de l'eau restée dehors : la place est dans le bassin, rien ne chute), elle
+  plonge depuis sa dernière hauteur (`_lisserOeilEau`, `e.oeilAir`), jamais posée d'un coup de toute la hauteur du
+  front. **Lissage** (`_lisserOeilEau`, dans l'eau seulement) : la caméra ne monte ni ne descend de plus de
+  `EAU.oeilPente` (0,48 m) par mètre parcouru — sans effet sur une berge à 18°, il tient la caméra sur une berge à 30°
+  d'une zone courte ; arrêté plus de `EAU.oeilRepos` (0,3 s), elle rejoint sa hauteur à `EAU.oeilVitesse` (0,4 m/s),
+  temps compté depuis la fin du délai (une image lente n'y ajoute pas le délai) ; jamais sous le sol + 0,3 m ni
+  au-dessus du ciel d'une noyée − 0,1 m ; hauteur exacte hors de l'eau, en vue d'édition, après un déplacement de plus
+  de 2 m d'un coup, ou au niveau changé (`oeilEau.niveau` : un 🪜 garde la place, sorti de l'eau par l'échelle, l'œil
+  repartirait sinon de 0,3 m au-dessus du sol).
+  🩸 Le lissage et le plongeon **font leurs images eux-mêmes** tant que l'œil n'est pas arrivé (`e.sale`, cible
+  bornée) : sans eau animée (mouvement réduit), la boucle
+  s'endormait à mi-chemin, la caméra en l'air jusqu'au prochain geste. Pendant le délai de repos, une seule
+  minuterie à sa fin, pas d'images ; arrivé, rien n'en redemande : avec le mouvement réduit, l'eau ne s'anime
+  toujours pas au repos (contrôle : `etat().eau.oeil`, hauteur lissée et cible). Caméra sous la surface d'un bassin
   (`_majSousEau`, hauteur d'yeux seulement) : `e.sousEau` ; `_appliquerPortee` pose alors un brouillard court
   (`EAU.brume` : 0,2 à 8 m, même portée non limitée) et un fond à la teinte de l'eau assombrie (`_brumeEau`, le canon),
   `_lampeGreffe` atténue la lampe (`EAU.lampe` × force, `EAU.lampePortee` × portée). La surface, double face, se voit
@@ -1521,6 +1769,7 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   - **ciel abaissé** : matériau du plafond des pentes ; noyée : pierre mouillée (`cielMouille`).
   Rendus galerie et mixte : le bassin est dessiné **entier** (plus découpé aux pièces), et les **parois du tube sont
   prolongées sous le sol** jusqu'au fond (`_paroiSousEau`, pierre mouillée) : sans elles on verrait sous le mur.
+  Même règle pour les faces du Comblé et de l'effondrement pris dans l'eau (`_fondEauSous`, § Zones obstacles).
   **Vue d'édition** : la teinte de la surface dit la profondeur (même canon que la carte) — surface presque
   opaque et à peine foncée (uniforme `ktaEauHaut`, posé par `_majEau`). Niveau voisin : son eau
   est creusée dans son contexte (`e.bitsPlans`), la vue sous l'eau ne vaut qu'au niveau actif.
@@ -1536,7 +1785,10 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   long d'un pilier ; une eau courte a une berge plus raide, une eau très courte est moins profonde que son cran
   (ci-dessus) ; le ciel d'une eau
   creusée peut passer sous une structure suspendue au plafond (arc, palier) posée au-dessus de l'eau ; sous l'eau,
-  seul le brouillard teinte la scène (pas de voile sur l'écran).
+  seul le brouillard teinte la scène (pas de voile sur l'écran). Sol abaissé qui débouche au-dessus
+  d'une eau : avec « Le mien » (voisins coupés), le fond du trou reste dessiné à la hauteur de l'eau (§ Contrats) ;
+  l'itinéraire n'y passe jamais vers une Noyée (obstacle dur). Eau et masse au sol (ci-dessus) : sol relevé, deux
+  masses, débouché : la nappe.
 - **Coût** (`KTA_V3D_SEUL=eau KTA_V3D_PERF=eau` : Chromium, téléphone émulé 393 × 852 × 3, processeur × 4, galerie,
   deux eaux devant soi, deux séries ; même mesure sur la version à nappe) : en tournant la tête, 6,4 à 6,5 ms de
   boucle par image avec l'eau creusée contre 4,6 à 5,5 ms avec la nappe (4 ms sans eau), intervalle médian de 16,7 ms
@@ -1547,15 +1799,414 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
 - **Garde-fou** : `scripts/smoke/checkup-vue-3d.js` § 61 (`KTA_V3D_SEUL=eau`, Chromium puis WebKit) : fond mesuré
   dans la scène par cran et par rendu, nappe sur une masse, rives, longueur de berge, marche au fond sans chute
   (pente du sol ≤ 18°, caméra ≤ 0,05 m par 0,1 m), hauteur libre constante (± 0,05 m), profonde et noyée courtes
-  (pente ≤ 30°, profondeur réduite mesurée au centre, caméra lissée, œil sous le ciel), tête sous l'eau puis sortie, noyée (ciel, pierre mouillée, passage ≥ 0,8 m, sans à-coup),
-  animation (plafond d'images, sans eau en vue, page cachée, vue d'édition, mouvement réduit), fond borné par un
+  (pente ≤ 30°, profondeur réduite mesurée au centre, caméra lissée, œil sous le ciel), tête sous l'eau puis sortie,
+  noyée (ciel, pierre mouillée, passage ≥ 0,8 m, sans à-coup) ; saut de la caméra jugé à chaque pas de 0,1 m, une
+  pause du navigateur de plus de 0,3 s entre deux pas comptée comme un repos (droit au rattrapage à 0,4 m/s, un pas
+  sur dix au plus : `sautMarche`) ; animation (plafond d'images, sans eau en vue, page cachée, vue d'édition,
+  mouvement réduit : aucune image au repos, et l'œil arrêté en retard sur la berge d'une noyée courte rejoint sa
+  hauteur sans geste puis la boucle se rendort), fond borné par un
   niveau dessous et dalle entière vue d'en bas ; **eaux voisines** (`sectionEauVoisines`, seule :
   `KTA_V3D_SEUL=eauvoisines`) : genoux-cuisses | profonde | noyée accolées, deux genoux-cuisses accolées, flaque qui
   recouvre une genoux-cuisses, joint de 0,1 m — aucun bord commun n'est une rive, fond monotone de −0,6 à −1,5 m à
   travers le bord (pente ≤ 18°), hauteur libre constante, une seule surface, ciel du siphon continu (≤ 0,1 m par
   0,25 m) et sous la surface au cœur, caméra sous le ciel et ≤ 0,05 m par 0,1 m, couleur fondue (saut de teinte ≤ le
-  quart de l'écart des deux crans par 0,1 m, `etat().eau.ici.teinte`), trois rendus. Itinéraire d'une noyée :
+  quart de l'écart des deux crans par 0,1 m, `etat().eau.ici.teinte`), trois rendus ; **Comblé dans l'eau, eau sur
+  une masse au sol** (§ 61 bis, `sectionEauMasse`, seule : `KTA_V3D_SEUL=eaumasse`) : rayons sous la surface qui
+  touchent les faces du Comblé (couloir et bord), rien du Comblé sous le sol hors de l'eau, nappe 4 cm au-dessus d'un
+  relevé et à cheval sur son bord (coupée à 0,15 m près), un bassin par sol à cheval sur le bord d'un sol abaissé,
+  bassin au fond d'un sol abaissé (surface 3 cm sous le creux, fond genoux-cuisses dessous), trois rendus ; **Comblé
+  dans un sol abaissé** (§ 61 ter, `sectionMasseSuites`, jouée avec le § 61 bis) : rayons sous le sol du niveau qui
+  touchent les faces du Comblé dans le creux (couloir et bord), rien hors du creux, sur une rampe au-dessus du sol local
+  et rien en dessous, dans un relevé vu au-dessus du relevé qui reste le sol ; eau et sol abaissé croisés en « + » :
+  trois bassins, celui du creux à 3 cm sous son sol ; trois rendus. **Eau dans
+  un sol abaissé** (§ 61 terdecies, `sectionEauSolAbaisse`, seule : `KTA_V3D_SEUL=eau-sol-abaisse`, Chromium) :
+  sols abaissés plat (genoux-cuisses), à rampe (profonde qui monte sur la rampe), débordé de 2 m (genoux-cuisses),
+  plat (Noyée), crans « Toujours » et « Noyée seule », trois rendus — un bassin par sol, base au sol du creux ou du
+  niveau, surface première face vue d'en haut (ni fond du creux ni nappe au-dessus), fond creusé dessous, sec sur la
+  rampe, hauteur libre du creux gardée en « Toujours », plafond du lieu en « Noyée seule », siphon de la Noyée
+  sous la surface du creux (passage ≥ 0,8 m) ; à pied (mixte) du sol du niveau par la rampe au cœur de la profonde,
+  sans chute ni saut, tête sous l'eau ; par-dessus le front du creux dans l'eau qui déborde : la caméra plonge (0,2 m
+  au plus par 0,1 m de marche) ; deux niveaux (mixte, structures) : fond borné par la roche au-dessus du
+  niveau du dessous, flaque dans un sol abaissé qui débouche = nappe, niveau noyé qui l'emporte. **Eau à cheval**
+  (§ 61 terdecies ter, `sectionEauDecoupe`, seule : `KTA_V3D_SEUL=eau-decoupe`, Chromium) : débords de 38, 62 et 85 %
+  aux contours irréguliers, bandes de 3 cm, creux et eau en L, eau qui traverse, deux parts dehors entre les dents d'un
+  creux, creux tout entier dans l'eau, même contour, accolée, bords confondus, bord en biais ; trois rendus, chaque
+  point d'une grille au sol où il tombe et un bassin par part ; ciel des trois crans, rideau, eau voisine, niveau noyé ;
+  à pied par le front dans les deux sens ; coût de la découpe. Noyée à cheval (traversée, creux en L, creux entouré,
+  rampe, pente sur l'eau, fronts loin des bords, profonde voisine, eaux au fond du même creux, niveau du dessous
+  proche) : trois rendus et trois crans du plafond — un bassin, surface au sol du niveau partout, ciel qui descend une
+  seule fois, front visible entre les deux fonds seulement ; à pied, tête sous l'eau d'un front à l'autre ; débord mince
+  ou étroit : coupée par sol. **Eau sous un niveau entremêlé** (§ 61 quater,
+  `sectionNoyeeEntremeles`, seule : `KTA_V3D_SEUL=noyee-entremeles`, Chromium) : Noyée (avec et sans débouché
+  au-dessus), Profonde et Flaque (avec et sans débouché) au niveau du dessous ; rayons verticaux : vu du dessus, son
+  sol d'abord et rien entre son sol et son plafond, parois comprises ; vu du dessous, le ciel sous la face de la
+  dalle sans double surface ; le même ciel vu des deux niveaux ; débouché : vu du dessus, l'eau du dessous au fond du
+  trou (surface à sa hauteur), ni couvercle ni ciel dessous ; vu du dessous, rien entre la surface et le haut du trou ;
+  parois du puits touchées à 1,5 m des deux côtés (rayons horizontaux, des deux niveaux) ; descendu à pied par le
+  débouché (tête sous l'eau sauf en flaque), caméra relevée à chaque image : 1 m au plus au passage, chute comprise,
+  puis plongeon sans à-coup (0,35 m au plus par image, 2,6 m/s en moyenne de la descente jusqu'à son point le plus
+  bas, marche comprise : `vitesseDescente`, jamais au croisement de la hauteur finale) ; trois rendus. **Échelle
+  sous un débouché** (§ 61 quinquies, `sectionEchelleNoyee`, seule : `KTA_V3D_SEUL=echelle-noyee`) : 🪜 dont le
+  raccord du dessus est dans le trou : posé au bord le plus proche (0,7 m du contour), au niveau du dessus à chaque
+  image (40, sans bascule), hors de l'eau, œil à la hauteur de la scène ouverte sur place, regard qui ne plonge pas
+  dans le trou ; trou sans bord libre (galerie du dessus toute dans le trou, quatre murs autour) : passage refusé,
+  à la place quittée, un toast d'avertissement ;
+  🪜 pris dans l'eau vers le dessus : œil à sa hauteur dès l'arrivée ; 🪜 vers le dessous jusque dans l'eau, et à sec
+  dans les deux sens : hauteur de la scène ouverte sur place ; trois rendus. **Passages au pied dans l'eau** (§ 61
+  septies, `sectionSiphonPassages`, seule : `KTA_V3D_SEUL=siphon-passages`) : une eau par cran (Flaque à Noyée), un
+  escalier, un puits à échelons et un puits à corde dans chacune, niveaux séparés puis entremêlés ; vu du 0, palier
+  de la vis et bas de l'échelle au fond (± 2 cm), rayon vertical du pied au plafond sans ciel de l'eau, puits fermé
+  entre le ciel et le plafond (rayons horizontaux) ; vu du +1, vis et échelle jusqu'au même fond, l'eau au fond du
+  puits sans ciel au-dessus ni dessous ; trois rendus ; à pied (structures et mixte), du fond au +1 par la vis et
+  retour : niveau changé une fois dans chaque sens, sans saut (13 cm ; 17 cm tête sous l'eau, qui en sort en
+  montant) ni rebond (2 cm), tête sous l'eau au départ
+  (Profonde, Noyée) et hors de l'eau là-haut. Itinéraire
+  d'une noyée :
   `scripts/check-iti-passages.js`.
+
+## Qualité graphique (un seul réglage, tuile ⚙️)
+
+Menu déroulant **Textures** sous Rendu (`#kta-v3d-qualite`, UI : `ui.md` § Vue 3D) ; le cran `desactive`, « Désactivé »
+dans ce document, s'y affiche « Couleurs de la légende ». ⚠️ contrat (décision produit) : quatre crans
+(`config.js > V3D_QUALITES`), chacun contient le précédent.
+
+| Cran | `e.textures` (🧱) | `e.hd` | Enrichi | Par défaut |
+|---|---|---|---|---|
+| `desactive` | non | non | non | — |
+| `bas` | oui | non | non | au doigt (`ktaAppareilTactile`) |
+| `moyen` | oui | oui | non | au pointeur fin |
+| `eleve` | oui | oui | oui (Mixte et Structures) | jamais |
+
+- **Réglage de l'appareil** : `getVue3DQualite` / `setVue3DQualite`, clé `myktamap_v3d_qualite_v1` (stockage plein :
+  `_ecrireReglageV3D`, le choix tient pour la page). ⚠️ contrat : trois anciens réglages (`V3D_QUALITE_AVANT` :
+  textures, Textures HD, rendu enrichi) sont **repris à la lecture**, sans rien écrire, tant qu'aucun cran n'a été
+  choisi : textures `"0"` → Désactivé, sinon enrichi `"1"` → Élevé, sinon HD `"1"` / `"0"` → Moyen / Bas, sinon le
+  défaut de l'appareil ; le premier choix les retire.
+- **État de la vue** : `e.qualite`, d'où sortent `e.textures` et `e.hd` (`vue3dTextures.js > _poserQualite`, le seul à
+  les écrire), posés à la construction des matériaux (`_materiaux`) et à chaque changement.
+- **Changer de cran** (`vue3dOutils.js > reglerQualite` → `_changerQualite`, API `KtaVue3D.reglerQualite`) : place, cap,
+  niveau et greffe gardés. Bas ↔ Moyen : cartes et shaders seulement, aucune géométrie ; depuis ou vers Désactivé, et
+  autour d'Élevé quand les parois changent : tuiles refaites une fois. Désactivé libère ce que les textures tenaient sur
+  la carte graphique (`_libererTextures` : matériaux des tuiles, cartes, grain, copies estompées) ; les dessins peints
+  restent dans la page (`_appareils`). La géométrie et la mémoire sont celles d'une ouverture directe au nouveau cran.
+- 🩸 **Matériau recompilé** (`_recompilerTous`) : three.js garde les programmes d'un matériau par clé ; `needsUpdate`
+  seul reprend l'ancien, avec les uniformes de l'autre cran (grain perdu au retour à Moyen). `dispose()` les rend. Les
+  copies d'un niveau estompé (`e.matsEstompes`) suivent leur original.
+
+### Rendu enrichi (cran Élevé)
+
+`js/vue3dEnrichi.js`.
+
+- ⚠️ contrat (décision produit) : actif en rendu **Mixte et Structures** seulement (`_majEnrichi`, relu avant toute
+  construction de tuiles). En galerie (même dessin que Moyen), ou à un autre cran, rien n'existe : ni maillage, ni
+  lumière, ni texture, ni ligne de shader ; la clé de programme des matériaux est vide (`_cleEnrichi`, `_cleEau`).
+- ⚠️ contrat : **du dessin seulement**. Collisions, itinéraire, mesures et rayons de la règle du pas lisent les données
+  du plan ; une paroi irrégulière se creuse vers l'intérieur de la roche, la caméra n'y entre donc jamais.
+- **Ombres aux raccords** (`_gererOmbres`, `_caseOmbre`, `OMBRE`) : précalculées, sans passe de rendu en plus. Par carré
+  de 32 m, une texture de 256 px dit la distance à la paroi la plus proche (jusqu'à 0,6 m : `_paroisDans`, faces des
+  structures et parois des tubes) ; elle est dessinée en noir transparent sur le sol et sous le plafond, au même test
+  de gabarit qu'eux (jamais sur une bouche, un bassin, un trou). Carrés tenus à 24 m à hauteur d'yeux, 64 m vu d'en
+  haut, un par image à l'approche. Pied et tête des parois : assombris dans leur shader ; la tête, pas en vue
+  d'édition (plafond caché).
+- **Textures sans répétition** (`_enrichirShader`, `_texBruit`) : sol et ciel mêlent leur motif à lui-même tourné et
+  décalé, par plages, relief compris, quand ils portent encore leur motif peint (roche, sol, ciel et tas sont
+  redessinés : § Roche redessinée, § Sol, ciel, effondrement et remblai). Une maçonnerie
+  garde ses joints. Partout, taches larges en coordonnées du plan et bas de murs humides par endroits.
+- **Lampe** (`_allumer`, `_lampeEnrichie`, `LUMIERE`) : carte du faisceau (point chaud, couronne, bord doux), une lumière
+  ponctuelle faible au bout du faisceau pour la lumière renvoyée (cinq rayons au sol, `_jusquA`). ⚠️ contrat (décision
+  produit) : pas de poussière en suspension. Luminosité et ouverture restent celles des curseurs. 🩸 L'eau brille :
+  l'éclat des lampes ponctuelles y est ôté (`_eauSansRenvoi`), sinon la lumière renvoyée y pose une tache rose.
+- **Parois irrégulières** (`_paroisIrregulieres`, `PAROI`) : piliers et fronts en roche seulement ; ce qui est bâti a
+  son propre relief (§ Maçonneries irrégulières), les portails restent droits. Creux de 0 à 10 cm, au plus 30 % de l'épaisseur ; nul au sol,
+  au plafond et près de ce qui touche la paroi (`_ancresDe` : plaques, portails, passages, autres structures, parois
+  de tube, bassins), donc aucun jour aux raccords. Un front est maillé d'un seul tenant (`_rubansLigne`). Maille de
+  40 cm, élargie au-delà de 6 000 triangles par contour. Structure en pente ou prise dans un
+  débouché : droite.
+- **Coût** (relevé fictif de 13 700 structures, éteint / allumé alternés, carte graphique d'un PC, processeur ×4) :
+  ouverture 725 → 1 016 ms, tuiles 64 → 311 ms, image 2,9 → 6,2 ms, appels de dessin 29 → 42, triangles à l'image
+  3 300 → 14 100, moins de 1 Mo de textures en plus à hauteur d'yeux. En rendu logiciel, l'image prend ~ + 40 % : c'est
+  le remplissage (surtout les textures) ; la densité adaptative (§ Rendu léger) le rattrape. Jamais mesuré sur la carte
+  graphique d'un vrai appareil.
+- Mise au point : `KtaVue3D.reglerEnrichi({ occlusion, textures, lampe, parois, macon, eau, mouille,
+  roche, eboulis, sol, ciel,
+  ouvrages, gravats })`, effet par effet, jamais retenu ; `etat().enrichi`.
+- 🩸 **Motif peint à la demande** (`vue3dTextures.js > _habillerSiLu`, `_habillerDus`) : le motif peint de la roche et des
+  tas n'est dessiné qu'au premier cran qui le lit ; en Élevé, le matériau porte une carte vide (sans elle, three.js ne
+  compile ni les coordonnées de texture ni le repère de la face). C'est ce qui garde la première ouverture au temps
+  d'avant : les planches de tuiles coûtent autant que les motifs qu'elles remplacent.
+
+### Roche redessinée
+
+`js/vue3dRoche.js`, effet `roche` du rendu enrichi : mêmes contrats (dessin seulement ; en galerie ou à un autre cran,
+ni texture ni ligne de shader, et la roche est la carte peinte). Piliers, fronts, masse non exploitée et blocs d'un
+pilier à bras en calcaire exploité à la main ; maçonnerie, sol et plafond ne changent pas.
+
+- ⚠️ contrat (décision produit) : **rien de reconnaissable ne se répète**. Trois textures : la colonne des bancs
+  (1 × 1 024 px, 12,8 m de haut : teinte, dureté, ombre et pente des joints), un grain sans figure (512 px sur 2,2 m,
+  un relief large et le même quatre fois plus serré, `_grain`) et une planche de huit tuiles qui porte tout ce qui a une
+  forme (`_planche`, 1 024 × 512 px). La face est découpée en cases de 1,7 × 2,3 m, décalées d'une colonne à l'autre ;
+  chacune tire sa tuile, son miroir et si ses silex se montrent, et les taches larges la déforment (`_GLSL`).
+- ⚠️ contrat (décision batterie) : **trois lectures de texture par pixel, ni boucle ni éclat**. La roche est mate, silex
+  compris. Une forme de plus se dessine dans la planche ; calculées par pixel, elles coûtaient un quart de l'image.
+- **Bancs** : lus à l'altitude du monde (`_suivreRoche` : altitude du niveau par `KtaGalerie.altitude`), donc à la même
+  hauteur d'un pilier à l'autre, au tournant d'un angle et d'un niveau à l'autre ; ils ondulent d'une dizaine de
+  centimètres avec les taches larges, en coordonnées du plan. Une même colonne pour tous les plans.
+- ⚠️ contrat (décision produit) : **un banc se lit à sa nuance, pas à ses joints**. Épaisseurs de 16 à 95 cm, les minces
+  plus nombreux ; d'un banc à l'autre, la teinte passe sur 9 cm. Un joint sur deux seulement est marqué (`BANCS.marque`), clair,
+  de 1 à 2 cm, et effacé sur la moitié de sa longueur, pas au même endroit que ses voisins. Tous tracés, ils rayaient
+  le pilier de haut en bas.
+- **Traces d'outil** (`plage`, `coup`) : trois plages par tuile ; chacune tire l'outil (pic ou aiguille, obliques ;
+  lance, presque droite), l'orientation, l'écart et la longueur ; chaque coup, sa place, son travers, sa largeur, sa
+  profondeur, ou son absence. Un coup entre franc et s'éteint, et n'est jamais coupé au bord de sa plage.
+- **Fissures** : sur deux tuiles, de haut en bas, presque droites. **Silex** : un lit de deux à quatre rognons couchés,
+  propre à chaque tuile, montré une fois sur trois.
+- 🩸 Le bord d'une tuile est neutre : à la couture de deux cases, la carte graphique lit la moyenne de la planche.
+- **De loin**, les réductions de la planche effacent les coups : pas de moiré en marchant. **En rasant**, le relief
+  s'adoucit : dans un couloir étroit, serré en travers, il donnerait aux parois l'air d'une écorce.
+- 🩸 Coups et fissures sont en mètres le long de la face : une face y est **d'un seul tenant** (`lot.brise` faux, un
+  pan dans `_prismeRoche`, front maillé d'une pièce), et chaque contour part d'un nombre entier de motifs tiré de son
+  premier sommet (`_plageRoche`) — sinon tous les piliers porteraient les mêmes cases. L'effet qui s'allume refait
+  donc les tuiles une fois, mêmes points, autres coordonnées de texture.
+- 🩸 Tirages par `fract()` de petits nombres, jamais `sin()` : un grand nombre y donne des motifs cassés sur un
+  téléphone.
+- **Bloc de pilier à bras** (`_decalageBloc`, v décalé de 64 motifs) : pierre détachée de son banc, ni joint, ni fissure, ni silex.
+- **Roche mouillée, ombres aux raccords, taches, lampe** : posées après, comme sur la carte peinte. Voisin vu à travers
+  le sol (`_rocheEstompee`) : même roche, sans relief ; vu d'en haut, un voisin garde sa carte peinte.
+- **Coût** (relevé fictif, effet éteint / allumé alternés, carte graphique d'un PC, image de 7 054 × 4 703) : pilier de
+  face 3,60 → 3,67 ms, roche plein écran 3,72 → 3,85 ms, salle 3,40 → 3,49 ms, soit + 2 à + 4 %. Ni appel de dessin ni
+  triangle de plus. Première ouverture + 2 à + 6 % ; les suivantes, + 25 à 50 ms (les textures y sont redessinées).
+  4 Mo de textures, contre celles de la carte peinte ; le grain sert aussi aux matières ci-dessous.
+- **Limites** : un banc n'a ni pendage ni épaisseur qui change le long du plan ; un front en deux morceaux y a deux
+  tirages de coups. Jamais mesuré sur la carte graphique d'un vrai appareil.
+
+### Sol, ciel, effondrement et remblai
+
+`js/vue3dMatieres.js`, effets `eboulis` (effondrement et remblai), `sol` et `ciel` du rendu enrichi : mêmes contrats que
+la roche (dessin seulement ; en galerie ou à un autre cran, ni texture ni ligne de shader, et les motifs peints).
+
+- **Planches** : `_plancheTas` (quatre tuiles d'effondrement de 2,1 m, quatre de remblai de 1,7 m), `_plancheSemis`
+  (quatre tuiles de ciel : fissures et coups de pic ; quatre de sol : cailloux), `_bosses` (grandes ondulations, 8,3 m).
+  Chaque case tire sa tuile et ses miroirs (`_CASE`), les taches la déforment. ⚠️ contrat (décision batterie) : au plus
+  trois lectures de texture par pixel en plus des taches, une quatrième pour le sol (carte de passage) ; ni boucle ni éclat.
+- **Effondrement et remblai** (`_glslTas`) : deux couches de la même planche, tournées d'un quart de tour l'une par rapport à
+  l'autre ; en chaque point, la plus haute gagne et l'autre s'assombrit à son pied. Effondrement : gros blocs calcaires
+  enchevêtrés, arêtes vives, un peu de terre au fond des creux. Remblai : la terre recouvre tout, les pierres en sortent
+  à moitié. Même calcaire que les piliers, un peu plus clair (cassure fraîche). 🩸 Le bord d'une tuile est vide : la
+  seconde couche est décalée pour que ses bords tombent au milieu des tuiles de la première, sinon la terre dessine
+  un carreau.
+- **Faces debout** : le motif suit la face et la hauteur, axe pris parmi huit ; dessus, talus et cônes : vus de haut. Deux
+  parois face à face lisent chacune leur suite (`ktaMaD`), sinon l'une est le reflet de l'autre.
+- **Ciel** (`_CIEL`) : bombé et irrégulier par la lumière seule ; une fissure sur une case sur deux au plus, d'épaisseur
+  inégale, interrompue ; quelques coups de pic. ⚠️ contrat (décision produit) : pas de relief réel — il ouvrirait un jour
+  au ras des piliers et changerait la hauteur libre lue à l'œil.
+- **Sol** (`_SOL`) : damé, bosselé, cailloux par amas. Le long des tracés, la **carte de passage** (`_suivrePassage`, 256 px,
+  32 m autour de la vue, 96 m en Édition) le creuse de 7 cm au dessin, le lisse et le débarrasse de ses cailloux, sur
+  85 cm de part et d'autre. Refaite quand on s'éloigne d'un huitième de son côté ou que la scène change (un tracé masqué
+  par les filtres ne creuse rien) ; au repos, jamais.
+- **Partout où la matière va** : sols et ciels en pente (genres « masse » et « toit »), dessus d'une masse au sol, fond d'un
+  bassin, coupes d'une masse, galerie creusée dans une zone, cône d'éboulis, bouchon de puits, dessus en Édition, voisin
+  vu à travers le sol (`_tasEstompe`, sans relief).
+- 🩸 **Lampe au front** : une facette qui tourne le dos à l'œil serait noire d'encre ; elle est ramenée à une clarté d'ombre
+  (`_NORMALE`). En rasant, le relief s'adoucit ; plus fin que le pixel, il s'efface (`ktaMaFin`) : pas de scintillement en
+  marchant. Vu de très haut, bosses et grain laissent la place aux taches (`ktaMaPres`), sinon le carreau se lit.
+- **Coût** : image de −13 à +10 % selon la vue face aux motifs peints (1,3 à 1,6 ms en 2560 × 1520, carte
+  graphique de PC), au plus +8 % en 6000 × 4000 ; ouverture inchangée, première comprise (les motifs peints ne sont plus
+  dessinés, « Motif peint à la demande ») ; 6 Mo de textures au plus.
+- **Limites** : le creux du passage est dessiné, on ne descend pas dedans. Jamais mesuré sur la carte graphique d'un vrai
+  appareil.
+
+### Maçonneries irrégulières
+
+`js/vue3dMacon.js`, effet `macon` du rendu enrichi : mêmes contrats. Un mur est bâti pierre par pierre, là où une paroi
+en roche ondule : lits qui montent et descendent, pierres plus ou moins rentrées et de travers, joints creusés, coins
+cassés, arêtes abattues assise par assise.
+
+- **Deux couches.** Un fond de mortier **fermé** d'un bord à l'autre de la face, puis devant lui une plaque par pierre,
+  sans chant. ⚠️ contrat : le fond seul bouche la vue ; une pierre mal posée ne peut pas ouvrir de jour. Tout se creuse
+  vers l'intérieur du mur, au plus 28 % de son épaisseur ; rien n'avance dans le passage.
+- **Les pierres sont celles de la texture** (`_trame`) : même tirage que la peinture (`vue3dTextures.js >
+  _assisesPierre`, `_assisesParpaing`), un joint peint tombe sur un joint creusé.
+  ⚠️ contrat : le mur bâti garde les joints du mur droit qu'il remplace (`_motifLigne`), sinon ses pierres glissent
+  sous les yeux à l'approche.
+- **Réglages** (`MACON`) : `pierre` (mur, mur en ligne, parois des galeries et des puits), `parpaing` (presque droit),
+  `mince` (mur d'une porte, 12 cm en tout). Creux relevé : 7 cm au plus sur un mur, 10 cm sur une paroi de galerie,
+  2 cm sur un parpaing, 5 cm sur le mur d'une porte.
+- 🩸 **Lumière rasante** : le long du mur, la normale d'une pierre s'écarte à peine de celle du mur (`penche`, `bombe`).
+  Dans un couloir étroit la lampe rase la paroi ; au-delà de quelques centièmes, des pierres entières passent au noir,
+  surtout lampe à 300 %. À juger là avant de renforcer le relief.
+- **Raccords** : le fond revient au contour exact au pied, et partout où quelque chose touche le mur (`vue3dEnrichi.js >
+  _ancresDe`, arcs compris). Une paroi de galerie y revient à ses deux bouts. Structure en pente, prise dans un
+  débouché, paroi de moins de 75 cm sur 60 cm (`FEUILLE`) : droite.
+- **Dessinés dans `vue3dObjets.js`** avec les constantes d'ici : pilier à bras (`_blocBras`, chaque bloc écorné, jamais
+  hors de son contour), arc (`_claveauBrut`, claveaux de travers et intrados relevé, sur un mortier fermé ; piédroits
+  `_piedMacon`), margelles, bassins et impostes (`_pierreMargelle`).
+- **Bâties après coup.** ⚠️ contrat : une tuile naît avec ses murs droits, l'ouverture n'attend pas ; `_finirMacon` les
+  remplace ensuite, 4 ms par image (`MACON_MS`), la tuile la plus proche d'abord et chacune d'un coup. `e.maconReste`
+  tient la boucle éveillée jusque-là, puis rien n'est refait. Une tuile à plus de 30 m (`PRES`, la portée d'usine) reste
+  droite tant qu'on ne s'en approche pas ; bâtie, elle le reste. 🩸 À 10 m, le changement se voyait en marchant ; de
+  10 à 30 m, damier de murs dense : 32 000 → 97 000 triangles bâtis, 21 000 → 37 000 à l'image, temps d'image
+  inchangé sur PC, + 8 Mo en mémoire JS. `mesurer()` et `etat({ scene: true })` finissent d'abord.
+- **Niveaux voisins** : leurs maçonneries restent droites (`_faconDe`) ; en transparence, deux couches se verraient.
+- **Coût** (relevés fictifs, cran Élevé sans puis avec `macon`, mesures alternées) : carte graphique d'un PC à
+  2 360 × 1 640, moins de 0,2 ms l'image dans les trois scènes, aussi au processeur × 4 ; ouverture + 8 % au plus ; aucun
+  appel de dessin de plus. Triangles à l'image : scène ordinaire 10 500 → 12 500, damier de murs 6 700 → 24 600, grille
+  de galeries 1 900 → 16 700. Bâtir : 11 à 32 ms en tout, 120 ms processeur × 4, à 4 ms par image. En rendu logiciel
+  (aucune carte graphique) : rien en scène ordinaire, + 25 % l'image au milieu du damier, + 40 % dans la grille ; c'est
+  le nombre de bords de pierre par pixel. Variante plus légère si besoin : ne pas bâtir les parois de galerie.
+- **Limites** : vu de face, un mur change peu ; l'effet se lit de biais et aux arêtes. Un mur est bâti d'un coup : un
+  mur de 120 m prend 20 à 35 ms sur une seule image (jusqu'à 110 ms la première fois). Jamais mesuré sur la carte
+  graphique d'un vrai appareil.
+
+### Métal et bois
+
+`js/vue3dOuvrages.js`, effet `ouvrages` du rendu enrichi : mêmes contrats. Ce qui est en fer rouille, ce qui est en bois
+s'use.
+
+- **Ce qui est concerné**, et rien d'autre : en fer, les échelles scellées (la matière seule, forme de tous les crans :
+  échelons ronds et montants recoupés coûtaient quatre fois ses triangles), la grille d'une aération, les garde-corps
+  des margelles, la rampe d'un colimaçon, le cadre et les pentures d'une porte de cavage, le cadre d'un portail
+  éteint, l'outil de carrier ; en bois, les battants d'une porte. ⚠️ contrat (décision produit) : aucun objet de plus.
+  Gardent leur dessin : portail allumé, plaque (pierre), véhicule (tôle peinte, sa propre texture), dalle d'un puits
+  fermé, marches (pierre).
+- **Greffe dans `vue3dObjets.js`** : `_ouvrager` donne au volume deux lots de plus (`metal`, `planches`) ; `_fer(lots,
+  nom, …)` rend le lot où dessiner une pièce, celui des couleurs unies sans l'effet. Les mêmes appels dessinent donc
+  l'objet simple et l'objet usé. Forme propre : `_battantUse` (planches de largeurs inégales, pied rogné, trois
+  pentures effilées et leurs clous forgés des deux côtés, âme sombre derrière les fentes). ⚠️ contrat : tout tient
+  dans l'épaisseur de l'objet simple ; hauteurs, bouches et butée n'en lisent rien.
+- **Ce qui varie est posé par sommet** (🩸 la couleur d'un sommet n'est pas une teinte ici) : rouille plus forte au
+  pied, aux soudures, sous l'eau et juste au-dessus ; bois plus sombre au pied et au bout, coulure de rouille sous
+  chaque penture, au droit des clous. Le reste est dans le shader : deux lectures de texture par pixel, la même
+  matière à deux échelles, la grande déformant la petite.
+- **Rien d'identique** : chaque pièce tire son numéro (place dans la matière, teinte) d'une graine liée à la place de
+  l'objet (`_tirer`) ; la même place redonne la même pièce à chaque ouverture.
+- ⚠️ contrat (décision produit) : le reflet éclaircit la teinte du métal, de 30 % au plus (`REFLET`) et moins sur la
+  rouille ; jamais d'éclat blanc.
+- **Niveaux voisins** : leurs objets restent en couleurs unies.
+- **Coût** (relevé fictif, carte graphique d'un PC, cran Élevé sans puis avec l'effet, mesures alternées) : tour complet
+  sur place, 0 à + 4 % (0 à 0,06 ms l'image) ; devant une margelle + 4 à 8 %, porte qui remplit l'écran + 5 à 8 %
+  (0,1 ms à 2 560 × 1 600). C'est un ou deux matériaux de plus par image, le même coût quel que soit le relevé ; retirer
+  les lectures de texture n'y change rien. Une margelle : 300 à 1 300 triangles ; une porte : 1 400. Première
+  ouverture + 50 ms (dessin des deux textures, gardé pour la page : 2 Mo), les suivantes rien. 2,7 Mo de textures sur la
+  carte graphique, rendues.
+- **Limites** : vu de loin, un garde-corps rouillé se détache moins que le gris clair de Moyen. Jamais mesuré sur la
+  carte graphique d'un vrai appareil.
+
+### Gravats
+
+`js/vue3dGravats.js`, effet `gravats` du rendu enrichi : mêmes contrats. Petits cailloux et éclats de calcaire au pied
+des parois, des piliers, des fronts et des murs du niveau affiché.
+
+- ⚠️ contrat (décision produit) : **du décor, au pied des parois, jamais au milieu du passage**. Bande de 45 cm au plus,
+  qui se resserre avec le couloir (`_bande` : 30 % de ce qui dépasse 1,05 m de large) et disparaît sous 1,1 m environ.
+- ⚠️ contrat : aucune pierre (`_permis`, marges dans `MARGE`, portée de la pierre comprise) sur un tracé du niveau, même
+  masqué par un filtre, ni sur l'itinéraire ; dans une porte, une bouche, un escalier, une échelle, un véhicule, sous un
+  arc, contre un POI ; dans ou au bord d'une zone (toutes : effondrement, Comblé, masse au sol, inaccessible, type
+  personnalisé), à moins de 90 cm d'une eau ; sur une galerie inclinée ; hors des galeries et des chambres en Mixte ;
+  sur un niveau noyé. Niveau actif seul.
+- **Tirage** (`_tirer`) : par carré de 40 cm du monde, graine liée à sa place ; amas d'un mètre environ et longues
+  portions nues (deux bruits), pierres serrées contre la paroi. Rayon de 9 à 50 mm, surtout petit, deux sur cent jusqu'à
+  10 cm. 🩸 Rien ne dépend de la paroi ni de la case : une paroi retouchée ne déplace pas les pierres d'à côté, la vue
+  rouverte retrouve les mêmes. Au-delà de 36 m de parois par case, les amas maigrissent.
+- **Pierre** (`_tailler`) : éclat à quatre à six pans, dessus penché, pied enfoui (rien ne flotte), sans dessous ; teinte
+  entre celle du sol et celle de la roche ; assombrie au pied et près de la paroi comme l'ombre du sol. Aucun
+  reflet. 🩸 La normale d'une facette est couchée vers celle du sol : à la lampe rasante, une facette debout prendrait
+  trois fois la lumière du sol et ferait un éclat blanc.
+- **Cases** (`_gererGravats`) de 8 m, une géométrie chacune, tenues avec les tuiles à 10,3 m autour de soi : toutes à
+  l'ouverture, une par image en marchant. Itinéraire changé : seules les cases qu'il touche sont refaites
+  (`_cleIti`). Au repos, rien. Un matériau pour toutes, le grain de la pierre (`_grainPierre`) en seule texture.
+- **Ni apparition ni scintillement** : chaque pierre s'enfonce dans le sol, dans le shader, à une distance qui suit sa
+  taille (4 m pour les plus petites, 8,8 m au plus), avant d'être plus petite qu'un point. `_majGravats` ne donne à
+  dessiner que la part de chaque case encore visible (pierres rangées par distance de disparition).
+- **Coût** (relevé fictif, carte graphique d'un PC, 2 560 × 1 600, éteint / allumé alternés trente fois) : salle à piliers,
+  couloir en Mixte, damier de murs, grille de galeries : + 1 à + 5 % par image (0,02 à 0,06 ms), + 2 000 à + 5 000
+  triangles à l'image, quatre ou cinq appels de dessin ; pose 10 à 35 ms à l'ouverture (jusqu'à 55 la première fois),
+  2 à 4 ms par case en marchant.
+- **Limites** : rien au pied des talus d'une masse au sol ni d'un effondrement, qui ont leurs propres cailloux ; de loin
+  l'effet ne se voit pas ; niveaux voisins sans gravats. Jamais mesuré sur la carte graphique d'un vrai appareil.
+
+### Eau et roche mouillée
+
+`js/vue3dHumide.js`, effets `eau` et `mouille` du rendu enrichi : mêmes contrats (dessin seulement ; en galerie ou à
+un autre cran, ni texture ni ligne de shader, et l'eau est celle de § Eau à sa profondeur).
+
+- **Carte d'humidité** (`CARTE`, `_suivreHumide`) : une texture de 256 px qui suit la vue (48 m de côté à hauteur
+  d'yeux, 144 m en vue d'édition) dit en chaque point la distance au bord de l'eau (signée, ± 2 m) et la hauteur de
+  l'eau. Tracée au processeur depuis les contours (`vue3dEau.js > _eauxDuNiveau`), refaite quand la scène change ou
+  qu'on s'éloigne de son centre d'un huitième de son côté — alors en deux étapes, une par image, l'ancienne servant en
+  attendant. Au repos, rien. Niveau actif seul : les niveaux voisins gardent leur eau simple et leur roche sèche.
+- **Eau** (`_enrichirEau`, `_eclairerFond`) : teinte et opacité suivent l'épaisseur d'eau traversée — le fond d'une
+  flaque se voit, celui d'une profonde se perd ; de loin et à plat, l'eau devient opaque et garde sa couleur, plus
+  sourde, sous un **voile de la lampe** (bleu gris uni, plus fort en rasant : sans lui elle est noire au bout d'un
+  couloir) ; quelques éclats de la lampe sur les rides, près de soi. ⚠️ contrat (décision produit) : **la roche ne se
+  reflète pas** dans l'eau — au téléphone, dans un couloir étroit, un reflet calculé se voyait trop, et c'était
+  l'effet le plus coûteux du cran. La rive se fond sur quelques centimètres d'eau ; le fond reprend la pierre du sol du
+  niveau, sans teinte au bord. Les nappes (eau sans bassin : `transp`, `eauGalerie`) ont le même dessin, rides
+  **figées** : rien n'anime une nappe.
+- 🩸 `faceDirection` ne dit pas de quel côté on regarde la surface : three.js dessine un transparent à deux faces en
+  deux passes, et la passe de l'envers se dit de face. Le shader compare la hauteur de la caméra à celle de l'eau.
+- 🩸 Seule la lampe frontale (première lumière à cône) fait des éclats ; la lumière renvoyée, ponctuelle, y poserait
+  une tache rose.
+- **Roche mouillée** (`_mouiller`) : pierre un peu plus sombre au bord de l'eau (jusqu'à 1,1 m environ, contour
+  irrégulier) et au bas des parois et des piliers voisins. ⚠️ contrat (décision produit) : **jamais d'éclat** — un film
+  brillant fait plastique sur la roche ; une pierre mouillée n'est nulle part plus claire que sèche. Loin de l'eau et
+  au plafond, rien.
+- **Coût** (relevé fictif, couloir inondé, image de 3 200 × 7 000 px, carte graphique d'un PC, au mieux de trois
+  tours) : 3,0 ms l'image au cran Élevé, 2,3 ms sans aucun effet ; avec le reflet calculé et l'éclat, c'était 4,2 ms.
+  Ni appel de dessin ni triangle de plus, une texture de 256 Ko.
+- **Limite** : jamais mesuré sur la carte graphique d'un vrai appareil (§ Mesurer la 3D, pour le lire sur place).
+
+## Matières prêtes d'avance
+
+`js/vue3dAvance.js`. 🩸 La première rencontre d'une matière (premier pilier, première eau, première porte) figeait la vue :
+three.js compile son programme et **attend** la fin de la compilation, puis la texture se peint et s'envoie. En Élevé, sur
+un PC, le couloir de test donnait des images de 100 à 380 ms en marchant, alors que le reste des images tient en 2 ms.
+
+- ⚠️ contrat : **aucun pixel n'en dépend**. Une matière pas encore prête se fait à sa rencontre, comme sans ce fichier.
+- **À l'ouverture** (`_avantRendu`), et chaque fois que les programmes changent (rendu, cran, effets, contexte WebGL
+  repris : `_cle`) : `renderer.compile` lance tous les programmes de la scène ensemble, la carte les compile en
+  parallèle au lieu d'attendre la fin de chacun. Première image d'Élevé : 660-760 ms → 310-390 ms ; Moyen : 320 → 130-170.
+- **Ensuite** (`_preparer`, à chaque image et à chaque ronde), les matières du niveau que l'on n'a pas encore vues
+  (`_matieres`, la plus proche d'abord), une toutes les `PAS_MS` : programme compilé, puis, dès qu'il est prêt, un
+  triangle réduit à un point dessiné une fois avec cette matière. 🩸 Compiler ne suffit pas : l'envoi de la texture et
+  l'état du pipeline (Metal) n'existent qu'au premier dessin.
+- ⚠️ contrat : une matière dont la **texture se peint** (éboulis 95-130 ms, planches ~50, métal et tôle ~25) attend que
+  l'on soit arrêté depuis `REPOS_MS` ; les autres, quelques millisecondes, se préparent aussi en marchant. Rien pendant un
+  geste de passage, un survol, un add-on, un tracé ou une construction de tuiles.
+- **Résultat** (même couloir, après sept secondes d'arrêt) : pire image en marchant 396 → 17 ms en Élevé, 244 → 7 ms en
+  Moyen ; aucun programme éclairé compilé en route. Au repos, une fois tout prêt : aucune image, géométrie rendue.
+- **Limites** : si l'on part sans jamais s'arrêter, chaque texture à peindre se paie encore à sa rencontre, une fois par
+  page. Les programmes des ombres de contact et des voisins vus au travers (quelques lignes) ne sont pas préparés. Une
+  matière ajoutée à `_construireTuile` ou à `_construireVolume` doit l'être aussi à `_matieres`, sinon elle fige de nouveau
+  à sa première rencontre. `ouvrir({ avance: false })` : rien n'est préparé (checkups qui comptent géométries et textures).
+- Relevé : `etat().avance` (faites, reste, temps par matière). Checkup § 70 (`KTA_V3D_SEUL=avance`).
+- 🩸 **Transparent à deux faces = `forceSinglePass`** (ombres de contact, voile, disque de ciel) : sans lui, three.js le
+  dessine en deux passes et refait la clé de son programme à chacune, **à chaque image**, avec autant d'objets jetés au
+  ramasse-miettes. Temps processeur du rendu en Élevé, processeur ralenti quatre fois : 3,0-3,7 → 1,7-2,2 ms, image
+  identique au pixel. Exception : la surface de l'eau, dont le calcul lit le côté regardé. Le § 70 compte les matières
+  refaites d'une image à l'autre (aucune).
+
+## Mesurer la 3D (Mode Développeur)
+
+`js/vue3dMesure.js`. Bouton « Mesurer la 3D » sous le compteur d'images par seconde (`getVue3DIps`, Mode Développeur
+allumé), pour savoir ce que coûtent les crans et les effets **sur l'appareil qu'on tient**.
+
+- **Sur place**, en moins d'une minute (`MESURE.msTotal` : au-delà, les effets restants sont sautés et le rapport le dit) :
+  les quatre crans, Élevé aux finesses ×1,5 et ×1,25, chaque effet enrichi retiré seul (aucun en rendu Galerie), puis Élevé
+  relu — son écart avec la première lecture dit ce que vaut une petite différence ; l'écart de chaque effet se
+  compte depuis la moyenne des deux.
+- 🩸 L'écart entre deux images ne descend jamais sous la période de l'écran : chaque image de la mesure finit par la
+  **lecture d'un pixel**, qui attend le GPU. Moyenne de l'étape, pas médiane : l'horloge de Safari est à 1 ms près.
+  Par étape : temps d'une image, la pire, la première après le changement (shaders, textures, géométries), la
+  construction d'une tuile.
+- **En marchant** (`_noterImage`, compteur allumé) : temps entre deux images qui se suivent, médiane, 95 %, pire et nombre
+  au-dessus de 50 ms depuis le dernier changement de cran ; l'ouverture de la vue est à part. C'est là que se lisent les
+  à-coups : marcher une minute avant de mesurer.
+- ⚠️ contrat : rien n'est écrit dans les préférences de l'appareil pendant la mesure (`_changerQualite`, jamais
+  `reglerQualite`) ; `_rendre` remet cran, effets, finesse et cap, fenêtre fermée en route comprise ; vue fermée en
+  route, il n'y a rien à remettre. La boucle de la vue ne fait rien pendant la mesure (`e.mesure`).
+- 🔒 Le rapport (bouton Copier) porte la version, la carte graphique, l'écran, le rendu et des durées : ni nom de plan ou
+  d'objet, ni position, ni identifiant.
+- Checkup § 71 (`KTA_V3D_SEUL=mesure`).
 
 ## Guidage, fiche d'un POI et « Y aller » (QCM du 02/11/2026)
 
@@ -2042,8 +2693,9 @@ filtres, pente du sol, bandeau à refaire).
   en SYNCHRONE (`toDataURL` → Blob, pas `toBlob` dont le rappel tardif ferait refuser le partage iOS)
   (le tampon d'un contexte sans `preserveDrawingBuffer` est vidé après l'image montrée :
   jamais `preserveDrawingBuffer: true`, coût permanent). Agit au `click` (le partage iOS exige une activation, que le
-  toucher ne donne qu'au relâchement). Enregistrement par `utils.js > ktaEnregistrerFichier(blob, nom, surOk)` :
-  feuille de partage avec le fichier sur iPhone / iPad (`canShare({files})`), sinon lien `download` ; toast de succès.
+  toucher ne donne qu'au relâchement). Enregistrement par `ktaFichier.js > ktaEnregistrerFichier(blob, nom, surOk)` :
+  feuille de partage avec le fichier sur iPhone / iPad (`canShare({files})`), sinon lien `download` ; toast de succès
+  (`exports.md` § Enregistrer un fichier).
   Checkup `KTA_V3D_SEUL=capture` (§ capture, Chromium puis WebKit, iPhone simulé par partage factice).
 - **Sol du niveau actif en vue d'édition** (`_maniereSol`, `_majSolActif`, décision produit ; rendus structures et
   mixte, dont le sol d'un seul tenant cachait tout le dessous ; pas en galerie, où rien de plein n'est sous les
@@ -2171,17 +2823,21 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
     mi-épaisseur aux bords, et visées à 2 cm de part et d'autre du bord du débouché et du pont depuis des œils
     dessous, dessus, de biais et de loin : le même contour sur les deux plans).
   - **Marche** (niveau actif dessous) : le plafond est la face du dessous partout où le sol du dessus n'est pas troué —
-    dans un tube du niveau, sous le vide du dessus seulement ; en mixte hors des tubes, partout ; en structures, dans
-    l'emprise du dessus (`e.dallesPas`, `e.dallesPasV`, `e.dallesPasE`, `_basDalleEntre`) ; vide = dalle − sol local, la règle de la masse au sol (`_videMasse` →
+    dans un tube du niveau, sous le vide du dessus seulement ; hors des tubes (galerie, mixte), partout — le ciel
+    d'une eau dessinée au-delà d'une paroi en part ; en structures, dans l'emprise du dessus (`e.dallesPas`,
+    `e.dallesPasV`, `e.dallesPasE`, `_basDalleEntre`) ; vide = dalle − sol local, la règle de la masse au sol (`_videMasse` →
     `_oeilMasse`, `_masseBloque`) : debout à 1,8 m ou plus, courbé, à plat ventre sous 1 m ; jamais arrêté par la dalle
-    seule (0,7 m). Un débouché emprunté et une zone jonction passent avant (`_videMasse`). Montrée ou non, comme la
+    seule (0,7 m). Sur la vis d'un colimaçon qui la traverse, la baisse s'efface en montant (`_videVis`, § Escalier
+    en colimaçon). Un débouché emprunté et une zone jonction passent avant (`_videMasse`). Montrée ou non, comme la
     collision ci-dessous. Niveau actif dessus : on marche sur son sol, jamais de chute dans la galerie du dessous hors
     d'un trou explicite. L'itinéraire de la carte ne la voit pas (entrée du backlog).
 - **Collision par tranche** (décision produit) : une structure (pilier, mur, front, type perso) d'un autre niveau dont
   la tranche recoupe la nôtre **arrête le pas** (`_niveauxQuiBloquent` → `_juger`, `ktaSegmentsBloquesParStructure`
   au niveau de la structure), montrée ou non (masquer ne retire que le dessin) ; au-dessus ou au-dessous sans
   recouvrement, jamais. Hauteur d'une structure = celle de son niveau. Rendu galerie : rien (les structures n'y bloquent
-  pas). Tout le reste suit le niveau actif (suivi, panneaux, visée, passages, ▲▼).
+  pas). Tout le reste suit le niveau actif (suivi, panneaux, visée, passages, ▲▼). La règle est celle de la carte 2D
+  (`galerieEmprise.js > niveauxQuiRecoupent`, altitude par `altitude`, que `_altitudeVoisin` lit aussi) : la carte
+  grise les mêmes, dans les deux sens, quand leur niveau n'est pas affiché (`rendering-leaflet.md` § 0.2).
 - **Zone jonction** (zone de type `pente`, `KtaGalerie.penteDeZone`, décision produit ; mixte et structures, en galerie le tracé reste la
   galerie inclinée seule) : la galerie inclinée qui la traverse porte ses zones (`_pentesDuNiveau > p.zones`) ; toute
   place dans la zone est « sur la pente » (`_surPente > zone`), son sol et son plafond = projection sur le tracé
@@ -2273,7 +2929,8 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   `MINI_CARTE.masse` selon |cran|, contour tireté ; sol abaissé presque transparent, `MINI_CARTE.creux` ; hachure de
   l'inaccessible seulement si le cran laisse moins de `MASSE.ramper` sous le plafond ; rampes en chevrons,
   `KtaMasseSol.chevrons`, illisibles au-delà de quelques mètres de rayon : jamais un obstacle sinon), **eau** (aplat du
-  canon, un repère et non un obstacle : on la voit en 3D, elle aide à s'orienter), structures (polygones remplis, murs en ligne et fronts en trait), tracés (sans les `jonction`, jamais dessinés),
+  canon, un repère et non un obstacle : on la voit en 3D, elle aide à s'orienter ; pentes posées en chevrons, ceux de
+  la carte, avec leur liseré blanc sans lequel ils se perdent dans le bleu : `_chevronsMiniCarte`), structures (polygones remplis, murs en ligne et fronts en trait), tracés (sans les `jonction`, jamais dessinés),
   **tous les POI** montrés par les filtres, en pastille avec leur icône (`getIconUrlForPoint`, liseré
   `--kta-texte-3`) ; par-dessus eux, liseré propre : **passage** vers un autre niveau (`_estPassage`, liseré du tracé
   jonction et ↕ au coin, la marque du panneau), **danger** (`_estDanger`, liseré `--kta-erreur`), **sortie**
@@ -2448,9 +3105,8 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   contexte, temps du premier dessin (téléphone ralenti × 4) ; ombre de contact : teinte × 0,5 au pied des piliers
   (1re et 2e masse), du mur et des parois, pleine à 28 cm et jusqu'en tête, deux bandes par face, texture inchangée,
   rien 🧱 coupé ; nuance de roche : deux piliers de 1re masse différents, discrète, 2e masse reconnaissable, stable après
-  reconstruction et réouverture ; Textures HD : défaut selon l'appareil, bouton HD sur la ligne de 🧱 (393 px
-  compris), 512 px et grain, bascule sans géométrie refaite, grisé et sans effet 🧱 coupé, retour à 256 px sans
-  redessin, reprise du contexte, temps et mémoire ; tuile ⚙️
+  reconstruction et réouverture ; Textures HD : cran par défaut selon l'appareil, 512 px et grain, bascule sans géométrie
+  refaite, grain retrouvé après Désactivé, retour à 256 px sans redessin, reprise du contexte, temps et mémoire ; tuile ⚙️
   au-dessus de la colonne ✏️, curseurs entiers, sélecteur de niveau hors de la colonne, de la tuile et de la grille
   (portrait et paysage) ; ▼ en vue d'édition → la 3D au −1 sans passage, carte et tracker au 0, tracé dessiné au −1,
   retour à hauteur d'yeux dégagé, plan à un niveau sans sélecteur ; vue d'édition, zoom et inclinaison retrouvés à la
@@ -2463,6 +3119,32 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   ancre `tp`, validations et distance estimée inchangées, sortie du Carnet « bureau » ; « Je suis ici » d'une fiche en
   3D → une validation, « terrain ». Plan au sol par niveau (§ 34, `=solniveaux`) : 🗺️ visible et dessiné au −1 (plan
   de base) et au +1 (calque image fictif du niveau), pixels lus ; niveau changé vue ouverte → redessiné.
+  Rendu enrichi (§ 62, `KTA_V3D_SEUL=rendu-enrichi`, Chromium et WebKit) : image et scène identiques
+  avant et après Élevé, galerie identique, ni poussière ni images par seconde par défaut, chaque effet présent en mixte et en structures,
+  creux bornés et vers l'intérieur, collisions et caméra inchangées, plaque et porte en place, aucun jour aux
+  raccords, mémoire rendue après bascules et réouvertures. Qualité graphique (§ 63, `KTA_V3D_SEUL=qualite`, Chromium et
+  WebKit) : reprise des anciens réglages (27 combinaisons), stockage plein, douze passages entre crans vue ouverte
+  (image, scène et mémoire d'une ouverture directe, place et greffe gardées), clavier, menu lisible et ≥ 44 px au
+  téléphone, sur tablette et au PC, deux thèmes.
+  Roche redessinée (§ 65, `KTA_V3D_SEUL=roche`, Chromium et WebKit) : Moyen et galerie identiques ; répétition mesurée
+  (ressemblance du morceau de paroi le plus répété le long d'un front) ; bancs à la même hauteur sur deux piliers, 4 m
+  plus haut au niveau du dessus ; teinte moyenne gardée, parpaing, butées et marche inchangés ; scintillement en
+  marchant ; voisin en transparence ; mémoire rendue.
+  Sol, ciel, effondrement et remblai (§ 67, `KTA_V3D_SEUL=matieres`, Chromium et WebKit) : Moyen et galerie identiques ;
+  chaque effet visible chez lui et nulle part ailleurs, géométries, butées et hauteur des yeux inchangées ; répétition
+  mesurée sur les quatre matières ; parois d'une galerie différentes ; effondrement et remblai distincts ; sol lissé le
+  long du tracé seulement ; carte de passage refaite au loin, jamais au repos ; scintillement ; mémoire rendue.
+  Métal et bois (§ 68, `KTA_V3D_SEUL=ouvrages`, Chromium et WebKit) : Moyen et galerie identiques ; dimensions, butée et
+  sol inchangés ; deux portes et deux échelles distinctes, les mêmes à chaque ouverture ; aucun motif répété, aucun éclat
+  blanc ; rien de refait au repos ; mémoire rendue.
+  Gravats (§ 69, `KTA_V3D_SEUL=gravats`, Chromium et WebKit) : Moyen et galerie identiques ; chaque pierre relue dans la
+  géométrie, aucune sur un tracé (même masqué par un filtre), l'itinéraire, un passage, une zone, une pente ou un arc,
+  toutes au pied d'une paroi (règles retirées du fichier servi : chaque faute est vue) ; amas et trous ; les mêmes à
+  chaque ouverture ; posées avant d'être vues en marchant ; butée et visée inchangées ; aucun éclat blanc ; repos, triangles bornés, mémoire rendue.
+  Eau et roche mouillée (§ 64, `KTA_V3D_SEUL=eau-enrichie`, Chromium et WebKit) : Moyen et galerie identiques, eau
+  comprise ; bassin, flaque, profonde, Noyée, creux, nappe en pente, tube : chaque effet visible, géométries
+  inchangées, rive adoucie, aucune tache rose ; pierre mouillée jamais plus claire que sèche, dessous de la surface clair, rien loin de l'eau ;
+  marche inchangée ; ni image ni carte d'humidité de plus au repos ; mémoire rendue.
   `KTA_V3D_PERF=galerie` : réseau synthétique de 3 120 tronçons ; `KTA_V3D_PERF=mixte` : ce réseau sur le plan dense
   gardé à l'est (tubes à l'ouest, chambres à l'est).
   `smoke.js` : rien de la 3D au démarrage.

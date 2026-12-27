@@ -13,7 +13,8 @@
 //   dont le style porte aussi `lisere` { color, weight, dashArray, opacity } (bande grenée du bord, à peindre).
 //   opts.nonExploitee → masse non exploitée : même sable, appareil de blocs sans grains (aplat plus dense en flat).
 //   opts.debouche → sol abaissé qui débouche sur le niveau du dessous : même sable, quadrillage en losanges (aplat
-//   plus dense en flat). opts.profondeurEau → bleu de l'eau à ce cran (KTA_CRANS_EAU).
+//   plus dense en flat). opts.profondeurEau → bleu de l'eau à ce cran (KTA_CRANS_EAU). opts.autreNiveau (structures) →
+//   le grisé d'une structure d'un autre niveau entremêlé (_styleAutreNiveau).
 // · ktaStyleBuiltins(cat) → clés built-in · ktaSwatchColor · ktaTypeSwatchHtml · ktaLabelAvecPastille
 // · ktaCombleZone(zone) → part comblée d'une masse au sol (absent = ½) · KTA_ORDRE_ZONES (empilement des zones)
 // · ktaMasseNonExploitee(zone) → masse non exploitée ? · ktaStyleOptsZone(zone) → opts de ktaResolveStyle d'une zone
@@ -414,6 +415,10 @@
   // arbitraire qui masquerait un type non géré).
   function ktaResolveStyle(categorie, cle, opts) {
     if (!categorie || !cle) return null;
+    if (opts && opts.autreNiveau && categorie === "structures") {
+      const base = ktaResolveStyle(categorie, cle, { flat: true });
+      return base ? _styleAutreNiveau(base) : null;
+    }
     const table = CANON[categorie];
     if (table && Object.prototype.hasOwnProperty.call(table, cle)) {
       const s = _copie(table[cle]);
@@ -468,6 +473,32 @@
       } catch(err) { /* module absent ou entrée illisible : repli au caller */ }
     }
     return null;
+  }
+
+  // ⚠️ contrat (décision produit) — structure d'un AUTRE niveau qui entre dans la tranche d'un niveau affiché
+  // (structures.js > ktaRendreStructuresRecoupe) : même géométrie, aucune couleur de type (elle dirait le type, pas
+  // « autre niveau ») ni motif, croix ou rayures. Deux tons de la charte, lus au rendu (le canvas ne lit pas var()) :
+  // plein --kta-texte-3, bord --kta-fond : entre eux ≥ 5,7:1 dans les deux thèmes, donc toujours un des deux lisible
+  // sur un plan clair comme sombre ; plein à 0,8 sur le fond du thème ≥ 3,7:1 (seuil d'un graphique : 3:1).
+  // Polygone : bord tireté ; ligne : trait plein sur un `halo` du bord.
+  // Repli hors page (Node, garde-fous) : les valeurs du thème sombre.
+  const AUTRE_NIVEAU = { plein: ["--kta-texte-3", "#98a1b3"], bord: ["--kta-fond", "#0a0d18"], fillOpacity: 0.8,
+    dashArray: "4 3", halo: 2 };
+  function _jeton(j) {
+    try {
+      const v = getComputedStyle(document.documentElement).getPropertyValue(j[0]).trim();
+      if (v) return v;
+    } catch (e) { /* hors page */ }
+    return j[1];
+  }
+  function _styleAutreNiveau(base) {
+    const plein = _jeton(AUTRE_NIVEAU.plein), bord = _jeton(AUTRE_NIVEAU.bord);
+    if (base.isPolyline) {
+      return { color: plein, fillColor: plein, fillOpacity: 1, weight: base.weight, opacity: 1, isPolyline: true,
+        halo: bord, haloPx: AUTRE_NIVEAU.halo, autreNiveau: true };
+    }
+    return { color: bord, fillColor: plein, fillOpacity: AUTRE_NIVEAU.fillOpacity, weight: base.weight, opacity: 1,
+      dashArray: AUTRE_NIVEAU.dashArray, autreNiveau: true };
   }
 
   function ktaStyleBuiltins(categorie) {

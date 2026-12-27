@@ -421,14 +421,9 @@
       folders: (_data.folders || []).map(function(f) { return Object.assign({}, f); })
     };
     const blob = new Blob([JSON.stringify(exported, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
     const d = new Date();
     const stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
-    a.href = url;
-    a.download = "myktamap_plans_" + stamp + ".config";
-    a.click();
-    setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+    window.ktaEnregistrerFichier(blob, "myktamap_plans_" + stamp + ".config");
   }
 
   // mode: "replace" | "merge"

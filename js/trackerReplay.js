@@ -545,7 +545,6 @@
 
     const csv = lines.join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
     const planName = (window.PLAN_CONFIG && window.PLAN_CONFIG.plan && window.PLAN_CONFIG.plan.name) || "Plan";
     const safePlan = String(planName).replace(/[^a-zA-Z0-9_-]/g, "_");
     const date = new Date();
@@ -554,11 +553,7 @@
                     String(date.getDate()).padStart(2, "0") + "_" +
                     String(date.getHours()).padStart(2, "0") + "h" +
                     String(date.getMinutes()).padStart(2, "0");
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = safePlan + "_tracker_" + dateStr + ".csv";
-    a.click();
-    setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+    window.ktaEnregistrerFichier(blob, safePlan + "_tracker_" + dateStr + ".csv");
 
     if (window.OOMGuard && window.OOMGuard.showToast) {
       window.OOMGuard.showToast(window.I18n.t("replay.export.toast", { n: _timeline.length }), "info");

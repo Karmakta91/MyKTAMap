@@ -1183,20 +1183,6 @@
         cb.addEventListener("change", function () { mb.setRotationBloquee(!!cb.checked); });
       })();
 
-      // Crédits des cartes : source de vérité KtaFondsCarte (clé dédiée), effet immédiat sur les cartes ouvertes.
-      (function _initCreditsCartesHome() {
-        const cb = document.getElementById("loaderCreditsCartesCb");
-        if (!cb) return;
-        const F = window.KtaFondsCarte;
-        if (!F || typeof F.masquerCredits !== "function") {
-          const row = cb.closest("label");
-          if (row) row.style.display = "none";
-          return;
-        }
-        cb.checked = F.creditsMasques();
-        cb.addEventListener("change", function () { F.masquerCredits(!!cb.checked); });
-      })();
-
       // Fiches en fenêtre : source de vérité KtaFichePleinEcran. Case non touchée = valeur de l'appareil, relue
       // à chaque ouverture de la Configuration (_ouvrirLoaderConfig) ; un changement est gardé sur l'appareil.
       (function _initFichePeHome() {
@@ -1362,7 +1348,7 @@
 
       // ── Confidentialité & audit réseau ──────────
       // Journal réseau (#loaderNetLogModal, en direct), « Que fait l'app sur le réseau ? » (#loaderNetDocModal),
-      // Vue OSM (OsmView.setOptedIn : seul accès à un tiers, le fond OpenStreetMap).
+      // Fonds de carte (OsmView.setOptedIn), outil Sous-sol (KtaSousSol : BRGM et IGN).
 
       const osmOptInCb = document.getElementById("loaderOsmOptInCb");
       if (osmOptInCb && window.OsmView) {
@@ -1370,6 +1356,17 @@
         osmOptInCb.addEventListener("change", function() {
           window.OsmView.setOptedIn(osmOptInCb.checked);
         });
+      }
+
+      // Outil Sous-sol (BRGM, IGN) : cochée par défaut (KtaSousSol.autorise). Rangée montrée par sousSolCarte.js > majVisibilite.
+      const sousSolCb = document.getElementById("loaderSousSolCb");
+      if (sousSolCb && window.KtaSousSol) {
+        const relire = function() { sousSolCb.checked = window.KtaSousSol.autorise(); };
+        relire();
+        sousSolCb.addEventListener("change", function() {
+          window.KtaSousSol.definirAutorise(sousSolCb.checked);
+        });
+        window.addEventListener("kta:sousSolOptInChange", relire);
       }
 
       // 🩸 Fonctions de js/loaderNetAudit.js (defer) appelées par window : une référence nue lève une
@@ -1429,15 +1426,8 @@
         netLogExport.addEventListener("click", function() {
           if (!window.NetworkAudit) return;
           const txt = window.NetworkAudit.exportJson();
-          const blob = new Blob([txt], { type: "application/json" });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = "myktamap-network-audit-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json";
-          document.documentElement.appendChild(a);
-          a.click();
-          a.remove();
-          setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+          window.ktaEnregistrerFichier(new Blob([txt], { type: "application/json" }),
+            "myktamap-network-audit-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json");
         });
       }
       const netLogClear = document.getElementById("loaderNetLogClear");

@@ -179,7 +179,8 @@ function registre(lsInitial) {
     /plansViewDefault/.test(MAIN) && /hasPlansViewChoice\(\)/.test(MAIN));
   t("l'import de profil fusionne les dossiers par nom et traduit le folderId des plans importés",
     /fusionnerDossiers\(/.test(PROF));
-  t("thème clair : les en-têtes de dossier ont leur variante", /kta-theme-light[^{]*\.kta-plans-folder-head/.test(CSS));
+  t("thème clair : les en-têtes de dossier suivent le thème (jetons dans la règle de base)",
+    /\.kta-plans-folder-head \{[^}]*border: 1px solid var\(--kta-[^}]*[; ]color: var\(--kta-/.test(CSS));
   const IMPM = lire("js/importMasse.js");
   t("marche 2 : l'import multiple propose un dossier de destination et le pose (geste user)",
     /id="kta-impm-dossier"/.test(IMPM) && /setPlanFolder\(ligne\.id, opts\.dossier, "user"\)/.test(IMPM));

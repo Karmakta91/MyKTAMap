@@ -21,12 +21,16 @@
   }
 
   const V = window.KtaVue3DInterne;
-  const { EAU, _arreterEau, _etatEau } = V;   // vue3dEau.js
+  const { EAU, _arreterEau, _etatEau, reglerCielEau } = V;   // vue3dEau.js
+  const { _demonterEnrichi, _etatEnrichi, _lampeEnrichie, _reglerEnrichi } = V;   // vue3dEnrichi.js
+  const { _etatAvance } = V;   // vue3dAvance.js
+  const { _arreterMesure } = V;   // vue3dMesure.js
+  const { _finirMacon } = V;   // vue3dMacon.js
   const { APPUI_LONG, EBOULIS, INCLINAISON, ITI, LAMPE, LARGEUR_ITI, MOELLON, MOELLONS_MOTIF, MUR_PIERRE, PARPAING,
     PIERRE, RAYON_CORPS, RECUL, REMBLAIS, ROCHE, SOL, SURLIGNE, DRAPEAUX_REVEIL, VEILLE_MS, _alerte, _appareils,
     _appareilsMs, _armerReveil, _reveiller, _veille,
-    _appliquerGreffeReglages, _appliquerMiniCarte, _appliquerVue, _arreterSurvol, _balayage, _basculerTextures,
-    _basculerTexturesHD, _boucle, _brancher, _centreScene, _chargerCss, _chargerPolicePlaques, _chargerThree, _coince,
+    _appliquerGreffeReglages, _appliquerMiniCarte, _appliquerVue, _arreterSurvol, _balayage, _boucle, _brancher,
+    _centreScene, _chargerCss, _chargerPolicePlaques, _chargerThree, _coince,
     _commandesVoulues, _contour, _couleursIti, _degager, _densiteCible, _ecartTuiles, _echelle, _empreinteDonnees, _enChute,
     _etatArcs, _etatCacheNiveaux, _etatDessin, _etatMiniCarte, _etatSurvol, _etatVoisins, _fermerFiche, _fichesObjets,
     _fige, _fin, _fmtNiveau, _gererTuiles, _gererVoisins, _guidageMontre, _hachage, _hauteurDuNiveau, _hdActif,
@@ -35,13 +39,13 @@
     _majBoutonSuivre, _maniereSol, _masseBloque, _masseDebouche, _modeleVehicule, _monterDom, _monterScene,
     _niveauCourant,
     _niveauxVusVoulu, _oeil, _pas, _passerEnLibre, _placerCamera, _police, _porteeVoulue, _prisePresence,
-    _quitterDessin, _rattacher, _rayonScene, _rayonVue, _rayonsBloques, _recouverte, _reculMax, _redimensionner,
+    _qualite, _quitterDessin, _rattacher, _rayonScene, _rayonVue, _rayonsBloques, _recouverte, _reculMax, _redimensionner,
     _reindexer, _rendreBandeau, _repere, _retirerMarqueurSurvol, _solMasse, _surColimacon, _surPente, _survolMontre, _survolRaison,
-    _t, _texteIco, _texturesActives, _toast, _trackerActif, _versionDonnees, _viderEquipe, _viderGroupe, _viseeCamera,
+    _t, _texteIco, _toast, _trackerActif, _versionDonnees, _viderEquipe, _viderGroupe, _viseeCamera,
     _volumeContenant, allerA, allerSurTracker, altitude, basculerRendu, basculerSuivi, changerNiveau, entremeles,
     incliner, lancerSurvol, limiterPortee, niveauEdition, origineItineraire, panner, pauseSurvol, placerSurTracker,
     raccourcis, rayon, reglerEstomper, reglerFaisceau, reglerHauteur, reglerLampe, reglerNiveauxVus, reglerPleinJour,
-    reglerPortee, surPlace, trackerRecale, viser, vitesseSurvol, zoomer } = V;
+    reglerPortee, reglerQualite, surPlace, trackerRecale, viser, vitesseSurvol, zoomer } = V;
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _dernierGl = V._dernierGl;
@@ -317,6 +321,7 @@
     e.lampe.angle = l.cone.angle;
     e.lampe.penumbra = l.cone.penombre;
     if (e.halo) e.halo.intensity = LAMPE.halo * m.halo * Math.max(0.35, k);
+    _lampeEnrichie();
   }
 
   function _sceneGreffe() {
@@ -416,7 +421,7 @@
         pos: { x: pos.x, y: pos.y }, cap: cap, tangage: 0, vue: "yeux",
         mode: o.depart || !_trackerActif() ? "libre" : "suivi",
         touches: {}, ecouteurs: [], tuiles: new Map(), couleurs: new Map(), sale: true, images: 0, butees: 0,
-        msIndex: 0, msTuiles: 0, compteurN: 0, compteurT0: 0, w: 0, h: 0, aBouge: false, perdu: false,
+        msIndex: 0, msTuiles: 0, compteurN: 0, compteurT0: 0, compteurVu: 0, w: 0, h: 0, aBouge: false, perdu: false,
         msPerdu: 0, reprises: 0, minuterie: null, inclinaison: INCLINAISON.defaut, nord: 0, nordCalibre: false,
         roseAngle: Number.NaN, rendu: "structures", galerie: null, passages: [], passageSig: null, passageCibles: null,
         volPassages: [], geste: null, dy: 0, fondu: null, fonduOp: 0, bandeauNiveau: null, bandeauNiveauFin: 0,
@@ -436,7 +441,8 @@
         stickLibres: 0, toucheNom: null, itiChevrons: 0, nbMarqueurs: { etapes: 0, arrivee: false }, listeRonds: [],
         rondsChange: false, distTot: null, distTotChange: false, listeDistTot: null, greffe: null, codeBas: { n: 0, t0: 0 }, codesBas: 0,
         retourFocus: o.retourFocus || document.activeElement || null,
-        attenteReprise: o.attenteReprise > 0 ? o.attenteReprise : ATTENTE_REPRISE, sansCache: o.cacheNiveaux === false
+        attenteReprise: o.attenteReprise > 0 ? o.attenteReprise : ATTENTE_REPRISE, sansCache: o.cacheNiveaux === false,
+        sansAvance: o.avance === false
       });
       // Boucle au repos (vue3d.js > _reveiller) : écrire un drapeau d'état la réveille ; ronde de la minuterie.
       _armerReveil(_e, DRAPEAUX_REVEIL);
@@ -458,7 +464,10 @@
         _e.actifVu = Number.isInteger(window.APP_CONFIG.activeLevel) ? window.APP_CONFIG.activeLevel : 0;
       }
       const t0 = performance.now();
-      _monterDom(!!o.stats);
+      // 🩸 Page ouverte avant une mise à jour de l'app : ses fichiers sont anciens, ceux de la vue, chargés à la
+      // demande, récents. Un réglage lu dans config.js peut donc manquer.
+      _monterDom(!!o.stats || (typeof window.getVue3DIps === "function" && window.getVue3DIps() && !!window.DevMode &&
+        window.DevMode.isActive()));
       try {
         _e.renderer = new THREE.WebGLRenderer({ canvas: _e.cv, stencil: true, antialias: (window.devicePixelRatio || 1) < 2,
           powerPreference: "default" });
@@ -495,7 +504,28 @@
       try { _e.ov.focus({ preventScroll: true }); } catch (err) { /* focus refusé : sans effet sur la vue */ }
       console.log("[Vue3D] ouverte en " + Math.round(_e.msOuverture) + " ms (" + _e.tuiles.size + " tuiles)");
       return true;
+    }).catch(function (err) {
+      console.error("[Vue3D] ouverture interrompue :", err && err.message);
+      _abandonner();
+      _alerte("vue3d.ouvertureEchec");
+      return false;
     });
+  }
+
+  // Vue restée à moitié montée après une erreur d'ouverture : tout retirer. 🩸 Sans cela, la ronde de la minuterie
+  // relance la boucle sans fin sur un état incomplet, et la vue ne s'ouvre plus de la page (_e n'est pas vide).
+  function _abandonner() {
+    const e = _e;
+    if (!e) return;
+    try { _demonter("echec"); } catch (err) { console.warn("[Vue3D] démontage incomplet :", err && err.message); }
+    if (!_e) return;
+    clearInterval(e.veilleId);
+    clearInterval(e.minuterie);
+    if (e.raf) cancelAnimationFrame(e.raf);
+    e.ecouteurs.forEach(function (x) { x[0].removeEventListener(x[1], x[2], x[3]); });
+    document.documentElement.classList.remove("kta-vue3d-ouverte");
+    if (e.ov) e.ov.remove();
+    V.poserEtat("_e", null);
   }
 
   function _demonter(raison) {
@@ -514,6 +544,7 @@
     if (e.rendreRecherche) e.rendreRecherche();
     // Place libre retirée : l'équipe revoit la position du tracker (ou le partage tel qu'avant la 3D).
     if (e.publiee) { e.publiee = null; _prisePresence(null); }
+    _arreterMesure(e);
     // Ronde de la minuterie arrêtée ; un réveil demandé pendant le démontage trouve _e vide (vue3d.js > _image).
     clearInterval(e.veilleId);
     // Feuille de route ouverte depuis la consigne (_ouvrirFeuille) : sans lien vers la carte, elle part avec la vue.
@@ -531,6 +562,7 @@
     document.documentElement.style.removeProperty("--kta-v3d-sous-haut");
     document.documentElement.style.removeProperty("--kta-v3d-sous-rangee");
     if (e.renderer) {
+      _demonterEnrichi();
       e.tuiles.forEach(_libererTuile);
       (e.volPassages || []).forEach(_libererVolume);
       (e.voisins || []).forEach(_libererVoisin);
@@ -557,6 +589,7 @@
       if (e.avatar) e.avatar.geometry.dispose();
       if (e.mats) Object.keys(e.mats).forEach(function (k) { e.mats[k].dispose(); });
       if (e.moellons) e.moellons.dispose();
+      if (e.avance && e.avance.geo) e.avance.geo.dispose();
       if (e.texGrain) e.texGrain.dispose();
       (e.texStructures || []).forEach(function (t) { t.dispose(); });
       if (e.equipe) _viderEquipe();
@@ -781,12 +814,13 @@
   }
 
   // `o.profilIti` : ajoute le profil de l'itinéraire (_profilIti), coûteux : jamais lu image par image.
-  // `o.scene` : ajoute l'empreinte de la scène (_empreinteScene), coûteuse aussi.
+  // `o.scene` : ajoute l'empreinte de la scène (_empreinteScene), maçonneries bâties ; coûteuse aussi.
   function etat(o) {
     if (!_e) {
       return { ouvert: false, contexteLibere: _dernierGl ? _dernierGl.isContextLost() : null,
         fermeture: _derniereFermeture, observateursTaille: _observateursTaille };
     }
+    if (o && o.scene) _finirMacon(Infinity);
     const e = _e, info = e.renderer.info, lv = _lampeEnVigueur();
     // Masses au sol proprement dites : les bassins d'eau (mêmes règles du sol) sont relevés à part (eau).
     const seches = (e.masses || []).filter(function (m) { return !m.eau; });
@@ -988,6 +1022,8 @@
           bascule: +m.debouche.bascule.toFixed(3), aucun: m.perces.aucun, tout: m.perces.tout };
       }), dessines: e.debouchesDessines || 0, pans: Object.assign({}, e.pansDebouche || {}),
       franchis: e.debouchesFranchis || 0, piliers: e.piliersDebouche || 0,
+      // Arrivées d'un passage 🪜 dans le trou (_arriveeHorsTrou) : posées au bord, refusées faute de bord libre.
+      auBord: e.arriveesAuBord || 0, sansBord: e.arriveesSansBord || 0,
       plongeants: (e.plongeNiveaux || []).slice(),
       dedans: !!_masseDebouche(e.pos.x / e.sc, e.pos.y / e.sc) },
       plaques: e.plaques ? { n: e.plaques.size, octets: Array.from(e.plaques.values()).reduce(function (s, t) {
@@ -1076,7 +1112,8 @@
           z0: +e.distTot.geometry.boundingBox.min.z.toFixed(3), z1: +e.distTot.geometry.boundingBox.max.z.toFixed(3),
           y1: +e.distTot.geometry.boundingBox.max.y.toFixed(3) }) : null }, e.listeDistTot) : null,
       triangles: info.render.triangles, appels: info.render.calls,
-      geometries: info.memory.geometries, textures: info.memory.textures,
+      geometries: info.memory.geometries, textures: info.memory.textures, enrichi: _etatEnrichi(!!(o && o.gravats)),
+      avance: _etatAvance(),
       msOuverture: Math.round(e.msOuverture || 0), msIndex: Math.round(e.msIndex), msTuiles: Math.round(e.msTuiles),
       msFaces: +(e.msFaces || 0).toFixed(2), facesStructures: e.facesStructures || 0
     };
@@ -1225,7 +1262,7 @@
     const e = _e, mats = { roche: e.mats.roche, parpaing: e.mats.parpaing, opaque: e.mats.opaque, murs: e.mats.murs,
       paroi: e.mats.paroi, paroiUnie: e.mats.paroiUnie, remblais: e.mats.remblais, eboulis: e.mats.eboulis,
       porte: e.mats.porte, tole: e.mats.tole, murPierre: e.mats.murPierre };
-    const r = { actives: _texturesActives(), bouton: !!e.boutonTextures && e.boutonTextures.getAttribute("aria-pressed"),
+    const r = { actives: e.textures === true, qualite: _qualite(), menu: e.champQualite ? e.champQualite.value : null,
       uvParMetre: { roche: 1 / ROCHE.m, parpaing: 1 / PARPAING.m, pierre: 1 / PIERRE.m, remblais: 1 / REMBLAIS.m,
         eboulis: 1 / EBOULIS.m,
         moellons: { h: 1 / (MOELLON.l * MOELLONS_MOTIF.l), v: 1 / (MOELLON.h * MOELLONS_MOTIF.h) } },
@@ -1252,6 +1289,7 @@
     ["roche", "parpaing", "paroi", "remblais", "eboulis", "porte", "tole", "murPierre"].forEach(function (k) {
       const m = mats[k];
       if (!m || !m.map) return;
+      if (m.userData.habitDu) { r.materiaux[k] = { redessine: true }; return; }   // pas de motif peint à relever
       r.materiaux[k] = { pente: m.normalMap ? pente(m.normalMap.image) : 0, carte: m.map.image.width + "x" + m.map.image.height, normale: !!m.normalMap,
         relief: m.normalMap ? m.normalMap.image.width : 0,
         mipmaps: m.map.generateMipmaps && (!m.normalMap || m.normalMap.generateMipmaps),
@@ -1293,7 +1331,7 @@
     }
     if (r.materiaux.paroi.pierre) r.materiaux.paroi.moyenne = moyenne(e.mats.paroi.map.image);
     if (r.materiaux.murPierre) r.materiaux.murPierre.moyenne = moyenne(mats.murPierre.map.image);
-    // Textures HD : préférence, état en vigueur, bouton, grain de détail ; mémoire des textures de la vue (images
+    // Textures HD (crans Moyen et Élevé) : en vigueur, finesse, grain de détail ; mémoire des textures de la vue (images
     // distinctes × 4 octets, mipmaps compris : × 4 / 3).
     const images = new Set();
     (e.texStructures || []).forEach(function (t) { if (t.image) images.add(t.image); });
@@ -1305,9 +1343,7 @@
     pans.longues.forEach(function (sig, k) { nbPans += sig.length; lignes.push(k + ":" + sig.join("|")); });
     r.pans = { longues: pans.longues.size, pans: nbPans, courtes: pans.courtes.size,
       empreinte: _hachage(lignes.sort(function (a, b) { return a < b ? -1 : (a > b ? 1 : 0); }).join(";")) };
-    r.hd = { voulu: e.hd === true, actif: _hdActif(), finesse: _fin(),
-      bouton: e.boutonTexturesHD ? e.boutonTexturesHD.getAttribute("aria-pressed") : null,
-      grise: e.boutonTexturesHD ? e.boutonTexturesHD.disabled : null, grain: !!e.texGrain,
+    r.hd = { actif: _hdActif(), finesse: _fin(), grain: !!e.texGrain,
       cle: e.mats.sol.customProgramCacheKey ? e.mats.sol.customProgramCacheKey() : null,
       images: images.size, mo: +(octets / 1048576).toFixed(2) };
     // Sol et plafond (🧱 coupé : noirs, sans carte ni relief). `motif` : "sol" | "ciel" ; `calage` : coordonnées de
@@ -1410,6 +1446,7 @@
     const cap0 = e.cap;
     _gererTuiles(true);
     _gererVoisins(true);
+    _finirMacon(Infinity);
     let tri = 0, appels = 0;
     const t00 = performance.now();
     for (let i = 0; i < 12; i++) {
@@ -1453,11 +1490,13 @@
     raccourcis: raccourcis,
     panner: panner, surPlace: surPlace, niveauEdition: niveauEdition,
     basculerSuivi: basculerSuivi, basculerRendu: basculerRendu, changerNiveau: changerNiveau, parois: parois,
-    textures: textures, basculerTextures: function () { return _basculerTextures(); },
-    basculerTexturesHD: function () { return _basculerTexturesHD(); },
+    textures: textures, reglerQualite: reglerQualite,
+    // Effets du rendu enrichi (cran Élevé, vue3dEnrichi.js) un à un, pour le checkup et les comparaisons.
+    reglerEnrichi: function (effets) { return _reglerEnrichi(effets); },
     avancer: avancer, tourner: tourner, suivre: suivre, placer: placer, reglerHauteur: reglerHauteur,
     reglerPortee: reglerPortee, reglerLampe: reglerLampe, reglerFaisceau: reglerFaisceau,
     reglerPleinJour: reglerPleinJour, limiterPortee: limiterPortee, zoomer: zoomer, reglerNiveauxVus: reglerNiveauxVus,
+    reglerCielEau: reglerCielEau,
     reglerEstomper: reglerEstomper, altitude: altitude, entremeles: entremeles, rayon: rayon,
     origineItineraire: origineItineraire, placerSurTracker: placerSurTracker, allerSurTracker: allerSurTracker,
     trackerRecale: trackerRecale,

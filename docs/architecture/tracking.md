@@ -51,7 +51,7 @@ Choix du listener au boot : `if ("ondeviceorientationabsolute" in window)` → `
 
 ---
 
-### 25. Widget boussole + popup avertissement tracker (depuis v147 — 14/05/2026)
+### 25. Widget boussole, démarrage du suivi, prise en main
 
 #### 25.1 Widget boussole (`js/compass.js`)
 
@@ -93,40 +93,68 @@ Throttle 0.5° avant re-application du transform (skip rerender CSS si heading s
 
 **Pourquoi pas une icône SVG dédiée ?** Réutiliser `icon/mkm-full.png` (rose des vents jaune du splash + logo PWA) garantit la cohérence visuelle avec l'identité de la marque sans charger un nouvel asset.
 
-#### 25.2 Popup d'avertissement tracker
+#### 25.2 Démarrage du suivi : prise en main, avertissement, permission
 
-Modal affiché **une fois par session** au clic ▶️ Play. Rappelle que le module est expérimental et ne doit pas servir à se localiser en situation réelle.
+Un seul chemin de démarrage : `interface.js > _demarrerSuivi(btnSub, opts)`, appelé par la tuile ▶️, la relance d'une
+sortie du Carnet (`journal.js`), « Suivre » du Mode Secours, la commande vocale et la fin de la prise en main
+(`window.ktaDemarrerSuivi(opts)`). Dans l'ordre :
 
-**Flag in-memory** : `let _trackerWarningAcknowledged = false;` au module-scope dans `interface.js`. Réinitialisé à chaque reload de la page (par design — pas de localStorage : on veut que l'utilisateur revoie l'avertissement à chaque session).
+1. **Prise en main proposée** au premier démarrage sur l'appareil (`KtaTrackerPriseEnMain.aProposer()`, § 25.3) :
+   fenêtre « Faire la prise en main » / « Démarrer directement ». `opts.priseEnMain === false` (Mode Secours) ne la
+   propose jamais.
+2. **Avertissement** `_afficherAvertissementTracker(onConfirm)` (overlay `.kta-readme-modal-overlay`, boîte
+   `.kta-tracker-warn-boite`) : une fois par page (drapeau en mémoire `_trackerWarningAcknowledged`, revu après un
+   rechargement, voulu). Texte bref (`ui.trackerWarn.permission`, `ui.trackerWarn.limites` : capteurs, dérive,
+   recalage), case **Garder l'écran allumé** cochée d'office si l'appareil sait et qu'elle n'est pas déjà active, Annuler
+   / **J'ai compris — Démarrer**. Annuler, Échap, clic sur le fond : rien ne démarre, l'avertissement revient au ▶️
+   suivant. L'étape « Avant de partir » de la prise en main en tient lieu (`window.ktaSuiviAvertissement.noter`).
+3. **Permission** `_doStart` : `requestPermission()` appelé **dans le clic** de « J'ai compris » (ou du bouton qui a
+   démarré), sa `Promise<boolean>` attendue avant `startTracking()` ; refus → rien ne démarre, fenêtre
+   `ui.trackerWarn.refusTitre/refusTexte` (§ Permission capteurs). Réponse vraie → `_capteursAccordes` (pour la page).
+4. `startTracking()`, tuile ⏹️, voyant du groupe.
 
-**Fonction helper** : `_afficherAvertissementTracker(onConfirm)` dans `interface.js` (au module-scope, avant `initInterface`). Crée un overlay `.kta-readme-modal-overlay` + boîte `.kta-tracker-warn-boite` avec liseré rouge subtil. Contenu :
-- Lead rouge : "Ne pas utiliser pour te repérer en situation réelle."
-- Paragraphe sur la dérive cumulative + armatures métalliques.
-- Section ✅ Utilisations recommandées (debug, calibration, détection pas).
-- Section ❌ NE PAS utiliser pour (localisation réelle, itinéraire fiable, perte → ⛑️).
-- Note italique : recalage 📍 indispensable tous les ~50m.
-- Footer : Annuler (ghost) / "J'ai compris — Démarrer" (primary).
+🩸 **iOS** : `DeviceMotionEvent.requestPermission()` exige un geste utilisateur. Aucun `setTimeout` ni `await` entre le
+clic et la demande ; « Démarrer directement » appelle la suite dans son clic, la fin de la prise en main aussi.
+🩸 **Commande vocale** (`opts.geste === false`) : une phrase reconnue n'est pas un geste. La permission n'est jamais
+demandée hors geste : capteurs déjà accordés dans la page → départ ; sinon → l'avertissement, dont le bouton est le
+geste (et, au premier usage sur l'appareil, la proposition d'abord). « Arrête le tracker » passe par
+`window.ktaArreterSuivi` (même effet que la tuile : ▶️ et voyant éteint).
+🩸 Chromium récent expose aussi `DeviceMotionEvent.requestPermission()` et la refuse sans permission accordée au
+contexte : un checkup qui démarre le suivi accorde `accelerometer`, `gyroscope`, `magnetometer`.
+Le bouton 🧭 Boussole ne passe pas par ce chemin : il demande la permission seul (outil de vérification, § 25.1).
 
-**Wire-up dans le onClick ▶️** :
+#### 25.3 Prise en main du tracker (`js/trackerPriseEnMain.js`)
 
-```js
-const _doStart = function() {
-  requestPermission();    // ← appel SYNCHRONE depuis le click handler
-  startTracking();
-  btnSub.innerHTML = "⏹️";
-  isTracking = true;
-};
-if (_trackerWarningAcknowledged) _doStart();
-else _afficherAvertissementTracker(_doStart);
-```
+Décisions : QCM du 23/12/2026. Proposée **au premier démarrage du suivi sur l'appareil**, avant l'avertissement ;
+relancée par **Réglages du tracker › Refaire la prise en main** (bouton en tête de la fenêtre) et par l'Aide (section
+`prise-en-main-tracker`, catégorie Prise en main, bouton `data-aide-action` → `interfaceDocs.js > AIDE_ACTIONS`).
 
-**⚠️ Critique iOS** : `DeviceMotionEvent.requestPermission()` doit être appelé depuis un geste utilisateur synchrone. Le clic sur "J'ai compris" EST un nouveau geste utilisateur (chaque event click est un user gesture indépendant), donc `requestPermission` appelé dans son handler est valide.
-
-**À NE PAS FAIRE** : ajouter un `setTimeout` ou `await Promise(...)` entre le click et `requestPermission` → casse le user gesture iOS, la popup de permission n'apparaît plus, l'orientation n'est pas captée.
-
-**Dismiss = Annuler** : clic backdrop / Échap / ✕ / bouton Annuler → modal disparaît sans démarrer le tracker (`_trackerWarningAcknowledged` reste false → la popup réapparaît au prochain clic ▶️).
-
-**Le bouton 🧭 Boussole NE déclenche PAS cette popup** : le widget boussole est un outil de debug légitime (cf §25.1), pas un démarrage de tracking. Il appelle `requestPermission` directement sans rappel d'avertissement.
+- **Choix gardé par appareil** : `localStorage["myktamap_tracker_prise_en_main_v1"]` = `"faite"` ou `"directe"`, écrit
+  au choix (dans les deux cas) et à toute relance ; la proposition ne revient pas. Croix de la proposition : rien
+  d'écrit, rien de démarré. Stockage refusé : la proposition reviendra, sans autre effet.
+- **Forme** : panneau posé sur la carte, dans la pile des panneaux de calibrage (`KtaPodoAssistant.pile()`,
+  `.kta-podo-pile` / `.kta-podo-diag`) : la carte reste utilisable. En-tête, « Étape n sur 4 · titre », corps, points
+  d'avancement (`.kta-tutorial-progress`, repère visuel seul), Précédent / Passer / Suivant, croix (ferme sans
+  démarrer). Une vue 3D ouverte se ferme au lancement (`ktaCarteAuPremierPlan`) ; un plan quitté ferme le panneau.
+- **Étapes**, chacune avec **Passer** :
+  1. *Avant de partir* : texte de l'avertissement, case Garder l'écran allumé, **Autoriser les capteurs** (permission
+     dans le clic, écran allumé depuis le même geste ; accordés → étape 2 ; refusés → fenêtre du refus d'aujourd'hui,
+     l'étape reste) ;
+  2. *La boussole* : `KtaBoussoleCalage.rendre(el, { cap: true, nordDiscret: true })`, le même bloc que la boussole
+     agrandie et les Réglages, « Je regarde le Nord » en bouton secondaire (« Suivant » reste la seule action bleue)
+     (calage facultatif ; « Activer les capteurs » si l'étape 1 a été passée) ;
+  3. *Je suis ici* : recalage au toucher de la carte armé en entrant (`window.ktaArmerRecalage`, même mécanique que la
+     tuile 📍, autres outils désarmés) ; « Choisir un point » le désarme pour ouvrir une fiche et toucher « Je suis
+     ici ». L'étape attend `kta:trackerRecalage` (Suivant grisé avant) et désarme en la quittant ;
+  4. *Tes pas* : taille, sensibilité (5 crans), allure (3 crans) par `KtaTrackerReglages.rendrePas` — même gabarit,
+     même câblage (`trackerReglages.js > _brancherPas`), même stockage global que la fenêtre (id préfixés `kta-tpm-` :
+     jamais deux champs du même id) ; **Calibrer la sensibilité (20 pas)** proposé (`KtaPodoAssistant.calibrerPas`),
+     l'étape revient quand son panneau se ferme.
+- **Fin** (dernier bouton, ou Passer à l'étape 4) : `window.ktaDemarrerSuivi()` dans le clic. Étape 1 faite → départ
+  sans nouvel avertissement ; passée → l'avertissement d'abord. Suivi déjà en cours (relance) : « Terminer » ferme.
+- ⚠️ Les réglages à l'essai (`podoNouveau`, `podoLongGalerie`, `podoCadence`) ne sont jamais montrés ici.
+- ⚠️ Non reproductible au harnais : la demande iOS réelle et son refus (appareil requis).
+- Checkup : `scripts/smoke/checkup-tracker-prise-en-main.js` (Chromium et WebKit, 1024 et 390 px, clair et sombre).
 
 ---
 
@@ -825,6 +853,9 @@ le clic de **📍 Mode recalage** (`tracking.js > initTracking`, `map.on("click"
 - ⚠️ **Niveau de l'ancre** : `_pushTimelinePoint` lit `trackerLevel`. Tout appelant (clic de recalage,
   `recalerTrackerSurPoint`, ancre `start` de `startTracking`) pose le niveau **avant** de pousser l'ancre : elle
   porte le niveau d'arrivée (replay, export CSV).
+- ⚠️ **Niveau au changement de plan** : `initTracking` remet `trackerLevel` au niveau actif (0) avec la position, puis
+  la trace restaurée repose le niveau laissé sur CE plan (`_rebuildTrailFromTimeline`, si la dernière entrée porte
+  `level`). Garde-fou : `scripts/smoke/checkup-tracker-niveau-plan.js`.
 - ⚠️ **Niveau rendu par le picker** : `onPick({ x, y, niveau })`, `niveau` = choisi dans la fenêtre, sinon le niveau
   actif d'un plan multi-niveau, sinon absent (mono-niveau). Les appelants en font le départ de l'itinéraire
   (waypoint `level`, cf `multilevel-pathfinding.md` § Départ d'un itinéraire et niveau) : « Y aller »
@@ -997,6 +1028,8 @@ se pose devant la vue) et la ligne « Réglages du tracker » de ⚙️ Réglage
 - Longueurs écrites selon la langue (`KtaPodoAssistant.metres` : « 0,70 m » en français), comme la ligne de la
   taille proposée et les panneaux de calibrage ; `window.formatDistance` (point fixe) n'est pas utilisé ici.
 - 🩸 Calibrage et diagnostic posent leur panneau sur la carte : la fenêtre se ferme, et la vue 3D avec elle.
+- En tête de la fenêtre, **Refaire la prise en main** (§ 25.3) : même geste, le panneau de la prise en main se pose sur
+  la carte. Les champs du pas de son étape 4 viennent d'ici (`rendrePas`, même câblage `_brancherPas`).
 - La position de départ (`startX` / `startY`, propre au plan), l'échelle et le Nord restent dans ⚙️ Réglages.
 - Garde-fous : `check-reglages-immediats.js` (câblage de chaque champ, un seul endroit), `check-podometre-global.js`
   (portées), `check-prefs-survival.js`. Checkup : `scripts/smoke/checkup-tracker-reglages.js`.
@@ -1238,8 +1271,8 @@ tranchée). Avant : seule la branche `granted` existait, et `interface.js > _doS
 sans attendre — sur iOS, un refus laissait la pastille ON et zéro pas à jamais. Désormais `_doStart` attend ;
 sur `false` : rien n'est activé, modale chartée `ui.trackerWarn.refusTitre/refusTexte` (chemin de réactivation
 iOS). `compass.js > show()` affiche un toast (`compass.toast.capteursRefuses`) au lieu d'un « N 0° » muet.
-La commande vocale « démarre le tracker » appelle encore `startTracking()` directement (sans permission ni
-avertissement) — constat M5 de l'audit, hors lot 1.
+La commande vocale « démarre le tracker » suit le même chemin, sans jamais demander la permission hors geste
+(§ 25.2).
 
 ⚠️ **Non reproductible au harnais** : le refus iOS demande un appareil. À valider sur iPhone avant release.
 
@@ -1454,7 +1487,9 @@ sans quoi la position vaut le départ du plan) + (urgence OU réglage « auto »
 la carte comme dans la vue 3D (même bandeau, `vue3d.md` § Guidage) : plus d'état « masqué pour cet itinéraire », la
 tuile 🪧 du menu Tracker et le 🪧 de la tuile ⚙️ de la vue 3D écrivent le **même** réglage (`setPref`, seul
 interrupteur, annoncé par `kta:guidagePrefChange` : la vue y relit bouton, bandeau et chevrons ; pas de réglage propre
-à la 3D, l'ancienne clé `myktamap_v3d_guidage_v1` est ignorée et retirée au chargement par `config.js`). ⚠️ contrat : **un seul bandeau dans le DOM** (`_creerBandeau` ne le
+à la 3D, l'ancienne clé `myktamap_v3d_guidage_v1` est ignorée et retirée au chargement par `config.js`). Réglage lu
+et écrit par `utils.js > ktaStockageLocal` : stockage plein, « jamais » vaut pour la page (`perf-memory.md`
+§ localStorage plein ; relu au stockage, la croix rouvrait le bandeau aussitôt). ⚠️ contrat : **un seul bandeau dans le DOM** (`_creerBandeau` ne le
 recrée jamais : retiré du document hors hébergement, il est remis au `<body>`). Hébergé par la vue 3D
 (`heberger(hote)`), `_peindre` tient l'état sans peindre et `montrer(v)` peint ce que l'hôte donne (`_dessiner`) ;
 `heberger(null)` le rend à la carte, qui reprend la main aussitôt.

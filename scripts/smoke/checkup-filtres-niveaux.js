@@ -17,6 +17,8 @@
 // 3. Point masqué (tag décoché, niveau masqué, calque décoché puis recoché) : son icône ne prend plus le
 //    pointeur à son emplacement, aucun clic n'ouvre sa fiche ; il redevient cliquable au réaffichage. Point de
 //    session et point d'un calque de données.
+// 4. « Ta position est au niveau 0, actuellement masqué » : dit quand le niveau du tracker est décoché, retiré dès
+//    qu'il est recoché (sans attendre les 10 s du toast), redit s'il est masqué de nouveau.
 // Usage : node scripts/smoke/checkup-filtres-niveaux.js · doc : docs/architecture/multilevel-pathfinding.md
 // =====================================================================
 "use strict";
@@ -553,6 +555,27 @@ async function testerPointsMasques(page) {
 
     console.log("\n── 3. Point masqué par ≡ Filtres : ni cliquable ni survolable ──");
     await testerPointsMasques(page);
+
+    console.log("\n── 4. Message « niveau du tracker masqué » : retiré quand le niveau revient ──");
+    await ouvrirFiltres(page);
+    const etatMsg = async function (attendu) {
+      await cliquerVisible(page, 0);
+      await page.waitForTimeout(600);   // fondu de sortie d'un toast : 250 ms
+      const e = await page.evaluate(function () {
+        const m = window.I18n.t("tracker.toast.masqueNiveau", { lvl: 0 });
+        return { niveau0: window.APP_CONFIG.visibleLevels.indexOf(0) >= 0,
+          message: Array.from(document.querySelectorAll("#kta-toasts .kta-toast-msg")).some(function (x) {
+            return x.textContent === m;
+          }) };
+      });
+      e.ok = e.niveau0 === !attendu && e.message === attendu;
+      return e;
+    };
+    const m1 = await etatMsg(true), m2 = await etatMsg(false), m3 = await etatMsg(true), m4 = await etatMsg(false);
+    verifier(m1.ok, "niveau 0 décoché : message affiché", m1);
+    verifier(m2.ok, "niveau 0 recoché : message retiré", m2);
+    verifier(m3.ok && m4.ok, "décoché puis recoché encore : redit, puis retiré", [m3, m4]);
+    await page.evaluate(function () { window.FilterPanel.fermer(); });
 
     console.log("\n── 2ter. Tuilage V1 et V2 ──");
     // Le relevé fictif est en rendu direct : V1 = une couche factice dans _baseTiles (même règle que le rendu réel).

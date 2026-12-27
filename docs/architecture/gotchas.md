@@ -517,3 +517,14 @@ la carte reçoit la minuterie sans `_mapPane` : `TypeError … _leaflet_pos` dan
 non rattrapable par un `try` autour de `remove()`. Parade aux deux démontages
 (`main.js > _libererRessourcesPlanPrecedent`, `map.js > cleanupExistingMap`) : `map._animatingZoom = false`
 juste avant `remove()`, `_onZoomTransitionEnd` sort alors aussitôt. Garde-fou : `scripts/smoke/checkup-ouvertures-enchainees.js` (rouge 4 fois sur 4 sans la parade).
+
+## 🖌️ Redessin orphelin du canvas : `reading 'save'` sur une carte démontée
+
+`L.Canvas._requestRedraw` programme une image et garde son numéro dans `_redrawRequest` ; `map.remove()` l'annule par
+ce numéro. Mais `_updatePaths` (vue reposée : `setView`, `_resetView`) appelle `_redraw` **en direct**, qui remet
+`_redrawRequest` à null **sans annuler l'image**. À l'ouverture d'un plan, `initMeasure` ajoute un tracé (image
+programmée) puis `initTracking` repose la vue : si la carte est démontée dans la même image, l'orpheline part sur un
+canvas sans `_ctx` (`_clear` < `_redraw`, sans aucun appelant dans la pile). Parade unique, sur le prototype
+(`map.js > _ktaRedessinSansOrphelin`, `lib/leaflet` intact) : `_redraw` annule d'abord l'image en attente. Elle vaut
+pour toutes les cartes et évite aussi un second redessin complet. Garde-fou : `checkup-ouvertures-enchainees.js`, qui
+provoque l'orpheline avant chacun des deux démontages (rouge à coup sûr sans la parade, Chromium et WebKit).

@@ -12,17 +12,15 @@
 // F3 transparence sur l'image du plan, fond opaque ·
 // F4 calage : un point du plan tombe sur son pixel OSM à moins de 1 px au zoom max (contre-essai : pixel voisin
 //   détecté) · F5 plan orienté : pane dans la rotation, point toujours juste, coins couverts · F6 éteint : canvas et
-//   images libérés, opacité rendue · F7 hors ligne : tuiles enregistrées seulement, aucune requête, phrase d'état qui suit online / offline · F8 OSM refusé
+//   images libérés, opacité rendue · F7 hors ligne : fond vide, aucune requête, redessiné au retour du réseau, phrase d'état qui suit online / offline · F8 OSM refusé
 //   et incognito : fond refusé, aucune requête · F9 « Ma position » : hors emprise refusée, dedans au bon endroit,
 //   jamais watchPosition · F10 plan rouvert : fond éteint, transparence retenue · F11 transparence par plan (second
-//   plan d'essai servi par l'index, en mémoire), purge à la suppression ; réglages par plan purgés et transférés sans écraser · F12 « Enregistrer hors ligne » : emprise
-//   du plan seulement, progression et fin visibles ; grisée hors ligne, OSM refusé et incognito, sans requête.
+//   plan d'essai servi par l'index, en mémoire), purge à la suppression ; réglages par plan purgés et transférés sans écraser.
 // F13 fonds IGN (tuiles IGN fabriquées ici, route sur data.geopf.fr, calage fictif générique en France) : choix dans le
-//   panneau, bascule aérien / plan / retour OSM, attribution par fond, « Enregistrer hors ligne » grisée en IGN avec sa
-//   raison, repli tuile par tuile sur OSM (IGN en 404), hors ligne sans requête IGN, choix retenu au rechargement.
+//   panneau, bascule aérien / plan / retour OSM, attribution par fond, repli tuile par tuile sur OSM (IGN en 404), hors ligne sans requête IGN, choix retenu au rechargement.
 //   F8 rejoue avec un fond IGN choisi : OSM refusé et incognito, aucune requête IGN non plus.
-// ⚠️ Sous WebKit (KTA_MOTEURS=webkit), deux contrôles ne se jouent pas, et le harnais le dit : le contexte éphémère
-// refuse un Blob dans IndexedDB (F7 : tuiles enregistrées) et rend le fix précédent malgré setGeolocation (F9 dedans).
+// ⚠️ Sous WebKit (KTA_MOTEURS=webkit), le contexte éphémère rend le fix précédent malgré setGeolocation : F9 « dedans »
+// ne s'y joue pas, et le harnais le dit.
 // Usage : node scripts/smoke/checkup-fond-osm.js   (SMOKE_PORT pour une copie de travail)
 "use strict";
 
@@ -232,12 +230,6 @@ function lireChoixFond() {
     etat: window.FondOsmPlan.etat(), courant: window.KtaFondsCarte.courant().id, ls: ls
   };
 }
-// Commande « Enregistrer hors ligne » du panneau : { desactivee, texte }.
-function lireHorsLigne() {
-  const b = document.querySelector("[data-fond-osm='hors-ligne']");
-  if (!b) return null;
-  return { desactivee: b.disabled, texte: (b.querySelector("[data-fond-osm='hors-ligne-etat']") || {}).textContent || "" };
-}
 // Icône de l'interrupteur : { rond: "gauche" | "droite", couleur, couleurLibelleEtat } (Lucide toggle-left / -right).
 function lireIconeInterrupteur() {
   const ico = document.querySelector("[data-fond-osm='interrupteur-ico']");
@@ -264,24 +256,7 @@ async function rouvrir(page, id) {
   await page.waitForTimeout(2500);
   await page.evaluate(preterCalage);
 }
-// Pose des tuiles magenta dans le cache « Save Offline » (même base, même clé).
-async function poserMagenta(page, liste) {
-  await page.evaluate(async function (cles) {
-    const c = document.createElement("canvas"); c.width = 256; c.height = 256;
-    const x = c.getContext("2d"); x.fillStyle = "rgb(255,0,255)"; x.fillRect(0, 0, 256, 256);
-    const blob = await new Promise(function (r) { c.toBlob(r, "image/png"); });
-    const db = await new Promise(function (res, rej) {
-      const q = indexedDB.open("myktamap_osm_tiles");
-      q.onsuccess = function () { res(q.result); }; q.onerror = function () { rej(q.error); };
-    });
-    await new Promise(function (res, rej) {
-      const tx = db.transaction("tiles", "readwrite");
-      cles.forEach(function (k) { tx.objectStore("tiles").put({ key: k, blob: blob, addedAt: new Date().toISOString() }); });
-      tx.oncomplete = res; tx.onerror = rej;
-    });
-  }, liste);
-}
-// Pixel du fond au centre de la carte : magenta = tuile enregistrée.
+// Pixel du fond au centre de la carte.
 function pixelCentre() {
   const p = window.map.getPane("ktaFondOsm"), c = window.map.getContainer().getBoundingClientRect();
   // 🩸 elementsFromPoint ignore les éléments sans pointer-events (tuiles Leaflet) : recherche par géométrie
@@ -289,11 +264,11 @@ function pixelCentre() {
     const b = e.getBoundingClientRect(), cx = c.left + c.width / 2, cy = c.top + c.height / 2;
     return b.left <= cx && cx < b.right && b.top <= cy && cy < b.bottom;
   });
-  if (!hit) return { magenta: false };
+  if (!hit) return { px: null };
   const r = hit.getBoundingClientRect(), k = hit.width / r.width;
   const d = hit.getContext("2d").getImageData(Math.floor((c.left + c.width / 2 - r.left) * k),
     Math.floor((c.top + c.height / 2 - r.top) * k), 1, 1).data;
-  return { magenta: d[0] > 200 && d[1] < 60 && d[2] > 200, px: Array.from(d) };
+  return { px: Array.from(d) };
 }
 
 async function texteVisible(page, texte) {
@@ -617,36 +592,11 @@ async function mesurerCalage(page, etat, decalage, lib) {
     await page.evaluate(preterCalage);
     await page.evaluate(function () { window.FondOsmPlan.allumer(); window.FondOsmPlan.regler(100); });
     await tuilesChargees(page);
-    const cles = Array.from(new Set(s.etat.requetes.map(function (u) { const m = RE_OSM.exec(u); return m[1] + "/" + m[2] + "/" + m[3]; })));
-    inf(cles.length + " tuile(s) OSM pour la vue");
-    if (webkit) {
-      inf("WebKit : contexte éphémère sans Blob dans IndexedDB, F7 non vérifié ici");
-      toutesErreurs.push.apply(toutesErreurs, s.etat.erreurs);
-      await s.ctx.close();
-    } else {
-    // Enregistrées comme « Save Offline » (même base, même clé), en magenta
-    await page.evaluate(async function (liste) {
-      window.FondOsmPlan.eteindre();
-      const c = document.createElement("canvas"); c.width = 256; c.height = 256;
-      const x = c.getContext("2d"); x.fillStyle = "rgb(255,0,255)"; x.fillRect(0, 0, 256, 256);
-      const blob = await new Promise(function (r) { c.toBlob(r, "image/png"); });
-      const db = await new Promise(function (res, rej) {
-        const q = indexedDB.open("myktamap_osm_tiles");
-        q.onsuccess = function () { res(q.result); }; q.onerror = function () { rej(q.error); };
-      });
-      await new Promise(function (res, rej) {
-        const tx = db.transaction("tiles", "readwrite");
-        liste.forEach(function (k) { tx.objectStore("tiles").put({ key: k, blob: blob, addedAt: new Date().toISOString() }); });
-        tx.oncomplete = res; tx.onerror = rej;
-      });
-    }, cles);
+    await page.evaluate(function () { window.FondOsmPlan.eteindre(); });
     await s.ctx.setOffline(true);
     const n7 = s.etat.requetes.length;
     await page.evaluate(function () { window.FondOsmPlan.basculerPanneau(document.getElementById("kta-refonte-counter-osm")); });
     await page.waitForTimeout(300);
-    const hl7 = await page.evaluate(lireHorsLigne);
-    const raisonHL = await cle(page, "fondosm.cache.indispo.horsLigne");
-    verifier(hl7 && hl7.desactivee && hl7.texte === raisonHL, "hors ligne : « Enregistrer hors ligne » grisée, raison affichée", hl7);
     // Phrase d'état hors ligne : suit online / offline sans rouvrir le panneau
     const phraseHL = await cle(page, "fondosm.horsLigne");
     const m7a = await page.evaluate(lirePhraseHorsLigne);
@@ -662,43 +612,22 @@ async function mesurerCalage(page, etat, decalage, lib) {
     if (process.env.KTA_CAPTURE_DIR) {
       await (await page.$(".kta-fond-osm-panneau")).screenshot({ path: path.join(process.env.KTA_CAPTURE_DIR, "panneau-hors-ligne.png") });
     }
-    await page.click("[data-fond-osm='hors-ligne']", { force: true }).catch(function () {});
     await page.keyboard.press("Escape");
     await page.evaluate(function () { window.FondOsmPlan.allumer(); window.FondOsmPlan.regler(100); });
-    await tuilesChargees(page);
-    const f7 = await page.evaluate(function () {
-      const p = window.map.getPane("ktaFondOsm"), c = window.map.getContainer().getBoundingClientRect();
-      // 🩸 elementsFromPoint ignore les éléments sans pointer-events (tuiles Leaflet) : recherche par géométrie
-      const hit = Array.from(p.querySelectorAll("canvas")).find(function (e) {
-        const b = e.getBoundingClientRect(), cx = c.left + c.width / 2, cy = c.top + c.height / 2;
-        return b.left <= cx && cx < b.right && b.top <= cy && cy < b.bottom;
-      });
-      if (!hit) return { magenta: false };
-      const r = hit.getBoundingClientRect(), k = hit.width / r.width;
-      const d = hit.getContext("2d").getImageData(Math.floor((c.left + c.width / 2 - r.left) * k), Math.floor((c.top + c.height / 2 - r.top) * k), 1, 1).data;
-      return { magenta: d[0] > 200 && d[1] < 60 && d[2] > 200, px: Array.from(d), reseau: window.FondOsmPlan.etat().requetesReseau };
-    });
+    await page.waitForTimeout(1500);
+    const f7 = await page.evaluate(pixelCentre);
     verifier(s.etat.requetes.length === n7, "hors ligne : aucune requête OSM", s.etat.requetes.length - n7);
-    verifier(f7.magenta, "hors ligne : les tuiles enregistrées s'affichent", f7);
+    verifier(!f7.px || f7.px[3] === 0, "hors ligne : fond vide, rien de dessiné", f7);
     const msgHL = await cle(page, "fondosm.horsLigne");
     verifier(await texteVisible(page, msgHL), "hors ligne : message affiché à l'allumage", msgHL);
-    // Tuile absente à son zoom : la tuile enregistrée deux zooms plus large est agrandie
-    await page.evaluate(async function () { window.FondOsmPlan.eteindre(); await window.OsmTilesCache.clear(); });
-    const parents = Array.from(new Set(cles.map(function (k) {
-      const t = k.split("/").map(Number);
-      return (t[0] - 2) + "/" + (t[1] >> 2) + "/" + (t[2] >> 2);
-    })));
-    await poserMagenta(page, parents);
-    const n7b = s.etat.requetes.length;
-    await page.evaluate(function () { window.FondOsmPlan.allumer(); window.FondOsmPlan.regler(100); });
+    await s.ctx.setOffline(false);
+    await page.waitForTimeout(500);
     await tuilesChargees(page);
     const f7b = await page.evaluate(pixelCentre);
-    verifier(f7b.magenta && s.etat.requetes.length === n7b,
-      "hors ligne : sans la tuile de son zoom, la tuile enregistrée plus large est agrandie, aucune requête", f7b);
-    await page.evaluate(async function () { window.FondOsmPlan.eteindre(); await window.OsmTilesCache.clear(); });
+    verifier(couleurDe(f7b.px) === "osm", "réseau revenu : le fond se dessine sans être rallumé", f7b);
+    await page.evaluate(function () { window.FondOsmPlan.eteindre(); });
     toutesErreurs.push.apply(toutesErreurs, s.etat.erreurs);
     await s.ctx.close();
-    }
 
     console.log("— F8 : OSM refusé, incognito —");
     s = await ouvrir(nav, nom, { ls: { "myktamap_osm_view_opt_in": "0", [CLE_FOND]: "ign-aerien" } });
@@ -716,11 +645,6 @@ async function mesurerCalage(page, etat, decalage, lib) {
       "OSM refusé : fond refusé avec un message, aucune requête", { allume: f8.etat.allume, requetes: s.etat.requetes.length });
     const i8 = await page.evaluate(lireIconeInterrupteur);
     verifier(i8 && i8.rond === "gauche", "OSM refusé : l'icône reste rond à gauche", i8);
-    const hl8 = await page.evaluate(lireHorsLigne);
-    await page.click("[data-fond-osm='hors-ligne']", { force: true }).catch(function () {});
-    await page.waitForTimeout(800);
-    verifier(hl8 && hl8.desactivee && hl8.texte === await cle(page, "fondosm.cache.indispo.optin") && s.etat.requetes.length === 0,
-      "OSM refusé : « Enregistrer hors ligne » grisée avec sa raison, aucune requête", { hl8: hl8, requetes: s.etat.requetes.length });
     verifier(s.etat.ign.length === 0, "OSM refusé, fond IGN choisi : aucune requête IGN", s.etat.ign.length);
     toutesErreurs.push.apply(toutesErreurs, s.etat.erreurs);
     await s.ctx.close();
@@ -742,11 +666,6 @@ async function mesurerCalage(page, etat, decalage, lib) {
       verifier(!f9.etat.allume && f9.canvas === 0 && s.etat.requetes.length === 0 && await texteVisible(page, msgInc),
         "incognito : fond refusé avec un message, aucune requête", { allume: f9.etat.allume, requetes: s.etat.requetes.length });
       verifier(moiBloque, "incognito : « Ma position » désactivée", moiBloque);
-      const hl9 = await page.evaluate(lireHorsLigne);
-      await page.click("[data-fond-osm='hors-ligne']", { force: true }).catch(function () {});
-      await page.waitForTimeout(800);
-      verifier(hl9 && hl9.desactivee && hl9.texte === await cle(page, "fondosm.cache.indispo.incognito") && s.etat.requetes.length === 0,
-        "incognito : « Enregistrer hors ligne » grisée avec sa raison, aucune requête", { hl9: hl9, requetes: s.etat.requetes.length });
       verifier(s.etat.ign.length === 0, "incognito, fond IGN choisi : aucune requête IGN", s.etat.ign.length);
     }
     toutesErreurs.push.apply(toutesErreurs, s.etat.erreurs);
@@ -785,18 +704,6 @@ async function mesurerCalage(page, etat, decalage, lib) {
     verifier(c2.attribFond === "ign-aerien" && /IGN/.test(c2.attribution) && !/OpenStreetMap/.test(c2.attribution),
       "IGN aérien : attribution IGN seule", c2.attribution);
     verifier(c2.courant === "ign-aerien" && c2.ls === "ign-aerien", "choix retenu sur l'appareil (localStorage)", c2);
-    const hl13 = await page.evaluate(lireHorsLigne);
-    const t13 = await page.evaluate(function () { return document.querySelector("[data-fond-osm='hors-ligne']").title; });
-    verifier(hl13 && hl13.desactivee && hl13.texte === await cle(page, "fondosm.cache.indispo.fond") &&
-      t13 === await cle(page, "fondscarte.horsLigne.osmSeul"),
-      "IGN : « Enregistrer hors ligne » grisée, raison affichée et au survol", { hl13: hl13, title: t13 });
-    const nCache = await page.evaluate(async function () { return (await window.OsmTilesCache.getStats()).count; });
-    await page.click("[data-fond-osm='hors-ligne']", { force: true }).catch(function () {});
-    await page.evaluate(function () { return window.FondOsmPlan.enregistrerHorsLigne(); });
-    await page.waitForTimeout(500);
-    const nCache2 = await page.evaluate(async function () { return (await window.OsmTilesCache.getStats()).count; });
-    verifier(nCache2 === nCache && s.etat.requetes.length === nOsm,
-      "IGN : rien d'enregistré en silence (ni clic, ni appel direct), aucune tuile OSM demandée", { avant: nCache, apres: nCache2 });
     // ── plan
     await page.selectOption("[data-fond-osm='fond']", "ign-plan");
     await tuilesChargees(page);
@@ -822,8 +729,8 @@ async function mesurerCalage(page, etat, decalage, lib) {
     await page.evaluate(function () { window.FondOsmPlan.eteindre(); window.FondOsmPlan.allumer(); });
     await page.waitForTimeout(1500);
     const m13 = await page.evaluate(lirePhraseHorsLigne);
-    verifier(s.etat.ign.length === nIgn && m13 && m13.visible && m13.texte === await cle(page, "fondscarte.horsLigne.fondIgn"),
-      "hors ligne en IGN : aucune requête IGN, phrase « pas de fond IGN »", { ign: s.etat.ign.length - nIgn, m13: m13 });
+    verifier(s.etat.ign.length === nIgn && m13 && m13.visible && m13.texte === await cle(page, "fondosm.horsLigne"),
+      "hors ligne en IGN : aucune requête IGN, phrase d'état visible", { ign: s.etat.ign.length - nIgn, m13: m13 });
     await s.ctx.setOffline(false);
     // ── retour OSM
     await page.selectOption("[data-fond-osm='fond']", "osm");
@@ -833,12 +740,10 @@ async function mesurerCalage(page, etat, decalage, lib) {
     await tuilesChargees(page);
     const p4 = await page.evaluate(pixelCentre);
     const c4 = await page.evaluate(lireChoixFond);
-    const hl13b = await page.evaluate(lireHorsLigne);
     verifier(couleurDe(p4.px) === "osm" && s.etat.ign.length === nIgn2 && c4.attribFond === "osm" &&
       /OpenStreetMap/.test(c4.attribution) && !/IGN/.test(c4.attribution),
       "retour OSM : tuiles OSM, plus aucune requête IGN, attribution OpenStreetMap seule",
       { couleur: couleurDe(p4.px), ign: s.etat.ign.length - nIgn2, attribution: c4.attribution });
-    verifier(hl13b && !hl13b.desactivee, "retour OSM : « Enregistrer hors ligne » de nouveau permise", hl13b);
     // ── rechargement : le choix revient (IGN plan), fond éteint comme à chaque plan ouvert
     await page.selectOption("[data-fond-osm='fond']", "ign-plan");
     await page.waitForTimeout(300);
@@ -921,44 +826,6 @@ async function mesurerCalage(page, etat, decalage, lib) {
       "transfert vers une cible qui a déjà ses réglages : rien d'écrasé", prefs.cibleGardee);
     verifier(prefs.purge[0] === null && prefs.purge[1] === null, "plan purgé : ses réglages par plan effacés", prefs.purge);
 
-    console.log("— F12 : « Enregistrer hors ligne » —");
-    await page.evaluate(function () { window.FondOsmPlan.basculerPanneau(document.getElementById("kta-refonte-counter-osm")); });
-    await page.waitForTimeout(300);
-    const hl12 = await page.evaluate(lireHorsLigne);
-    verifier(hl12 && !hl12.desactivee && hl12.texte === "", "en ligne : commande active", hl12);
-    const m12 = await page.evaluate(lirePhraseHorsLigne);
-    verifier(m12 && !m12.visible, "en ligne : pas de phrase d'état hors ligne", m12);
-    const n12 = s.etat.requetes.length;
-    await page.click("[data-fond-osm='hors-ligne']");
-    let progression = null;
-    for (let i = 0; i < 40 && !progression; i++) {
-      progression = await page.evaluate(function () {
-        const h = document.querySelector("[data-fond-osm='hors-ligne']");
-        return h && h.disabled && /\d+ \/ \d+/.test(h.textContent) ? h.textContent.trim() : null;
-      });
-      if (!progression) await page.waitForTimeout(50);
-    }
-    verifier(!!progression, "progression visible dans la commande", progression);
-    await attendre(page, function () { return !!window.FondOsmPlan.etat().dernierEnregistrement; }, 60000);
-    const r12 = await page.evaluate(async function () {
-      const e = window.FondOsmPlan.etat().dernierEnregistrement, bbox = window.OsmView.getPlanGpsBbox();
-      const attendues = {};
-      [e.zoom - 1, e.zoom, e.zoom + 1].forEach(function (z) {
-        window.OsmTilesCache.enumerateTilesForBbox(bbox, z).forEach(function (t) { attendues[t.z + "/" + t.x + "/" + t.y] = 1; });
-      });
-      const st = await window.OsmTilesCache.getStats();
-      return { res: e, attendues: Object.keys(attendues), stockees: st.count };
-    });
-    const demandees = s.etat.requetes.slice(n12).map(function (u) { const m = RE_OSM.exec(u); return m[1] + "/" + m[2] + "/" + m[3]; });
-    const horsEmprise = demandees.filter(function (k) { return r12.attendues.indexOf(k) < 0; });
-    verifier(r12.res.cached > 0 && r12.stockees >= r12.res.cached && horsEmprise.length === 0,
-      "tuiles de l'emprise du plan enregistrées (zoom " + r12.res.zoom + " ± 1), aucune hors emprise",
-      { res: r12.res, stockees: r12.stockees, horsEmprise: horsEmprise.length });
-    const fin = (await cle(page, "osm_home.cache.cached")).split("{")[1].split("}")[1].trim();
-    verifier(await texteVisible(page, fin), "fin annoncée par un toast", fin);
-    const hl12b = await page.evaluate(lireHorsLigne);
-    verifier(hl12b && !hl12b.desactivee, "commande rendue après l'enregistrement", hl12b);
-    await page.evaluate(async function () { await window.OsmTilesCache.clear(); });
     toutesErreurs.push.apply(toutesErreurs, s.etat.erreurs);
     await s.ctx.close();
 

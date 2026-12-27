@@ -7,11 +7,11 @@
 //   donnée ne part (PWA 100 % client-side : la collecte est impossible par construction, encore faut-il le voir).
 // Instrumente fetch, XHR, sendBeacon, WebSocket, EventSource ; buffer mémoire de 500 entrées ; journal en
 //   direct dans la modale 📋 Voir le journal réseau. Il OBSERVE sans rien bloquer.
-// ⚠️ Seules requêtes vers un tiers possibles : le fond de carte (OpenStreetMap, ou IGN s'il est choisi : table
-//   js/fondsCarte.js), coupé par la case 🗺️ Vue OSM (OsmView.isOptedIn) et le mode incognito. Les tuiles posées en
-//   <img> (Leaflet) ne passent pas par fetch/XHR : absentes de ce journal, visibles seulement dans l'onglet Réseau de F12.
+// ⚠️ Requêtes vers un tiers, coupées par le mode incognito : le fond de carte (OpenStreetMap, ou IGN s'il est choisi :
+//   js/fondsCarte.js), case Fonds de carte (OsmView.isOptedIn) ; l'outil Sous-sol (BRGM, IGN : js/sousSolDonnees.js), case
+//   Sous-sol. Les tuiles posées en <img> ne passent pas par fetch/XHR : visibles seulement dans l'onglet Réseau de F12.
 // Origines attendues (WHITELIST_HUMAN) : même origine (dont <origin>/ping.html, corps "OK") ; blob: et data:
-//   (locales) ; tile.openstreetmap.org ; data.geopf.fr (fonds IGN).
+//   (locales) ; tile.openstreetmap.org ; data.geopf.fr (fonds IGN, Sous-sol) ; geoservices.brgm.fr (Sous-sol).
 // 🩸 Chargé AVANT tout module qui pourrait appeler fetch/XHR au boot (juste après copyright.js, avant
 //   debug.js et sw.register), sinon les premières requêtes passent sous le radar.
 // Expose window.NetworkAudit : getLog() (copie), clear(), onLog(cb) → unsubscribe, WHITELIST_HUMAN (getter,
@@ -41,20 +41,27 @@
         "DNS / SSL / Nginx en un seul appel)",
       "blob: URLs (références locales au navigateur — utilisées par le tiling V2 pour servir les tuiles d'image depuis le ZIP en mémoire ; aucune fuite réseau possible)",
       "data: URLs (base64 inline — icônes SVG embarquées dans le code, exports image ; aucune fuite réseau possible)",
-      "OpenStreetMap (tile.openstreetmap.org) — fond de la Vue carte, en lecture seule, coupé si tu décoches « 🗺️ Vue carte »",
-      "IGN (data.geopf.fr) — fonds IGN aérien et plan, seulement si tu les choisis, en lecture seule, coupés si tu décoches « 🗺️ Vue carte »"
+      "OpenStreetMap (tile.openstreetmap.org) — fond de la Vue carte, en lecture seule, coupé si tu décoches « Fonds de carte »",
+      "IGN (data.geopf.fr) — fonds IGN aérien et plan, seulement si tu les choisis, en lecture seule, coupés si tu décoches « Fonds de carte »",
+      "BRGM (geoservices.brgm.fr) — outil Sous-sol, seulement quand tu lances une recherche : reçoit la zone cherchée (un rectangle ; sur un plan ouvert, sa zone élargie et arrondie), renvoie les données publiques du sous-sol ; coupé si tu décoches « Outil Sous-sol »",
+      "IGN (data.geopf.fr) — outil Sous-sol, seulement quand tu le demandes : reçoit le nom de la ville tapée ou le point dont tu demandes l'altitude (sur un plan, arrondi à une dizaine de mètres) ; coupé si tu décoches « Outil Sous-sol », pas « Fonds de carte »"
     ];
     const sameOrigin = _t("netaudit.whitelist.sameOrigin", { origin: origin });
     const blob       = _t("netaudit.whitelist.blob");
     const data       = _t("netaudit.whitelist.data");
     const osm        = _t("netaudit.whitelist.osm");
     const ign        = _t("netaudit.whitelist.ign");
+    // Toujours listés, outil visible ou non : la liste dit tout ce que le code peut contacter.
+    const brgm       = _t("netaudit.whitelist.brgm");
+    const ignSousSol = _t("netaudit.whitelist.ignSousSol");
     return [
       sameOrigin != null ? sameOrigin : fr[0],
       blob       != null ? blob       : fr[1],
       data       != null ? data       : fr[2],
       osm        != null ? osm        : fr[3],
-      ign        != null ? ign        : fr[4]
+      ign        != null ? ign        : fr[4],
+      brgm       != null ? brgm       : fr[5],
+      ignSousSol != null ? ignSousSol : fr[6]
     ];
   }
 
