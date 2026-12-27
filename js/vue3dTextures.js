@@ -625,7 +625,7 @@
     const fab = function (nom, dessin, O, recule) {
       const o = { vertexColors: true };
       if (recule) Object.assign(o, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-      return _habiller(_detailler(new THREE.MeshLambertMaterial(o), O.m, recule ? "macon" : "roche"), nom, dessin,
+      return _habillerSiLu(_detailler(new THREE.MeshLambertMaterial(o), O.m, recule ? "macon" : "roche"), nom, dessin,
         O.graine);
     };
     e.mats.roche = fab("roche", _rocheBrute, ROCHE, false);
@@ -664,7 +664,7 @@
     const e = _e;
     if (e.mats[cle]) return e.mats[cle];
     const t0 = performance.now(), P = cle === "remblais" ? REMBLAIS : EBOULIS;
-    e.mats[cle] = _habiller(_detailler(new THREE.MeshLambertMaterial({}), P.m), cle,
+    e.mats[cle] = _habillerSiLu(_detailler(new THREE.MeshLambertMaterial({}), P.m, cle), cle,
       function (alea) { return _pierraille(P, alea); }, P.graine);
     e.msZones = (e.msZones || 0) + performance.now() - t0;
     return e.mats[cle];
@@ -879,6 +879,31 @@
     return mat;
   }
 
+  // Roche et tas : leur motif peint n'est dessiné que s'il est lu. Redessinés par le rendu enrichi, ils le reçoivent à
+  // la coupure de l'effet (_habillerDus, appelé par vue3dEnrichi.js > _majEnrichi) : la première ouverture au cran
+  // « Élevé » ne paie pas deux dessins de la même pierre.
+  function _habillerSiLu(mat, nom, dessin, graine) {
+    if (!_montre(nom === "remblais" ? "eboulis" : nom)) return _habiller(mat, nom, dessin, graine);
+    mat.userData.habitDu = [nom, dessin, graine];
+    // 🩸 Carte vide, jamais lue ni envoyée : sans elle, three.js n'a ni coordonnées de texture ni repère de la face.
+    mat.map = mat.normalMap = new THREE.Texture();
+    return mat;
+  }
+
+  function _habillerDus() {
+    const e = _e;
+    [e.mats.roche, e.mats.eboulis, e.mats.remblais].forEach(function (m) {
+      const h = m && m.userData.habitDu;
+      if (!h || _montre(h[0] === "remblais" ? "eboulis" : h[0])) return;
+      delete m.userData.habitDu;
+      _habiller(m, h[0], h[1], h[2]);
+      ["sombre", "fantome", "yeux"].forEach(function (mode) {   // copies des voisins estompés
+        const a = e.matsEstompes && e.matsEstompes.get(mode + "|" + m.uuid);
+        if (a) { a.map = m.map; if (a.isMeshLambertMaterial) a.normalMap = m.normalMap; a.needsUpdate = true; }
+      });
+    });
+  }
+
   // Grain de détail des Textures HD (HD) : bruit fin répétable, gris moyen 0,5, une texture pour la vue.
   function _texGrain() {
     const e = _e;
@@ -902,7 +927,7 @@
   // vide — les shaders sont ceux de three.js ; la bascule recompile ces matériaux (needsUpdate posé par l'appelant).
   // 🩸 clone() ne reprend pas onBeforeCompile : une copie (voisins, voile, sol en pente) reste sans grain, voulu
   // (plus loin, ou transparente).
-  // `genre` facultatif (« sol », « ciel », « roche », « macon ») : ce matériau reçoit aussi le rendu enrichi
+  // `genre` facultatif (« sol », « ciel », « roche », « macon », « eboulis », « remblais ») : ce matériau reçoit aussi le rendu enrichi
   // (vue3dEnrichi.js > _enrichirShader ; éteint, il n'ajoute rien, ni au shader ni à la clé).
   function _detailler(mat, m, genre) {
     _e.detailles.add(mat);
@@ -914,8 +939,10 @@
     return mat;
   }
 
-  // La roche redessinée (vue3dRoche.js) porte son propre grain.
-  function _grainDe(genre) { return _hdActif() && !(genre === "roche" && _montre("roche")); }
+  // La roche, le sol, le ciel et les tas redessinés (vue3dRoche.js, vue3dMatieres.js) portent leur propre grain.
+  function _grainDe(genre) {
+    return _hdActif() && !(genre && genre !== "macon" && _montre(genre === "remblais" ? "eboulis" : genre));
+  }
 
   function _grainer(sh, m) {
     sh.uniforms.ktaGrain = { value: _texGrain() };
@@ -1263,7 +1290,7 @@
   }
 
   Object.assign(V, { _assisesParpaing, _assisesPierre, _calerCarre, _canvasDe, _carteNormale, _champBoucle,
-    _detailler, _fin, _grainSol, _habiller, _hdActif, _libererTextures, _matBlocage, _matClaveau, _matMurPierre,
+    _detailler, _fin, _grainSol, _habiller, _habillerDus, _hdActif, _libererTextures, _matBlocage, _matClaveau, _matMurPierre,
     _matZone, _matsTextures, _monterScene, _paroiTexturee, _poserQualite, _px, _qualiteVoulue,
     _recompilerTous, _refaireCartes, _suivreCartes, _textureDe,
     _texturesPeintes });

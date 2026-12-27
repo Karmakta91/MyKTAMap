@@ -5,10 +5,11 @@
  */
 
 // vue3dEnrichi.js — cran « Élevé » de la qualité graphique de la vue 3D (config.js > getVue3DQualite), avec les
-// textures HD : le rendu enrichi. Huit effets : occlusion précalculée (pied et tête des parois, ombre au sol et au
+// textures HD : le rendu enrichi. Onze effets : occlusion précalculée (pied et tête des parois, ombre au sol et au
 // plafond le long des structures), textures sans répétition visible (taches, bas de murs humides), lampe (point chaud,
 // bord doux, lumière renvoyée), parois irrégulières des piliers et des fronts, maçonneries (vue3dMacon.js), eau et
-// roche mouillée (vue3dHumide.js), roche des piliers et des fronts redessinée (vue3dRoche.js).
+// roche mouillée (vue3dHumide.js), roche des piliers et des fronts redessinée (vue3dRoche.js), effondrement et remblai, sol,
+// ciel (vue3dMatieres.js).
 // ⚠️ contrat (décision produit) : rendus Mixte et Structures seulement ; en galerie, ou à un autre cran, rien d'ici
 // n'existe : ni maillage, ni lumière, ni texture, ni ligne de shader (clé de programme vide).
 // ⚠️ contrat : tout est dessin. Collisions, itinéraire et mesures lisent les données du plan ; une paroi irrégulière
@@ -21,7 +22,7 @@
 
   const V = window.KtaVue3DInterne;
   const { BRISE, OMBRE_CONTACT, ORDRE_SOL, _aleaGraine, _anneau, _centreScene, _champBoucle, _dessus, _epaisseurLigne,
-    _estLigne, _fondPied, _origineMotif, _pansFace, _pavesLigne, _rayonScene, _recompilerTous,
+    _estLigne, _fondPied, _habillerDus, _origineMotif, _pansFace, _pavesLigne, _rayonScene, _recompilerTous,
     _refaireTuiles } = V;
   // Défini dans un fichier chargé après celui-ci : lié à la fin du chargement (V.aLier).
   let _lampeGreffe = V._lampeGreffe;
@@ -29,8 +30,10 @@
   let _etatMacon;   // vue3dMacon.js
   V.aLier.push(function () { ({ ARC, _etatMacon } = V); });
   let _libererHumide, _mouiller, _suivreHumide;   // vue3dHumide.js
-  let _enrichirRoche, _etatRoche, _libererRoche, _suivreRoche;   // vue3dRoche.js
-  V.aLier.push(function () { ({ _enrichirRoche, _etatRoche, _lampeGreffe, _libererHumide, _libererRoche, _mouiller, _suivreHumide,
+  let _enrichirRoche, _etatRoche, _libererGrain, _libererRoche, _suivreRoche;   // vue3dRoche.js
+  let _enrichirSurface, _enrichirTas, _etatMatieres, _libererMatieres, _suivrePassage;   // vue3dMatieres.js
+  V.aLier.push(function () { ({ _enrichirRoche, _enrichirSurface, _enrichirTas, _etatMatieres, _etatRoche, _lampeGreffe,
+    _libererGrain, _libererHumide, _libererMatieres, _libererRoche, _mouiller, _suivreHumide, _suivrePassage,
     _suivreRoche } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
@@ -48,7 +51,9 @@
   // Lampe : facteur d'intensité (la carte du faisceau retire de la lumière hors du point chaud), pénombre ajoutée,
   // lumière renvoyée (part de la lampe, portée m, distance m au plus).
   const LUMIERE = { carte: 256, force: 1.5, penombre: 0.15, renvoi: 0.075, renvoiPortee: 7, renvoiMax: 6 };
-  const EFFETS = ["occlusion", "textures", "lampe", "parois", "macon", "eau", "mouille", "roche"];
+  const EFFETS = ["occlusion", "textures", "lampe", "parois", "macon", "eau", "mouille", "roche", "eboulis", "sol",
+    "ciel"];
+  const TACHES = ["occlusion", "textures", "eau", "mouille", "roche", "eboulis", "sol", "ciel"];   // lisent le bruit
 
   // ── État ──────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -79,16 +84,21 @@
     const change = function (k) { return _a(avant, k) !== _a(cle, k); };
     q.actif = actif; q.cle = cle;
     if (cle !== avant) {
-      if (["textures", "occlusion", "mouille", "eau", "roche"].some(change)) _recompilerEnrichis();
+      if (TACHES.some(change)) _recompilerEnrichis();
       if (change("lampe")) { if (_a(cle, "lampe")) _allumer(q); else _eteindre(q); }
       if (!_a(cle, "occlusion")) _libererOmbres(q);
       if (!_a(cle, "eau") && !_a(cle, "mouille")) _libererHumide(q);
+      _habillerDus();
       if (!_a(cle, "roche")) _libererRoche(q);
-      else if (change("roche") && e.mats.roche) {   // carte peinte plus lue : rendue, elle remonte d'elle-même au retour
-        [e.mats.roche.map, e.mats.roche.normalMap].forEach(function (t) { if (t) t.dispose(); });
+      // Un effet s'allume : les cartes peintes sont rendues ; celles encore lues remontent d'elles-mêmes à l'image
+      // suivante, les autres (sol, ciel, tas et roche redessinés, grain HD) ne restent pas en mémoire.
+      if (EFFETS.some(function (k) { return !_a(avant, k) && _a(cle, k); })) {
+        e.texStructures.concat(e.texGrain || []).forEach(function (t) { t.dispose(); });
       }
+      _libererMatieres(q);
+      _libererGrain(q);
       if (q.humide) q.humide.vus = null;   // carte refaite : l'effet `eau` seul y mesure les parois
-      if (q.bruit && !["occlusion", "textures", "eau", "mouille", "roche"].some(function (k) { return _a(cle, k); })) {
+      if (q.bruit && !TACHES.some(function (k) { return _a(cle, k); })) {
         q.bruit.dispose(); q.bruit = null;
       }
       e.sale = true;
@@ -99,7 +109,7 @@
   function _recompilerEnrichis() {
     const m = _e.mats, p = _e.matsPente || {};
     _recompilerTous([m.sol, m.plafond, m.roche, m.parpaing, m.murPierre, m.paroi, m.eauVive, m.fondEau, m.transp,
-      m.eauGalerie, p.sol, p.solMasse]);
+      m.eauGalerie, m.eboulis, m.remblais, p.sol, p.solMasse, p.plafond]);
   }
 
   // Tout libéré : fermeture de la vue, ou scène refaite après une perte du contexte (_monterScene).
@@ -110,12 +120,15 @@
     _eteindre(q);
     _libererHumide(q);
     _libererRoche(q);
+    q.cle = "";
+    _libererMatieres(q);
+    _libererGrain(q);
     if (q.bruit) q.bruit.dispose();
     e.enrichi = null;
   }
 
   // Effets un à un (checkup, planches de comparaison), jamais retenus : { occlusion, textures, lampe, parois, macon,
-  // eau, mouille, roche }.
+  // eau, mouille, roche, eboulis, sol, ciel }.
   function _reglerEnrichi(effets) {
     const e = _e;
     if (!e || !e.mats) return null;
@@ -152,7 +165,7 @@
       macon: _etatMacon(),
       msOmbres: +(q.msOmbres || 0).toFixed(1),
       humide: q.humide ? { faites: q.humide.faites, ms: +q.humide.ms.toFixed(1) } : null,
-      roche: _etatRoche(), programmes: programmes.length,
+      roche: _etatRoche(), matieres: _etatMatieres(), programmes: programmes.length,
       programmesRoche: programmes.filter(function (k) { return /kta-enrichi-roche(-voisin|[-a-z]*-r)\b/.test(k); }) };
   }
 
@@ -282,13 +295,23 @@
 
   // ── Shaders des matériaux texturés ────────────────────────────────────────────────────────────────────
 
-  // Clé de programme d'un matériau de genre « sol », « ciel », « roche », « macon » ou « masse » (sol en pente et masse
-  // au sol : mouillés seulement) ; vide sans effet.
+  // Clé de programme d'un matériau de genre « sol », « ciel », « roche », « macon », « masse » (sol en pente et masse au
+  // sol : effets `mouille` et `sol` seulement), « toit » (ciel en pente : effet `ciel`), « eboulis » ou « remblais » (effet
+  // `eboulis`) ; vide sans effet.
   function _cleEnrichi(genre) {
+    const tas = genre === "eboulis" || genre === "remblais", s = _surface(genre);
+    if (tas) return _montre("eboulis") ? "kta-enrichi-" + genre + (_montre("occlusion") ? "-o" : "") : "";
+    if (genre === "toit") return s ? "kta-enrichi-toit" : "";
     const t = _montre("textures") && genre !== "masse", h = _montre("mouille") && genre !== "ciel";
     const o = _montre("occlusion") && (genre === "roche" || genre === "macon"), r = _montre("roche") && genre === "roche";
-    if (!genre || (!t && !o && !h && !r)) return "";
-    return "kta-enrichi-" + genre + (t ? "-t" : "") + (o ? "-o" : "") + (h ? "-h" : "") + (r ? "-r" : "");
+    if (!genre || (!t && !o && !h && !r && !s)) return "";
+    return "kta-enrichi-" + genre + (t ? "-t" : "") + (o ? "-o" : "") + (h ? "-h" : "") + (r ? "-r" : "") + (s ? "-s" : "");
+  }
+
+  // Sol ou ciel redessiné (vue3dMatieres.js) pour ce genre → « sol », « ciel », ou null.
+  function _surface(genre) {
+    if ((genre === "sol" || genre === "masse") && _montre("sol")) return "sol";
+    return (genre === "ciel" || genre === "toit") && _montre("ciel") ? "ciel" : null;
   }
 
   // Taches : le bruit lu deux fois en coordonnées du monde, A sur 17 m et B sur 5,3 m.
@@ -313,10 +336,12 @@
   // ⚠️ contrat (décision produit) : la tête n'est pas assombrie en vue d'édition, où le plafond est caché (ktaEnTete).
   function _enrichirShader(sh, genre) {
     if (!_cleEnrichi(genre)) return;
-    const q = _enrichi(), tx = _montre("textures") && genre !== "masse", mur = genre === "roche" || genre === "macon";
+    const q = _enrichi(), tas = genre === "eboulis" || genre === "remblais", surface = _surface(genre);
+    const tx = _montre("textures") && !tas && genre !== "masse" && genre !== "toit";
+    const mur = genre === "roche" || genre === "macon" || tas;
     const occ = mur && _montre("occlusion"), roche = genre === "roche" && _montre("roche");
-    const melange = tx && genre !== "macon" && !roche;
-    const mouille = _montre("mouille") && genre !== "ciel";
+    const melange = tx && genre !== "macon" && !roche && !surface;
+    const mouille = _montre("mouille") && !tas && genre !== "ciel" && genre !== "toit";
     if (!q.uni) q.uni = { tete: { value: 1 }, plafond: { value: _e.hauteur } };
     _majUniformes();
     sh.uniforms.ktaEnTete = q.uni.tete;
@@ -336,7 +361,7 @@
         "vec3 ktaEnN = texture2D( normalMap, " + (demi ? "vec2( 0.37, 0.0 ) - vNormalMapUv"
           : "vec2( 0.37 - vNormalMapUv.y, vNormalMapUv.x + 0.61 )") + " ).xyz * 2.0 - 1.0;\n" +
         "mapN = mix( mapN, vec3( " + (demi ? "-ktaEnN.xy" : "ktaEnN.y, -ktaEnN.x") + ", ktaEnN.z ), ktaEnM );"));
-    } else if (tx || mouille || roche) f = f.replace("#include <map_fragment>", LIRE + "#include <map_fragment>");
+    } else if (tx || mouille || roche || tas || surface) f = f.replace("#include <map_fragment>", LIRE + "#include <map_fragment>");
     let teinte = "";
     if (tx) {
       if (!roche) teinte += "float ktaEnT = ( ktaEnA.b - 0.5 ) * 0.95 + ( ktaEnB.a - 0.5 ) * 0.45;\n" +
@@ -358,16 +383,18 @@
     }
     sh.fragmentShader = f;
     if (roche) _enrichirRoche(sh);
+    if (tas) _enrichirTas(sh, genre);
+    if (surface) _enrichirSurface(sh, surface);
     if (mouille) teinte += _mouiller(sh, genre);
     sh.fragmentShader = sh.fragmentShader.replace("#include <color_fragment>",
       "#include <color_fragment>\n{\n" + teinte + "}");
   }
 
-  // Sol en pente et dessus d'une masse au sol (copies d'un matériau du sol : vue3dNiveaux.js > _matsPente) : mouillés
-  // le long de l'eau, rien d'autre.
-  function _mouillable(mat) {
-    mat.onBeforeCompile = function (sh) { _enrichirShader(sh, "masse"); };
-    mat.customProgramCacheKey = function () { return _cleEnrichi("masse"); };
+  // Sol en pente et dessus d'une masse au sol (« masse »), ciel en pente (« toit ») : copies d'un matériau du sol ou du
+  // plafond (vue3dNiveaux.js > _matsPente), avec la pierre du sol ou du ciel du niveau, mouillées le long de l'eau.
+  function _mouillable(mat, genre) {
+    mat.onBeforeCompile = function (sh) { _enrichirShader(sh, genre || "masse"); };
+    mat.customProgramCacheKey = function () { return _cleEnrichi(genre || "masse"); };
   }
 
   // 🩸 L'eau brille (Phong) : la lumière renvoyée, une lampe ponctuelle, y poserait une tache rose. Les éclats des lampes
@@ -791,6 +818,7 @@
     _majUniformes();
     _suivreHumide();
     _suivreRoche();
+    _suivrePassage();
     const l = q.lampe;
     if (!l || !e.vus) return;
     const haut = e.vue === "plongee", T = e.tete.position, M = LUMIERE.renvoiMax;

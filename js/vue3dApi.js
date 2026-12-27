@@ -1283,6 +1283,7 @@
     ["roche", "parpaing", "paroi", "remblais", "eboulis", "porte", "tole", "murPierre"].forEach(function (k) {
       const m = mats[k];
       if (!m || !m.map) return;
+      if (m.userData.habitDu) { r.materiaux[k] = { redessine: true }; return; }   // pas de motif peint à relever
       r.materiaux[k] = { pente: m.normalMap ? pente(m.normalMap.image) : 0, carte: m.map.image.width + "x" + m.map.image.height, normale: !!m.normalMap,
         relief: m.normalMap ? m.normalMap.image.width : 0,
         mipmaps: m.map.generateMipmaps && (!m.normalMap || m.normalMap.generateMipmaps),

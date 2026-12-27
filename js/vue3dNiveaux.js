@@ -24,11 +24,11 @@
   let _auDessus, _centreScene, _degager, _distTuile, _fermerFiche, _fondEauNiveau, _gererTuiles, _hauteurDuNiveau,
     _horsTrace, _htmlFiche, _lecteurs, _lignesSol, _montreDansScene, _mouillable, _niveauPas, _niveauxEdition,
     _objetVu, _ouvrirFiche,
-    _ouvrirFicheObjet, _paroiTexturee, _permisGreffe, _rayonScene, _rayons, _rocheEstompee, _traceEnCours;
+    _ouvrirFicheObjet, _paroiTexturee, _permisGreffe, _rayonScene, _rayons, _rocheEstompee, _tasEstompe, _traceEnCours;
   V.aLier.push(function () { ({ _auDessus, _centreScene, _degager, _distTuile, _fermerFiche, _fondEauNiveau,
     _gererTuiles, _hauteurDuNiveau, _horsTrace, _htmlFiche, _lecteurs, _lignesSol, _montreDansScene, _mouillable,
     _niveauPas, _niveauxEdition, _objetVu, _ouvrirFiche, _ouvrirFicheObjet, _paroiTexturee, _permisGreffe,
-    _rayonScene, _rayons, _rocheEstompee, _traceEnCours } = V); });
+    _rayonScene, _rayons, _rocheEstompee, _tasEstompe, _traceEnCours } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _e = V._e;
@@ -1452,6 +1452,7 @@
       // Rendu enrichi : mouillés le long de l'eau, comme le sol du niveau.
       _mouillable(e.matsPente.sol);
       _mouillable(e.matsPente.solMasse);
+      _mouillable(e.matsPente.plafond, "toit");
     }
     [["sol", "solGalerie"], ["plafond", "plafondGalerie"]].forEach(function (q) {
       const a = e.mats[q[1]], b = e.matsPente[q[0]];
@@ -1825,6 +1826,7 @@
       ["stencilWrite", "stencilRef", "stencilFuncMask", "stencilWriteMask", "stencilFunc", "stencilFail",
         "stencilZFail", "stencilZPass"].forEach(function (k) { a[k] = m[k]; });
       if (m === e.mats.roche) _rocheEstompee(a);
+      else if (m === e.mats.eboulis || m === e.mats.remblais) _tasEstompe(a, m === e.mats.eboulis ? "eboulis" : "remblais");
       e.matsEstompes.set(cle, a);
     }
     if (!a) {

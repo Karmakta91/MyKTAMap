@@ -44,20 +44,40 @@
 
   // ── Textures ──────────────────────────────────────────────────────────────────────────────────────────
 
+  // Texture répétée l × h de `dessin()` (Uint8Array), dessiné une fois par page sous le nom `cle` : une réouverture ne
+  // paie que l'envoi à la carte graphique.
+  const _dessins = {};
+  function _texDonnees(cle, dessin, l, h) {
+    const t = new THREE.DataTexture(_dessins[cle] || (_dessins[cle] = dessin()), l, h);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    t.needsUpdate = true;
+    return t;
+  }
+
+  // Grain de la pierre, partagé avec le sol, le ciel et les tas (vue3dMatieres.js) ; rendu avec le dernier effet qui le lit.
+  function _grainPierre() {
+    const q = _e.enrichi;
+    if (!q.grain) {
+      q.grain = { value: _texDonnees("grain", _grain, GRAIN.px, GRAIN.px) };
+      q.grain.value.anisotropy = 2;
+    }
+    return q.grain;
+  }
+
+  function _libererGrain(q) {
+    if (!q.grain || /(^|\+)(roche|eboulis|sol|ciel)(\+|$)/.test(q.cle)) return;
+    q.grain.value.dispose();
+    q.grain = null;
+  }
+
   function _textures() {
     const q = _e.enrichi;
     if (q.roche) return q.roche;
-    const t0 = performance.now(), poser = function (img, l, h) {
-      const t = new THREE.DataTexture(img, l, h);
-      t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
-      t.generateMipmaps = true;
-      t.needsUpdate = true;
-      return t;
-    };
-    q.roche = { bancs: { value: poser(_colonne(), 1, BANCS.px) }, grain: { value: poser(_grain(), GRAIN.px, GRAIN.px) },
-      formes: { value: poser(_planche(), PLANCHE.n * PLANCHE.px, PLANCHE.l * PLANCHE.px) }, alt: { value: 0 } };
-    q.roche.grain.value.anisotropy = 2;
+    const t0 = performance.now();
+    q.roche = { bancs: { value: _texDonnees("bancs", _colonne, 1, BANCS.px) }, grain: _grainPierre(),
+      formes: { value: _texDonnees("formes", _planche, PLANCHE.n * PLANCHE.px, PLANCHE.l * PLANCHE.px) }, alt: { value: 0 } };
     q.roche.ms = performance.now() - t0;
     return q.roche;
   }
@@ -65,7 +85,6 @@
   function _libererRoche(q) {
     if (!q.roche) return;
     q.roche.bancs.value.dispose();
-    q.roche.grain.value.dispose();
     q.roche.formes.value.dispose();
     q.roche = null;
   }
@@ -373,5 +392,6 @@
   // Décalage de v (motifs) des blocs d'un pilier à bras : pierre détachée de son banc, ni joint ni silex.
   function _decalageBloc() { return _montre("roche") ? BLOC : 0; }
 
-  Object.assign(V, { _decalageBloc, _enrichirRoche, _etatRoche, _libererRoche, _plageRoche, _rocheEstompee, _suivreRoche });
+  Object.assign(V, { _decalageBloc, _enrichirRoche, _etatRoche, _grainPierre, _libererGrain, _libererRoche, _plageRoche,
+    _rocheEstompee, _suivreRoche, _texDonnees });
 })();
