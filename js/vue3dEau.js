@@ -2206,5 +2206,5 @@
     _etatEau, _cielIci,
     _fondEauNiveau, _horsEaux, _lisserOeilEau, _niveauNoye, _solHorsEaux,
     _lotsEau, _majEau, _majSousEau, _paroiSousEau, _passageOuvert, _fondSous, _nappe, _planifierEau, _plongerDansEau,
-    _majCielEau, _poserEau, _solBassin, _teteSousEau, reglerCielEau });
+    _majCielEau, _matsEau, _poserEau, _solBassin, _teteSousEau, reglerCielEau });
 })();

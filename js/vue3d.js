@@ -21,7 +21,8 @@
 //   checkup : sol en pente, niveaux entremêlés) } ;
 //   code « six vers le bas » : kta:vue3dCode ;
 //   opts : { distanceVue (m), tuiles (bool), depart {x, y, cap, niveau}, densiteMax, stats, attenteReprise (ms),
-//   retourFocus, cacheNiveaux (false : caches par niveau coupés, checkup avant / après),
+//   retourFocus, cacheNiveaux (false : caches par niveau coupés, checkup avant / après), avance (false : matières
+//   non préparées, checkup qui compte ce que tient le GPU),
 //   commandes ("joystick" | "pave" : sinon joystick au téléphone, pavé au PC ou option ⚙️, _commandesVoulues) }.
 // Scène (m : x = x image / scale, z = y image / scale, y = hauteur), trois rendus retenus par plan : MIXTE (défaut :
 // structures dressées partout, tracés en tubes seulement loin d'elles, ouverts en entrant dans une chambre),
@@ -63,6 +64,7 @@
 //   vue3dHumide.js (cran « Élevé » : eau et roche mouillée), vue3dRoche.js (de même : roche redessinée),
 //   vue3dMatieres.js (de même : effondrement, remblai, sol et ciel), vue3dMacon.js (de même : maçonneries irrégulières),
 //   vue3dOuvrages.js (de même : métal et bois usés), vue3dGravats.js (de même : gravats au pied des parois),
+//   vue3dAvance.js (matières prêtes avant d'être rencontrées),
 //   vue3dApi.js (greffe, ouvrir / fermer, état, window.KtaVue3D).
 // Doc : docs/ETUDE_VUE_3D.md, vue3d.md § ui.md § Vue 3D · Garde-fous : scripts/smoke/checkup-vue-3d.js, scripts/check-vue3d-fichiers.js
 
@@ -88,6 +90,8 @@
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let MACON_MS, _finirMacon;   // vue3dMacon.js
   V.aLier.push(function () { ({ MACON_MS, _finirMacon } = V); });
+  let _apresRendu, _avantRendu, _preparer;   // vue3dAvance.js
+  V.aLier.push(function () { ({ _apresRendu, _avantRendu, _preparer } = V); });
   let GABARIT, _aleaGraine, _altitudeVoisin, _annoncerNiveau, _appelGreffe, _appliquerPortee, _appliquerRendu,
     _bassinsDuNiveau, _bordEau, _casesAnneau, _cielBassin, _cotesBord, _eauCouvre, _eauDecoupe, _eauxSousDebouche,
     _horsEaux, _majEau, _portionsPan,
@@ -3220,9 +3224,9 @@
   // veille : ronde de la minuterie (_veille), dt = 0, rien n'est dessiné. Première image après un sommeil : dt d'une
   // image à 60 Hz (le temps endormi ne compte pas, et un pas tenu avance dès cette image).
   function _imageCorps(e, ts, veille) {
+    e.dessinee = false;
     const dt = veille ? 0 : e.tsPrec && !e.endormie ? Math.min(0.1, (ts - e.tsPrec) / 1000) : e.endormie ? 1 / 60 : 0;
     if (!veille) { e.tsPrec = ts; e.endormie = false; }
-    e.dessinee = false;
     const k = e.touches;
     const rapide = _permisGreffe("course") && (k.Shift || (k.av && e.avDepuis > 0 && ts - e.avDepuis > APPUI_LONG));
     const vit = VITESSE * _facteurGreffe("vitesse") * (rapide ? FACTEUR_RAPIDE : 1);
@@ -3319,6 +3323,7 @@
     _majGuidage(ts);
     _majMiniCarte(ts);
     if (e.perdu) return;
+    _preparer(ts);
     _redimensionner();
     if (veille) return;
     if (e.greffe) { e.greffe.appels.image++; _appelGreffe("surImage", dt); }
@@ -3326,7 +3331,9 @@
     e.sale = false;
     _placerCamera();
     _majEau(ts);
+    _avantRendu();
     e.renderer.render(e.scene, e.camera);
+    _apresRendu();
     e.images++;
     e.dessinee = true;
     _mesurerImage(ts, dt);

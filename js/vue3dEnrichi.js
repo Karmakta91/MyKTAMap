@@ -499,9 +499,11 @@
     tex.generateMipmaps = true;
     tex.needsUpdate = true;
     const poser = function (modele, force, y) {
+      // 🩸 forceSinglePass : sans lui, three.js dessine un transparent à deux faces en deux passes et refait la clé de
+      // son programme à chacune, à chaque image (un quart du temps de dessin au cran Élevé). À plat : même image.
       const mat = new THREE.MeshBasicMaterial({ color: 0x000000, alphaMap: tex, transparent: true, opacity: force,
-        depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true,
-        polygonOffsetFactor: 0, polygonOffsetUnits: -2, stencilWrite: true, stencilRef: 0,
+        depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true,
+        polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2, stencilWrite: true, stencilRef: 0,
         stencilFuncMask: modele.stencilFuncMask, stencilFunc: THREE.EqualStencilFunc });
       mat.onBeforeCompile = function (sh) {
         sh.fragmentShader = sh.fragmentShader.replace("#include <alphamap_fragment>",

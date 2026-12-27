@@ -79,6 +79,8 @@
 // objets distincts et les mêmes à chaque ouverture, aucun motif répété, aucun éclat blanc, repos, mémoire.
 // Gravats (§ 69, KTA_V3D_SEUL=gravats) : chaque pierre au pied d'une paroi, aucune sur un tracé, l'itinéraire, un
 // passage, une zone ou une pente (et le sabotage le voit), les mêmes à chaque ouverture, repos, mémoire.
+// Matières prêtes d'avance (§ 70, KTA_V3D_SEUL=avance) : aucun shader compilé en marchant après un arrêt, même image,
+// rien de peint en marche, repos, aucune matière refaite d'une image à l'autre.
 // Mixte par côté (pilier ou front d'un seul côté, deux côtés, structure dans l'axe : parois, pans de retour, fentes
 // cherchées par rayons, collisions) ; itinéraire en ruban plein (largeur, liseré, chevrons de sens, niveau, étape,
 // 🏁) ; ronds d'intersection de
@@ -4002,10 +4004,11 @@ async function sectionBoucleRepos(page) {
       }
       return ecart();
     };
-    // n images sans rien toucher, boucle endormie (sectionBoucleEndormie) : images JS de la vue, appels de
-    // _gererTuiles et de _ciblesProches.
+    // n images sans rien toucher, boucle endormie (sectionBoucleEndormie) et matières préparées (§ 70 : une image pour
+    // chacune, à l'arrêt) : images JS de la vue, appels de _gererTuiles et de _ciblesProches.
+    const prete = function () { const a = K.etat().avance; return !!a && a.liste && a.reste === 0; };
     const repos = async function (n) {
-      for (let i = 0; i < 400 && !K.etat().boucle.endormie; i++) await images(1);
+      for (let i = 0; i < 900 && !(K.etat().boucle.endormie && prete()); i++) await images(1);
       const b0 = K.etat().boucle;
       await images(n);
       const b1 = K.etat().boucle, im = b1.images - b0.images;
@@ -4210,8 +4213,10 @@ async function sectionBoucleEndormie(page) {
     const pause = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
     const image = function () { return new Promise(function (ok) { requestAnimationFrame(ok); }); };
     const b = function () { return K.etat().boucle; };
+    // Matières préparées aussi (§ 70) : chacune demande une image, à l'arrêt.
+    const prete = function () { const e = K.etat(), a = e.avance; return e.perdu || (!!a && a.liste && a.reste === 0); };
     const dort = async function () {
-      for (let i = 0; i < 400 && !b().endormie; i++) await image();
+      for (let i = 0; i < 900 && !(b().endormie && prete()); i++) await image();
       return b().endormie;
     };
     // Boucle endormie, action, puis attente (bornée à 1,5 s) de la première image JS et, si attendue, de la première
@@ -14336,7 +14341,8 @@ async function pageNiveauxFictifs(nav, pid, niveaux, sols, hauteurs, prep, conte
       window.KtaGalerie.invalider();
       window.setPlanRenduVue3D(null, rendu);
       const d = P(x, z);
-      await K.ouvrir({ depart: { x: d.x, y: d.y, cap: cap, niveau: niveau }, commandes: "pave" });
+      // Matières non préparées (§ 70 les prend) : les sections qui l'appellent comptent géométries et textures.
+      await K.ouvrir({ depart: { x: d.x, y: d.y, cap: cap, niveau: niveau }, commandes: "pave", avance: window.__fxAvance === true });
       await window.__fxImages(40);
       return K.etat();
     };
@@ -20486,6 +20492,137 @@ async function sectionGravats(nav) {
     nav.newContext = creer;
     if (s) await s.ctx.close();
   }
+}
+
+// ── 70. Matières prêtes d'avance (js/vue3dAvance.js ; KTA_V3D_SEUL=avance, Chromium et WebKit) ─────────────────────────
+// Relevé FICTIF du § 69, ouvert à l'entrée du couloir : la plupart des matières sont plus loin que la lampe. Exigé : à
+// l'arrêt, toutes les matières du niveau se préparent, sans un pixel ni un objet de changé ; le couloir traversé ensuite
+// ne compile plus aucun shader éclairé (🩸 sans préparation, la même traversée en compile : le contrôle le voit ; ceux
+// des ombres de contact et des voisins vus au travers, quelques lignes, ne sont pas préparés) ; en marche, aucune
+// matière à peindre n'est préparée ; une fois prêtes, plus aucune image au repos.
+async function sectionAvance(nav) {
+  const moteur = nav.browserType().name(), nom = "§ 70 " + (moteur === "webkit" ? "WebKit " : "");
+  console.log("§ 70 — matières prêtes d'avance (" + moteur + ")");
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-avance", [0, -1, 1], { "0": -9, "-1": -13, "1": -5 },
+    { "0": 2.6, "-1": 2.6, "1": 2.6 }, GRAVATS_SCENE, { reducedMotion: "reduce", viewport: { width: 640, height: 440 } });
+  const page = t.page;
+  try {
+    await page.addStyleTag({ content: ".kta-vue3d > *:not(canvas), #kta-toasts { visibility: hidden !important; }" });
+    await page.evaluate(function () {
+      const p = window.WebGL2RenderingContext.prototype, f = p.linkProgram;
+      window.__liens = 0;
+      p.linkProgram = function (q) {
+        const src = this.getAttachedShaders(q).map(function (x) { return this.getShaderSource(x); }, this).join("");
+        if (/SHADER_TYPE MeshLambertMaterial/.test(src)) window.__liens++;
+        return f.apply(this, arguments);
+      };
+      // Place une image sur deux : la vue marche, sans jamais s'arrêter.
+      window.__avMarcher = async function (x0, x1, pas) {
+        for (let x = x0; x <= x1; x += pas) {
+          const d = window.__fxP(x, 0);
+          window.KtaVue3D.placer(d.x, d.y, 90);
+          await window.__fxImages(2);
+        }
+      };
+    });
+    const ouvrir = function (rendu, cran, avance) {
+      return page.evaluate(async function (a) {
+        window.setVue3DQualite(a.cran);
+        window.__fxAvance = a.avance;
+        await window.__fxOuvrir(-39, 0, 90, 0, a.rendu);
+      }, { rendu: rendu, cran: cran, avance: avance });
+    };
+    const scene = function () {
+      return page.evaluate(function () { return JSON.stringify(window.KtaVue3D.etat({ scene: true }).scene); });
+    };
+    const photo = async function () { return (await page.screenshot({ type: "png" })).toString("base64"); };
+    // Aucune eau en vue : ses rides avancent d'une photo à l'autre.
+    const amas = async function () {
+      await page.evaluate(async function () {
+        const d = window.__fxP(11, 0);
+        window.KtaVue3D.placer(d.x, d.y, 60);
+        await window.__fxImages(40);
+      });
+      await page.waitForTimeout(150);
+    };
+    for (const c of [["mixte", "eleve"], ["structures", "eleve"], ["galerie", "moyen"]]) {
+      const n = nom + c[0] + ", " + c[1] + " : ";
+      await ouvrir(c[0], c[1], false);
+      const sans = await page.evaluate(async function () {
+        const l = window.__liens;
+        await window.__avMarcher(-39, 60, 1.5);
+        return { liens: window.__liens - l, avance: window.KtaVue3D.etat().avance };
+      });
+      verifier(sans.liens > 0 && sans.avance.faites === 0, n + "sans préparation, la traversée compile des shaders", sans);
+      await amas();
+      const s0 = await scene(), p0 = await photo();
+      await ouvrir(c[0], c[1], true);
+      await attendre(page, function () { const a = window.KtaVue3D.etat().avance; return a.liste && a.reste === 0; }, 40000);
+      const a = await page.evaluate(function () { return window.KtaVue3D.etat().avance; });
+      verifier(a.faites > 2, n + "matières préparées à l'arrêt", a);
+      const repos = await page.evaluate(async function () {
+        const i0 = window.KtaVue3D.etat().images;
+        await new Promise(function (ok) { setTimeout(ok, 1200); });
+        return window.KtaVue3D.etat().images - i0;
+      });
+      verifier(repos === 0, n + "matières prêtes, aucune image au repos", repos);
+      const avec = await page.evaluate(async function () {
+        const l = window.__liens;
+        await window.__avMarcher(-39, 60, 1.5);
+        return window.__liens - l;
+      });
+      verifier(avec === 0, n + "traversée sans un shader à compiler", avec);
+      await amas();
+      const s1 = await scene(), p1 = await photo();
+      const d = await page.evaluate(async function (q) {
+        const lire = async function (b) {
+          const i = new Image();
+          await new Promise(function (ok) { i.onload = ok; i.src = "data:image/png;base64," + b; });
+          const v = document.createElement("canvas"), g = v.getContext("2d");
+          v.width = i.width; v.height = i.height;
+          g.drawImage(i, 0, 0);
+          return g.getImageData(0, 0, v.width, v.height).data;
+        };
+        const A = await lire(q[0]), B = await lire(q[1]);
+        let m = 0;
+        for (let i = 0; i < A.length; i++) m = Math.max(m, Math.abs(A[i] - B[i]));
+        return m;
+      }, [p0, p1]);
+      verifier(s1 === s0 && d <= 1, n + "scène et image identiques avec et sans", [s1 === s0, d]);
+      // Un transparent à deux faces dessiné en deux passes refait la clé de son programme deux fois par image.
+      const refaites = await page.evaluate(async function () {
+        const T = await import(new URL("lib/three/three.module.js", document.baseURI).href), p = T.Material.prototype;
+        const o = Object.getOwnPropertyDescriptor(p, "needsUpdate"), vues = {}, d = window.__fxP(11, 0);
+        Object.defineProperty(p, "needsUpdate", { configurable: true, set: function (v) {
+          vues[this.type + " " + this.customProgramCacheKey().slice(0, 40)] = 1;
+          o.set.call(this, v);
+        } });
+        const i0 = window.KtaVue3D.etat().images;
+        for (let i = 0; i < 12; i++) {
+          window.KtaVue3D.placer(d.x, d.y, 60 + (i % 2));
+          await window.__fxImages(1);
+        }
+        Object.defineProperty(p, "needsUpdate", o);
+        return { images: window.KtaVue3D.etat().images - i0, vues: Object.keys(vues) };
+      });
+      verifier(refaites.images > 5 && refaites.vues.length === 0, n + "aucune matière refaite d'une image à l'autre", refaites);
+    }
+    // En marche dès l'ouverture : les matières à peindre attendent.
+    await ouvrir("structures", "eleve", false);
+    const marche = await page.evaluate(async function () {
+      const K = window.KtaVue3D;
+      window.__fxAvance = true;
+      const d = window.__fxP(-39, 0);
+      await K.fermer();
+      await K.ouvrir({ depart: { x: d.x, y: d.y, cap: 90, niveau: 0 }, commandes: "pave" });
+      await window.__avMarcher(-39, -20, 0.05);
+      return K.etat().avance;
+    });
+    const peintes = ["remblais", "eboulis", "planches", "metal", "tole", "arc", "porte"];
+    verifier(marche.faites > 0 && !Object.keys(marche.temps).some(function (k) { return peintes.indexOf(k) >= 0; }),
+      nom + "en marche : les légères seulement, rien à peindre", marche);
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+  } finally { await t.ctx.close(); }
 }
 
 // ── 61 quattuordecies. Pentes posées à la main sur une eau (vue3dEau.js > _pentesEau, _partFond, _cielBassin,
@@ -30117,7 +30254,7 @@ async function sectionCapture(nav) {
       SEUL === "niveau-noye-3d" || SEUL === "ciel-eau" || SEUL === "eau-sol-abaisse" || SEUL === "eau-pentes" ||
       SEUL === "eau-creux-bord" || SEUL === "eau-decoupe" || SEUL === "rendu-enrichi" || SEUL === "qualite" ||
       SEUL === "eau-enrichie" || SEUL === "roche" || SEUL === "macon-irreguliere" || SEUL === "matieres" || SEUL === "ouvrages" ||
-      SEUL === "gravats" ||
+      SEUL === "gravats" || SEUL === "avance" ||
       SEUL === "remonter-mixte" || SEUL === "colimacon-trou" || SEUL === "colimacon-saut" || SEUL === "restes-trou" ||
       SEUL === "entremeles" || SEUL === "dalle" || SEUL === "dalle-dessus" || SEUL === "dalle-epaisseur" ||
       SEUL === "plafond-debouche" || SEUL === "tranche-puits" || SEUL === "margelle" || SEUL === "zonejonction" ||
@@ -36735,11 +36872,11 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "eau-pentes") await sectionEauPentes(nav);
     if (!SEUL || SEUL === "rendu-enrichi" || SEUL === "qualite" || SEUL === "eau-enrichie" ||
       SEUL === "roche" || SEUL === "macon-irreguliere" || SEUL === "matieres" ||
-      SEUL === "ouvrages" || SEUL === "gravats") {
+      SEUL === "ouvrages" || SEUL === "gravats" || SEUL === "avance") {
       const sectionsEn = [["rendu-enrichi", sectionRenduEnrichi], ["qualite", sectionQualite],
         ["eau-enrichie", sectionEauEnrichie], ["roche", sectionRoche],
         ["macon-irreguliere", sectionMaconIrreguliere], ["matieres", sectionMatieres],
-        ["ouvrages", sectionOuvrages], ["gravats", sectionGravats]].filter(function (s) { return !SEUL || SEUL === s[0]; });
+        ["ouvrages", sectionOuvrages], ["gravats", sectionGravats], ["avance", sectionAvance]].filter(function (s) { return !SEUL || SEUL === s[0]; });
       for (const s of sectionsEn) await s[1](nav);
       const wkEn = await lancerNavigateur.lancerMoteur("webkit");
       if (wkEn) {
@@ -36750,7 +36887,7 @@ async function sectionCapture(nav) {
           return c;
         };
         try { for (const s of sectionsEn) await s[1](wkEn); } finally { await wkEn.close(); }
-      } else console.log("  ℹ️ WebKit absent : § 62 à § 69 jouées sous Chromium seul");
+      } else console.log("  ℹ️ WebKit absent : § 62 à § 70 jouées sous Chromium seul");
     }
     if (!SEUL || SEUL === "restes-trou" || SEUL === "remonter-mixte") await sectionRemonterMixte(nav);
     if (!SEUL || SEUL === "restes-trou" || SEUL === "colimacon-trou") await sectionColimaconTrou(nav);

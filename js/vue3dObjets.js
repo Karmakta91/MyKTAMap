@@ -2203,6 +2203,19 @@
     return t;
   }
 
+  function _matCiel() {
+    const e = _e;
+    if (e.matCiel) return e.matCiel;
+    e.texCiel = e.texCiel || _texCiel();
+    const mat = e.matCiel = new THREE.MeshBasicMaterial({ map: e.texCiel, fog: false, depthWrite: false,
+      toneMapped: false, transparent: true, side: THREE.DoubleSide, forceSinglePass: true });
+    mat.onBeforeCompile = function (sh) {
+      sh.vertexShader = sh.vertexShader.replace("#include <project_vertex>",
+        "#include <project_vertex>\n\tgl_Position.z = min( gl_Position.z, gl_Position.w * 0.999999 );");
+    };
+    return mat;
+  }
+
   // Disque de ciel posé dans le groupe g : centre (x, z), diamètre d (m), sommet du conduit à `cime`.
   // ⚠️ contrat : maillage HORIZONTAL, non éclairé, hors brouillard, vu d'en bas comme d'en haut (vue d'édition), qui
   // tient entre les montants d'une échelle (JOUR.echelle). 🩸 Un sprite fait face à la caméra : regardé en biais, il
@@ -2210,19 +2223,10 @@
   // 🩸 Profondeur plafonnée au plan lointain et maillage jamais écarté par le champ : camera.far suit la portée, un
   // conduit plus haut qu'elle perdrait son jour, et ce plan, oblique par rapport au disque, le couperait d'un trait.
   function _jour(g, x, z, d, cime) {
-    const e = _e;
-    if (!e.texCiel) e.texCiel = _texCiel();
-    if (!e.matCiel) {
-      e.matCiel = new THREE.MeshBasicMaterial({ map: e.texCiel, fog: false, depthWrite: false, toneMapped: false,
-        transparent: true, side: THREE.DoubleSide });
-      e.matCiel.onBeforeCompile = function (sh) {
-        sh.vertexShader = sh.vertexShader.replace("#include <project_vertex>",
-          "#include <project_vertex>\n\tgl_Position.z = min( gl_Position.z, gl_Position.w * 0.999999 );");
-      };
-    }
+    const mat = _matCiel();
     const geo = new THREE.PlaneGeometry(d, d);
     geo.rotateX(Math.PI / 2);
-    const me = new THREE.Mesh(geo, e.matCiel);
+    const me = new THREE.Mesh(geo, mat);
     me.position.set(x, cime - JOUR.sous, z);
     me.renderOrder = 2;
     me.frustumCulled = false;
@@ -4917,7 +4921,8 @@
     _dessusIti, _dimAcces, _echelleMurs, _estDanger, _estMur, _estPassage, _etatArcs, _grilleVolumes, _hachage,
     _jetonsSombres,
     _joindreChatiere, _libererTuile, _libererVignette, _majDistTot, _majEquipe, _majItiPentes, _majLampesMembres,
-    _majMarqueursIti, _majPanneaux, _majRonds, _metres, _modeleVehicule, _morceauxIti, _niveauPointIti, _panneau, _paroiPente,
+    _majMarqueursIti, _majPanneaux, _majRonds, _matCiel,
+    _matPorte, _matTole, _metres, _modeleVehicule, _morceauxIti, _niveauPointIti, _panneau, _paroiPente,
     _paroiY, _penteDuTroncon, _poserTuilesIti, _redessinerPlaques, _refaireIti, _rendrePlaque, _repere,
     _sceneChangee, _segmentsChatiere, _sommetPlafond, _viderEquipe, _viderGroupe, _vignetteNeuve, _volumeAcces,
     _volumeContenant, _volumesIti, _volumesItiAcces });

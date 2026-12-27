@@ -1940,6 +1940,7 @@
     if (!a) {
       a = m.clone();
       a.transparent = true;
+      a.forceSinglePass = true;   // à plat, vu d'un seul côté : une passe, même image (vue3dEnrichi.js > _caseOmbre)
       a.opacity = ESTOMPE.voile;
       a.depthWrite = false;
       a.stencilWrite = true;

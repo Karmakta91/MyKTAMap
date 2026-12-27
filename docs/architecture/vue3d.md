@@ -29,7 +29,7 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
 
 ## Fichiers de la vue 3D
 
-Seize fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre de `interface.js > VUE3D_FICHIERS`
+Dix-sept fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre de `interface.js > VUE3D_FICHIERS`
 (téléchargés en parallèle, exécutés dans l'ordre : `async = false`). Un fichier en échec : rien n'est gardé
 (`KtaVue3D` retiré, scripts ôtés), le toucher suivant recharge le tout. Même liste dans `sw.js` et le `README.md`
 (`scripts/check-vue3d-fichiers.js`). Lignes et Ko : état du découpage (phase 1).
@@ -44,13 +44,14 @@ Seize fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordr
 | `vue3dDeplacement.js` | Geste d'un passage, rendu mixte / structures / galerie, caméra plongeante, 🛡️ portée, lampe, pas, jamais coincé, changement de niveau | 1 561 | 82 |
 | `vue3dInterface.js` | Menus du haut, fiches, recherche, place montrée à l'équipe, DOM et écouteurs, tuile ⚙️, hauteur, fenêtres de l'app, clavier | 1 774 | 94 |
 | `vue3dOutils.js` | Visée et dessin en vue d'édition, ajuster, plan au sol, guidage, survol, mini-carte, capture PNG, joystick | 3 375 | 184 |
-| `vue3dEnrichi.js` | Rendu enrichi (cran Élevé) : ombres aux raccords, shaders des textures sans répétition, lampe, parois irrégulières (§ Qualité graphique) | 850 | 46 |
+| `vue3dEnrichi.js` | Rendu enrichi (cran Élevé) : ombres aux raccords, shaders des textures sans répétition, lampe, parois irrégulières (§ Qualité graphique) | 862 | 46 |
 | `vue3dHumide.js` | Eau et roche mouillée du rendu enrichi : carte d'humidité, rive, teinte, pierre assombrie (§ Eau et roche mouillée) | 259 | 16 |
 | `vue3dRoche.js` | Roche redessinée du rendu enrichi : textures des bancs, du grain et des formes (coups, fissures, silex), shader qui les pose, origine d'un contour (§ Roche redessinée) | 365 | 20 |
 | `vue3dMatieres.js` | Effondrement, remblai, sol et ciel du rendu enrichi : planches de tuiles, carte de passage, shaders (§ Sol, ciel, effondrement et remblai) | 468 | 30 |
 | `vue3dMacon.js` | Maçonneries du rendu enrichi : murs, parpaings, parois en pierre, blocs de pilier à bras, piédroits, margelles, bâtis après coup (§ Maçonneries irrégulières) | 691 | 41 |
 | `vue3dOuvrages.js` | Métal rouillé et bois usé du rendu enrichi : grille, garde-corps, rampe, porte, cadre, outil (§ Métal et bois) | 499 | 30 |
 | `vue3dGravats.js` | Gravats du rendu enrichi : places permises au pied des parois, tirage, pierres, cases autour de soi (§ Gravats) | 429 | 23 |
+| `vue3dAvance.js` | Matières préparées avant d'être rencontrées : shaders compilés ensemble, textures peintes à l'arrêt (§ Matières prêtes d'avance) | 213 | 10 |
 | `vue3dApi.js` | Greffe d'un add-on, ouvrir / fermer, état relu par les checkups, liaison, `window.KtaVue3D` | 1 291 | 80 |
 
 - ⚠️ contrat **espace partagé** (en-tête de `vue3d.js`) : `vue3d.js` crée `window.KtaVue3DInterne` (`V`). Chaque
@@ -2148,8 +2149,37 @@ un autre cran, ni texture ni ligne de shader, et l'eau est celle de § Eau à sa
 - **Coût** (relevé fictif, couloir inondé, image de 3 200 × 7 000 px, carte graphique d'un PC, au mieux de trois
   tours) : 3,0 ms l'image au cran Élevé, 2,3 ms sans aucun effet ; avec le reflet calculé et l'éclat, c'était 4,2 ms.
   Ni appel de dessin ni triangle de plus, une texture de 256 Ko.
-- **Limite** : jamais mesuré sur la carte graphique d'un vrai appareil (Mode Développeur, « Images par seconde en 3D »,
-  pour le lire sur place).
+- **Limite** : jamais mesuré sur la carte graphique d'un vrai appareil.
+
+## Matières prêtes d'avance
+
+`js/vue3dAvance.js`. 🩸 La première rencontre d'une matière (premier pilier, première eau, première porte) figeait la vue :
+three.js compile son programme et **attend** la fin de la compilation, puis la texture se peint et s'envoie. En Élevé, sur
+un PC, le couloir de test donnait des images de 100 à 380 ms en marchant, alors que le reste des images tient en 2 ms.
+
+- ⚠️ contrat : **aucun pixel n'en dépend**. Une matière pas encore prête se fait à sa rencontre, comme sans ce fichier.
+- **À l'ouverture** (`_avantRendu`), et chaque fois que les programmes changent (rendu, cran, effets, contexte WebGL
+  repris : `_cle`) : `renderer.compile` lance tous les programmes de la scène ensemble, la carte les compile en
+  parallèle au lieu d'attendre la fin de chacun. Première image d'Élevé : 660-760 ms → 310-390 ms ; Moyen : 320 → 130-170.
+- **Ensuite** (`_preparer`, à chaque image et à chaque ronde), les matières du niveau que l'on n'a pas encore vues
+  (`_matieres`, la plus proche d'abord), une toutes les `PAS_MS` : programme compilé, puis, dès qu'il est prêt, un
+  triangle réduit à un point dessiné une fois avec cette matière. 🩸 Compiler ne suffit pas : l'envoi de la texture et
+  l'état du pipeline (Metal) n'existent qu'au premier dessin.
+- ⚠️ contrat : une matière dont la **texture se peint** (éboulis 95-130 ms, planches ~50, métal et tôle ~25) attend que
+  l'on soit arrêté depuis `REPOS_MS` ; les autres, quelques millisecondes, se préparent aussi en marchant. Rien pendant un
+  geste de passage, un survol, un add-on, un tracé ou une construction de tuiles.
+- **Résultat** (même couloir, après sept secondes d'arrêt) : pire image en marchant 396 → 17 ms en Élevé, 244 → 7 ms en
+  Moyen ; aucun programme éclairé compilé en route. Au repos, une fois tout prêt : aucune image, géométrie rendue.
+- **Limites** : si l'on part sans jamais s'arrêter, chaque texture à peindre se paie encore à sa rencontre, une fois par
+  page. Les programmes des ombres de contact et des voisins vus au travers (quelques lignes) ne sont pas préparés. Une
+  matière ajoutée à `_construireTuile` ou à `_construireVolume` doit l'être aussi à `_matieres`, sinon elle fige de nouveau
+  à sa première rencontre. `ouvrir({ avance: false })` : rien n'est préparé (checkups qui comptent géométries et textures).
+- Relevé : `etat().avance` (faites, reste, temps par matière). Checkup § 70 (`KTA_V3D_SEUL=avance`).
+- 🩸 **Transparent à deux faces = `forceSinglePass`** (ombres de contact, voile, disque de ciel) : sans lui, three.js le
+  dessine en deux passes et refait la clé de son programme à chacune, **à chaque image**, avec autant d'objets jetés au
+  ramasse-miettes. Temps processeur du rendu en Élevé, processeur ralenti quatre fois : 3,0-3,7 → 1,7-2,2 ms, image
+  identique au pixel. Exception : la surface de l'eau, dont le calcul lit le côté regardé. Le § 70 compte les matières
+  refaites d'une image à l'autre (aucune).
 
 ## Guidage, fiche d'un POI et « Y aller » (QCM du 02/11/2026)
 
