@@ -4,8 +4,8 @@
 // checkup-largeur-osm-home.js — fronts et contours à la loi de largeur sur la carte OSM de l'accueil
 // =====================================================================
 // Relevé fictif seulement, calage fictif en mer. Le checkup pose en session un relevé DENSE fabriqué (piliers en
-// grille et fronts en peigne), le même relevé sous un second id empilé, puis lit la largeur RENDUE (attribut
-// `stroke-width` du SVG, pas `options.weight`) :
+// grille et fronts en peigne), le même relevé sous un second id empilé, puis lit la largeur RENDUE (traits du dernier
+// dessin de la toile de chaque plan, pas `options.weight`) :
 //   1. très dézoomé : fronts au plancher de la loi, contours des piliers et murs à leur plancher (comme en mode
 //      plan, structures.js > ktaBordSurfacePourLargeur), sur le plan principal ET le plan empilé ;
 //   2. de près : fronts à la loi (lisibles), contours jamais plus épais que leur trait d'origine ;
@@ -57,6 +57,23 @@ async function capture(page, nom) {
   await page.screenshot({ path: path.join(CAPTURES, nom + ".png") });
 }
 
+// Dans la page : journal des traits de chaque canvas depuis son dernier effacement complet.
+function journalDesTraits() {
+  const P = CanvasRenderingContext2D.prototype, trait = P.stroke, plein = P.fill, chemin = P.beginPath, efface = P.clearRect;
+  P.beginPath = function () { this.__plein = false; return chemin.apply(this, arguments); };
+  P.fill = function () { this.__plein = true; return plein.apply(this, arguments); };
+  P.stroke = function () {
+    (this.canvas.__traits = this.canvas.__traits || []).push({ w: Math.round(this.lineWidth * 100) / 100,
+      c: String(this.strokeStyle).toLowerCase(), plein: !!this.__plein, tirets: this.getLineDash().length > 0 });
+    return trait.apply(this, arguments);
+  };
+  P.clearRect = function (x, y, w, h) {
+    const t = this.getTransform();
+    if (w * t.a * h * t.d >= 0.98 * this.canvas.width * this.canvas.height) this.canvas.__traits = [];
+    return efface.apply(this, arguments);
+  };
+}
+
 // Dans la page : largeurs RENDUES des structures de la carte de l'accueil, par pane de plan (fronts / surfaces),
 // et la loi attendue au zoom courant.
 // `f` : réglage « Épaisseur des traits » attendu (×1 par défaut) ; les contours gardent la loi seule.
@@ -75,20 +92,15 @@ function lireLargeursHome(a) {
     const id = cls.replace(/^leaflet-ktaOsmPlan_/, "").replace(/-pane$/, "");
     const fronts = [], traces = [], bords = [];
     const arcs = [], rayures = [];
-    pane.querySelectorAll("path").forEach(function (p) {
-      const w = parseFloat(p.getAttribute("stroke-width"));
-      if (!Number.isFinite(w)) return;
-      if (p.classList.contains("kta-osm-arc")) {
-        if (p.classList.contains("kta-osm-arc-rayures")) {
-          rayures.push({ w: w, c: String(p.getAttribute("stroke") || "").toLowerCase(),
-                         tirets: !!p.getAttribute("stroke-dasharray") });
-        } else arcs.push(w);
-        return;
-      }
-      const c = String(p.getAttribute("stroke") || "").toLowerCase();
+    const toile = pane.querySelector("canvas");
+    ((toile && toile.__traits) || []).forEach(function (p) {
+      const w = p.w, c = p.c;
+      // arc : trait bleu, puis le même en tirets rouges
+      if (!p.plein && c === "#cc0000") { rayures.push(p); return; }
+      if (!p.plein && c === "#1e3a8a") { arcs.push(w); return; }
       // fronts : trait jaune ou orange ; piliers / murs : contour noir ; tracés : autre trait sans remplissage
       // (les zones gardent leur trait, comme en mode plan)
-      if (p.getAttribute("fill") === "none") (c === "#f4c542" || c === "#ff9933" ? fronts : traces).push(w);
+      if (!p.plein) (c === "#f4c542" || c === "#ff9933" ? fronts : traces).push(w);
       else if (c === "#000000") bords.push(w);
     });
     parPlan[id === idB ? "B" : "A"] = {
@@ -117,6 +129,7 @@ function lireLargeursHome(a) {
     await page.addInitScript(function (ls) {
       for (const k in ls) { try { if (localStorage.getItem(k) === null) localStorage.setItem(k, ls[k]); } catch (e) {} }
     }, LS_PREGATES);
+    await page.addInitScript(journalDesTraits);
     await page.goto(BASE + "/index.html", { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(2500);
     await page.evaluate(function () { const b = document.getElementById("kta-alert-ok"); if (b) b.click(); });
@@ -331,7 +344,7 @@ function lireLargeursHome(a) {
         if (e.traces) verif(lib + " plan " + k + " : " + e.traces + " tracés à la loi des tracés (" + r.wTrace + " px)",
                             e.tracesKo === 0, e.tracesKo + " hors loi");
         verif(lib + " plan " + k + " : " + e.arcs + " arcs, chacun rayé de rouge en tirets, à la loi des arcs",
-              e.arcs === N_ARCS && e.rayures === N_ARCS && e.arcsKo === 0 && e.rayuresKo === 0,
+              (deLoin ? e.arcs === N_ARCS : e.arcs >= 1) && e.rayures === e.arcs   /* de près, hors écran = pas dessiné */ && e.arcsKo === 0 && e.rayuresKo === 0,
               JSON.stringify({ arcs: e.arcs, rayures: e.rayures, arcsKo: e.arcsKo, rayuresKo: e.rayuresKo }));
         if (deLoin) {
           verif(lib + " plan " + k + " : contours de " + e.surfaces + " surfaces au plancher (" + r.bordLoi +

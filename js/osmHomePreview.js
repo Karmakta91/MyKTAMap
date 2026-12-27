@@ -133,23 +133,28 @@
     "effondrement": { stroke: "#cc0000", fill: "#ff3333" },
     "inaccessible": { stroke: "#5a0a0a", fill: "#b8743c" }
   };
-  // 🩸 Les plans sont dessinés en SVG (un renderer par plan) : le CanvasPattern du canon n'y vaut rien. Motif SVG
-  // équivalent (styleResolver.js > zones.inaccessible._motif : fond, voile rouge à 45 %, raies sombres à 45° tous
-  // les 14 px), déclaré une fois dans la page ; Leaflet pose `fill="url(#…)"` tel quel.
-  const ID_HACHURES = "kta-osm-home-hachures";
-  function _urlHachures() {
-    if (!document.getElementById(ID_HACHURES)) {
-      const ns = "http://www.w3.org/2000/svg";
-      const svg = document.createElementNS(ns, "svg");
-      svg.setAttribute("width", "0"); svg.setAttribute("height", "0"); svg.setAttribute("aria-hidden", "true");
-      svg.style.position = "absolute";
-      svg.innerHTML = '<defs><pattern id="' + ID_HACHURES + '" patternUnits="userSpaceOnUse" width="14" height="14" ' +
-        'patternTransform="rotate(45)"><rect width="14" height="14" fill="#5a0a0a"/>' +
-        '<rect width="14" height="14" fill="#cc0000" fill-opacity="0.45"/>' +
-        '<line x1="0" y1="0" x2="0" y2="14" stroke="#1a1f2e" stroke-width="4"/></pattern></defs>';
-      document.body.appendChild(svg);
-    }
-    return "url(#" + ID_HACHURES + ")";
+  // Hachures de la zone inaccessible : les couleurs du canon (styleResolver.js > zones.inaccessible._motif : fond, voile
+  // rouge à 45 %, raies sombres à 45° tous les 14 px), raie plus fine. Pas de ktaResolveStyle ici (cf. légende
+  // ci-dessous). Tuile à la densité de l'écran, ramenée à sa taille par setTransform : raies nettes. null (pas de
+  // canvas) : l'aplat du type.
+  let _hachures;
+  function _motifHachures() {
+    if (_hachures !== undefined) return _hachures;
+    _hachures = null;
+    try {
+      const k = Math.min(3, Math.max(1, Math.ceil(window.devicePixelRatio || 1)));
+      const T = Math.round(14 * Math.SQRT2 * k);   // des raies à 45° espacées de 14 px s'y raccordent bord à bord
+      const c = document.createElement("canvas");
+      c.width = T; c.height = T;
+      const g = c.getContext("2d");
+      g.fillStyle = "#5a0a0a"; g.fillRect(0, 0, T, T);
+      g.globalAlpha = 0.45; g.fillStyle = "#cc0000"; g.fillRect(0, 0, T, T); g.globalAlpha = 1;
+      g.strokeStyle = "#1a1f2e"; g.lineWidth = 2 * k;
+      for (let i = 0; i <= 2; i++) { g.beginPath(); g.moveTo(i * T + T, -T); g.lineTo(i * T - 2 * T, 2 * T); g.stroke(); }
+      _hachures = g.createPattern(c, "repeat");
+      if (_hachures) _hachures.setTransform(new DOMMatrix().scale(14 * Math.SQRT2 / T));
+    } catch (e) { console.warn("[OsmHomePreview] hachures :", e); }
+    return _hachures;
   }
   // ── Overrides de légende PAR PLAN ──────────
   // 🩸 Pas de ktaResolveStyle ici (contrairement à osmView) : le canon applique l'état LIVE de
@@ -1287,8 +1292,8 @@
   // (structures.js) : le widget empile plusieurs plans et s'ouvre très dézoomé, une largeur fixe fusionne
   // tout. Résolution Web Mercator (latitude + zoom). Contours des piliers et murs affinés comme en mode plan
   // (structures.js > ktaBordSurfacePourLargeur) ; les zones gardent leur trait.
-  // 🩸 Les tracés d'un plan sont dans le renderer SVG de SON pane (_panePour) : un `options.weight` muté en
-  // place n'y change rien (le SVG ne relit le style qu'à setStyle), d'où setStyle, seulement si la valeur change.
+  // Épaisseurs mutées en place, puis UN redessin par toile de plan (_ClasseToile > repeindre), jamais un par objet :
+  // un relevé porte des milliers de structures.
   // 🩸 Les sous-groupes (_structSubLayer, _roadsSubLayer, g.struct, g.roads), pas _dataLayer / g.data : ceux-là
   // ne contiennent que des groupes, qui n'ont pas de trait.
   function _majLargeurFrontsHome() {
@@ -1303,10 +1308,11 @@
     const wTrace = ep(Math.max(1, Math.round(w * 0.6 * 10) / 10));
     // arc rayé : même loi qu'en mode plan (structures.js > ktaLargeurRayePourRatio : 0,6 × front, plancher 2 px)
     const wRaye = ep(Math.max(2, Math.round(w * 0.6 * 10) / 10));
+    const toiles = new Set();
     const appliquer = function (grp, largeur) {
       if (!grp || typeof grp.eachLayer !== "function") return;
       grp.eachLayer(function (lay) {
-        if (!lay || !lay.options || typeof lay.setStyle !== "function") return;
+        if (!lay || !lay.options) return;
         let cible = largeur;
         if (lay.options.fill === true) {
           if (lay._ktaWOrig === undefined) lay._ktaWOrig = lay.options.weight;
@@ -1315,7 +1321,13 @@
           cible = wRaye;
         }
         if (lay.options.weight === cible) return;
-        lay.setStyle(lay.options.ktaRayeDessus ? { weight: cible, dashArray: _tiretsRayures(cible) } : { weight: cible });
+        const r = lay._renderer;
+        lay.options.weight = cible;
+        if (lay.options.ktaRayeDessus) {
+          lay.options.dashArray = _tiretsRayures(cible);
+          if (r) r._updateDashArray(lay);
+        }
+        if (r) toiles.add(r);
       });
     };
     // le principal ET chaque plan empilé (sinon les autres restent en aplat)
@@ -1327,6 +1339,7 @@
       appliquer(g.struct, wLigne);
       appliquer(g.roads, wTrace);
     });
+    toiles.forEach(function (r) { r.repeindre(); });
   }
 
   // Réglage 📐 (map.js > ktaEchelleMarqueurs, même loi qu'en mode plan) relu à chaque zoom. Une échelle PAR
@@ -1459,7 +1472,7 @@
     zonesL.clearLayers();
     structL.clearLayers();
     if (!data || !Array.isArray(data.dataLayers)) return;
-    // ⚠️ pane du plan : markers via `pane`, chemins SVG via un `renderer` dédié (un L.Path ignore `pane`)
+    // ⚠️ pane du plan : markers via `pane`, chemins via la toile du plan (`renderer` : un L.Path ignore `pane`)
     const planIdFx = planIdPourPane || _selectedPlanId; // overrides par plan
     const paneCtx = _panePour(planIdFx);
     const optsPane = paneCtx ? { pane: paneCtx.nom } : {};
@@ -1514,7 +1527,7 @@
           marker = L.circleMarker(ll, Object.assign({
             radius: 4, color: "#fff", weight: 1,
             fillColor: "#f4c542", fillOpacity: 0.85, interactive: true
-          }, optsRendu));
+          }, paneCtx ? { renderer: _svgPour(paneCtx) } : {}));   // touchable : pas dans la toile, qui laisse passer
           nPoiFallback++;
           unmatchedTags[tag] = (unmatchedTags[tag] || 0) + 1;
         }
@@ -1563,7 +1576,7 @@
         // hachures seulement sur le style du type (aucune couleur d'objet ni de légende : elles priment)
         const hachures = cols === ZONE_STYLES_DATA_HOME.inaccessible;
         L.polygon(lls, Object.assign({
-          color: cols.stroke, fillColor: hachures ? _urlHachures() : cols.fill,
+          color: cols.stroke, fillColor: (hachures && _motifHachures()) || cols.fill,
           fillOpacity: (typeof z.fillOpacity === "number") ? z.fillOpacity * 0.7 : (hachures ? 0.6 : 0.25),
           weight: 1.5, opacity: 0.85, interactive: false
         }, optsRendu)).addTo(zonesL);
@@ -1602,15 +1615,14 @@
         const raye = _couleurRayuresHome(s.type);
         L.polyline(lls, Object.assign({
           color: style.color, weight: style.weight, opacity: style.opacity, interactive: false, ktaRaye: !!raye,
-          className: raye ? "kta-osm-arc" : undefined
+          ktaRayeDessus: false
         }, optsRendu)).addTo(structL);
-        // Arc : rayé de rouge comme en mode plan, sinon on le confond avec le mur en ligne. Les panes de ce widget
-        // sont en SVG (pas de rayures peintes par structures.js) : une seconde polyligne en tirets par-dessus.
+        // Arc : rayé de rouge comme en mode plan, sinon on le confond avec le mur en ligne. Seconde
+        // polyligne en tirets par-dessus (couleurs du plan, pas celles de structures.js > ktaPolylineStructure).
         if (raye) {
           L.polyline(lls, Object.assign({
             color: raye, weight: style.weight, opacity: style.opacity, interactive: false,
-            dashArray: _tiretsRayures(style.weight), lineCap: "butt", ktaRaye: true, ktaRayeDessus: true,
-            className: "kta-osm-arc kta-osm-arc-rayures"
+            dashArray: _tiretsRayures(style.weight), lineCap: "butt", ktaRaye: true, ktaRayeDessus: true
           }, optsRendu)).addTo(structL);
         }
       } else {
@@ -2027,7 +2039,7 @@
   // ajoutés), comme osmView.js (flip Y de CRS.Simple : k = 1 = tuile la plus basse, au sud).
   // 🩸 Opacité sur un SOUS-CALQUE du pane du plan, pas tuile par tuile : la vue d'ensemble et les tuiles
   // hi-res se superposent par construction (50 % + 50 % ≈ 75 %, rectangle plus sombre). Tuiles opaques,
-  // opacité sur le sous-calque, sous les tracés du plan (même pane, renderer SVG).
+  // opacité sur le sous-calque, sous les tracés du plan (même pane, _ClasseToile).
   function _paneTuiles(paneNom, op) {
     if (!_mapInstance || !paneNom) return null;
     const nom = paneNom + "_tuiles";
@@ -2041,7 +2053,7 @@
       // (translateZ + will-change), le remède au clignotement d'un calque semi-transparent.
       parent.insertBefore(pane, parent.firstChild);
       // 🩸 z-index 0 explicite : Leaflet donne 400 à TOUT pane créé (CSS .leaflet-pane), qui l'emporte sur l'ordre du
-      // DOM → tracés (svg sans z-index) et POI du haut de l'écran (z-index = y à l'écran < 400) passaient SOUS les
+      // DOM → tracés (z-index 200 de la toile) et POI du haut de l'écran (z-index = y à l'écran < 400) passaient SOUS les
       // tuiles, de façon variable selon le zoom.
       pane.style.zIndex = "0";
       pane.style.transform = "translateZ(0)";
@@ -2336,10 +2348,113 @@
   // Plusieurs relevés voisins sur la même carte, avec ordre et opacité PAR PLAN ; le plan de la liste reste
   // le principal, les autres s'ajoutent par le panneau 🗂️ (plein écran).
   // 🩸 UN PANE LEAFLET PAR PLAN (zIndex sur le pane), TOUT le contenu du plan dedans : les zIndex
-  // d'imageOverlay n'ordonnent que les images (les tracés SVG partagent un renderer dans l'overlayPane), et
-  // l'image du plan A cacherait les tracés du plan B. Dans un pane, le SVG vient après les tuiles : les tracés
+  // d'imageOverlay n'ordonnent que les images (des tracés sur un renderer partagé sont dans l'overlayPane), et
+  // l'image du plan A cacherait les tracés du plan B. Dans un pane, la toile vient après les tuiles : les tracés
   // d'un plan restent au-dessus de sa propre image.
-  let _panesParPlan = {};   // planId → { nom, pane, renderer, map }
+
+  // ── Toile d'un plan : tracés, zones et structures peints dans UN canvas, posé dans le pane du plan ──
+  // 🩸 Jamais un élément SVG par objet : un relevé porte des milliers de structures, et Safari paie chaque élément à
+  // chaque déplacement de la carte (iPad : carte presque figée, fluide structures coupées).
+  // Canvas de Leaflet, sauf :
+  //   - réduit à la partie VISIBLE du plan (`_etendue` = emprise des objets posés) ; vide ou hors de la vue : 0 px ;
+  //   - densité de l'écran (Leaflet s'arrête à 2), bornée par la surface qu'accepte Safari et par un budget commun aux
+  //     plans empilés ;
+  //   - transparent au toucher : une toile couvrirait les POI des plans du dessous. Rien n'y est touchable.
+  // ⚠️ mapBearing.js élargit `options.padding` pendant la rotation : la vue passe toujours par lui.
+  // Garde-fou : scripts/smoke/checkup-accueil-structures.js.
+  const TOILE_MAX = 16777216;       // px réels d'une toile : surface maximale d'un canvas sous Safari iOS (4096²)
+  const TOILES_BUDGET = 33554432;   // px réels de toutes les toiles (128 Mo) : 4 plans superposés en plein écran d'iPad
+  const TOILE_MARGE = 40;           // px autour de l'emprise : demi-épaisseur du trait le plus large
+  let _ClasseToile = null;
+  function _creerToile(nom) {
+    if (_ClasseToile) return new _ClasseToile({ pane: nom });
+    const R = L.Renderer.prototype, C = L.Canvas.prototype;
+    _ClasseToile = L.Canvas.extend({
+      _initContainer: function () {
+        C._initContainer.call(this);
+        this._container.style.pointerEvents = "none";
+        this._container.style.zIndex = "200";   // au-dessus du sous-calque des tuiles (0)
+      },
+      _destroyContainer: function () {
+        const c = this._container;
+        C._destroyContainer.call(this);
+        // 🩸 Leaflet annule l'image programmée sans l'oublier : reposée, la toile ne se redessinerait plus.
+        this._redrawRequest = null;
+        this._redrawBounds = null;
+        c.width = c.height = 0;   // Safari garde la mémoire d'un canvas détaché tant qu'il n'est pas vidé
+      },
+      _initPath: function (couche) {
+        C._initPath.call(this, couche);
+        const b = couche.getBounds();
+        if (this._etendue && this._etendue.contains(b)) return;
+        this._etendue = (this._etendue || L.latLngBounds([])).extend(b);
+        this._aCadrer = true;
+      },
+      _removePath: function (couche) {
+        C._removePath.call(this, couche);
+        if (!this._drawFirst) { this._etendue = null; this._aCadrer = true; }
+      },
+      // Emprise changée depuis le dernier cadrage : `_update` recadre, puis redessine tout.
+      _redraw: function () {
+        if (this._aCadrer && this._map && !this._map._animatingZoom) { this._update(); return; }
+        C._redraw.call(this);
+      },
+      _update: function () {
+        const m = this._map;
+        if (m._animatingZoom && this._bounds) return;
+        this._aCadrer = false;
+        R._update.call(this);
+        const vue = this._bounds;
+        let min = vue.min, max = vue.min;
+        if (this._etendue) {
+          const no = m.latLngToLayerPoint(this._etendue.getNorthWest());
+          const se = m.latLngToLayerPoint(this._etendue.getSouthEast());
+          const x0 = Math.max(vue.min.x, Math.floor(no.x) - TOILE_MARGE);
+          const y0 = Math.max(vue.min.y, Math.floor(no.y) - TOILE_MARGE);
+          const x1 = Math.min(vue.max.x, Math.ceil(se.x) + TOILE_MARGE);
+          const y1 = Math.min(vue.max.y, Math.ceil(se.y) + TOILE_MARGE);
+          if (x1 > x0 && y1 > y0) { min = L.point(x0, y0); max = L.point(x1, y1); }
+        }
+        this._coin = min.subtract(vue.min);
+        this._bounds = L.bounds(min, max);
+        const c = this._container, w = max.x - min.x, h = max.y - min.y, ctx = this._ctx;
+        const autres = Object.keys(_panesParPlan).filter((id) => {
+          const r = _panesParPlan[id].renderer;
+          return r !== this && r._container && r._container.width > 0;
+        }).length;
+        const d = w ? Math.min(window.devicePixelRatio || 1,
+          Math.sqrt(Math.min(TOILE_MAX, TOILES_BUDGET / (autres + 1)) / (w * h))) : 1;
+        L.DomUtil.setPosition(c, min);
+        c.width = Math.round(w * d); c.height = Math.round(h * d);   // vide aussi la toile
+        c.style.width = w + "px"; c.style.height = h + "px";
+        if (w) { ctx.scale(c.width / w, c.height / h); ctx.translate(-min.x, -min.y); }
+        this.fire("update");
+      },
+      // Même calcul que Leaflet (coin de la vue élargie), décalé du coin de la toile.
+      _updateTransform: function (centre, zoom) {
+        const m = this._map, k = m.getZoomScale(zoom, this._zoom);
+        const p = this._coin.subtract(m.getSize().multiplyBy(0.5 + this.options.padding)).multiplyBy(k)
+          .add(m.project(this._center, zoom)).subtract(m._getNewPixelOrigin(centre, zoom));
+        if (L.Browser.any3d) L.DomUtil.setTransform(this._container, p, k);
+        else L.DomUtil.setPosition(this._container, p);
+      },
+      // Styles changés en place : tout repeindre une fois, à la prochaine image (annulée si un déplacement ou un zoom
+      // redessine d'ici là, map.js > _ktaRedessinSansOrphelin).
+      // ⚠️ La vue entière, pas `null` : une demande partielle qui suivrait borderait le dessin à son rectangle.
+      repeindre: function () {
+        if (!this._map || !this._ctx) return;
+        this._redrawBounds = L.bounds(this._bounds.min, this._bounds.max);
+        this._redrawRequest = this._redrawRequest || L.Util.requestAnimFrame(this._redraw, this);
+      }
+    });
+    return new _ClasseToile({ pane: nom });
+  }
+  // Repli SVG du plan, pour ce qui doit rester touchable (POI sans icône).
+  function _svgPour(e) {
+    if (!e.svg) e.svg = L.svg({ pane: e.nom });
+    return e.svg;
+  }
+  let _panesParPlan = {};   // planId → { nom, pane, renderer (toile), svg?, map }
 
   function _panePour(planId) {
     if (!_mapInstance || !planId) return null;
@@ -2356,7 +2471,7 @@
       if (_rotation && _rotation.getBearing()) _rotation.reappliquer();
     }
     pane.style.zIndex = String(_zIndexPour(planId));
-    e = { nom: nom, pane: pane, renderer: L.svg({ pane: nom }), map: _mapInstance };
+    e = { nom: nom, pane: pane, renderer: _creerToile(nom), map: _mapInstance };
     _panesParPlan[planId] = e;
     return e;
   }
