@@ -16,9 +16,9 @@
 
 <img src="docs/architecture/overview.svg" alt="MyKTAMap — architecture générale" width="680">
 
-## 📦 Version courante — `v2.43.0` (26/12/2026)
+## 📦 Version courante — `v2.43.1` (27/12/2026)
 
-> 🪨 **v2.43.0 — Vue 3D plus réaliste, niveau noyé, prise en main du tracker, plus de carte de surface hors ligne** : menu **Textures** en quatre crans, le nouveau cran **Élevé** redessine la roche, les murs, les effondrements, le sol, le ciel, le métal, le bois, l’eau et la lampe (Mixte et Structures) ; eau au fond d’un **sol abaissé**, **pentes** de l’eau posées à la main, plafond au-dessus de l’eau réglable par plan ; **niveau noyé** (l’itinéraire n’y entre jamais) ; **prise en main du tracker** en quatre étapes ; exports par la feuille de partage sur **iPhone** ; fiche complète d’un point sur la carte de l’accueil ; thème clair réécrit en jetons. **Fonds de carte** : licence affichée avec chaque crédit, et plus d’enregistrement hors ligne ni de case pour masquer les crédits (règles d’OpenStreetMap). Outil **Sous-sol** : forages, carrières, mouvements de terrain et cavités du BRGM autour d’un lieu, depuis l’accueil ou un plan calé.
+> 🕳️ **v2.43.1 — Outil Sous-sol ouvert à tous, vue 3D sans à-coups, accueil fluide sur iPad** : par-dessus la v2.43.0 (vue 3D plus réaliste, niveau noyé, prise en main du tracker, plus de carte de surface hors ligne), jamais mise en prod seule. **Sous-sol** : résumé, liste triée, fiche à partager, fichiers CSV et GeoJSON. **Vue 3D** : matières préparées d’avance, murs bâtis pierre par pierre jusqu’à 30 m, échelle rouillée au bon gabarit. **Accueil** : un plan de plusieurs milliers de structures ne fige plus la carte. Crédits complétés.
 
 ---
 
@@ -990,6 +990,18 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 > Journal complet, du plus récent au plus ancien — l'historique de référence avec les commits Git. À chaque release, la nouvelle entrée s'ajoute **en tête de cette section** (le reste du README reste stable).
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
+
+#### v2.43.1 (27/12/2026) — Outil Sous-sol ouvert à tous, vue 3D sans à-coups, accueil fluide sur iPad (branche `Karma_dev`)
+
+> Écart avec la prod v2.42.1 : tout ce qui suit **et** la v2.43.0 ci-dessous (jamais mise en prod seule). Le détail de ces lots a été ajouté au fil de l’eau dans l’entrée v2.43.0 ; ce résumé les regroupe.
+
+- 🕳️ **Outil Sous-sol ouvert à tous** (il était réservé au Mode Développeur) : résumé, liste triée, fiche à copier ou partager, fichiers CSV et GeoJSON, forage situé face aux niveaux du plan ; le bas du plan se remonte au-dessus de la bande.
+- ⚡ **Carte de l’accueil** : un plan est peint dans une seule toile, un plan de plusieurs milliers de structures ne fige plus la carte sur iPad.
+- ⚡ **Vue 3D sans à-coups** : matières préparées à l’ouverture et à l’arrêt ; « Mesurer la 3D » en Mode Développeur.
+- 🧱 **Murs pierre par pierre jusqu’à 30 m** en Élevé (`js/vue3dMacon.js` > `PRES`, 10 m avant) : le passage du mur droit au mur bâti ne se voit plus en marchant.
+- 🪜 **Échelle d’un puits** : 45 cm au-dessus du sol au lieu d’un mètre, un seul dessin à tous les crans, rouillée en Élevé.
+- 🙏 **Crédits** : IGN, BRGM, PDF.js et Lucide.
+- 🧹 **Qualité SonarQube** : écritures signalées sur le nouveau code reprises, sans changement de comportement.
 
 #### v2.43.0 (26/12/2026) — Vue 3D plus réaliste, niveau noyé, prise en main du tracker, fonds de carte en règle (branche `Karma_dev`)
 
@@ -10756,6 +10768,8 @@ Pattern `height: auto !important; max-height: 90vh !important;` appliqué sur 6 
 </details>
 
 ### 🗂️ Résumés des versions précédentes
+
+> 🪨 **v2.43.0 — Vue 3D plus réaliste, niveau noyé, prise en main du tracker, plus de carte de surface hors ligne** : menu **Textures** en quatre crans, le nouveau cran **Élevé** redessine la roche, les murs, les effondrements, le sol, le ciel, le métal, le bois, l’eau et la lampe (Mixte et Structures) ; eau au fond d’un **sol abaissé**, **pentes** de l’eau posées à la main, plafond au-dessus de l’eau réglable par plan ; **niveau noyé** (l’itinéraire n’y entre jamais) ; **prise en main du tracker** en quatre étapes ; exports par la feuille de partage sur **iPhone** ; fiche complète d’un point sur la carte de l’accueil ; thème clair réécrit en jetons. **Fonds de carte** : licence affichée avec chaque crédit, et plus d’enregistrement hors ligne ni de case pour masquer les crédits (règles d’OpenStreetMap). Outil **Sous-sol** : forages, carrières, mouvements de terrain et cavités du BRGM autour d’un lieu, depuis l’accueil ou un plan calé.
 
 > 🛠️ **v2.42.1 — Correctifs après essai sur iPhone et iPad** : par-dessus la v2.42.0 (eau à sa profondeur en 3D, itinéraires comparés, calage au degré). **Évitements** : une case par profondeur d’eau, l’eau ne fait plus détourner l’itinéraire sans case (seule la Noyée, et l’urgence et le Secours contournent l’eau profonde), avertissement si le trajet traverse une eau profonde, bouton sous la croix du guidage, autre trajet en magenta sur ses seuls écarts et gardé à l’écran, mini-carte 3D comprise. **Guidage** : le bandeau ne se coupe plus sous le doigt sur iPhone. **3D** : deux eaux qui se touchent forment un seul plan d’eau. **Mémoire du navigateur pleine** : réglages et vue 3D retenus quand même, alerte, jauge dans l’Inspecteur, anciennes copies de session purgées plus tôt.
 
