@@ -524,7 +524,7 @@ Les emojis dans la légende sont OK car la légende est rendue en image canvas (
 
 - `<script src="lib/jspdf.umd.min.js">` AVANT `<script src="js/pdfExport.js">` (jsPDF doit créer `window.jspdf` avant que le module check `_checkJsPDF`)
 - `sw.js > ASSETS_TO_CACHE` : `./lib/jspdf.umd.min.js` + `./js/pdfExport.js`
-- Crédits dans le splash + footer loader : `🍃 Leaflet · 📦 JSZip · 📤 jsPDF · 🧭 Dijkstra`
+- Crédits (splash, pied de l'accueil, pied de la Documentation) : `ui.md`, « Dijkstra (crédits) »
 
 #### 44.8 Pour ajouter une nouvelle taille (futur)
 

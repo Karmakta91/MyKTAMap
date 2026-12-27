@@ -650,8 +650,10 @@ pendant le tracé, normal et ×4 ; rotation ; accueil lent / rapide, passage au 
 rejouée en entier, plafond, mouvement réduit, coût au démarrage processeur ×4).
 
 `Dijkstra` (crédits) = l'algorithme du plus court chemin de `js/pathfinder.js > _dijkstra()`, pas une librairie.
-Les mêmes crédits figurent au pied de l'accueil (`.kta-loader-credits`) et de la Documentation
-(`.kta-readme-modal-footer`).
+Douze noms, les mêmes dans le même ordre au splash (3 lignes de 4), au pied de l'accueil (`.kta-loader-credits`) et de la
+Documentation (`.kta-readme-modal-footer`) : librairies, puis données publiques (OSM, IGN, BRGM), que leurs licences
+demandent de citer. Une librairie ou une source ajoutée = les trois endroits, `bienvenue.merci.l3` et les trois
+`README_USER` (détail, licence). Garde-fou : `check-icones-ui.js` § 1 bis.
 
 ##### 41.15.6 Couleur Leaflet alignée à la charte (fix17)
 

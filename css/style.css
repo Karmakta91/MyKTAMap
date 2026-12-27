@@ -4613,8 +4613,8 @@ body.kta-instance-pro #splashLicense .kta-licence-pro { display: inline-block; }
   font-size: 11px;
   color: #8892a4;
   letter-spacing: 0.02em;
-  /* 2 lignes (<br> dans le HTML), 20px chacune ; la signature (20px, bottom 28px) s'aligne sur la 2e, la plus
-     courte : la 1re passe au-dessus d'elle. Aligné à gauche : centrées, des lignes inégales flottent. */
+  /* 3 lignes (<br> dans le HTML), 20px chacune ; la signature (20px, bottom 28px) s'aligne sur la dernière, la plus
+     courte : les autres passent au-dessus d'elle. Aligné à gauche : centrées, des lignes inégales flottent. */
   line-height: 20px;
   text-align: left;
   white-space: nowrap;
@@ -4624,6 +4624,10 @@ body.kta-instance-pro #splashLicense .kta-licence-pro { display: inline-block; }
 @media (max-width: 480px) {
   #splashKarmaImg { height: 18px; }
   #splashLeafletCredit { font-size: 10px; line-height: 18px; }
+}
+/* 320 px : la dernière ligne touchait la signature. */
+@media (max-width: 340px) {
+  #splashLeafletCredit { left: 14px; }
 }
 
 /* Portrait court (petit téléphone, fenêtre basse) : textes resserrés, le dessin garde la place restante. */
@@ -10155,6 +10159,8 @@ html.kta-theme-light .kta-profile-pro-hint {
 
 
 /* Ligne crédits libs/algos du footer home : plus pâle et plus petite que le copyright. */
+/* Une icône et son nom, au pied de l'accueil et de la Documentation. */
+.kta-credit { white-space: nowrap; }
 .kta-loader-credits {
   margin-top: 3px;
   font-size: 10.5px;
