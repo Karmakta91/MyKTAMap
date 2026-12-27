@@ -29,7 +29,7 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
 
 ## Fichiers de la vue 3D
 
-Seize fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre de `interface.js > VUE3D_FICHIERS`
+Dix-huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre de `interface.js > VUE3D_FICHIERS`
 (téléchargés en parallèle, exécutés dans l'ordre : `async = false`). Un fichier en échec : rien n'est gardé
 (`KtaVue3D` retiré, scripts ôtés), le toucher suivant recharge le tout. Même liste dans `sw.js` et le `README.md`
 (`scripts/check-vue3d-fichiers.js`). Lignes et Ko : état du découpage (phase 1).
@@ -44,13 +44,15 @@ Seize fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordr
 | `vue3dDeplacement.js` | Geste d'un passage, rendu mixte / structures / galerie, caméra plongeante, 🛡️ portée, lampe, pas, jamais coincé, changement de niveau | 1 561 | 82 |
 | `vue3dInterface.js` | Menus du haut, fiches, recherche, place montrée à l'équipe, DOM et écouteurs, tuile ⚙️, hauteur, fenêtres de l'app, clavier | 1 774 | 94 |
 | `vue3dOutils.js` | Visée et dessin en vue d'édition, ajuster, plan au sol, guidage, survol, mini-carte, capture PNG, joystick | 3 375 | 184 |
-| `vue3dEnrichi.js` | Rendu enrichi (cran Élevé) : ombres aux raccords, shaders des textures sans répétition, lampe, parois irrégulières (§ Qualité graphique) | 850 | 46 |
+| `vue3dEnrichi.js` | Rendu enrichi (cran Élevé) : ombres aux raccords, shaders des textures sans répétition, lampe, parois irrégulières (§ Qualité graphique) | 862 | 46 |
 | `vue3dHumide.js` | Eau et roche mouillée du rendu enrichi : carte d'humidité, rive, teinte, pierre assombrie (§ Eau et roche mouillée) | 259 | 16 |
 | `vue3dRoche.js` | Roche redessinée du rendu enrichi : textures des bancs, du grain et des formes (coups, fissures, silex), shader qui les pose, origine d'un contour (§ Roche redessinée) | 365 | 20 |
 | `vue3dMatieres.js` | Effondrement, remblai, sol et ciel du rendu enrichi : planches de tuiles, carte de passage, shaders (§ Sol, ciel, effondrement et remblai) | 468 | 30 |
 | `vue3dMacon.js` | Maçonneries du rendu enrichi : murs, parpaings, parois en pierre, blocs de pilier à bras, piédroits, margelles, bâtis après coup (§ Maçonneries irrégulières) | 691 | 41 |
-| `vue3dOuvrages.js` | Métal rouillé et bois usé du rendu enrichi : échelles, grille, garde-corps, rampe, porte, cadre, outil (§ Métal et bois) | 538 | 33 |
+| `vue3dOuvrages.js` | Métal rouillé et bois usé du rendu enrichi : grille, garde-corps, rampe, porte, cadre, outil (§ Métal et bois) | 499 | 30 |
 | `vue3dGravats.js` | Gravats du rendu enrichi : places permises au pied des parois, tirage, pierres, cases autour de soi (§ Gravats) | 429 | 23 |
+| `vue3dAvance.js` | Matières préparées avant d'être rencontrées : shaders compilés ensemble, textures peintes à l'arrêt (§ Matières prêtes d'avance) | 213 | 10 |
+| `vue3dMesure.js` | « Mesurer la 3D » du Mode Développeur : compteur, relevé des images en marchant, mesure cran par cran et effet par effet (§ Mesurer la 3D) | 293 | 13 |
 | `vue3dApi.js` | Greffe d'un add-on, ouvrir / fermer, état relu par les checkups, liaison, `window.KtaVue3D` | 1 291 | 80 |
 
 - ⚠️ contrat **espace partagé** (en-tête de `vue3d.js`) : `vue3d.js` crée `window.KtaVue3DInterne` (`V`). Chaque
@@ -590,8 +592,9 @@ Seize fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordr
   un niveau lié au-dessus, les deux entre trois niveaux ; **altitudes réelles** (`_etenduePassage`, décision produit) :
   parois (matériau des galeries) de notre sol au plafond du niveau lié le plus proche dessous (au moins jusqu'à la face
   du dessous de la dalle sous notre sol, § Niveaux entremêlés), vis de l'escalier jusqu'au sol du
-  niveau lié (au moins 0,3 m), échelle d'un sol à l'autre (montants d'un mètre au-delà, même quand le sol du dessus
-  est sous notre plafond : niveaux entremêlés) — la même altitude que les niveaux voisins montrés. **Pied dans
+  niveau lié (au moins 0,3 m), échelle d'un sol à l'autre (`_echellePuits` : montants de `VOLUME.sortie`
+  au-delà, 45 cm, juste plus haut que la margelle, vu du haut comme du bas, même quand le sol du dessus est sous notre
+  plafond : niveaux entremêlés) — la même altitude que les niveaux voisins montrés. **Pied dans
   l'eau** (décision produit, tous crans ; `_etenduePassage`, `_piedDansEau`) : le bas d'un passage qui part d'un niveau
   ayant de l'eau à sa place est le **fond** de cette eau (`vue3dEau.js > _fondEauNiveau`, eaux montrées par les filtres,
   niveau montré ou non) — `ext.pied` au niveau qui ne fait qu'en monter, `ext.bas` abaissé d'autant vu du niveau du
@@ -1475,7 +1478,7 @@ Seize fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordr
   portée = la portée réglée ; brouillard noir de 45 % à 100 % de la portée (§ Portée, § Lampe ci-dessus).
 - **Textes** : clés `vue3d.*` et `ui.vue3d.title`, lues au rendu (ligne `vue3d.stats` : images par seconde des
   images qui se suivent, densité ; option `stats` des mesures, ou Mode Développeur et
-  `getVue3DIps` allumés, relus à l'ouverture).
+  `getVue3DIps` allumés, relus à l'ouverture) ; dessous, « Mesurer la 3D » (§ Mesurer la 3D).
 
 ## Eau à sa profondeur (QCM du 19/12/2026)
 
@@ -2057,21 +2060,20 @@ cassés, arêtes abattues assise par assise.
 `js/vue3dOuvrages.js`, effet `ouvrages` du rendu enrichi : mêmes contrats. Ce qui est en fer rouille, ce qui est en bois
 s'use.
 
-- **Ce qui est concerné**, et rien d'autre : en fer, les échelles scellées, la grille d'une aération, les garde-corps des
-  margelles, la rampe d'un colimaçon, le cadre et les pentures d'une porte de cavage, le cadre d'un portail éteint,
-  l'outil de carrier ; en bois, les battants d'une porte. ⚠️ contrat (décision produit) : aucun objet de plus. Gardent
-  leur dessin : portail allumé, plaque (pierre), véhicule (tôle peinte, sa propre texture), dalle d'un puits fermé,
-  marches (pierre).
+- **Ce qui est concerné**, et rien d'autre : en fer, la grille d'une aération, les garde-corps des margelles, la rampe
+  d'un colimaçon, le cadre et les pentures d'une porte de cavage, le cadre d'un portail éteint, l'outil de carrier ;
+  en bois, les battants d'une porte. ⚠️ contrat (décision produit) : aucun objet de plus. Gardent leur dessin :
+  échelle scellée (l'usure y coûtait quatre fois ses triangles et un matériau, et se voyait peu), portail allumé,
+  plaque (pierre), véhicule (tôle peinte, sa propre texture), dalle d'un puits fermé, marches (pierre).
 - **Greffe dans `vue3dObjets.js`** : `_ouvrager` donne au volume deux lots de plus (`metal`, `planches`) ; `_fer(lots,
   nom, …)` rend le lot où dessiner une pièce, celui des couleurs unies sans l'effet. Les mêmes appels dessinent donc
-  l'objet simple et l'objet usé. Formes propres : `_echelleUsee` (échelons ronds, montants plats) et `_battantUse`
-  (planches de largeurs inégales, pied rogné, trois pentures effilées et leurs clous forgés des deux côtés, âme sombre
-  derrière les fentes). ⚠️ contrat : tout tient dans l'épaisseur de l'objet simple ; hauteurs, bouches et butée n'en
-  lisent rien.
-- **Ce qui varie est posé par sommet** (🩸 la couleur d'un sommet n'est pas une teinte ici) : rouille plus forte au pied,
-  aux soudures, sous l'eau et juste au-dessus ; échelon poli au milieu par les pieds ; bois plus sombre au pied et au
-  bout, coulure de rouille sous chaque penture, au droit des clous. Le reste est dans le shader : deux lectures de texture
-  par pixel, la même matière à deux échelles, la grande déformant la petite.
+  l'objet simple et l'objet usé. Forme propre : `_battantUse` (planches de largeurs inégales, pied rogné, trois
+  pentures effilées et leurs clous forgés des deux côtés, âme sombre derrière les fentes). ⚠️ contrat : tout tient
+  dans l'épaisseur de l'objet simple ; hauteurs, bouches et butée n'en lisent rien.
+- **Ce qui varie est posé par sommet** (🩸 la couleur d'un sommet n'est pas une teinte ici) : rouille plus forte au
+  pied, aux soudures, sous l'eau et juste au-dessus ; bois plus sombre au pied et au bout, coulure de rouille sous
+  chaque penture, au droit des clous. Le reste est dans le shader : deux lectures de texture par pixel, la même
+  matière à deux échelles, la grande déformant la petite.
 - **Rien d'identique** : chaque pièce tire son numéro (place dans la matière, teinte) d'une graine liée à la place de
   l'objet (`_tirer`) ; la même place redonne la même pièce à chaque ouverture.
 - ⚠️ contrat (décision produit) : le reflet éclaircit la teinte du métal, de 30 % au plus (`REFLET`) et moins sur la
@@ -2080,7 +2082,7 @@ s'use.
 - **Coût** (relevé fictif, carte graphique d'un PC, cran Élevé sans puis avec l'effet, mesures alternées) : tour complet
   sur place, 0 à + 4 % (0 à 0,06 ms l'image) ; devant une margelle + 4 à 8 %, porte qui remplit l'écran + 5 à 8 %
   (0,1 ms à 2 560 × 1 600). C'est un ou deux matériaux de plus par image, le même coût quel que soit le relevé ; retirer
-  les lectures de texture n'y change rien. Une échelle ou une margelle : 300 à 1 300 triangles ; une porte : 1 400. Première
+  les lectures de texture n'y change rien. Une margelle : 300 à 1 300 triangles ; une porte : 1 400. Première
   ouverture + 50 ms (dessin des deux textures, gardé pour la page : 2 Mo), les suivantes rien. 2,7 Mo de textures sur la
   carte graphique, rendues.
 - **Limites** : vu de loin, un garde-corps rouillé se détache moins que le gris clair de Moyen. Jamais mesuré sur la
@@ -2148,8 +2150,60 @@ un autre cran, ni texture ni ligne de shader, et l'eau est celle de § Eau à sa
 - **Coût** (relevé fictif, couloir inondé, image de 3 200 × 7 000 px, carte graphique d'un PC, au mieux de trois
   tours) : 3,0 ms l'image au cran Élevé, 2,3 ms sans aucun effet ; avec le reflet calculé et l'éclat, c'était 4,2 ms.
   Ni appel de dessin ni triangle de plus, une texture de 256 Ko.
-- **Limite** : jamais mesuré sur la carte graphique d'un vrai appareil (Mode Développeur, « Images par seconde en 3D »,
-  pour le lire sur place).
+- **Limite** : jamais mesuré sur la carte graphique d'un vrai appareil (§ Mesurer la 3D, pour le lire sur place).
+
+## Matières prêtes d'avance
+
+`js/vue3dAvance.js`. 🩸 La première rencontre d'une matière (premier pilier, première eau, première porte) figeait la vue :
+three.js compile son programme et **attend** la fin de la compilation, puis la texture se peint et s'envoie. En Élevé, sur
+un PC, le couloir de test donnait des images de 100 à 380 ms en marchant, alors que le reste des images tient en 2 ms.
+
+- ⚠️ contrat : **aucun pixel n'en dépend**. Une matière pas encore prête se fait à sa rencontre, comme sans ce fichier.
+- **À l'ouverture** (`_avantRendu`), et chaque fois que les programmes changent (rendu, cran, effets, contexte WebGL
+  repris : `_cle`) : `renderer.compile` lance tous les programmes de la scène ensemble, la carte les compile en
+  parallèle au lieu d'attendre la fin de chacun. Première image d'Élevé : 660-760 ms → 310-390 ms ; Moyen : 320 → 130-170.
+- **Ensuite** (`_preparer`, à chaque image et à chaque ronde), les matières du niveau que l'on n'a pas encore vues
+  (`_matieres`, la plus proche d'abord), une toutes les `PAS_MS` : programme compilé, puis, dès qu'il est prêt, un
+  triangle réduit à un point dessiné une fois avec cette matière. 🩸 Compiler ne suffit pas : l'envoi de la texture et
+  l'état du pipeline (Metal) n'existent qu'au premier dessin.
+- ⚠️ contrat : une matière dont la **texture se peint** (éboulis 95-130 ms, planches ~50, métal et tôle ~25) attend que
+  l'on soit arrêté depuis `REPOS_MS` ; les autres, quelques millisecondes, se préparent aussi en marchant. Rien pendant un
+  geste de passage, un survol, un add-on, un tracé ou une construction de tuiles.
+- **Résultat** (même couloir, après sept secondes d'arrêt) : pire image en marchant 396 → 17 ms en Élevé, 244 → 7 ms en
+  Moyen ; aucun programme éclairé compilé en route. Au repos, une fois tout prêt : aucune image, géométrie rendue.
+- **Limites** : si l'on part sans jamais s'arrêter, chaque texture à peindre se paie encore à sa rencontre, une fois par
+  page. Les programmes des ombres de contact et des voisins vus au travers (quelques lignes) ne sont pas préparés. Une
+  matière ajoutée à `_construireTuile` ou à `_construireVolume` doit l'être aussi à `_matieres`, sinon elle fige de nouveau
+  à sa première rencontre. `ouvrir({ avance: false })` : rien n'est préparé (checkups qui comptent géométries et textures).
+- Relevé : `etat().avance` (faites, reste, temps par matière). Checkup § 70 (`KTA_V3D_SEUL=avance`).
+- 🩸 **Transparent à deux faces = `forceSinglePass`** (ombres de contact, voile, disque de ciel) : sans lui, three.js le
+  dessine en deux passes et refait la clé de son programme à chacune, **à chaque image**, avec autant d'objets jetés au
+  ramasse-miettes. Temps processeur du rendu en Élevé, processeur ralenti quatre fois : 3,0-3,7 → 1,7-2,2 ms, image
+  identique au pixel. Exception : la surface de l'eau, dont le calcul lit le côté regardé. Le § 70 compte les matières
+  refaites d'une image à l'autre (aucune).
+
+## Mesurer la 3D (Mode Développeur)
+
+`js/vue3dMesure.js`. Bouton « Mesurer la 3D » sous le compteur d'images par seconde (`getVue3DIps`, Mode Développeur
+allumé), pour savoir ce que coûtent les crans et les effets **sur l'appareil qu'on tient**.
+
+- **Sur place**, en moins d'une minute (`MESURE.msTotal` : au-delà, les effets restants sont sautés et le rapport le dit) :
+  les quatre crans, Élevé aux finesses ×1,5 et ×1,25, chaque effet enrichi retiré seul (aucun en rendu Galerie), puis Élevé
+  relu — son écart avec la première lecture dit ce que vaut une petite différence ; l'écart de chaque effet se
+  compte depuis la moyenne des deux.
+- 🩸 L'écart entre deux images ne descend jamais sous la période de l'écran : chaque image de la mesure finit par la
+  **lecture d'un pixel**, qui attend le GPU. Moyenne de l'étape, pas médiane : l'horloge de Safari est à 1 ms près.
+  Par étape : temps d'une image, la pire, la première après le changement (shaders, textures, géométries), la
+  construction d'une tuile.
+- **En marchant** (`_noterImage`, compteur allumé) : temps entre deux images qui se suivent, médiane, 95 %, pire et nombre
+  au-dessus de 50 ms depuis le dernier changement de cran ; l'ouverture de la vue est à part. C'est là que se lisent les
+  à-coups : marcher une minute avant de mesurer.
+- ⚠️ contrat : rien n'est écrit dans les préférences de l'appareil pendant la mesure (`_changerQualite`, jamais
+  `reglerQualite`) ; `_rendre` remet cran, effets, finesse et cap, fenêtre fermée en route comprise ; vue fermée en
+  route, il n'y a rien à remettre. La boucle de la vue ne fait rien pendant la mesure (`e.mesure`).
+- 🔒 Le rapport (bouton Copier) porte la version, la carte graphique, l'écran, le rendu et des durées : ni nom de plan ou
+  d'objet, ni position, ni identifiant.
+- Checkup § 71 (`KTA_V3D_SEUL=mesure`).
 
 ## Guidage, fiche d'un POI et « Y aller » (QCM du 02/11/2026)
 

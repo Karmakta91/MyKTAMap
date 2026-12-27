@@ -3564,6 +3564,7 @@
   }
 
   Object.assign(V, { DESSIN, DESSIN_AVALER, GROUPES_DESSIN, TAPE, _ajusterAnnuler, _ajusterFermerMenu, _ajusteur,
+    _changerQualite,
     _guidageAttend, _miniCarteAttend,
     _appliquerFichesObjets, _appliquerGuidage, _appliquerMiniCarte, _arreterSurvol, _brancher, _dessinActif,
     _dessinPermis, _donneesMiniCarte, _etatDessin,

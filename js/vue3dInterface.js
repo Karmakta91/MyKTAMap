@@ -24,13 +24,14 @@
     _lignesSol, _majApercu, _majBarreDessin, _majBarreSurvol, _majBoutonAddons, _majPlanSol, _majRechercheHaut,
     _majRepere, _majSousHaut, _monterMiniCarte, _monterOutils, _noterFin, _objetEnCours, _objetVu, _outilArme,
     _permisGreffe, _placerMenuAjuster, _rayonEcran, _refusDessin, _retenirEdition, _suivrePermisDessin, fermer,
-    suivre, _hebergerBandeau;
+    suivre, _hebergerBandeau, _monterMesure;
   V.aLier.push(function () { ({ DESSIN, DESSIN_AVALER, GROUPES_DESSIN, _ajusterAnnuler, _ajusterFermerMenu,
     _ajusteur, _appliquerFichesObjets, _appliquerGuidage, _majQualite, _arreterSurvol, _demonter,
     _dessinActif, _dessinPermis, _lecteurs, _lignesSol, _majApercu, _majBarreDessin, _majBarreSurvol,
     _majBoutonAddons, _majPlanSol, _majRechercheHaut, _majRepere, _majSousHaut, _monterMiniCarte, _monterOutils,
     _noterFin, _objetEnCours, _objetVu, _outilArme, _permisGreffe, _placerMenuAjuster, _rayonEcran, _refusDessin,
-    _retenirEdition, _suivrePermisDessin, fermer, suivre, _hebergerBandeau } = V); });
+    _retenirEdition, _suivrePermisDessin, fermer, suivre, _hebergerBandeau,
+    _monterMesure } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _derniereMontre = V._derniereMontre;
@@ -1577,12 +1578,7 @@
     _appliquerGuidage();
     _appliquerFichesObjets();
     _majQualite();
-    if (stats) {
-      e.compteur = document.createElement("div");
-      e.compteur.className = "kta-v3d-stats";
-      e.compteur.setAttribute("aria-hidden", "true");
-      ov.appendChild(e.compteur);
-    }
+    if (stats) _monterMesure(ov);
     // Passage vers un autre niveau (🪜), à gauche, montré près d'un passage en mode libre (_majPassage).
     const niv = document.createElement("div");
     niv.className = "kta-v3d-niveaux";

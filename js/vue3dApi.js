@@ -23,6 +23,8 @@
   const V = window.KtaVue3DInterne;
   const { EAU, _arreterEau, _etatEau, reglerCielEau } = V;   // vue3dEau.js
   const { _demonterEnrichi, _etatEnrichi, _lampeEnrichie, _reglerEnrichi } = V;   // vue3dEnrichi.js
+  const { _etatAvance } = V;   // vue3dAvance.js
+  const { _arreterMesure } = V;   // vue3dMesure.js
   const { _finirMacon } = V;   // vue3dMacon.js
   const { APPUI_LONG, EBOULIS, INCLINAISON, ITI, LAMPE, LARGEUR_ITI, MOELLON, MOELLONS_MOTIF, MUR_PIERRE, PARPAING,
     PIERRE, RAYON_CORPS, RECUL, REMBLAIS, ROCHE, SOL, SURLIGNE, DRAPEAUX_REVEIL, VEILLE_MS, _alerte, _appareils,
@@ -439,7 +441,8 @@
         stickLibres: 0, toucheNom: null, itiChevrons: 0, nbMarqueurs: { etapes: 0, arrivee: false }, listeRonds: [],
         rondsChange: false, distTot: null, distTotChange: false, listeDistTot: null, greffe: null, codeBas: { n: 0, t0: 0 }, codesBas: 0,
         retourFocus: o.retourFocus || document.activeElement || null,
-        attenteReprise: o.attenteReprise > 0 ? o.attenteReprise : ATTENTE_REPRISE, sansCache: o.cacheNiveaux === false
+        attenteReprise: o.attenteReprise > 0 ? o.attenteReprise : ATTENTE_REPRISE, sansCache: o.cacheNiveaux === false,
+        sansAvance: o.avance === false
       });
       // Boucle au repos (vue3d.js > _reveiller) : écrire un drapeau d'état la réveille ; ronde de la minuterie.
       _armerReveil(_e, DRAPEAUX_REVEIL);
@@ -541,6 +544,7 @@
     if (e.rendreRecherche) e.rendreRecherche();
     // Place libre retirée : l'équipe revoit la position du tracker (ou le partage tel qu'avant la 3D).
     if (e.publiee) { e.publiee = null; _prisePresence(null); }
+    _arreterMesure(e);
     // Ronde de la minuterie arrêtée ; un réveil demandé pendant le démontage trouve _e vide (vue3d.js > _image).
     clearInterval(e.veilleId);
     // Feuille de route ouverte depuis la consigne (_ouvrirFeuille) : sans lien vers la carte, elle part avec la vue.
@@ -585,6 +589,7 @@
       if (e.avatar) e.avatar.geometry.dispose();
       if (e.mats) Object.keys(e.mats).forEach(function (k) { e.mats[k].dispose(); });
       if (e.moellons) e.moellons.dispose();
+      if (e.avance && e.avance.geo) e.avance.geo.dispose();
       if (e.texGrain) e.texGrain.dispose();
       (e.texStructures || []).forEach(function (t) { t.dispose(); });
       if (e.equipe) _viderEquipe();
@@ -1108,6 +1113,7 @@
           y1: +e.distTot.geometry.boundingBox.max.y.toFixed(3) }) : null }, e.listeDistTot) : null,
       triangles: info.render.triangles, appels: info.render.calls,
       geometries: info.memory.geometries, textures: info.memory.textures, enrichi: _etatEnrichi(!!(o && o.gravats)),
+      avance: _etatAvance(),
       msOuverture: Math.round(e.msOuverture || 0), msIndex: Math.round(e.msIndex), msTuiles: Math.round(e.msTuiles),
       msFaces: +(e.msFaces || 0).toFixed(2), facesStructures: e.facesStructures || 0
     };

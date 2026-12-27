@@ -51,8 +51,8 @@
     ({ CLAVEAU_BRUT, _aFinir, _blocBras, _bornerFinition, _entre, _feuilleMacon, _murMacon, _piedMacon,
       _pierreMargelle, _tirage } = V);
   });
-  let _ajouterOuvrages, _battantUse, _echelleUsee, _fer, _ouvrager;   // vue3dOuvrages.js
-  V.aLier.push(function () { ({ _ajouterOuvrages, _battantUse, _echelleUsee, _fer, _ouvrager } = V); });
+  let _ajouterOuvrages, _battantUse, _fer, _ouvrager;   // vue3dOuvrages.js
+  V.aLier.push(function () { ({ _ajouterOuvrages, _battantUse, _fer, _ouvrager } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _e = V._e;
@@ -2203,6 +2203,19 @@
     return t;
   }
 
+  function _matCiel() {
+    const e = _e;
+    if (e.matCiel) return e.matCiel;
+    e.texCiel = e.texCiel || _texCiel();
+    const mat = e.matCiel = new THREE.MeshBasicMaterial({ map: e.texCiel, fog: false, depthWrite: false,
+      toneMapped: false, transparent: true, side: THREE.DoubleSide, forceSinglePass: true });
+    mat.onBeforeCompile = function (sh) {
+      sh.vertexShader = sh.vertexShader.replace("#include <project_vertex>",
+        "#include <project_vertex>\n\tgl_Position.z = min( gl_Position.z, gl_Position.w * 0.999999 );");
+    };
+    return mat;
+  }
+
   // Disque de ciel posé dans le groupe g : centre (x, z), diamètre d (m), sommet du conduit à `cime`.
   // ⚠️ contrat : maillage HORIZONTAL, non éclairé, hors brouillard, vu d'en bas comme d'en haut (vue d'édition), qui
   // tient entre les montants d'une échelle (JOUR.echelle). 🩸 Un sprite fait face à la caméra : regardé en biais, il
@@ -2210,19 +2223,10 @@
   // 🩸 Profondeur plafonnée au plan lointain et maillage jamais écarté par le champ : camera.far suit la portée, un
   // conduit plus haut qu'elle perdrait son jour, et ce plan, oblique par rapport au disque, le couperait d'un trait.
   function _jour(g, x, z, d, cime) {
-    const e = _e;
-    if (!e.texCiel) e.texCiel = _texCiel();
-    if (!e.matCiel) {
-      e.matCiel = new THREE.MeshBasicMaterial({ map: e.texCiel, fog: false, depthWrite: false, toneMapped: false,
-        transparent: true, side: THREE.DoubleSide });
-      e.matCiel.onBeforeCompile = function (sh) {
-        sh.vertexShader = sh.vertexShader.replace("#include <project_vertex>",
-          "#include <project_vertex>\n\tgl_Position.z = min( gl_Position.z, gl_Position.w * 0.999999 );");
-      };
-    }
+    const mat = _matCiel();
     const geo = new THREE.PlaneGeometry(d, d);
     geo.rotateX(Math.PI / 2);
-    const me = new THREE.Mesh(geo, e.matCiel);
+    const me = new THREE.Mesh(geo, mat);
     me.position.set(x, cime - JOUR.sous, z);
     me.renderOrder = 2;
     me.frustumCulled = false;
@@ -2663,7 +2667,7 @@
   // Barre de section carrée (demi-côté w, m) de p à q ([x, y, z] m), quatre faces vers l'extérieur, sans bouts.
   // `suite` : prolonge la précédente de son lot (main courante) ; ne sert qu'au métal usé (vue3dOuvrages.js > _fer).
   function _barre(lot, p, q, w, col, suite) {
-    if (lot.barre) { lot.barre(p, q, w, 4, suite ? null : [1, 1], 0, suite); return; }
+    if (lot.barre) { lot.barre(p, q, w, 4, suite ? null : [1, 1], suite); return; }
     const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], l = Math.hypot(d[0], d[1], d[2]);
     if (l < 1e-6) return;
     const u = [d[0] / l, d[1] / l, d[2] / l];
@@ -2683,20 +2687,20 @@
     }
   }
 
-  // Échelle scellée contre une paroi : échelons tous les VOLUME.echelon m et deux montants ; vers le bas, les montants
-  // dépassent du sol d'un mètre (la sortie).
+  // Échelle scellée contre une paroi : échelons tous les VOLUME.echelon m et deux montants, qui dépassent de
+  // VOLUME.sortie le sol où l'on sort, vu du haut comme du bas. ⚠️ contrat (décision produit) : le même dessin à tous
+  // les crans, Élevé compris.
   // `bornes` [bas, haut] (m, facultatif) : échelons et montants entre les deux, sans sortie.
   function _echellePuits(v, lots, Q, col, bornes) {
     const h = _e.hauteur, L = VOLUME.long, tw = -v.b + 0.12, X = v.ext || {};
-    // Du sol du niveau lié dessous au sol du niveau lié dessus (montants d'un mètre au-delà : la sortie), même sous
+    // Du sol du niveau lié dessous au sol du niveau lié dessus (montants au-delà : la sortie), même sous
     // notre plafond (niveau du dessus entremêlé) ; sans niveau de ce côté, VOLUME.long.
     const cime = Number.isFinite(X.haut) ? Math.max(X.haut, 0) : h + L;
     // Pied dans l'eau (vue3dNiveaux.js > _etenduePassage) : X.bas et X.pied sont au fond de l'eau.
     const yA = bornes ? bornes[0] : v.sol ? (Number.isFinite(X.bas) ? Math.min(X.bas, 0) : -L)
       : Number.isFinite(X.pied) ? Math.min(X.pied, 0) : 0;
-    const yB = bornes ? bornes[1] : v.plafond ? cime + (Number.isFinite(X.haut) ? 1 : 0) : 1;
+    const yB = bornes ? bornes[1] : v.plafond ? cime + (Number.isFinite(X.haut) ? VOLUME.sortie : 0) : VOLUME.sortie;
     const yR = bornes ? bornes[1] : v.plafond ? cime : 0, lot = lots.opaque;
-    if (lots.metal) { _echelleUsee(lots, Q, tw, yA, yB, yR); return; }
     for (let y = yA + VOLUME.echelon / 2; y <= yR; y += VOLUME.echelon) {
       _pave(lot, Q, -0.2, 0.2, tw - 0.02, tw + 0.02, y - 0.02, y + 0.02, col);
     }
@@ -4917,7 +4921,8 @@
     _dessusIti, _dimAcces, _echelleMurs, _estDanger, _estMur, _estPassage, _etatArcs, _grilleVolumes, _hachage,
     _jetonsSombres,
     _joindreChatiere, _libererTuile, _libererVignette, _majDistTot, _majEquipe, _majItiPentes, _majLampesMembres,
-    _majMarqueursIti, _majPanneaux, _majRonds, _metres, _modeleVehicule, _morceauxIti, _niveauPointIti, _panneau, _paroiPente,
+    _majMarqueursIti, _majPanneaux, _majRonds, _matCiel,
+    _matPorte, _matTole, _metres, _modeleVehicule, _morceauxIti, _niveauPointIti, _panneau, _paroiPente,
     _paroiY, _penteDuTroncon, _poserTuilesIti, _redessinerPlaques, _refaireIti, _rendrePlaque, _repere,
     _sceneChangee, _segmentsChatiere, _sommetPlafond, _viderEquipe, _viderGroupe, _vignetteNeuve, _volumeAcces,
     _volumeContenant, _volumesIti, _volumesItiAcces });

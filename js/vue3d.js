@@ -21,7 +21,8 @@
 //   checkup : sol en pente, niveaux entremêlés) } ;
 //   code « six vers le bas » : kta:vue3dCode ;
 //   opts : { distanceVue (m), tuiles (bool), depart {x, y, cap, niveau}, densiteMax, stats, attenteReprise (ms),
-//   retourFocus, cacheNiveaux (false : caches par niveau coupés, checkup avant / après),
+//   retourFocus, cacheNiveaux (false : caches par niveau coupés, checkup avant / après), avance (false : matières
+//   non préparées, checkup qui compte ce que tient le GPU),
 //   commandes ("joystick" | "pave" : sinon joystick au téléphone, pavé au PC ou option ⚙️, _commandesVoulues) }.
 // Scène (m : x = x image / scale, z = y image / scale, y = hauteur), trois rendus retenus par plan : MIXTE (défaut :
 // structures dressées partout, tracés en tubes seulement loin d'elles, ouverts en entrant dans une chambre),
@@ -63,6 +64,7 @@
 //   vue3dHumide.js (cran « Élevé » : eau et roche mouillée), vue3dRoche.js (de même : roche redessinée),
 //   vue3dMatieres.js (de même : effondrement, remblai, sol et ciel), vue3dMacon.js (de même : maçonneries irrégulières),
 //   vue3dOuvrages.js (de même : métal et bois usés), vue3dGravats.js (de même : gravats au pied des parois),
+//   vue3dAvance.js (matières prêtes avant d'être rencontrées),
 //   vue3dApi.js (greffe, ouvrir / fermer, état, window.KtaVue3D).
 // Doc : docs/ETUDE_VUE_3D.md, vue3d.md § ui.md § Vue 3D · Garde-fous : scripts/smoke/checkup-vue-3d.js, scripts/check-vue3d-fichiers.js
 
@@ -88,6 +90,10 @@
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let MACON_MS, _finirMacon;   // vue3dMacon.js
   V.aLier.push(function () { ({ MACON_MS, _finirMacon } = V); });
+  let _apresRendu, _avantRendu, _preparer;   // vue3dAvance.js
+  V.aLier.push(function () { ({ _apresRendu, _avantRendu, _preparer } = V); });
+  let _noterImage;   // vue3dMesure.js
+  V.aLier.push(function () { ({ _noterImage } = V); });
   let GABARIT, _aleaGraine, _altitudeVoisin, _annoncerNiveau, _appelGreffe, _appliquerPortee, _appliquerRendu,
     _bassinsDuNiveau, _bordEau, _casesAnneau, _cielBassin, _cotesBord, _eauCouvre, _eauDecoupe, _eauxSousDebouche,
     _horsEaux, _majEau, _portionsPan,
@@ -314,7 +320,9 @@
   // noir), échelons tous les 0,3 m. Dimensions (cage d'escalier, puits, aération, largeur de la galerie inclinée,
   // cadre doré) : KtaGalerie.PASSAGE, d'où le tube s'ouvre sur la même emprise (galerieEmprise.js). Escalier :
   // COLIMACON.
-  const VOLUME = Object.assign({ long: 6, echelon: 0.3 }, window.KtaGalerie.PASSAGE);
+  // `sortie` (décision produit) : les montants d'une échelle dépassent d'autant le sol où elle arrive, juste plus haut
+  // que la margelle d'un puits.
+  const VOLUME = Object.assign({ long: 6, echelon: 0.3, sortie: 0.45 }, window.KtaGalerie.PASSAGE);
   // Accès de surface sans passage (_volumeAcces) : formes et dimensions dans KtaGalerie (ACCES, ACCES_DIM), d'où
   // leurs obstacles (cône, porte fermée) sont la règle du pas. Ici, ce que seule la 3D dessine (m) :
   // dalle sombre d'un accès fermé (esf, pef) à `fermeY` au-dessus du plafond, de `fermeEp` ; puits comblé (pc, psf) :
@@ -3218,9 +3226,11 @@
   // veille : ronde de la minuterie (_veille), dt = 0, rien n'est dessiné. Première image après un sommeil : dt d'une
   // image à 60 Hz (le temps endormi ne compte pas, et un pas tenu avance dès cette image).
   function _imageCorps(e, ts, veille) {
+    e.dessinee = false;
+    if (e.mesure) { e.tsPrec = 0; return; }   // « Mesurer la 3D » dessine elle-même
+    const brut = !veille && e.tsPrec && !e.endormie ? ts - e.tsPrec : 0;
     const dt = veille ? 0 : e.tsPrec && !e.endormie ? Math.min(0.1, (ts - e.tsPrec) / 1000) : e.endormie ? 1 / 60 : 0;
     if (!veille) { e.tsPrec = ts; e.endormie = false; }
-    e.dessinee = false;
     const k = e.touches;
     const rapide = _permisGreffe("course") && (k.Shift || (k.av && e.avDepuis > 0 && ts - e.avDepuis > APPUI_LONG));
     const vit = VITESSE * _facteurGreffe("vitesse") * (rapide ? FACTEUR_RAPIDE : 1);
@@ -3317,6 +3327,7 @@
     _majGuidage(ts);
     _majMiniCarte(ts);
     if (e.perdu) return;
+    _preparer(ts);
     _redimensionner();
     if (veille) return;
     if (e.greffe) { e.greffe.appels.image++; _appelGreffe("surImage", dt); }
@@ -3324,11 +3335,14 @@
     e.sale = false;
     _placerCamera();
     _majEau(ts);
+    _avantRendu();
     e.renderer.render(e.scene, e.camera);
+    _apresRendu();
     e.images++;
     e.dessinee = true;
     _mesurerImage(ts, dt);
     if (e.compteur) {
+      _noterImage(brut);
       // Images qui se suivent seulement : la boucle dort au repos, un trou ne compte pas ; la dernière valeur reste.
       if (ts - e.compteurVu > 250) { e.compteurT0 = ts; e.compteurN = 0; } else e.compteurN++;
       e.compteurVu = ts;

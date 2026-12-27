@@ -150,7 +150,7 @@ taisait la descente par un tracé jonction. Tranché :
 
 Choix faits à la livraison, à valider : escalier en volée droite le long de la galerie la plus proche (pas en quart
 tournant), marches pleines jusqu'au fond du volume ; une volée par moitié de largeur entre trois niveaux ; échelle
-contre une paroi, montants qui dépassent du sol d'un mètre ; ciel = dégradé clair (couleur de la scène) ; aucune
+contre une paroi, montants qui dépassent du sol de 45 cm ; ciel = dégradé clair (couleur de la scène) ; aucune
 collision avec les volumes (on ne tombe pas dans un puits, on traverse une marche) ; bandeau « Niveau n » aussi après
 un passage 🪜, pas seulement en suivi ; appareil réglé en « mouvement réduit » : fondu seul. Un tracé du sol (ruban)
 qui passe sur une bouche y est coupé (gabarit du sol) plutôt que dessiné en passerelle : le plus simple, et rien ne

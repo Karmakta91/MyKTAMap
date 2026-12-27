@@ -35,9 +35,9 @@
 ## Maintenant
 
 - **Vue 3D : cran Élevé à juger sur iPhone et iPad** — ajoutés depuis l'essai sur iPhone du 26/12/2026, jamais vus sur
-  appareil : piliers aux stries adoucies, murs bâtis pierre par pierre, effondrement et remblai, sol, ciel,
-  métal et bois, gravats au pied des parois (`vue3d.md` § Qualité graphique). Compteur : Mode Développeur, « Images par seconde en 3D ».
-  `qui: KARMA · action: marcher en Élevé, compteur allumé, dire si ça scintille encore et relever images/s et finesse
+  appareil : piliers, murs pierre par pierre, effondrement, remblai, sol, ciel, métal et bois, gravats (`vue3d.md`
+  § Qualité graphique). Mode Développeur, « Images par seconde en 3D », puis « Mesurer la 3D » dans la vue.
+  `qui: KARMA · action: marcher une minute en Élevé, compteur allumé, dire si ça scintille ou saccade encore, puis envoyer le rapport de « Mesurer la 3D »
   · fini: Élevé validé ou réglages demandés · depuis: 26/12/2026 · taille: S · id: vue3d-rendu-enrichi`
 
 - **Outil « Sous-sol » (données publiques BRGM, altitude IGN)** — lots 1 et 2 faits : carte de l'accueil, tuile Outils et
