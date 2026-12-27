@@ -34,9 +34,9 @@
 
 ## Maintenant
 
-- **Vue 3D : cran Élevé à juger sur iPhone et iPad** — sur dev le 26/12/2026. Après essai sur iPhone : reflet de la roche
-  dans l'eau et éclat du bas des piliers retirés (trop voyants, trop coûteux), image noire passagère corrigée quand la
-  finesse change. Roche redessinée ajoutée ensuite. Compteur : Mode Développeur, « Images par seconde en 3D ».
+- **Vue 3D : cran Élevé à juger sur iPhone et iPad** — ajoutés depuis l'essai sur iPhone du 26/12/2026, jamais vus sur
+  appareil : piliers aux stries adoucies, murs bâtis pierre par pierre, effondrement et remblai, sol et ciel
+  (`vue3d.md` § Qualité graphique). Compteur : Mode Développeur, « Images par seconde en 3D ».
   `qui: KARMA · action: marcher en Élevé, compteur allumé, dire si ça scintille encore et relever images/s et finesse
   · fini: Élevé validé ou réglages demandés · depuis: 26/12/2026 · taille: S · id: vue3d-rendu-enrichi`
 
@@ -54,10 +54,10 @@
 
 ## Ensuite
 
-- **Vue 3D : plafond et sol en relief, gravats, ouvrages** — retenus par KARMA (QCM du 26/12/2026), dans cet ordre, un
-  lot chacun, cran Élevé : ciel bombé et sol creusé par le passage ; petits cailloux au pied des parois (décor, jamais
-  au milieu du passage) ; échelles, portes et grilles en métal rouillé et bois.
-  `qui: Claude · action: lancer le suivant dès qu'une place se libère · fini: trois lots sur dev, coût cumulé mesuré ·
+- **Vue 3D : gravats au pied des murs, ouvrages** — retenus par KARMA (QCM du 26/12/2026), dans cet ordre, un lot
+  chacun, cran Élevé : petits cailloux au pied des parois (décor, jamais au milieu du passage) ; échelles, portes et
+  grilles en métal rouillé et bois.
+  `qui: Claude · action: lancer le suivant dès qu'une place se libère · fini: deux lots sur dev, coût cumulé mesuré ·
   depuis: 26/12/2026 · taille: L · id: vue3d-relief-gravats-ouvrages`
 
 - **Tracker : précision de la détection de pas** — lots 1 à 5 de l'étude codés, à l'essai (éteints à l'usine, sauf

@@ -29,7 +29,7 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
 
 ## Fichiers de la vue 3D
 
-Treize fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre de `interface.js > VUE3D_FICHIERS`
+Quatorze fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre de `interface.js > VUE3D_FICHIERS`
 (téléchargés en parallèle, exécutés dans l'ordre : `async = false`). Un fichier en échec : rien n'est gardé
 (`KtaVue3D` retiré, scripts ôtés), le toucher suivant recharge le tout. Même liste dans `sw.js` et le `README.md`
 (`scripts/check-vue3d-fichiers.js`). Lignes et Ko : état du découpage (phase 1).
@@ -47,6 +47,7 @@ Treize fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ord
 | `vue3dEnrichi.js` | Rendu enrichi (cran Élevé) : ombres aux raccords, shaders des textures sans répétition, lampe, parois irrégulières (§ Qualité graphique) | 850 | 46 |
 | `vue3dHumide.js` | Eau et roche mouillée du rendu enrichi : carte d'humidité, rive, teinte, pierre assombrie (§ Eau et roche mouillée) | 259 | 16 |
 | `vue3dRoche.js` | Roche redessinée du rendu enrichi : textures des bancs, du grain et des formes (coups, fissures, silex), shader qui les pose, origine d'un contour (§ Roche redessinée) | 365 | 20 |
+| `vue3dMatieres.js` | Effondrement, remblai, sol et ciel du rendu enrichi : planches de tuiles, carte de passage, shaders (§ Sol, ciel, effondrement et remblai) | 468 | 30 |
 | `vue3dMacon.js` | Maçonneries du rendu enrichi : murs, parpaings, parois en pierre, blocs de pilier à bras, piédroits, margelles, bâtis après coup (§ Maçonneries irrégulières) | 691 | 41 |
 | `vue3dApi.js` | Greffe d'un add-on, ouvrir / fermer, état relu par les checkups, liaison, `window.KtaVue3D` | 1 291 | 80 |
 
@@ -1903,8 +1904,9 @@ dans ce document, s'y affiche « Couleurs de la légende ». ⚠️ contrat (dé
   haut, un par image à l'approche. Pied et tête des parois : assombris dans leur shader ; la tête, pas en vue
   d'édition (plafond caché).
 - **Textures sans répétition** (`_enrichirShader`, `_texBruit`) : sol et ciel mêlent leur motif à lui-même tourné et
-  décalé, par plages, relief compris (la roche des parois n'a plus de motif peint : § Roche redessinée). Une
-  maçonnerie garde ses joints. Partout, taches larges en coordonnées du plan et bas de murs humides par endroits.
+  décalé, par plages, relief compris, quand ils portent encore leur motif peint (roche, sol, ciel et tas sont
+  redessinés : § Roche redessinée, § Sol, ciel, effondrement et remblai). Une maçonnerie
+  garde ses joints. Partout, taches larges en coordonnées du plan et bas de murs humides par endroits.
 - **Lampe** (`_allumer`, `_lampeEnrichie`, `LUMIERE`) : carte du faisceau (point chaud, couronne, bord doux), une lumière
   ponctuelle faible au bout du faisceau pour la lumière renvoyée (cinq rayons au sol, `_jusquA`). ⚠️ contrat (décision
   produit) : pas de poussière en suspension. Luminosité et ouverture restent celles des curseurs. 🩸 L'eau brille :
@@ -1921,7 +1923,11 @@ dans ce document, s'y affiche « Couleurs de la légende ». ⚠️ contrat (dé
   le remplissage (surtout les textures) ; la densité adaptative (§ Rendu léger) le rattrape. Jamais mesuré sur la carte
   graphique d'un vrai appareil.
 - Mise au point : `KtaVue3D.reglerEnrichi({ occlusion, textures, lampe, parois, macon, eau, mouille,
-  roche })`, effet par effet, jamais retenu ; `etat().enrichi`.
+  roche, eboulis, sol, ciel })`, effet par effet, jamais retenu ; `etat().enrichi`.
+- 🩸 **Motif peint à la demande** (`vue3dTextures.js > _habillerSiLu`, `_habillerDus`) : le motif peint de la roche et des
+  tas n'est dessiné qu'au premier cran qui le lit ; en Élevé, le matériau porte une carte vide (sans elle, three.js ne
+  compile ni les coordonnées de texture ni le repère de la face). C'est ce qui garde la première ouverture au temps
+  d'avant : les planches de tuiles coûtent autant que les motifs qu'elles remplacent.
 
 ### Roche redessinée
 
@@ -1939,6 +1945,10 @@ pilier à bras en calcaire exploité à la main ; maçonnerie, sol et plafond ne
 - **Bancs** : lus à l'altitude du monde (`_suivreRoche` : altitude du niveau par `KtaGalerie.altitude`), donc à la même
   hauteur d'un pilier à l'autre, au tournant d'un angle et d'un niveau à l'autre ; ils ondulent d'une dizaine de
   centimètres avec les taches larges, en coordonnées du plan. Une même colonne pour tous les plans.
+- ⚠️ contrat (décision produit) : **un banc se lit à sa nuance, pas à ses joints**. Épaisseurs de 16 à 95 cm, les minces
+  plus nombreux ; d'un banc à l'autre, la teinte passe sur 9 cm. Un joint sur deux seulement est marqué (`BANCS.marque`), clair,
+  de 1 à 2 cm, et effacé sur la moitié de sa longueur, pas au même endroit que ses voisins. Tous tracés, ils rayaient
+  le pilier de haut en bas.
 - **Traces d'outil** (`plage`, `coup`) : trois plages par tuile ; chacune tire l'outil (pic ou aiguille, obliques ;
   lance, presque droite), l'orientation, l'écart et la longueur ; chaque coup, sa place, son travers, sa largeur, sa
   profondeur, ou son absence. Un coup entre franc et s'éteint, et n'est jamais coupé au bord de sa plage.
@@ -1959,9 +1969,45 @@ pilier à bras en calcaire exploité à la main ; maçonnerie, sol et plafond ne
 - **Coût** (relevé fictif, effet éteint / allumé alternés, carte graphique d'un PC, image de 7 054 × 4 703) : pilier de
   face 3,60 → 3,67 ms, roche plein écran 3,72 → 3,85 ms, salle 3,40 → 3,49 ms, soit + 2 à + 4 %. Ni appel de dessin ni
   triangle de plus. Première ouverture + 2 à + 6 % ; les suivantes, + 25 à 50 ms (les textures y sont redessinées).
-  4 Mo de textures, contre celles de la carte peinte, rendues.
+  4 Mo de textures, contre celles de la carte peinte ; le grain sert aussi aux matières ci-dessous.
 - **Limites** : un banc n'a ni pendage ni épaisseur qui change le long du plan ; un front en deux morceaux y a deux
   tirages de coups. Jamais mesuré sur la carte graphique d'un vrai appareil.
+
+### Sol, ciel, effondrement et remblai
+
+`js/vue3dMatieres.js`, effets `eboulis` (effondrement et remblai), `sol` et `ciel` du rendu enrichi : mêmes contrats que
+la roche (dessin seulement ; en galerie ou à un autre cran, ni texture ni ligne de shader, et les motifs peints).
+
+- **Planches** : `_plancheTas` (quatre tuiles d'effondrement de 2,1 m, quatre de remblai de 1,7 m), `_plancheSemis`
+  (quatre tuiles de ciel : fissures et coups de pic ; quatre de sol : cailloux), `_bosses` (grandes ondulations, 8,3 m).
+  Chaque case tire sa tuile et ses miroirs (`_CASE`), les taches la déforment. ⚠️ contrat (décision batterie) : au plus
+  trois lectures de texture par pixel en plus des taches, une quatrième pour le sol (carte de passage) ; ni boucle ni éclat.
+- **Effondrement et remblai** (`_glslTas`) : deux couches de la même planche, tournées d'un quart de tour l'une par rapport à
+  l'autre ; en chaque point, la plus haute gagne et l'autre s'assombrit à son pied. Effondrement : gros blocs calcaires
+  enchevêtrés, arêtes vives, un peu de terre au fond des creux. Remblai : la terre recouvre tout, les pierres en sortent
+  à moitié. Même calcaire que les piliers, un peu plus clair (cassure fraîche). 🩸 Le bord d'une tuile est vide : la
+  seconde couche est décalée pour que ses bords tombent au milieu des tuiles de la première, sinon la terre dessine
+  un carreau.
+- **Faces debout** : le motif suit la face et la hauteur, axe pris parmi huit ; dessus, talus et cônes : vus de haut. Deux
+  parois face à face lisent chacune leur suite (`ktaMaD`), sinon l'une est le reflet de l'autre.
+- **Ciel** (`_CIEL`) : bombé et irrégulier par la lumière seule ; une fissure sur une case sur deux au plus, d'épaisseur
+  inégale, interrompue ; quelques coups de pic. ⚠️ contrat (décision produit) : pas de relief réel — il ouvrirait un jour
+  au ras des piliers et changerait la hauteur libre lue à l'œil.
+- **Sol** (`_SOL`) : damé, bosselé, cailloux par amas. Le long des tracés, la **carte de passage** (`_suivrePassage`, 256 px,
+  32 m autour de la vue, 96 m en Édition) le creuse de 7 cm au dessin, le lisse et le débarrasse de ses cailloux, sur
+  85 cm de part et d'autre. Refaite quand on s'éloigne d'un huitième de son côté ou que la scène change (un tracé masqué
+  par les filtres ne creuse rien) ; au repos, jamais.
+- **Partout où la matière va** : sols et ciels en pente (genres « masse » et « toit »), dessus d'une masse au sol, fond d'un
+  bassin, coupes d'une masse, galerie creusée dans une zone, cône d'éboulis, bouchon de puits, dessus en Édition, voisin
+  vu à travers le sol (`_tasEstompe`, sans relief).
+- 🩸 **Lampe au front** : une facette qui tourne le dos à l'œil serait noire d'encre ; elle est ramenée à une clarté d'ombre
+  (`_NORMALE`). En rasant, le relief s'adoucit ; plus fin que le pixel, il s'efface (`ktaMaFin`) : pas de scintillement en
+  marchant. Vu de très haut, bosses et grain laissent la place aux taches (`ktaMaPres`), sinon le carreau se lit.
+- **Coût** : image de −13 à +10 % selon la vue face aux motifs peints (1,3 à 1,6 ms en 2560 × 1520, carte
+  graphique de PC), au plus +8 % en 6000 × 4000 ; ouverture inchangée, première comprise (les motifs peints ne sont plus
+  dessinés, « Motif peint à la demande ») ; 6 Mo de textures au plus.
+- **Limites** : le creux du passage est dessiné, on ne descend pas dedans. Jamais mesuré sur la carte graphique d'un vrai
+  appareil.
 
 ### Maçonneries irrégulières
 
@@ -2957,6 +3003,10 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   (ressemblance du morceau de paroi le plus répété le long d'un front) ; bancs à la même hauteur sur deux piliers, 4 m
   plus haut au niveau du dessus ; teinte moyenne gardée, parpaing, butées et marche inchangés ; scintillement en
   marchant ; voisin en transparence ; mémoire rendue.
+  Sol, ciel, effondrement et remblai (§ 67, `KTA_V3D_SEUL=matieres`, Chromium et WebKit) : Moyen et galerie identiques ;
+  chaque effet visible chez lui et nulle part ailleurs, géométries, butées et hauteur des yeux inchangées ; répétition
+  mesurée sur les quatre matières ; parois d'une galerie différentes ; effondrement et remblai distincts ; sol lissé le
+  long du tracé seulement ; carte de passage refaite au loin, jamais au repos ; scintillement ; mémoire rendue.
   Eau et roche mouillée (§ 64, `KTA_V3D_SEUL=eau-enrichie`, Chromium et WebKit) : Moyen et galerie identiques, eau
   comprise ; bassin, flaque, profonde, Noyée, creux, nappe en pente, tube : chaque effet visible, géométries
   inchangées, rive adoucie, aucune tache rose ; pierre mouillée jamais plus claire que sèche, dessous de la surface clair, rien loin de l'eau ;
