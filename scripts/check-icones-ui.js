@@ -585,7 +585,16 @@ const SRC_INTERFACE = lire("js/interface.js");
   const pied = /class="kta-readme-modal-footer">([\s\S]*?)<\/div>/.exec(DOCS);
   const corpsPied = pied ? pied[1].replace(/<!--[\s\S]*?-->/g, "") : "";
   t("1 bis. Documentation : crédits du pied de fenêtre en SVG (ktaIcone), sans emoji",
-    !!pied && (corpsPied.match(/ktaIcone\("/g) || []).length === 8 && !EMO.test(corpsPied), corpsPied.trim().slice(0, 120));
+    !!pied && (corpsPied.match(/ktaIcone\("/g) || []).length === 12 && !EMO.test(corpsPied), corpsPied.trim().slice(0, 120));
+  // Mêmes crédits, dans le même ordre, au splash, au pied de l'accueil et au pied de la Documentation. Les données
+  // publiques (OSM, IGN, BRGM) en font partie : leurs licences demandent de citer la source.
+  const noms = (h) => (h || "").replace(/<!--[\s\S]*?-->/g, "").replace(/\$\{[^}]*\}|<[^>]*>|—/g, " ")
+    .replace(/&nbsp;/g, " ").split(/[·\n]/).map((x) => x.trim()).filter(Boolean).join(" · ");
+  const PAGE = lire("index.html");
+  const trois = [/<div id="splashLeafletCredit"[^>]*>([\s\S]*?)<\/div>/, /<div class="kta-loader-credits">([\s\S]*?)<\/div>/]
+    .map((re) => noms((re.exec(PAGE) || [])[1])).concat([noms(corpsPied.slice(corpsPied.indexOf("—")))]);
+  t("1 bis. crédits identiques au splash, au pied de l'accueil et de la Documentation, OSM, IGN et BRGM compris",
+    new Set(trois).size === 1 && ["OSM", "IGN", "BRGM"].every((n) => trois[0].split(" · ").includes(n)), trois.join("\n   "));
 }
 
 // ── 2. noms connus ─────────────────────────────

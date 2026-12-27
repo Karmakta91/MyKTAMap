@@ -609,10 +609,21 @@ function _ouvrirReadmeModal(html, opts) {
       </div>
       <div class="kta-readme-modal-footer">
         <span class="kta-readme-modal-by">Développé par <img src="icon/karma.png" alt="KARMA"></span>
-        <!-- Mêmes crédits et mêmes icônes que le splash et le pied de l'accueil. &amp;nbsp; entre icône et nom : la
-             paire ne se coupe jamais. -->
-        <span>— ${window.ktaIcone("leaf")}&nbsp;Leaflet · ${window.ktaIcone("box")}&nbsp;three.js · ${window.ktaIcone("package")}&nbsp;JSZip · ${window.ktaIcone("file-text")}&nbsp;jsPDF ·
-          ${window.ktaIcone("globe")}&nbsp;OSM · ${window.ktaIcone("route")}&nbsp;Dijkstra · ${window.ktaIcone("camera")}&nbsp;html2canvas · ${window.ktaIcone("palette")}&nbsp;Twemoji</span>
+        <!-- Mêmes crédits et mêmes icônes que le splash et le pied de l'accueil. .kta-credit : icône et nom
+             ne se séparent jamais. -->
+        <span>—
+          <span class="kta-credit">${window.ktaIcone("leaf")}&nbsp;Leaflet</span> ·
+          <span class="kta-credit">${window.ktaIcone("box")}&nbsp;three.js</span> ·
+          <span class="kta-credit">${window.ktaIcone("package")}&nbsp;JSZip</span> ·
+          <span class="kta-credit">${window.ktaIcone("file-text")}&nbsp;jsPDF</span> ·
+          <span class="kta-credit">${window.ktaIcone("camera")}&nbsp;html2canvas</span> ·
+          <span class="kta-credit">${window.ktaIcone("book-open")}&nbsp;PDF.js</span> ·
+          <span class="kta-credit">${window.ktaIcone("pencil-line")}&nbsp;Lucide</span> ·
+          <span class="kta-credit">${window.ktaIcone("palette")}&nbsp;Twemoji</span> ·
+          <span class="kta-credit">${window.ktaIcone("globe")}&nbsp;OSM</span> ·
+          <span class="kta-credit">${window.ktaIcone("map")}&nbsp;IGN</span> ·
+          <span class="kta-credit">${window.ktaIcone("m-sous-sol")}&nbsp;BRGM</span> ·
+          <span class="kta-credit">${window.ktaIcone("route")}&nbsp;Dijkstra</span></span>
       </div>
     </div>
   `;

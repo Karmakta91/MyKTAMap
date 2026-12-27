@@ -1002,6 +1002,7 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 - ☀️ **Thème clair** : surcharges réécrites en jetons `--kta-*` communs aux deux thèmes ; `check-theme-clair.js` (cliquet).
 - 🧊 **Stockage local plein** : réglages du guidage, des notifications et de l’interface gardés pour la page.
 - ⚖️ **Fonds de carte en règle** (`fondsCarte.js`, `osmView.js`, `osmHomePreview.js`, `fondOsmPlan.js`, `sw.js`) : la licence suit chaque crédit (OSM : ODbL ; IGN et BRGM : Licence Ouverte 2.0) ; l’enregistrement hors ligne des tuiles OpenStreetMap et la case « Masquer les crédits des cartes » sont **retirés**, interdits par les règles de leur serveur de tuiles ; `js/osmTilesCache.js` supprimé ; la base `myktamap_osm_tiles` est effacée à l’ouverture, avec un message si elle contenait des tuiles.
+- 🙏 **Crédits complétés** (`index.html`, `js/interfaceDocs.js`, `bienvenue.merci.l3`, guides) : IGN, BRGM, PDF.js et Lucide au splash, au pied de l’accueil et de la Documentation ; polices dans les guides ; licence de Lucide jointe (`icon/LICENSE-lucide.txt`) ; les trois listes tenues identiques par `check-icones-ui.js`.
 - 🕳️ **Outil Sous-sol, à l’essai** (`js/sousSolDonnees.js`, `sousSolFiches.js`, `sousSolCarte.js`, `sousSolPlan.js`, nouveaux) : forages, carrières, mouvements de terrain et cavités du BRGM autour de l’endroit montré, d’une ville ou d’un point, sur la carte de l’accueil, et autour d’un plan calé ; altitude de l’IGN quand le BRGM ne la donne pas. Mode Développeur seulement ; rien ne part sans une recherche, et la case « Outil Sous-sol » coupe tout ; demande deux domaines de plus dans `connect-src` de la CSP du serveur.
 
 #### v2.42.1 (20/12/2026) — Correctifs après essai sur iPhone et iPad (branche `Karma_dev`)
@@ -10952,4 +10953,4 @@ Pattern `height: auto !important; max-height: 90vh !important;` appliqué sur 6 
 
 > Usage commercial interdit sans accord écrit préalable. Pour toute question : Instagram **@karma_kta** ou **contact@myktamap.fr** (usage pro / licence : **https://pro.myktamap.fr**).
 
-**Crédits librairies & algorithmes** — 🍃 Leaflet (cartographie) · 📦 JSZip (archives) · 📤 jsPDF (PDF imprimable) · 🧭 Dijkstra (chemin court) · 🌐 GPX 1.1 standard (interop outdoor).
+**Crédits librairies & algorithmes** — 🍃 Leaflet (cartographie) · 🧊 three.js (vue 3D) · 📦 JSZip (archives) · 📤 jsPDF (PDF imprimable) · 📸 html2canvas (captures) · 📄 PDF.js (lecture des PDF) · ✏️ Lucide (icônes, ISC) · 🎨 Twemoji (emoji, CC-BY 4.0) · 🌍 OpenStreetMap (ODbL), IGN et BRGM (Licence Ouverte 2.0) · 🧭 Dijkstra (chemin court) · 🌐 GPX 1.1 standard (interop outdoor). Versions et licences des librairies : `lib/VERSIONS.md`.

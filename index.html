@@ -209,17 +209,21 @@
       <img src="icon/karma.png" alt="KARMA" id="splashKarmaImg">
     </div>
 
-    <!-- Crédits librairies + algorithme (Dijkstra = pathfinder), en bas à gauche, 2 lignes : le <br> force la
-         coupure ; la 2e (4 noms) s'aligne sur la signature, la 1re (4 noms) passe au-dessus d'elle. -->
+    <!-- Crédits, en bas à gauche, 3 lignes de 4 noms : librairies, puis données publiques (OSM, IGN, BRGM) et algorithme
+         (Dijkstra = pathfinder). La dernière, la plus courte, s'aligne sur la signature. -->
     <div id="splashLeafletCredit" class="kta-splash-coin">
       <span data-kta-ico="leaf"></span>&nbsp;Leaflet ·
       <span data-kta-ico="box"></span>&nbsp;three.js ·
       <span data-kta-ico="package"></span>&nbsp;JSZip ·
       <span data-kta-ico="file-text"></span>&nbsp;jsPDF<br>
-      <span data-kta-ico="globe"></span>&nbsp;OSM ·
-      <span data-kta-ico="route"></span>&nbsp;Dijkstra ·
       <span data-kta-ico="camera"></span>&nbsp;html2canvas ·
-      <span data-kta-ico="palette"></span>&nbsp;Twemoji</div>
+      <span data-kta-ico="book-open"></span>&nbsp;PDF.js ·
+      <span data-kta-ico="pencil-line"></span>&nbsp;Lucide ·
+      <span data-kta-ico="palette"></span>&nbsp;Twemoji<br>
+      <span data-kta-ico="globe"></span>&nbsp;OSM ·
+      <span data-kta-ico="map"></span>&nbsp;IGN ·
+      <span data-kta-ico="m-sous-sol"></span>&nbsp;BRGM ·
+      <span data-kta-ico="route"></span>&nbsp;Dijkstra</div>
   </div>
   <!-- ⚠️ ktaSplash.js : SYNCHRONE et juste après le splash (mouvement réduit lu avant la première peinture,
        plafond de sécurité armé dès le début). -->
@@ -551,19 +555,23 @@
           · <span data-kta-ico="mail"></span> <a href="mailto:contact@myktamap.fr">contact@myktamap.fr</a>
           <span class="kta-licence-community">· <span data-kta-ico="briefcase"></span> <a href="https://pro.myktamap.fr/?presentation" target="_blank" rel="noopener noreferrer" data-i18n="home.footer.proLink">Licence pro</a></span>
           <!-- Conditions d'utilisation, en consultation (non bloquant) -->
-          · <span data-kta-ico="scale"></span> <a href="#" id="kta-footer-cgu" data-i18n="legal.footer.link">Conditions d'utilisation</a>
+          · <span class="kta-credit"><span data-kta-ico="scale"></span> <a href="#" id="kta-footer-cgu" data-i18n="legal.footer.link">Conditions d'utilisation</a></span>
         </div>
         <div class="kta-loader-credits">
-          <!-- Crédits identiques en community et pro. &nbsp; entre icône et nom : la paire ne se coupe jamais,
-               la coupure se fait sur « · ». -->
-          <span data-kta-ico="leaf"></span>&nbsp;Leaflet ·
-          <span data-kta-ico="box"></span>&nbsp;three.js ·
-          <span data-kta-ico="package"></span>&nbsp;JSZip ·
-          <span data-kta-ico="file-text"></span>&nbsp;jsPDF ·
-          <span data-kta-ico="globe"></span>&nbsp;OSM ·
-          <span data-kta-ico="route"></span>&nbsp;Dijkstra ·
-          <span data-kta-ico="camera"></span>&nbsp;html2canvas ·
-          <span data-kta-ico="palette"></span>&nbsp;Twemoji
+          <!-- Crédits identiques en community et pro. .kta-credit : icône et nom ne se séparent jamais (WebKit coupe après
+               une icône malgré &nbsp;), la coupure se fait sur « · ». -->
+          <span class="kta-credit"><span data-kta-ico="leaf"></span>&nbsp;Leaflet</span> ·
+          <span class="kta-credit"><span data-kta-ico="box"></span>&nbsp;three.js</span> ·
+          <span class="kta-credit"><span data-kta-ico="package"></span>&nbsp;JSZip</span> ·
+          <span class="kta-credit"><span data-kta-ico="file-text"></span>&nbsp;jsPDF</span> ·
+          <span class="kta-credit"><span data-kta-ico="camera"></span>&nbsp;html2canvas</span> ·
+          <span class="kta-credit"><span data-kta-ico="book-open"></span>&nbsp;PDF.js</span> ·
+          <span class="kta-credit"><span data-kta-ico="pencil-line"></span>&nbsp;Lucide</span> ·
+          <span class="kta-credit"><span data-kta-ico="palette"></span>&nbsp;Twemoji</span> ·
+          <span class="kta-credit"><span data-kta-ico="globe"></span>&nbsp;OSM</span> ·
+          <span class="kta-credit"><span data-kta-ico="map"></span>&nbsp;IGN</span> ·
+          <span class="kta-credit"><span data-kta-ico="m-sous-sol"></span>&nbsp;BRGM</span> ·
+          <span class="kta-credit"><span data-kta-ico="route"></span>&nbsp;Dijkstra</span>
         </div>
       </div>
     </div>
