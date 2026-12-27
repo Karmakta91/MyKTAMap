@@ -1,7 +1,7 @@
 # Étude — outil « Sous-sol » (données publiques autour d'un lieu)
 
 > Décisions de KARMA du 26/12/2026, services retenus et limites connues. L'état du code vit dans
-> `docs/architecture/vue-osm.md` § Outil Sous-sol ; ce document dit pourquoi, et ce qui reste (lot 2).
+> `docs/architecture/vue-osm.md` § Outil Sous-sol ; ce document dit pourquoi, et ce qui reste.
 
 ## Le besoin
 
@@ -11,20 +11,36 @@ ou de l'endroit affiché, **sans avoir de plan calé, ni même de plan**.
 
 ## Décisions
 
-1. **Deux entrées** : la carte de l'accueil et une tuile dans les Outils de l'accueil, qui ouvre la même carte sur la
-   recherche.
-2. **Recherche** : ville (IGN), point GPS (point, virgule ou degrés-minutes-secondes) ou endroit affiché ; rayon de
-   1, 3 ou 5 km. La recherche en ligne n'existe que dans cet outil : celle de la Vue carte reste locale.
+1. **Trois entrées** : la carte de l'accueil, une tuile dans les Outils de l'accueil, qui ouvre la même carte, et le
+   panneau « Fond de carte » d'un plan ouvert (lot 2).
+2. **Recherche** : l'endroit affiché d'abord, directement depuis la carte (« Chercher ici », cercle montré, rayon de 1,
+   3 ou 5 km) ; ville (IGN) ou point GPS (point, virgule ou degrés-minutes-secondes) par la loupe. La recherche en ligne
+   n'existe que dans cet outil : celle de la Vue carte reste locale.
 3. **Consultation seule** : rien n'entre dans un plan ni dans une session. Une zone peut être gardée hors ligne, avec
    son poids affiché et sa suppression.
-4. **Case à part** dans Configuration, comme celle de la Vue carte. Pas de réponse = question avant le premier envoi,
-   qui nomme les domaines et ce qui part. Refusé ou décoché = aucune requête, l'outil le dit et ne montre que les zones
-   gardées. Incognito = aucune requête.
+4. **Une case par usage** dans Configuration : « Fonds de carte » et « Outil Sous-sol », l'IGN servant aux deux. Celle
+   du Sous-sol est **allumée d'office** (décision du 26/12/2026, qui remplace la question avant le premier envoi) :
+   rien ne part sans une recherche ou une altitude demandée, et ce qui part, à qui, se lit avant de toucher le bouton.
+   Décochée = aucune requête, l'outil le dit et ne montre que les zones gardées ; le refus n'est jamais réécrasé.
+   Incognito = aucune requête.
 5. **Mode Développeur seulement** tant que l'outil n'a pas été essayé sur appareil et que les serveurs n'ont pas la
    CSP : une constante, `js/sousSolDonnees.js > OUVERT_A_TOUS`.
 6. **Avertissement** avant le premier envoi et sur tout résultat (zone vide et zone gardée comprises), et
    transparence technique à jour partout où l'app dit ce qu'elle contacte.
 7. **Licence affichée** partout où une donnée s'affiche, comme pour OpenStreetMap et l'IGN (§ Licences).
+8. **Altitude du sol** : celle du BRGM s'affiche dans la fiche. Quand il ne la donne pas, un bouton la demande à l'IGN ;
+   jamais de requête à l'ouverture d'une fiche.
+
+## Mode plan (lot 2)
+
+- **Plan calé seulement.** Sans calage, l'outil le dit et ne demande rien.
+- **Zone élargie et arrondie** : le BRGM ne reçoit pas l'emprise du plan mais un rectangle calé sur une grille fixe
+  d'environ 2 km, au moins 700 m plus large de chaque côté. L'altitude part arrondie à une dizaine de mètres. Les deux
+  sont écrits à l'écran avant l'envoi. Ce que cela ne cache pas : le secteur.
+- **Points posés sur le plan**, quel que soit le niveau ouvert : ils sont en surface, l'outil ne les rattache à aucun
+  niveau. Leur place dépend du calage, l'avertissement le dit.
+- **Consultation seule** : rien dans la session, les exports, l'itinéraire ni la 3D ; tout s'oublie en quittant le plan.
+- **Sous terre** : une zone gardée qui couvre le plan se rouvre d'elle-même, sans réseau, avec sa date.
 
 ## Services
 
@@ -40,7 +56,8 @@ Tous sans clé, en CORS ouvert, interrogés depuis le navigateur. Vérifiés à 
 | Altitude du sol | `https://data.geopf.fr/altimetrie/…/elevation.json` | `ign_rge_alti_wld` |
 
 Le site InfoTerre, l'API Géorisques et les fiches d'ouvrage du BRGM ne répondaient pas : aucun lien n'y mène.
-Ce qui part : un rectangle arrondi à ~100 m vers l'extérieur (BRGM), le nom de ville tapé ou le point touché (IGN).
+Ce qui part : un rectangle arrondi à ~100 m vers l'extérieur (BRGM), celui d'un plan bien plus largement (§ Mode plan) ;
+le nom de ville tapé ou le point touché (IGN).
 Jamais la position de l'appareil ni un contenu de plan.
 
 ## Licences
@@ -70,7 +87,5 @@ Ces licences s'affichent au pied de la carte et dans la fenêtre « En savoir pl
 
 ## Ce qui reste
 
-- **Ouverture à tous** : CSP des serveurs, essai sur appareil, puis `OUVERT_A_TOUS = true` et les guides.
-- **Lot 2, mode plan** : même moteur (`window.KtaSousSol`, positions WGS84), converti par le calage du plan. À décider :
-  réservé aux plans calés, zone prise sur l'emprise du plan ou le point visé, calque à part jamais enregistré, place du
-  bouton, exports sans ces points, profondeur des forages en regard des niveaux.
+- **Ouverture à tous** : CSP de dev et de myktamap.fr, essai sur appareil, puis `OUVERT_A_TOUS = true` et les guides.
+- Pistes non décidées : points dans les exports, profondeur des forages en regard des niveaux.

@@ -8,7 +8,7 @@
 // Instrumente fetch, XHR, sendBeacon, WebSocket, EventSource ; buffer mémoire de 500 entrées ; journal en
 //   direct dans la modale 📋 Voir le journal réseau. Il OBSERVE sans rien bloquer.
 // ⚠️ Requêtes vers un tiers, coupées par le mode incognito : le fond de carte (OpenStreetMap, ou IGN s'il est choisi :
-//   js/fondsCarte.js), case Vue carte (OsmView.isOptedIn) ; l'outil Sous-sol (BRGM, IGN : js/sousSolDonnees.js), case
+//   js/fondsCarte.js), case Fonds de carte (OsmView.isOptedIn) ; l'outil Sous-sol (BRGM, IGN : js/sousSolDonnees.js), case
 //   Sous-sol. Les tuiles posées en <img> ne passent pas par fetch/XHR : visibles seulement dans l'onglet Réseau de F12.
 // Origines attendues (WHITELIST_HUMAN) : même origine (dont <origin>/ping.html, corps "OK") ; blob: et data:
 //   (locales) ; tile.openstreetmap.org ; data.geopf.fr (fonds IGN, Sous-sol) ; geoservices.brgm.fr (Sous-sol).
@@ -41,10 +41,10 @@
         "DNS / SSL / Nginx en un seul appel)",
       "blob: URLs (références locales au navigateur — utilisées par le tiling V2 pour servir les tuiles d'image depuis le ZIP en mémoire ; aucune fuite réseau possible)",
       "data: URLs (base64 inline — icônes SVG embarquées dans le code, exports image ; aucune fuite réseau possible)",
-      "OpenStreetMap (tile.openstreetmap.org) — fond de la Vue carte, en lecture seule, coupé si tu décoches « 🗺️ Vue carte »",
-      "IGN (data.geopf.fr) — fonds IGN aérien et plan, seulement si tu les choisis, en lecture seule, coupés si tu décoches « 🗺️ Vue carte »",
-      "BRGM (geoservices.brgm.fr) — outil Sous-sol, seulement après ton accord : reçoit la zone cherchée (un rectangle), renvoie les données publiques du sous-sol ; coupé si tu décoches « Sous-sol » (outil visible seulement avec le Mode Développeur)",
-      "IGN (data.geopf.fr) — outil Sous-sol, seulement après ton accord : reçoit le nom de la ville tapée ou le point dont tu demandes l'altitude ; coupé si tu décoches « Sous-sol » (outil visible seulement avec le Mode Développeur)"
+      "OpenStreetMap (tile.openstreetmap.org) — fond de la Vue carte, en lecture seule, coupé si tu décoches « Fonds de carte »",
+      "IGN (data.geopf.fr) — fonds IGN aérien et plan, seulement si tu les choisis, en lecture seule, coupés si tu décoches « Fonds de carte »",
+      "BRGM (geoservices.brgm.fr) — outil Sous-sol, seulement quand tu lances une recherche : reçoit la zone cherchée (un rectangle ; sur un plan ouvert, sa zone élargie et arrondie), renvoie les données publiques du sous-sol ; coupé si tu décoches « Outil Sous-sol » (outil visible seulement avec le Mode Développeur)",
+      "IGN (data.geopf.fr) — outil Sous-sol, seulement quand tu le demandes : reçoit le nom de la ville tapée ou le point dont tu demandes l'altitude (sur un plan, arrondi à une dizaine de mètres) ; coupé si tu décoches « Outil Sous-sol », pas « Fonds de carte » (outil visible seulement avec le Mode Développeur)"
     ];
     const sameOrigin = _t("netaudit.whitelist.sameOrigin", { origin: origin });
     const blob       = _t("netaudit.whitelist.blob");

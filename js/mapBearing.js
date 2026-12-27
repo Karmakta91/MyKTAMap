@@ -779,7 +779,7 @@
   // par un ResizeObserver (cf _observerFloaters).
   const FLOATERS_BAS = ["#kta-ipl-back-float", ".kta-ipr-next-float",
                         ".kta-iti-floater", ".kta-north-picker-overlay",
-                        ".kta-supp-trace-floater", "#kta-refonte-statusbar"];
+                        ".kta-supp-trace-floater", "#kta-soussol-plan", "#kta-refonte-statusbar"];
 
   function _placerBoutonRecentrer() {
     if (!_btnRecentrer) return;

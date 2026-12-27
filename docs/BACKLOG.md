@@ -40,11 +40,11 @@
   `qui: KARMA · action: marcher en Élevé, compteur allumé, dire si ça scintille encore et relever images/s et finesse
   · fini: Élevé validé ou réglages demandés · depuis: 26/12/2026 · taille: S · id: vue3d-rendu-enrichi`
 
-- **Outil « Sous-sol » (données publiques BRGM, altitude IGN)** — lot 1 fait (carte de l'accueil et tuile
-  Outils, Mode Développeur seulement) ; marche sur le pro (essai du 26/12/2026). Restent la CSP de dev et de
-  myktamap.fr, l'ouverture à tous (`OUVERT_A_TOUS`) et le lot 2, mode plan : `docs/ETUDE_SOUS_SOL.md`.
-  `qui: KARMA · action: poser la CSP sur dev et myktamap.fr, dire si on ouvre à tous · fini: lots 1 et 2 sur dev, ouverture
-  à tous · depuis: 26/12/2026 · taille: L · lot: sous-sol-osm · id: sous-sol-brgm`
+- **Outil « Sous-sol » (données publiques BRGM, altitude IGN)** — lots 1 et 2 faits : carte de l'accueil, tuile Outils et
+  plan calé, Mode Développeur seulement. CSP posée sur les trois sites. Reste l'ouverture à tous (`OUVERT_A_TOUS`), après
+  un essai du mode plan sur appareil : `docs/ETUDE_SOUS_SOL.md`.
+  `qui: KARMA · action: essayer la bande de l'accueil et le mode plan sur iPhone, dire si on ouvre à tous · fini: ouvert
+  à tous · depuis: 26/12/2026 · taille: S · lot: sous-sol-plan · id: sous-sol-brgm`
 
 - **Tests sur dev en attente de KARMA** — échelle et colimaçon au bord du trou, remonter en Mixte (dos au trou) ;
   « Plafond sur l eau » (3 crans) ; exports sur iPhone ; eau entièrement dans un sol abaissé, à revoir sur l iPad après

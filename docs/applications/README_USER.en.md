@@ -17,7 +17,7 @@ The app has **no ambition to replace** old annotated paper maps, outings guided 
 ### The philosophy
 
 - 🌐 **100% offline by default** — the app works without a network once the map is loaded. You can launch it on a plane, in the metro, or 30 m underground.
-- 🔒 **Zero telemetry** — no third-party service is called to track you. The only outside requests are the update check and, if one of your maps is GPS-calibrated, the background of the Map view, OpenStreetMap or the IGN (on by default, can be turned off in ⚙️ Configuration): none of your map data goes out. Only if you allow it, the BRGM and the IGN are added for the **Subsurface** tool (visible with Developer Mode only): they receive the place you search. The auditor can verify in `🔒 Network audit`.
+- 🔒 **Zero telemetry** — no third-party service is called to track you. The only outside requests are the update check and, if one of your maps is GPS-calibrated, the background of the Map view, OpenStreetMap or the IGN (on by default, can be turned off in ⚙️ Configuration): none of your map data goes out. Only when you start a search in it, the BRGM and the IGN are added for the **Subsurface** tool (visible with Developer Mode only): they receive the place you search. The auditor can verify in `🔒 Network audit`.
 - 📦 **Data ownership** — your annotations, your photos, your measurements are stored **locally**, in the browser. No one else has access to them. You can export everything at any time (`📤 Export`) and erase everything in 2 clicks (`💥 Reset everything`).
 - 🤝 **Open code** — the license is `CC BY-NC-SA 4.0`. You can read the code, audit it. No black box, no marketing.
 - ⚖️ **Discretion = respect** — a map shared carelessly is a weakened place. The app contains no maps by default; it is up to each user to load their own, and **not to distribute them** beyond the circle of trust.
@@ -126,7 +126,7 @@ The author can broadcast **safety alerts** to the whole community: fire, access 
 
 **Your annotations, sessions, maps and personal data stay on your device: nothing is sent to a server or to a third-party service.**
 
-The app only contacts its own site (loading, updates, alerts, connection test) and OpenStreetMap, or the IGN if you pick one of its backgrounds, which serves the background of the **Map view** — on by default, can be turned off in ⚙️ Configuration. That service therefore sees the areas you look at, but none of your map data. The **Subsurface** tool (visible with Developer Mode only) also contacts the BRGM and the IGN, after asking for your agreement.
+The app only contacts its own site (loading, updates, alerts, connection test) and OpenStreetMap, or the IGN if you pick one of its backgrounds, which serves the background of the **Map view** — on by default, can be turned off in ⚙️ Configuration. That service therefore sees the areas you look at, but none of your map data. The **Subsurface** tool (visible with Developer Mode only) also contacts the BRGM and the IGN, but only when you start a search or ask for an elevation; from a map, the area sent is enlarged and rounded. Two boxes in ⚙️ Configuration each turn off their own use: **Basemaps** and **Subsurface tool**.
 
 To check it yourself: ⚙️ Configuration (home screen) › **🔒 Privacy & Audit**:
 
@@ -962,7 +962,7 @@ By default, the route crosses only one border (your map and the destination map)
 
 ## 🌍 Map view
 
-The Map view lays your **georeferenced** maps over the OpenStreetMap map, with their points, paths, zones and structures, in your legend colours. It is **on by default**: the background map comes from OpenStreetMap, which therefore sees the areas you look at; no data from your maps leaves the device. To turn it off: ⚙️ Configuration.
+The Map view lays your **georeferenced** maps over the OpenStreetMap map, with their points, paths, zones and structures, in your legend colours. It is **on by default**: the background map comes from OpenStreetMap, which therefore sees the areas you look at; no data from your maps leaves the device. To turn it off: ⚙️ Configuration → 🔒 Privacy & Audit → untick **Basemaps**.
 
 - **On the home screen**, the **🌍 Map view** widget; its **⛶** button opens the OSM mode full screen.
 - **Card of a point on the home screen map**: tapping a point shows its full description, its tag and level, its GPS position and its photos (those taken or added on this device; photos shipped in a map's file only show up once that map has been opened once). **Open the map on this point** opens the map centred on it, at its level, with its card open. On a phone, it opens in a window like the card on the map (**Open cards in a window** box).
@@ -980,7 +980,7 @@ The Map view lays your **georeferenced** maps over the OpenStreetMap map, with t
 - **Map transparency**: at 0 %, the map hides OpenStreetMap; at 100 %, only OpenStreetMap is left. OpenStreetMap itself stays opaque. Each map remembers its own (50 % the first time). It adds to the base plan **Opacity** slider (≡ Filters): 50 % on each side leaves the plan at 25 %.
 - **My location**: your GPS position, once, without tracking. Refused when you are far from the map, and in incognito mode. Nothing is saved or sent.
 
-The background turns with the oriented map and is off every time a map opens (the transparency is remembered). Without georeferencing, the button is greyed out (hover over it to read why). If the Map view is turned off in ⚙️ Configuration, or in incognito mode, the background is refused. Offline, a line in the panel says so and only saved OpenStreetMap tiles are shown, even with an IGN basemap chosen; at a zoom that was not saved, the closest saved tile is enlarged. Zoomed in very close, OpenStreetMap gets blurry: it does not exist in more detail. Image, PDF and KMZ exports do not contain the background.
+The background turns with the oriented map and is off every time a map opens (the transparency is remembered). Without georeferencing, the button is greyed out (hover over it to read why). If **Basemaps** is unticked in ⚙️ Configuration, or in incognito mode, the background is refused. Offline, a line in the panel says so and the background stays empty. Zoomed in very close, OpenStreetMap gets blurry: it does not exist in more detail. Image, PDF and KMZ exports do not contain the background.
 
 **Search**: the bar in the title row looks for a map or a point among your georeferenced maps; the map flies to it. It reads your maps, without asking the Internet anything.
 
@@ -1700,7 +1700,7 @@ The **⚙️** button at the top of the home screen opens **⚙️ Configuration
   - **📔 Keep a logbook of my outings** (on, see “📔 My logbook”);
   - **💾 Store the map in the app on first load** (on);
   - **🔐 Local access code** (PIN, Face ID): see “🔭 Going further”;
-  - **🔒 Privacy & Audit**: **📋 View the network log**, **📖 What does the app do on the network?** and the **🗺️ Map view** box (see “🔴 Important warnings”) — the app sends none of your data; the only outside sites it contacts are those of the Map view's background (OpenStreetMap, or the IGN), which this box turns off, and those of the Subsurface tool (Developer Mode only), which has its own box;
+  - **🔒 Privacy & Audit**: **📋 View the network log**, **📖 What does the app do on the network?** and the **Basemaps** box (see “🔴 Important warnings”) — the app sends none of your data; the only outside sites it contacts are those of the Map view's background (OpenStreetMap, or the IGN), which this box turns off, and those of the Subsurface tool (Developer Mode only), which has its own box, **Subsurface tool**;
   - **📚 Site maps**: **🚫 Don't load the site's maps on startup**, if you only use your own maps (after a reload, they disappear from the list and the statistics).
 - **🛠️ System & maintenance**:
   - **🛠️ Developer Mode**: verbose logs to copy when reporting a problem, plus technical tools — see “🔭 Going further”;
@@ -1724,7 +1724,7 @@ No Apply button: every field is saved at once (a green flash confirms it). An ou
 - **📍 Navigation & tracker** *(this map)*:
   - **🧭 Tracker start position**: X/Y, **🔍 Pick via a point** or **📍 Click on the map**. Changing the start restarts tracking from there (the current trail is cleared);
   - **Tracker settings**: opens the tracker settings window (steps, calibration, smart navigation, settings being tested), described in “⚙️ Tracker settings”. It also opens from the **⚙️ Settings** tile of the Tracker menu.
-- **🎨 Display** — **🎨 Background under the map** *(this map)*: black, white or neutral grey under the transparent parts of the map (default: the one the map suggests, otherwise per theme); the image export uses it; **⚪ Show circles at intersections** *(this map)*; **🕹️ Classic pad in the 3D view** *(this device only)*: on a phone, the ▲ ▼ ◀ ▶ ↶ ↷ buttons instead of the joystick; **🎤 Voice commands (BETA)** *(all maps)*: a 🎤 button to drive the app by voice, say “help” for the list of commands; available in French only: the button only appears when the app is in French. An option your browser does not support stays visible, greyed out, with the reason.
+- **🎨 Display** — **🎨 Background under the map** *(this map)*: black, white or neutral grey under the transparent parts of the map (default: the one the map suggests, otherwise per theme); the image export uses it; **⚪ Show circles at intersections** *(this map)*; **🕹️ Classic pad in the 3D view** *(this device only)*: on a phone, the ▲ ▼ ◀ ▶ ↶ ↷ buttons instead of the joystick; **🎤 Voice commands (BETA)** *(all maps)*: a 🎤 button to drive the app by voice, say “help” for the list of commands; available in French only: the button only appears when the app is in French. Your voice is recognised by your browser's service (Google, Apple), Internet required; switched off, nothing is sent. An option your browser does not support stays visible, greyed out, with the reason.
 - **🚀 Performance** *(this map)* — **🚀 ULTRA mode** for large maps that crash the phone (see “🔭 Going further”); on a multi-level map, **🏗️ Show every level at launch**.
 - **🧩 Optional features** — the same boxes as in ⚙️ Configuration (options, incognito mode). Privacy is set in ⚙️ Configuration on the home screen.
 - **🛠️ System & maintenance** — the map's **performance mode**, read-only.

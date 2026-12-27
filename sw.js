@@ -472,7 +472,9 @@ const ASSETS_TO_CACHE = [
   "./js/osmView.js",
   "./js/fondOsmPlan.js",
   "./js/sousSolDonnees.js",
+  "./js/sousSolFiches.js",
   "./js/sousSolCarte.js",
+  "./js/sousSolPlan.js",
   "./js/osmHomePreview.js",
   "./js/kmzImport.js",
   // GPX import + export (réutilise calibrage KMZ)

@@ -12,7 +12,7 @@
 // Une tuile est rendue à Leaflet dès sa première image posée, les autres suivent. Cache LRU d'images décodées : 48 au
 // téléphone, 200 sur un PC (pointeur fin, grand écran). Transparence : celle de l'image du plan (× curseur des filtres,
 // tiling.js > ktaAppliquerOpacitePlanDeBase) ; le fond reste opaque. Panneau : interrupteur, choix du fond
-// (js/fondsCarte.js), transparence, « Ma position ».
+// (js/fondsCarte.js), transparence, « Ma position », et l'entrée de l'outil Sous-sol (js/sousSolPlan.js).
 // Expose : window.FondOsmPlan = { basculerPanneau, fermerPanneau, allumer, eteindre, maPosition, majBouton, regler,
 //   facteurPlan, retirer, transferer, PREFIXE, etat }.
 // ⚠️ Interrupteur éteint à chaque plan ouvert ; transparence retenue PAR PLAN (décision produit).
@@ -416,6 +416,7 @@
   }
 
   // ── Panneau ancré au bouton ──────────
+  function _sousSolEnService() { return !!(window.KtaSousSolPlan && window.KtaSousSol.enService()); }
   function _construirePanneau() {
     const p = document.createElement("div");
     p.className = "kta-group-flyout kta-fond-osm-panneau";
@@ -448,6 +449,13 @@
         window.ktaEsc(_t("fondosm.moi.title")) + '">' +
         '<span class="kta-group-flyout-btn-icon">' + window.ktaIcone("locate-fixed") + '</span>' +
         '<span class="kta-group-flyout-btn-label">' + window.ktaEsc(_t("fondosm.moi")) + '</span>' +
+      '</button>' +
+      // Indépendant du fond et de sa case : cachée tant que l'outil n'est pas en service (sousSolCarte.js > majVisibilite).
+      '<button type="button" class="kta-group-flyout-btn" data-fond-osm="sous-sol" data-kta-sous-sol="1"' +
+        (_sousSolEnService() ? "" : " hidden") + ' title="' + window.ktaEsc(_t("soussol.btn.ouvrirTitre")) + '">' +
+        '<span class="kta-group-flyout-btn-icon">' + window.ktaIcone("m-sous-sol") + '</span>' +
+        '<span class="kta-group-flyout-btn-label">' + window.ktaEsc(_t("soussol.btn.ouvrir")) + '</span>' +
+        '<span class="kta-fond-osm-etat" data-fond-osm="sous-sol-etat"></span>' +
       '</button>';
     p.addEventListener("click", function(e) {
       // 🩸 button : l'icône et l'état sont des span marqués eux aussi (interrupteur-ico, etat) ;
@@ -458,6 +466,7 @@
       if (role === "fermer") fermerPanneau();
       else if (role === "interrupteur") { if (_allume) eteindre(); else allumer(); }
       else if (role === "moi") maPosition();
+      else if (role === "sous-sol") { fermerPanneau(); window.KtaSousSolPlan.basculer(); }
     });
     p.querySelector("[data-fond-osm='fond']").addEventListener("change", function(e) {
       window.KtaFondsCarte.choisir(e.target.value);
@@ -496,6 +505,13 @@
     _panneau.querySelector("[data-fond-osm='valeur']").textContent = _transparence + " %";
     const moi = _panneau.querySelector("[data-fond-osm='moi']");
     moi.disabled = _incognito();
+    const sol = _panneau.querySelector("[data-fond-osm='sous-sol']");
+    const solOuvert = !!(window.KtaSousSolPlan && window.KtaSousSolPlan.ouvert());
+    sol.classList.toggle("kta-actif", solOuvert);
+    sol.setAttribute("aria-pressed", solOuvert ? "true" : "false");
+    const solEtat = sol.querySelector("[data-fond-osm='sous-sol-etat']");
+    solEtat.textContent = solOuvert ? on : off;
+    solEtat.setAttribute("data-reserve", on.length >= off.length ? on : off);
   }
 
   function _placerPanneau() {
@@ -550,7 +566,11 @@
     if (_panneau) { fermerPanneau(); return; }
     _bouton = bouton || _bouton;
     const raison = _raisonIndispo();
-    if (raison) { _toast(_t("fondosm.indispo." + raison)); return; }
+    if (raison) {
+      _toast(_t("fondosm.indispo." + raison));
+      if (raison === "georef" && _sousSolEnService()) _toast(_t("soussol.plan.sansCalage"));
+      return;
+    }
     if (!_allume) _transparence = _lireTransparence();
     _panneau = _construirePanneau();
     document.body.appendChild(_panneau);

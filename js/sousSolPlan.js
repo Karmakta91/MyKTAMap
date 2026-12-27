@@ -1,0 +1,399 @@
+/*!
+ * MyKTAMap (c) 2026 Flavien VIDAL (alias KARMA)
+ * https://myktamap.fr — Licence CC BY-NC-SA 4.0
+ * Usage commercial interdit sans accord ecrit prealable. Voir LICENSE.
+ */
+
+// sousSolPlan.js — outil « Sous-sol » sur la carte du plan : points du BRGM posés sur un plan calé, altitude au toucher.
+// Ouvert par le panneau du fond de carte (fondOsmPlan.js). Expose window.KtaSousSolPlan : basculer, ouvrir, fermer,
+//   ouvert, calageAbsent, etat.
+// Aucune requête ici : tout passe par window.KtaSousSol (sousSolDonnees.js), sa porte.
+// 🔒 La zone demandée est KtaSousSol.zoneAutour (élargie, calée sur une grille), jamais l'emprise du plan ; l'altitude
+//   part arrondie à DECIMALES_ALTI, et la fiche le dit avant le toucher. Ouvrir l'outil n'envoie rien : la bande dit ce
+//   qui partira, « Chercher » l'envoie.
+// ⚠️ Consultation seule : calque à part, absent de layerEditor, de la session, des exports, de l'itinéraire et de la 3D.
+//   Plan quitté : tout est oublié (une zone gardée reste, sans rien du plan).
+// 🩸 Pane DANS le pane de rotation (plan orienté), sous les POI du plan (600) : un POI touché ouvre sa propre fiche.
+// Garde-fou : scripts/check-sous-sol.js · checkup : scripts/smoke/checkup-sous-sol-plan.js
+// Doc : docs/architecture/vue-osm.md (Outil Sous-sol).
+
+(function () {
+  "use strict";
+
+  const S = window.KtaSousSol, F = window.KtaSousSolFiches;
+  if (!S || !F) { console.warn("[SousSolPlan] sousSolDonnees.js ou sousSolFiches.js absent : outil indisponible"); return; }
+
+  const PANE = "ktaSousSol";
+  const RAYON_GROUPE = 44;      // px : deux points plus proches se regroupent
+  const DECIMALES_ALTI = 4;     // point envoyé à l'IGN : ~10 m
+  const VEILLE_MS = 1000;       // relecture de l'urgence et de la carte : aucun des deux n'émet d'événement commun
+  const VAR_HAUTEUR = "--kta-soussol-bande-h";   // hauteur de la bande : crédit, boussole et bouton nord passent au-dessus
+
+  let _map = null, _couche = null, _bande = null, _obs = null, _veille = null, _credit = null;
+  let _transfo = null;          // KmzExport.buildTransformCalib du calage effectif
+  let _planId = null;           // plan des résultats en mémoire
+  let _res = null;              // dernier résultat : gardé quand l'outil se ferme
+  let _surPlan = [];            // objets de _res dans les limites de la carte du plan
+  let _garde = null;            // id de la zone gardée hors ligne que montre _res, ou null
+  let _attente = null;          // { faites: { id: etat } } pendant une recherche
+  let _erreur = null;           // code d'erreur de la recherche entière
+  let _ignCite = false;
+  let _replie = false;
+  let _groupes = null, _poses = new Map();
+  let _tour = 0;
+  let _popupFermee = 0;         // heure de la dernière popup fermée : le toucher qui ferme une fiche n'en ouvre pas une autre
+  const _coches = { forages: true, carrieres: true, mouvements: true, cavites: true };
+
+  const esc = function (s) { return window.ktaEsc(s); };
+  const _t = F.t, _ico = F.ico, _nb = F.nb;
+
+  // ── Calage : GPS ↔ carte du plan ──────────
+  function _hauteur() { return Number((window.APP_CONFIG || {}).imageHeight); }
+  function _lireCalage() {
+    const g = window.OsmView && typeof window.OsmView.getGeorefEffectif === "function" ? window.OsmView.getGeorefEffectif() : null;
+    if (!window.map || !window.PLAN_CONFIG || !g || !window.KmzExport || !(_hauteur() > 0)) return null;
+    try { return window.KmzExport.buildTransformCalib(g); }
+    catch (e) { console.warn("[SousSolPlan] calage inutilisable :", e); return null; }
+  }
+  function calageAbsent() { return !!window.PLAN_CONFIG && !_lireCalage(); }
+  function _versCarte(o) {
+    const p = window.KmzExport.gpsToPlan(_transfo, o.lat, o.lon);
+    return L.latLng(window.convertCoord(p.x, p.y));
+  }
+  function _versGps(ll) {
+    const g = window.KmzExport.planToGps(_transfo, ll.lng, _hauteur() - ll.lat);
+    return { lat: g.lat, lon: g.lng };
+  }
+  // Rectangle GPS d'un rectangle de la carte du plan (ses 4 coins, le plan peut être tourné par rapport au nord).
+  function _boite(b) {
+    const c = [b.getSouthWest(), b.getNorthWest(), b.getNorthEast(), b.getSouthEast()].map(_versGps);
+    const lat = c.map(function (p) { return p.lat; }), lon = c.map(function (p) { return p.lon; });
+    return { sud: Math.min.apply(null, lat), nord: Math.max.apply(null, lat), ouest: Math.min.apply(null, lon), est: Math.max.apply(null, lon) };
+  }
+  function _image() { return L.latLngBounds([[0, 0], [_hauteur(), Number(window.APP_CONFIG.imageWidth)]]); }
+  // Tout ce que la carte peut montrer (image, calques image, marge : map.js > _ktaLimitesCarte).
+  function _limites() { return _map.options.maxBounds ? L.latLngBounds(_map.options.maxBounds) : _image(); }
+  function _zone() { return S.zoneAutour(_boite(_limites())); }
+
+  const _vue = {
+    get map() { return _map; },
+    versCarte: _versCarte,
+    surAltitude: function () { _ignCite = true; _majCredit(); },
+    decimales: DECIMALES_ALTI,
+    get noteAltitude() { return _t("soussol.plan.altiNote"); },
+    cote: 50,   // les barres d'outils couvrent les deux bords
+    // La bande cache le bas de la carte : la fiche s'ouvre au-dessus d'elle.
+    marges: function () {
+      const haut = _bande ? _bande.getBoundingClientRect().top : window.innerHeight;
+      return Math.max(20, Math.ceil(_map.getContainer().getBoundingClientRect().bottom - haut) + 12);
+    }
+  };
+
+  // ── Marqueurs ──────────
+  function _pane(map) {
+    let p = map.getPane(PANE);
+    if (p) return;
+    // ⚠️ dans le pane de rotation s'il existe déjà ; sinon dans le map-pane, que mapBearing déplacera dans le sien
+    const rot = map._ktaRotatePane && map._ktaRotatePane.parentNode ? map._ktaRotatePane : undefined;
+    p = map.createPane(PANE, rot);
+    p.style.zIndex = "590";
+  }
+  function _placer() {
+    const l = _res && _transfo && _map ? _limites() : null;
+    _surPlan = l ? _res.objets.filter(function (o) { return l.contains(_versCarte(o)); }) : [];
+  }
+  function _toucher(g) {
+    if (g.objets.length === 1) { F.ouvrirFiche(_vue, g.objets[0]); return; }
+    const z = _map.getZoom(), max = _map.getMaxZoom();
+    const b = L.latLngBounds(g.objets.map(_versCarte));
+    // Encore groupés au zoom le plus fort : la liste, sinon le zoom qui les sépare.
+    if (z >= max || _map.project(b.getSouthWest(), max).distanceTo(_map.project(b.getNorthEast(), max)) < 12) { F.ouvrirListe(_vue, g); return; }
+    _map.setView(b.getCenter(), Math.min(max, Math.max(z + 1, _map.getBoundsZoom(b, false, L.point(60, 60)))));
+  }
+  function _dessiner() {
+    if (!_map || !_couche) return;
+    const z = _map.getZoom();
+    if (!_groupes || _groupes.zoom !== z) {
+      _couche.clearLayers();
+      _poses = new Map();
+      _groupes = { zoom: z, liste: F.grouper(_surPlan, _coches, function (o) { return _map.project(_versCarte(o), z); },
+        z >= _map.getMaxZoom() ? 12 : RAYON_GROUPE) };
+    }
+    // Zone gardée : un cercle, pas l'écran. La vue tourne sans moveend (plan orienté) : ses coins restent dedans.
+    const c = _map.project(_map.getCenter(), z), t = _map.getSize(), r = Math.hypot(t.x, t.y) * 0.65;
+    const garder = new Set();
+    _groupes.liste.forEach(function (g) {
+      if (Math.hypot(g.px - c.x, g.py - c.y) > r) return;
+      garder.add(g.cle);
+      if (_poses.has(g.cle)) return;
+      const m = F.marqueur(_vue, g, PANE);
+      m.on("click", function () { _toucher(g); });
+      m.addTo(_couche);
+      _poses.set(g.cle, m);
+    });
+    _poses.forEach(function (m, cle) { if (!garder.has(cle)) { _couche.removeLayer(m); _poses.delete(cle); } });
+  }
+  function _redessiner() { _groupes = null; _dessiner(); }
+
+  // Toucher le sol du plan : coordonnées, altitude à la demande. Muet si un outil est armé, si le toucher a ouvert la
+  // fiche d'un objet du plan ou s'il vient d'en fermer une.
+  function _surClic(e) {
+    if (!_map || _attente || Date.now() - _popupFermee < 80) return;
+    if (window._modeClicCarteActif && window._modeClicCarteActif()) return;
+    const cible = e.originalEvent && e.originalEvent.target;
+    if (cible && cible.closest && cible.closest(".leaflet-marker-icon, .leaflet-popup, .leaflet-control")) return;
+    const map = _map, ll = e.latlng;
+    setTimeout(function () {
+      if (_map !== map || (map._popup && map.hasLayer(map._popup))) return;
+      const g = _versGps(ll);
+      const p = F.popup(_vue, g, '<div class="kta-popup-point"><b>' + esc(_t("soussol.sol.titre")) + '</b><div class="kta-popup-desc">' +
+        esc(window.formatGpsCoords(Number(g.lat.toFixed(5)), Number(g.lon.toFixed(5)))) + '</div><div class="kta-popup-actions">' +
+        F.boutonAltitude(_vue) + "</div></div>", false);
+      F.brancherAltitude(_vue, p, g.lat, g.lon);
+    }, 0);
+  }
+  function _surPopupFermee() { _popupFermee = Date.now(); }
+
+  // ── Bande ──────────
+  function _reussie() { return !_attente && !_erreur && F.reussie(_res); }
+  function _compter(id) {
+    if (_attente) return _attente.faites[id] ? { n: _attente.faites[id].n, erreur: _attente.faites[id].erreur } : null;
+    const e = _res && _res.couches[id];
+    return e ? { n: _surPlan.filter(function (o) { return o.c === id; }).length, tronque: e.tronque, erreur: e.erreur } : null;
+  }
+  function _messages() {
+    const l = [];
+    const dire = function (txt, classe) { l.push(F.ligneMessage(txt, classe)); };
+    if (_attente) { dire(_t("soussol.etat.attente"), "kta-tx-muted"); return l.join(""); }
+    if (_erreur) dire(F.texteErreur(_erreur));
+    if (!_res) {
+      const r = S.raison();
+      if (r && r !== _erreur) dire(F.texteErreur(r));
+      if (r === "horsligne") dire(_t("soussol.plan.horsLigne"), "kta-tx-muted");
+      else if (!r) {
+        const e = _zone().emprise;
+        dire(_t("soussol.plan.invite", {
+          largeur: window.formatDistance(S.distanceM({ lat: e.sud, lon: e.ouest }, { lat: e.sud, lon: e.est }), 1),
+          hauteur: window.formatDistance(S.distanceM({ lat: e.sud, lon: e.ouest }, { lat: e.nord, lon: e.ouest }), 1),
+          brgm: S.DOMAINES.brgm, ign: S.DOMAINES.ign
+        }), "kta-tx-muted");
+      }
+      return l.join("");
+    }
+    if (!S.autorise()) dire(F.texteErreur("coupe"), "kta-tx-muted");
+    const pannes = F.pannes(_res), muettes = F.cavitesMuettes(_res), autres = _res.objets.length - _surPlan.length;
+    pannes.forEach(function (txt) { dire(txt); });
+    S.COUCHES.forEach(function (c) {
+      if (_res.couches[c.id] && _res.couches[c.id].tronque) dire(_t("soussol.plan.tronque", { couche: _t("soussol.couche." + c.id) }));
+    });
+    if (muettes) dire(muettes);
+    if (!_surPlan.length && !pannes.length) dire(_t("soussol.plan.vide"), "kta-tx-muted");
+    if (autres > 0) dire(_t("soussol.plan.autres", { n: _nb(autres) }), "kta-tx-muted");
+    return l.join("");
+  }
+  function _majBande() {
+    if (!_bande) return;
+    const reussie = _reussie(), coupe = !S.autorise();
+    _bande.classList.toggle("kta-soussol-repliee", _replie);
+    _bande.innerHTML =
+      '<div class="kta-soussol-tete"><span class="kta-soussol-titre">' + _ico("m-sous-sol") + " <span>" +
+        esc(_t("soussol.nom") + (_reussie() ? " · " + _t("soussol.plan.compte", { n: _nb(_surPlan.length) }) : "")) + "</span></span>" +
+        (_res && !_attente ? F.bouton("chercher", "refresh-cw", "soussol.btn.rejouer") : "") +
+        (_res || _attente ? F.bouton("garder", _garde ? "circle-check" : "save", _garde ? "soussol.btn.gardee" : "soussol.btn.garder", !reussie || !!_garde) : "") +
+        F.bouton("replier", _replie ? "chevron-up" : "chevron-down", _replie ? "soussol.plan.deplier" : "soussol.plan.replier") +
+        '<button type="button" class="kta-panneau-close" data-g="fermer" aria-label="' + esc(_t("soussol.btn.fermer")) + '">✕</button></div>' +
+      (_res || _attente ? '<div class="kta-soussol-puces">' + F.puces(_coches, _compter) + "</div>" : "") +
+      '<div class="kta-soussol-messages" role="status">' + _messages() + "</div>" +
+      (_res || _attente ? "" : coupe
+        ? '<button type="button" class="kta-btn kta-btn-primary kta-btn-small" data-g="rallumer">' + esc(_t("soussol.btn.rallumer")) + "</button>"
+        : '<button type="button" class="kta-btn kta-btn-primary kta-btn-small" data-g="chercher">' + _ico("search") + " " + esc(_t("soussol.plan.chercher")) + "</button>") +
+      F.ligneAvertissement(reussie ? _res : null, !!_garde);
+  }
+  function _surBande(e) {
+    const p = e.target.closest(".kta-soussol-puce");
+    if (p) {
+      const c = p.getAttribute("data-c");
+      _coches[c] = !_coches[c];
+      p.setAttribute("aria-pressed", String(_coches[c]));
+      _redessiner();
+      return;
+    }
+    const g = e.target.closest("[data-g]"), quoi = g && g.getAttribute("data-g");
+    if (quoi === "chercher") _lancer();
+    else if (quoi === "garder") _garder();
+    else if (quoi === "replier") { _replie = !_replie; _majBande(); }
+    else if (quoi === "fermer") fermer();
+    else if (quoi === "avert") F.ouvrirAvertissement(_res, !!_garde, [_t("soussol.plan.surface"), _t("soussol.plan.calage")]);
+    else if (quoi === "rallumer") S.definirAutorise(true);   // la bande redit ce qui part, « Chercher » l'envoie
+  }
+  // Crédit dans le contrôle d'attribution de la carte du plan, à côté de celui du fond (fondsCarte.js > montrerCredits).
+  function _majCredit() {
+    const C = window.KtaFondsCarte, texte = _map && _reussie() ? F.creditHtml(_ignCite) : null;
+    if (_credit && (_credit.map !== _map || _credit.texte !== texte)) {
+      if (_credit.map.attributionControl) _credit.map.attributionControl.removeAttribution(_credit.texte);
+      C.montrerCredits(_credit.map, false, "sous-sol");
+      _credit = null;
+    }
+    if (!texte || _credit) return;
+    const ctrl = C.montrerCredits(_map, true, "sous-sol");
+    if (!ctrl) return;
+    ctrl.addAttribution(texte);
+    _credit = { map: _map, texte: texte };
+  }
+  function _toutRedire() { _placer(); _majBande(); _redessiner(); _majCredit(); }
+
+  // ── Recherche ──────────
+  async function _lancer() {
+    if (!_map || _attente) return;
+    _map.closePopup();
+    // Rien ne peut partir : ce qui est à l'écran reste, la raison se dit à part.
+    const bloque = S.raison();
+    if (bloque && _res) { F.toast(F.texteErreur(bloque), "warn"); return; }
+    const tour = ++_tour, avant = { res: _res, garde: _garde };
+    _attente = { faites: {} };
+    _erreur = null; _res = null; _garde = null;
+    _toutRedire();
+    try {
+      const r = await S.chercher(_zone(), { surCouche: function (id, etat) {
+        if (tour === _tour && _attente) { _attente.faites[id] = etat; _majBande(); }
+      } });
+      if (tour !== _tour) return;
+      _res = r;
+      // Nouvelle demande sans aucune réponse : les points d'avant valent mieux qu'un plan vide.
+      if (avant.res && !F.reussie(r)) {
+        F.toast(F.pannes(r)[0] || F.texteErreur("reseau"), "warn");
+        _res = avant.res; _garde = avant.garde;
+      }
+    } catch (x) {
+      if (tour !== _tour) return;
+      _erreur = x.code === "annule" ? (S.raison() || "annule") : (x.code || "reseau");
+      if (!x.code) console.warn("[SousSolPlan] recherche :", x);
+    }
+    _attente = null;
+    _toutRedire();
+  }
+  function _garder() {
+    const r = _res;
+    if (!r) return;
+    S.zones.garder(r).then(function (g) {
+      if (_res === r) { _garde = g.id; _majBande(); }
+      F.toast(_t("soussol.garde.ok", { poids: F.poids(g.octets) }), "success");
+    }, function (x) { F.toast(F.texteErreur(x.code || "stockage"), "error"); });
+  }
+  // Zone gardée la plus récente qui couvre toute l'image du plan : relue sans rien demander au réseau.
+  async function _relireGardee() {
+    const tour = ++_tour;
+    let r = null;
+    try { r = await S.zones.couvrant(_boite(_image())); } catch (x) { console.warn("[SousSolPlan] zones gardées :", x.message); }
+    if (!r || tour !== _tour || !_map || _res || _attente) return;
+    _res = r; _garde = r.id; _erreur = null;
+    _toutRedire();
+  }
+
+  // ── Ouvrir, fermer ──────────
+  function _oublier() {
+    if (_attente) S.annuler();
+    _tour++;
+    _res = _garde = _attente = _erreur = _planId = _transfo = null;
+    _surPlan = [];
+    _ignCite = false;
+  }
+  function _urgence() {
+    if (!window.ItiSurvol) return false;
+    const roads = typeof window.getRoads === "function" ? window.getRoads() || [] : [];
+    return !!window.ItiSurvol.urgenceEnCours(roads.find(function (r) { return r && r.type === "itinerary" && !r._preview; }) || null);
+  }
+  function _veiller() {
+    if (_map && (_map !== window.map || _urgence())) fermer();
+  }
+  function ouvrir() {
+    if (_map) return true;
+    if (!S.enService()) return false;
+    if (S.raison() === "incognito") { F.toast(F.texteErreur("incognito"), "warn"); return false; }
+    if (_urgence()) { F.toast(_t("soussol.plan.urgence"), "warn"); return false; }
+    const id = window._currentLoadedPlanId || null, t = _lireCalage();
+    if (_planId !== id) _oublier();
+    if (!t) { F.toast(_t("soussol.plan.sansCalage"), "warn"); return false; }
+    _transfo = t;
+    _planId = id;
+    _map = window.map;
+    _pane(_map);
+    _couche = L.layerGroup().addTo(_map);
+    _groupes = null; _poses = new Map();
+    _map.on("moveend zoomend", _dessiner);
+    _map.on("click", _surClic);
+    _map.on("popupclose", _surPopupFermee);
+    _bande = document.createElement("section");
+    _bande.id = "kta-soussol-plan";
+    _bande.className = "kta-soussol-bande kta-soussol-bande-plan";
+    _bande.setAttribute("aria-label", _t("soussol.nom"));
+    _bande.addEventListener("click", _surBande);
+    document.body.appendChild(_bande);
+    document.body.classList.add("kta-soussol-ouvert");
+    const mesurer = function () {
+      if (_bande) document.documentElement.style.setProperty(VAR_HAUTEUR, Math.ceil(_bande.getBoundingClientRect().height) + "px");
+    };
+    if (typeof ResizeObserver === "function") { _obs = new ResizeObserver(mesurer); _obs.observe(_bande); }
+    _veille = setInterval(_veiller, VEILLE_MS);
+    _toutRedire();
+    mesurer();
+    if (!_res) _relireGardee();
+    console.log("[SousSolPlan] outil ouvert");
+    return true;
+  }
+  // Les résultats restent en mémoire jusqu'au changement de plan : rouvrir ne redemande rien.
+  function fermer() {
+    if (!_map) return;
+    if (_attente) { S.annuler(); _tour++; _attente = null; }
+    const map = _map;
+    map.off("moveend zoomend", _dessiner);
+    map.off("click", _surClic);
+    map.off("popupclose", _surPopupFermee);
+    if (map === window.map) { map.closePopup(); map.removeLayer(_couche); }
+    clearInterval(_veille);
+    if (_obs) _obs.disconnect();
+    _bande.remove();
+    document.body.classList.remove("kta-soussol-ouvert");
+    document.documentElement.style.removeProperty(VAR_HAUTEUR);
+    _map = _couche = _bande = _obs = _veille = _groupes = null;
+    _poses = new Map();
+    _majCredit();
+  }
+  function basculer() { if (_map) fermer(); else ouvrir(); }
+
+  window.addEventListener("mktm:plan-ferme", function () { fermer(); _oublier(); });
+  window.addEventListener("kta:modeDevChange", function () { if (!S.enService()) fermer(); });
+  window.addEventListener("kta:sousSolOptInChange", function (e) {
+    if (_erreur === "coupe" && e.detail.autorise) _erreur = null;
+    if (_map && !_attente) _majBande();
+  });
+  ["online", "offline"].forEach(function (n) {
+    window.addEventListener(n, function () { if (_map && !_attente) { if (_erreur === "horsligne") _erreur = null; _majBande(); } });
+  });
+  // Calage modifié : points reposés d'après le nouveau ; résultats oubliés s'ils ne couvrent plus le plan.
+  window.addEventListener("kta:georefChange", function (e) {
+    const id = e && e.detail && e.detail.planId;
+    if (!_planId || (id && id !== (window._currentLoadedPlanId || "default"))) return;
+    if (!_map) { _oublier(); return; }
+    _transfo = _lireCalage();
+    if (!_transfo) { fermer(); _oublier(); return; }
+    _map.closePopup();
+    if (_attente) { S.annuler(); _tour++; _attente = null; }
+    if (_res && !S.couvre(_res.zone, _boite(_image()))) { _res = null; _garde = null; }
+    _toutRedire();
+    if (!_res) _relireGardee();
+  });
+
+  window.KtaSousSolPlan = {
+    basculer: basculer,
+    ouvrir: ouvrir,
+    fermer: fermer,
+    ouvert: function () { return !!_map; },
+    calageAbsent: calageAbsent,
+    // Lecture pour le harnais : jamais une voie d'écriture.
+    etat: function () {
+      return { res: _res, garde: _garde, attente: !!_attente, erreur: _erreur, surPlan: _surPlan.length, marqueurs: _poses.size,
+        zone: _map ? _zone() : null, boite: _map ? _boite(_image()) : null };
+    }
+  };
+})();

@@ -477,27 +477,19 @@
   }
 
   // ── Outil Sous-sol (sousSolCarte.js) ──────────
-  // La carte passe en plein écran et porte la bande de résultats ; réduire ferme l'outil. Il marche SANS plan calé,
+  // La carte passe en plein écran (en petit, la bande la mangerait) et porte la bande, prête à chercher ; réduire ferme l'outil. Il marche SANS plan calé,
   // Vue carte coupée (carte nue, aucune tuile) et hors ligne : mount() saute alors les cas qui remplacent la carte
   // par un message. Résultats gardés par sousSolCarte.js : rouvrir ne redemande rien au réseau.
   let _sousSol = false;
-  function ouvrirSousSol(opts) {
+  function ouvrirSousSol() {
     const C = window.KtaSousSolCarte;
     if (!C || !window.KtaSousSol.enService()) return;
     // 🔒 Incognito : ni requête, ni zone gardée relue, comme le reste de la carte.
     if (_isIncognitoOn()) { _showHomeToast(C.texteErreur("incognito"), 4500, "warn"); return; }
-    const recherche = !!(opts && opts.recherche) || !C.aDesResultats();
     _sousSol = true;
     if (!_mapInstance || !_mapInstance.getContainer().isConnected) mount();
     if (!_isFullscreen) openFullScreen();
-    _monterSousSol();
-    if (!recherche) return;
-    // La carte naît 50 ms après le montage du widget : essais bornés.
-    let essais = 0;
-    (function ouvrir() {
-      if (_sousSol && _mapInstance && _mapInstance.getContainer().isConnected) { _monterSousSol(); C.ouvrirRecherche(); return; }
-      if (_sousSol && ++essais < 40) setTimeout(ouvrir, 50);
-    })();
+    _monterSousSol();   // carte encore à naître (50 ms après le montage du widget) : sa création monte l'outil
   }
   function _monterSousSol() {
     const bande = document.getElementById("ktaSousSolBande");
