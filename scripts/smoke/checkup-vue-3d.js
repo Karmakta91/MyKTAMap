@@ -19225,7 +19225,7 @@ const MACON_SCENE = function () {
     ["pilier-1", rect(0, 3, 4, 6)], ["mur", rect(12, -4, 18, -3.8)], ["pilier-bras", rect(18, 2, 19, 3)],
     ["pilier-bras", rect(20, 2, 21, 3)], ["arc", [P(28, -1.6), P(28, 1.6)]], ["pilier-1", rect(26, -5, 30, -1.6)],
     ["pilier-1", rect(26, 1.6, 30, 5)], ["mur-ligne", [P(-14, -5), P(-14, -1.2)]],
-    ["mur-ligne", [P(-14, 1.2), P(-14, 5)]], ["mur-ligne", [P(14, -13), P(22, -13)]]
+    ["mur-ligne", [P(-14, 1.2), P(-14, 5)]], ["mur-ligne", [P(14, -13), P(22, -13)]], ["mur", rect(50, -4, 54, -3.8)]
   ].map(function (s, i) { return { uid: "st_ma" + i, type: s[0], level: 0, points: s[1] }; }));
   window.setZones([{ uid: "zn_ma", type: "eau", level: 0, profondeurEau: "genoux", points: rect(13, -13, 23, -8) }]);
   window.setEditorPoints([pt("Porte", "caf", -14, 0), pt("Rue Fictive", "plaque", 6, 3.6),
@@ -19354,7 +19354,7 @@ async function sectionMaconIrreguliere(nav) {
       verifier(m.macon && m.macon.murs > 3 && m.macon.pierres > 300 && (rendu !== "mixte" || m.macon.feuilles > 2),
         n + "murs et parois bâtis pierre par pierre", m.macon);
       verifier(m.scene !== plat.scene, n + "la scène change avec les maçonneries");
-      verifier(loin.macon.murs > m.macon.murs, n + "mur lointain droit, bâti quand on s'en approche",
+      verifier(loin.macon.murs > m.macon.murs, n + "mur à plus de 30 m droit, bâti quand on s'en approche",
         [m.macon.murs, loin.macon.murs]);
       Object.keys(F).forEach(function (k) {
         let perce = 0, devant = 0, max = 0, vus = 0;

@@ -2042,8 +2042,10 @@ cassés, arêtes abattues assise par assise.
   `_piedMacon`), margelles, bassins et impostes (`_pierreMargelle`).
 - **Bâties après coup.** ⚠️ contrat : une tuile naît avec ses murs droits, l'ouverture n'attend pas ; `_finirMacon` les
   remplace ensuite, 4 ms par image (`MACON_MS`), la tuile la plus proche d'abord et chacune d'un coup. `e.maconReste`
-  tient la boucle éveillée jusque-là, puis rien n'est refait. Une tuile à plus de 10 m (`PRES`) reste droite tant qu'on
-  ne s'en approche pas ; bâtie, elle le reste. `mesurer()` et `etat({ scene: true })` finissent d'abord.
+  tient la boucle éveillée jusque-là, puis rien n'est refait. Une tuile à plus de 30 m (`PRES`, la portée d'usine) reste
+  droite tant qu'on ne s'en approche pas ; bâtie, elle le reste. 🩸 À 10 m, le changement se voyait en marchant ; de
+  10 à 30 m, damier de murs dense : 32 000 → 97 000 triangles bâtis, 21 000 → 37 000 à l'image, temps d'image
+  inchangé sur PC, + 8 Mo en mémoire JS. `mesurer()` et `etat({ scene: true })` finissent d'abord.
 - **Niveaux voisins** : leurs maçonneries restent droites (`_faconDe`) ; en transparence, deux couches se verraient.
 - **Coût** (relevés fictifs, cran Élevé sans puis avec `macon`, mesures alternées) : carte graphique d'un PC à
   2 360 × 1 640, moins de 0,2 ms l'image dans les trois scènes, aussi au processeur × 4 ; ouverture + 8 % au plus ; aucun
