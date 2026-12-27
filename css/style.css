@@ -19206,11 +19206,12 @@ button.kta-cfg-ligne-action {
   .kta-loader-copyright-version::after {
     content: "";
     position: absolute;
-    left: 0;
+    left: 50%;
     top: 50%;
     width: 100%;
+    min-width: 32px;      /* « ODbL » : 28 px de texte */
     height: 32px;
-    transform: translateY(-50%);
+    transform: translate(-50%, -50%);
   }
   .kta-cnx-chip { min-height: 32px; }
   .kta-offline-dot { width: 32px; height: 32px; }
