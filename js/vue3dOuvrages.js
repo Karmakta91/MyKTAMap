@@ -5,7 +5,7 @@
  */
 
 // vue3dOuvrages.js — effet `ouvrages` du rendu enrichi de la vue 3D (cran « Élevé » ; état : vue3dEnrichi.js) : métal
-// rouillé et bois usé (échelles, grille, garde-corps, rampe, cadre et battants d'une porte, portail éteint, outil).
+// rouillé et bois usé (grille, garde-corps, rampe, cadre et battants d'une porte, portail éteint, outil).
 // ⚠️ contrat : du dessin seulement, dans l'encombrement de l'objet simple ; obstacles, passages et cibles n'en lisent
 // rien. Aucun objet de plus : ce qui n'est pas dessiné sans l'effet ne l'est pas avec lui.
 // ⚠️ contrat (décision batterie) : deux lectures de texture par pixel, ni boucle ni lumière de plus. Ce qui varie d'un
@@ -20,7 +20,7 @@
   "use strict";
 
   const V = window.KtaVue3DInterne;
-  const { EAU, Lot, VOLUME, _aleaGraine, _altitudeVoisin, _bruit3, _champBoucle, _dansRing, _eauxDuNiveau, _hachage,
+  const { EAU, Lot, _aleaGraine, _altitudeVoisin, _bruit3, _champBoucle, _dansRing, _eauxDuNiveau, _hachage,
     _montre, _niveauNoye } = V;
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
@@ -325,9 +325,8 @@
         P.map(function (p) { return [du + p[h[0]], dv + p[h[1]]]; }));
     };
     // Barre ronde de p à q, de rayon w, en `cotes` pans aux normales tournantes, sans bouts : une pièce à elle seule.
-    // `soudures` : assemblage aux bouts [en p, en q] ; `poli` : son milieu, usé par les mains ou les pieds ; `suite` :
-    // la même pièce que la barre d'avant, dont elle prolonge la matière.
-    F.barre = function (p, q2, w, cotes, soudures, poli, suite) {
+    // `soudures` : assemblage aux bouts [en p, en q] ; `suite` : la même pièce que la barre d'avant, prolongée.
+    F.barre = function (p, q2, w, cotes, soudures, suite) {
       const x = [q2[0] - p[0], q2[1] - p[1], q2[2] - p[2]], l = _ecart(p, q2), N = cotes || 4;
       if (l < 1e-6) return;
       if (!suite) piece();
@@ -340,7 +339,7 @@
       };
       // Quatre pans : la section carrée de demi-côté w qu'ils remplacent ; davantage : un cercle de rayon w.
       const r = N === 4 ? w * Math.SQRT2 : w, S = soudures || [0, 0], arc = 2 * Math.PI * w / N;
-      const st = poli || S[0] !== S[1] || l > ROUILLE.pas ? Math.max(2, Math.ceil(l / ROUILLE.pas)) : 1;
+      const st = S[0] !== S[1] || l > ROUILLE.pas ? Math.max(2, Math.ceil(l / ROUILLE.pas)) : 1;
       const du = R.numero + R.long - _ramener(R.long), dv = R.plus * 9;
       R.long += l;
       // Prolongée, elle part des coins où finit celle d'avant : pas de jour au coude.
@@ -349,9 +348,8 @@
       const axe = function (t) { return [p[0] + x[0] * t, p[1] + x[1] * t, p[2] + x[2] * t]; };
       const coin = function (g, t) { const c = axe(t); return [c[0] + g[0] * r, c[1] + g[1] * r, c[2] + g[2] * r]; };
       const donnee = function (t) {
-        const mi = poli ? poli * (1 - Math.abs(2 * t - 1)) : 0;
         const s = S[0] * Math.max(0, 1 - 2 * t) + S[1] * Math.max(0, 2 * t - 1);
-        return [0.5, _borner(rouille(axe(t), s) - 0.45 * mi, 0, 1), _borner(R.clair + 0.5 * mi, 0, 1)];
+        return [0.5, rouille(axe(t), s), R.clair];
       };
       for (let i = 0; i < st; i++) {
         const t0 = i / st, t1 = (i + 1) / st, c0 = donnee(t0), c1 = donnee(t1);
@@ -367,43 +365,6 @@
     };
     piece();
     return F;
-  }
-
-  // Échelle scellée (vue3dObjets.js > _echellePuits, mêmes places) : montants plats de 5 × 6 cm, rouillés à chaque
-  // soudure ; échelons ronds, polis au milieu par les pieds.
-  function _echelleUsee(lots, Q, tw, yA, yB, yR) {
-    const F = _fer(lots, "echelle" + yA.toFixed(2), { pied: yA }), ys = [];
-    const st = [[yA, 0.3]];   // coupes d'un montant : [hauteur, soudure]
-    const p3 = function (s, y, t) { const q = Q(s, t); return [q[0], y, q[1]]; };
-    for (let y = yA + VOLUME.echelon / 2; y <= yR; y += VOLUME.echelon) ys.push(y);
-    ys.forEach(function (y) {
-      F.barre(p3(-0.2, y, tw), p3(0.2, y, tw), 0.02, 6, [1, 1], 0.8);
-      const a = st[st.length - 1][0];
-      if (y - a > 0.2) st.push([(y + a) / 2, 0]);
-      if (y - a > 0.02 && yB - y > 0.02) st.push([y, 1]);
-    });
-    const reste = yB - st[st.length - 1][0];
-    if (reste > 0.5) st.push([yB - reste / 2, 0]);
-    st.push([yB, 0]);
-    const t0 = tw - 0.03, t1 = tw + 0.03, bas = _ramener(yA), R = F.etat;
-    [[-0.25, -0.2], [0.2, 0.25]].forEach(function (c) {
-      F.piece();
-      const m = Q((c[0] + c[1]) / 2, tw), g = st.map(function (h) { return F.rouille([m[0], h[0], m[1]], h[1]); });
-      const tour = [[c[0], t0], [c[1], t0], [c[1], t1], [c[0], t1]];
-      tour.forEach(function (d, k) {
-        const d2 = tour[(k + 1) % 4], a = Q(d[0], d[1]), b = Q(d2[0], d2[1]), l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        const x = (a[0] + b[0]) / 2 - m[0], z = (a[1] + b[1]) / 2 - m[1], L = Math.hypot(x, z), v = 0.4 + k * 0.7;
-        for (let i = 0; i + 1 < st.length; i++) {
-          const y0 = st[i][0], y1 = st[i + 1][0], u0 = R.numero + y0 - bas, u1 = R.numero + y1 - bas;
-          _poser(F.lot, [[a[0], y0, a[1]], [a[0], y1, a[1]], [b[0], y1, b[1]], [b[0], y0, b[1]]], [x / L, 0, z / L],
-            [[0, g[i], R.clair], [0, g[i + 1], R.clair], [1, g[i + 1], R.clair], [1, g[i], R.clair]],
-            [[u0, v], [u1, v], [u1, v + l], [u0, v + l]]);
-        }
-      });
-      [[yA, -1], [yB, 1]].forEach(function (b) {
-        F.quad(p3(c[0], b[0], t0), p3(c[1], b[0], t0), p3(c[1], b[0], t1), p3(c[0], b[0], t1), [0, b[1], 0]);
-      });
-    });
   }
 
   // Battant d'une porte : [s0, s1, t0, t1] (repère du volume), de y0 à y1, les gonds au bout `gonds` (−1, 1) de sa
@@ -534,5 +495,5 @@
     return r;
   }
 
-  Object.assign(V, { _ajouterOuvrages, _battantUse, _echelleUsee, _etatOuvrages, _fer, _libererOuvrages, _ouvrager });
+  Object.assign(V, { _ajouterOuvrages, _battantUse, _etatOuvrages, _fer, _libererOuvrages, _matOuvrage, _ouvrager });
 })();

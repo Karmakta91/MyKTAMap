@@ -19700,11 +19700,11 @@ async function sectionMatieres(nav) {
 
 // ── 68. Métal et bois du rendu enrichi (js/vue3dOuvrages.js ; KTA_V3D_SEUL=ouvrages, Chromium et WebKit) ───────────
 // Relevé FICTIF en mémoire : deux cavages fermés et une porte ouverte entre deux piliers, puits à échelons et sa
-// margelle, deux sorties à échelle, deux colimaçons, aération grillagée, outil de carrier, cadre de portail éteint.
-// Exigé : Moyen et Galeries, scène et image les mêmes ; effet coupé seul, tout revient ; deux portes et deux échelles ne
-// se ressemblent pas, les mêmes à chaque ouverture ; aucun motif d'un battant ne se retrouve sur l'autre ; mêmes
-// dimensions, rien devant l'objet simple, butée et sol inchangés ; aucun éclat blanc ; en marchant, pas plus de
-// scintillement ; au repos, rien n'est refait ; mémoire bornée et rendue.
+// margelle, une sortie à échelle, deux colimaçons, aération grillagée, outil de carrier, cadre de portail éteint.
+// Exigé : Moyen et Galeries, scène et image les mêmes ; effet coupé seul, tout revient ; l'échelle garde
+// le dessin de tous les crans ; deux portes ne se ressemblent pas, les mêmes à chaque ouverture ; aucun motif d'un
+// battant ne se retrouve sur l'autre ; mêmes dimensions, rien devant l'objet simple, butée et sol inchangés ; aucun
+// éclat blanc ; en marchant, pas plus de scintillement ; au repos, rien n'est refait ; mémoire bornée et rendue.
 const OUVRAGES_SCENE = function () {
   const P = window.__fxP;
   const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
@@ -19722,7 +19722,7 @@ const OUVRAGES_SCENE = function () {
   })));
   window.setEditorPoints([pt("Cavage", "caf", -29, 0), pt("Cavage 2", "caf", -49, 0), pt("Porte", "cao", 25, 0),
     pt("Puits", "jpe", 0, 0, { niveaux: [0, -1] }), pt("Vis", "jes", 6, -6, { niveaux: [0, 1] }),
-    pt("Vis 2", "jes", -6, -6, { niveaux: [0, -1] }), pt("Sortie", "peo", -6, 6), pt("Sortie 2", "peo", -14, 6),
+    pt("Vis 2", "jes", -6, -6, { niveaux: [0, -1] }), pt("Sortie", "peo", -6, 6),
     pt("Air", "pa", 4, 6), pt("Outil", "outil", 16, 6), pt("Cadre", "portail", 22, 3.6)]);
   window.setRoads([0, -1, 1].map(function (n) {
     return { uid: "tr_ou" + n, type: "principal", level: n, points: [P(-60, 0), P(50, 0)] };
@@ -19878,8 +19878,8 @@ async function sectionOuvrages(nav) {
         return { scene: JSON.stringify(e.scene), geo: e.geometries, tex: e.textures, enrichi: e.enrichi };
       });
     };
-    const CAVAGE = [-26.6, 0, 270], CAVAGE2 = [-46.6, 0, 270], ECHELLE = [-6, 9, 0], ECHELLE2 = [-14, 9, 0];
-    const VUES = { cavage: CAVAGE, echelle: ECHELLE, puits: [0, 3.4, 0], vis: [6, -2.6, 0], outil: [16, 9, 0],
+    const CAVAGE = [-26.6, 0, 270], CAVAGE2 = [-46.6, 0, 270], ECHELLE = [-6, 9, 0];
+    const VUES = { cavage: CAVAGE, echelle: [-6, 3, 180], puits: [0, 3.4, 0], vis: [6, -2.6, 0], outil: [16, 9, 0],
       cadre: [22, 1.6, 180] };
 
     // 1. Moyen et Galeries : rien ne change, rien ne reste ; effet coupé seul, les objets simples reviennent.
@@ -19923,22 +19923,22 @@ async function sectionOuvrages(nav) {
       await effet(true);
       await image("u" + k);
       const e = await ecart("s" + k, "u" + k);
+      // L'échelle, seule dans cette vue, garde son dessin (décision produit).
+      if (k === "echelle") { verifier(e.max <= 2, nom + "échelle : le dessin de tous les crans", e); continue; }
       verifier(e.max > 25 && e.part > 0.4, nom + k + " : l'objet change", e);
       const autour = await ecart("s" + k, "u" + k, k === "cavage" ? [0, 0, 0.2, 1] : [0, 0, 1, 0.06]);
       verifier(autour.max <= 1, nom + k + " : rien ne change autour", autour);
     }
     const blancs = await page.evaluate(function () {
-      return [window.__ou.blancs("uoutil", [0.2, 0.2, 0.8, 0.85]), window.__ou.blancs("uechelle", [0.42, 0, 0.58, 0.7])];
+      return window.__ou.blancs("uoutil", [0.2, 0.2, 0.8, 0.85]);
     });
-    verifier(blancs[0] === 0 && blancs[1] === 0, nom + "métal en pleine lampe : aucun éclat blanc", blancs);
+    verifier(blancs === 0, nom + "métal en pleine lampe : aucun éclat blanc", blancs);
 
     // 3. Deux objets voisins diffèrent ; le même est le même à chaque ouverture ; rien ne se répète d'un battant à l'autre.
-    for (const q of [["cavage", CAVAGE2], ["echelle", ECHELLE2]]) {
-      await aller(q[1]);
-      await image("deux");
-      const e = await ecart("u" + q[0], "deux", q[0] === "cavage" ? [0.3, 0.25, 0.7, 0.75] : [0.42, 0.1, 0.58, 0.8]);
-      verifier(e.part > (q[0] === "cavage" ? 20 : 4), nom + q[0] + " : le second n'est pas le même", e);
-    }
+    await aller(CAVAGE2);
+    await image("deux");
+    const second = await ecart("ucavage", "deux", [0.3, 0.25, 0.7, 0.75]);
+    verifier(second.part > 20, nom + "cavage : le second n'est pas le même", second);
     await ouvrir("structures", CAVAGE);
     await image("encore");
     verifier((await ecart("ucavage", "encore")).max <= 2, nom + "vue rouverte, les mêmes planches et la même rouille",
@@ -22902,7 +22902,7 @@ async function sectionPlafondDebouche(nav) {
 // posé dans la tranche du +1. Sol abaissé « Jusqu'en bas » au +1 (x ∈ [8, 11], z ∈ [−1, 1]) et puits à échelons du 0
 // desservant 0 et +1 (x = −10). Des œils sous l'ouverture, de biais, de loin, depuis le 0 et depuis le +1 visent le
 // plafond au-dessus de chaque ouverture : la première face touchée est ce plafond, à sa distance. L'échelle du puits
-// s'arrête à la sortie au sol du +1 (montants d'un mètre au-delà), sans conduit dans la roche.
+// s'arrête à la sortie au sol du +1 (montants de 45 cm au-delà), sans conduit dans la roche.
 async function sectionPlafondEntremeles(nav) {
   for (const h0 of [11, 15]) await plafondEntremeles(nav, h0);
 }
@@ -22980,9 +22980,9 @@ async function plafondEntremeles(nav, h0) {
         "biais, de loin ; depuis le 0 et le +1), un plafond ferme le dessus du débouché et du puits",
         { au0: k0.slice(0, 3), au1: k1.slice(0, 3) });
       const pz = r0.puits;
-      verifier(!!pz && Math.abs(pz.yMax - 7) < 0.05 && !!pz.conduit && pz.conduit.roche === false &&
+      verifier(!!pz && Math.abs(pz.yMax - 6.45) < 0.02 && !!pz.conduit && pz.conduit.roche === false &&
         pz.conduit.sous === true,
-      nom + rendu + " : l'échelle du puits s'arrête à la sortie au sol du +1 (6 m + 1 m), ni bouche ni conduit " +
+      nom + rendu + " : l'échelle du puits s'arrête à la sortie au sol du +1 (6 m + 45 cm), ni bouche ni conduit " +
         "dans le plafond du 0", pz);
     }
     if (CAPTURES) {
@@ -23200,7 +23200,7 @@ async function sectionMargelle(nav) {
           const v = volDe(CAS[k]);
           if (!v) { out.cas[k] = null; return; }
           const c = rel({ x: v.x, y: v.y }), m = v.margelle;
-          const o = out.cas[k] = { c: c, construit: v.construit, sol: v.sol, triangles: v.triangles, m: m ? {
+          const o = out.cas[k] = { c: c, construit: v.construit, sol: v.sol, triangles: v.triangles, haut: v.yMaxOpaque, m: m ? {
             h: m.h, cotes: m.cotes, pierres: m.pierres.length, barreaux: m.barreaux,
             ouverture: m.ouverture.map(function (p) {
               return [+(p[0] - P(0, 0).x / sc).toFixed(3), +(p[1] - P(0, 0).y / sc).toFixed(3)];
@@ -23291,6 +23291,10 @@ async function sectionMargelle(nav) {
     const sansM = Object.keys(bas.cas).filter(function (k) { return bas.cas[k] && bas.cas[k].m; });
     verifier(bas.niveau === -1 && sansM.length === 0 && Object.keys(bas.cas).some(function (k) { return !!bas.cas[k]; }),
       nom + "niveau −1 : bouche du plafond, aucune margelle", bas);
+    // C, sans garde-corps : le plus haut de l'opaque est le bout des montants.
+    const hC = [R.mixte.cas.C, R.galerie.cas.C, bas.cas.C].map(function (o) { return o && o.haut; });
+    verifier(hC[0] === 0.45 && hC[1] === 0.45 && hC[2] === 6.45, nom + "les montants de l'échelle dépassent de 45 cm le " +
+      "sol où l'on sort, juste plus haut que la margelle, vu du haut comme du bas", hC);
     if (CAPTURES) {
       for (const v of [["salle-A", "mixte", 26.2, 27.6, 340, 1.7, 90], ["mur-B", "structures", -25.5, 22.4, 170, 1.7, 90],
         ["galerie-C", "mixte", -2.6, -0.7, 75, 1.7, 80], ["raccord-E", "mixte", 9, -0.3, 85, 1.7, 80]]) {
@@ -33001,8 +33005,8 @@ async function sectionCapture(nav) {
           jes.bouchesPlafond === 0 && jes.cadre && pres(jes.yMin, -4),
           "jes (vers −1) : cage d'escalier ouverte dans le sol, marches jusqu'au sol du −1 (−4 m), cadre doré", jes);
         verifier(jpe.forme === "puits" && jpe.plafond && !jpe.sol && jpe.echelons && jpe.bouchesPlafond > 0 &&
-          jpe.bouchesSol === 0 && pres(jpe.yMax, h + 3) && jpe.cadre,
-          "jpe (vers +1) : puits à échelons dans le plafond, 2 m de roche, échelle jusqu'au sol du +1 et un mètre au-delà",
+          jpe.bouchesSol === 0 && Math.abs(jpe.yMax - (h + 2.45)) < 0.02 && jpe.cadre,
+          "jpe (vers +1) : puits à échelons dans le plafond, 2 m de roche, échelle jusqu'au sol du +1 et 45 cm au-delà",
           jpe);
         verifier(jps.forme === "puits" && jps.sol && jps.plafond && !jps.echelons && jps.bouchesSol > 0 &&
           jps.bouchesPlafond > 0 && jps.triangles > 0,

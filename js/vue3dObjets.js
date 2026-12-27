@@ -51,8 +51,8 @@
     ({ CLAVEAU_BRUT, _aFinir, _blocBras, _bornerFinition, _entre, _feuilleMacon, _murMacon, _piedMacon,
       _pierreMargelle, _tirage } = V);
   });
-  let _ajouterOuvrages, _battantUse, _echelleUsee, _fer, _ouvrager;   // vue3dOuvrages.js
-  V.aLier.push(function () { ({ _ajouterOuvrages, _battantUse, _echelleUsee, _fer, _ouvrager } = V); });
+  let _ajouterOuvrages, _battantUse, _fer, _ouvrager;   // vue3dOuvrages.js
+  V.aLier.push(function () { ({ _ajouterOuvrages, _battantUse, _fer, _ouvrager } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _e = V._e;
@@ -2663,7 +2663,7 @@
   // Barre de section carrée (demi-côté w, m) de p à q ([x, y, z] m), quatre faces vers l'extérieur, sans bouts.
   // `suite` : prolonge la précédente de son lot (main courante) ; ne sert qu'au métal usé (vue3dOuvrages.js > _fer).
   function _barre(lot, p, q, w, col, suite) {
-    if (lot.barre) { lot.barre(p, q, w, 4, suite ? null : [1, 1], 0, suite); return; }
+    if (lot.barre) { lot.barre(p, q, w, 4, suite ? null : [1, 1], suite); return; }
     const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], l = Math.hypot(d[0], d[1], d[2]);
     if (l < 1e-6) return;
     const u = [d[0] / l, d[1] / l, d[2] / l];
@@ -2683,20 +2683,20 @@
     }
   }
 
-  // Échelle scellée contre une paroi : échelons tous les VOLUME.echelon m et deux montants ; vers le bas, les montants
-  // dépassent du sol d'un mètre (la sortie).
+  // Échelle scellée contre une paroi : échelons tous les VOLUME.echelon m et deux montants, qui dépassent de
+  // VOLUME.sortie le sol où l'on sort, vu du haut comme du bas. ⚠️ contrat (décision produit) : le même dessin à tous
+  // les crans, Élevé compris.
   // `bornes` [bas, haut] (m, facultatif) : échelons et montants entre les deux, sans sortie.
   function _echellePuits(v, lots, Q, col, bornes) {
     const h = _e.hauteur, L = VOLUME.long, tw = -v.b + 0.12, X = v.ext || {};
-    // Du sol du niveau lié dessous au sol du niveau lié dessus (montants d'un mètre au-delà : la sortie), même sous
+    // Du sol du niveau lié dessous au sol du niveau lié dessus (montants au-delà : la sortie), même sous
     // notre plafond (niveau du dessus entremêlé) ; sans niveau de ce côté, VOLUME.long.
     const cime = Number.isFinite(X.haut) ? Math.max(X.haut, 0) : h + L;
     // Pied dans l'eau (vue3dNiveaux.js > _etenduePassage) : X.bas et X.pied sont au fond de l'eau.
     const yA = bornes ? bornes[0] : v.sol ? (Number.isFinite(X.bas) ? Math.min(X.bas, 0) : -L)
       : Number.isFinite(X.pied) ? Math.min(X.pied, 0) : 0;
-    const yB = bornes ? bornes[1] : v.plafond ? cime + (Number.isFinite(X.haut) ? 1 : 0) : 1;
+    const yB = bornes ? bornes[1] : v.plafond ? cime + (Number.isFinite(X.haut) ? VOLUME.sortie : 0) : VOLUME.sortie;
     const yR = bornes ? bornes[1] : v.plafond ? cime : 0, lot = lots.opaque;
-    if (lots.metal) { _echelleUsee(lots, Q, tw, yA, yB, yR); return; }
     for (let y = yA + VOLUME.echelon / 2; y <= yR; y += VOLUME.echelon) {
       _pave(lot, Q, -0.2, 0.2, tw - 0.02, tw + 0.02, y - 0.02, y + 0.02, col);
     }

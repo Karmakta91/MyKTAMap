@@ -314,7 +314,9 @@
   // noir), échelons tous les 0,3 m. Dimensions (cage d'escalier, puits, aération, largeur de la galerie inclinée,
   // cadre doré) : KtaGalerie.PASSAGE, d'où le tube s'ouvre sur la même emprise (galerieEmprise.js). Escalier :
   // COLIMACON.
-  const VOLUME = Object.assign({ long: 6, echelon: 0.3 }, window.KtaGalerie.PASSAGE);
+  // `sortie` (décision produit) : les montants d'une échelle dépassent d'autant le sol où elle arrive, juste plus haut
+  // que la margelle d'un puits.
+  const VOLUME = Object.assign({ long: 6, echelon: 0.3, sortie: 0.45 }, window.KtaGalerie.PASSAGE);
   // Accès de surface sans passage (_volumeAcces) : formes et dimensions dans KtaGalerie (ACCES, ACCES_DIM), d'où
   // leurs obstacles (cône, porte fermée) sont la règle du pas. Ici, ce que seule la 3D dessine (m) :
   // dalle sombre d'un accès fermé (esf, pef) à `fermeY` au-dessus du plafond, de `fermeEp` ; puits comblé (pc, psf) :
