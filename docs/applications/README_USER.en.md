@@ -2379,7 +2379,7 @@ In the home screen's **⚙️ Configuration** → **🛠️ Developer Mode** (no
 
 **Page that freezes** (no touch, click or key responds any more): with verbose logs on, the app notes every second whether it still responds and what you touched (no map name). Reload the page, then **Export (.txt)**: the file includes this record of the last three sessions.
 
-**Frames per second in 3D**, in the same place: a small line at the top left of the 3D view gives the smoothness (frames per second) and the sharpness of the drawing, which the app lowers by itself when the device struggles. Useful if the view stutters. Off by default.
+**Frames per second in 3D**, in the same place: a small line at the top left of the 3D view gives the smoothness (frames per second) and the sharpness of the drawing, which the app lowers by itself when the device struggles. Useful if the view stutters. Off by default. Below it, the **Measure 3D** button: walk for a minute in the view, tap it, wait less than a minute without touching anything, then **Copy the report** to send it to whoever is helping you. It says what each setting costs on your device; it contains neither your map nor your position, and your settings are put back afterwards.
 
 Developer Mode also contains **🔧 View cache state (Service Worker)**: the file-by-file detail of what the offline dot sums up.
 

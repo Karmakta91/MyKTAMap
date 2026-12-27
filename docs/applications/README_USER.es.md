@@ -2379,7 +2379,7 @@ En **⚙️ Configuración** de la pantalla de inicio → **🛠️ Modo Desarro
 
 **Página que se congela** (ya no responde ningún toque, clic ni tecla): con los registros detallados activados, la app anota cada segundo si sigue respondiendo y lo que has tocado (sin nombre de mapa). Recarga la página y luego **Exportar (.txt)**: el archivo incluye este registro de las tres últimas sesiones.
 
-**Imágenes por segundo en 3D**, en el mismo lugar: una pequeña línea arriba a la izquierda de la vista 3D da la fluidez (imágenes por segundo) y la nitidez del dibujo, que la app baja por sí sola cuando el dispositivo no da abasto. Útil si la vista va a tirones. Desactivado por defecto.
+**Imágenes por segundo en 3D**, en el mismo lugar: una pequeña línea arriba a la izquierda de la vista 3D da la fluidez (imágenes por segundo) y la nitidez del dibujo, que la app baja por sí sola cuando el dispositivo no da abasto. Útil si la vista va a tirones. Desactivado por defecto. Debajo, el botón **Medir el 3D**: camina un minuto en la vista, tócalo, espera menos de un minuto sin tocar nada y luego **Copiar el informe** para enviarlo a quien te ayuda. Dice lo que cuesta cada ajuste en tu dispositivo; no contiene ni tu plano ni tu posición, y tus ajustes se restablecen después.
 
 El modo desarrollador contiene también **🔧 Ver el estado de la caché (Service Worker)**: el detalle, archivo por archivo, de lo que resume la pastilla sin conexión.
 

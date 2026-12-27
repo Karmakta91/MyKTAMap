@@ -883,4 +883,4 @@ pages de la prise `outilsDev` sont publiques, le reste lit l'appareil) : `check-
 hash ou d'un champ de mot de passe, qui ferait croire le contraire.
 
 Outils du mode : logs détaillés, journal, images par seconde de la vue 3D (`config.js > getVue3DIps`, lu à l'ouverture de
-la vue ; sans effet mode éteint), ConfAdmin, inspecteur du Service Worker, pages de la prise `outilsDev`.
+la vue ; sans effet mode éteint) et, dans la vue, « Mesurer la 3D » (`vue3d.md` § Mesurer la 3D), ConfAdmin, inspecteur du Service Worker, pages de la prise `outilsDev`.

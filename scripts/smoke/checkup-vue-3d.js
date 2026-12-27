@@ -81,6 +81,8 @@
 // passage, une zone ou une pente (et le sabotage le voit), les mêmes à chaque ouverture, repos, mémoire.
 // Matières prêtes d'avance (§ 70, KTA_V3D_SEUL=avance) : aucun shader compilé en marchant après un arrêt, même image,
 // rien de peint en marche, repos, aucune matière refaite d'une image à l'autre.
+// « Mesurer la 3D » (§ 71, KTA_V3D_SEUL=mesure) : Mode Développeur seulement, rapport sans nom ni place, réglages
+// rendus, vue ou fenêtre fermée en route.
 // Mixte par côté (pilier ou front d'un seul côté, deux côtés, structure dans l'axe : parois, pans de retour, fentes
 // cherchées par rayons, collisions) ; itinéraire en ruban plein (largeur, liseré, chevrons de sens, niveau, étape,
 // 🏁) ; ronds d'intersection de
@@ -20625,6 +20627,142 @@ async function sectionAvance(nav) {
   } finally { await t.ctx.close(); }
 }
 
+// ── 71. « Mesurer la 3D » (js/vue3dMesure.js ; KTA_V3D_SEUL=mesure, Chromium et WebKit) ───────────────────────────────
+// Relevé FICTIF du § 69, téléphone de 390 px. Exigé : bouton absent hors du Mode Développeur ou sans les images par
+// seconde, à côté du compteur sinon et hors de la mini-carte ; rapport en moins d'une minute, une ligne par cran, par
+// finesse et par effet (aucun effet en Galerie), copié tel quel ; ni nom de plan, ni nom d'objet, ni identifiant, ni
+// place dans le texte ; cran, préférence de l'appareil, effets, cap, finesse et scène rendus à l'identique ; fenêtre
+// fermée en route : réglages rendus et vue vivante ; vue fermée en route : fenêtre partie, préférence intacte.
+async function sectionMesure(nav) {
+  const moteur = nav.browserType().name(), nom = "§ 71 " + (moteur === "webkit" ? "WebKit " : "");
+  console.log("§ 71 — « Mesurer la 3D » (" + moteur + ")");
+  const PID = "v3d-checkup-mesure";
+  const t = await pageNiveauxFictifs(nav, PID, [0, -1, 1], { "0": -9, "-1": -13, "1": -5 },
+    { "0": 2.6, "-1": 2.6, "1": 2.6 }, GRAVATS_SCENE, { reducedMotion: "reduce", viewport: { width: 390, height: 844 },
+      deviceScaleFactor: 2 });
+  const page = t.page, CORPS = "#kta-v3d-mesure .kta-readme-modal-corps";
+  const etat = function () {
+    return page.evaluate(function () {
+      const K = window.KtaVue3D, e = K.etat({ scene: true });
+      return { cran: K.textures().qualite, pref: localStorage.getItem("myktamap_v3d_qualite_v1"), cap: e.cap,
+        densite: e.densite, effets: JSON.stringify(e.enrichi.effets), scene: JSON.stringify(e.scene) };
+    });
+  };
+  const memes = function (a, b) { return Object.keys(a).filter(function (k) { return a[k] !== b[k]; }); };
+  const ouvrir = function (rendu, cran) {
+    return page.evaluate(async function (a) {
+      window.setVue3DQualite(a.cran);
+      await window.__fxOuvrir(-39, 0, 90, 0, a.rendu);
+    }, { rendu: rendu, cran: cran });
+  };
+  const regler = function (dev, ips) {
+    return page.evaluate(function (a) {
+      localStorage.setItem("myktamap_devmode_active_v1", a[0]);
+      localStorage.setItem("myktamap_v3d_ips_v1", a[1]);
+    }, [dev, ips]);
+  };
+  try {
+    for (const c of [["0", "1"], ["1", "0"]]) {
+      await regler(c[0], c[1]);
+      await ouvrir("mixte", "eleve");
+      verifier(await page.locator(".kta-v3d-mesurer").count() === 0, nom + "Mode Développeur " + c[0] +
+        ", images par seconde " + c[1] + " : pas de bouton");
+    }
+    await regler("1", "1");
+    await ouvrir("mixte", "eleve");
+    const place = await page.evaluate(function () {
+      const b = document.querySelector(".kta-v3d-mesurer").getBoundingClientRect();
+      const m = document.querySelector(".kta-v3d-minicarte");
+      const c = m ? m.getBoundingClientRect() : null;
+      const dessus = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+      return { h: b.height, gauche: b.left, carte: !!c, couvre: !!c && b.right > c.left && b.left < c.right && b.bottom > c.top && b.top < c.bottom,
+        touche: !!dessus && !!dessus.closest(".kta-v3d-mesurer") };
+    });
+    verifier(place.h >= 32 && place.gauche >= 0 && !place.couvre && place.touche, nom + "bouton touchable, hors de la mini-carte", place);
+    // Images relevées en marchant, puis la mesure entière avec un effet coupé et le cap tourné.
+    await page.evaluate(async function () {
+      const K = window.KtaVue3D;
+      window.__copie = null;
+      window.ktaCopierTexte = function (x) { window.__copie = x; return Promise.resolve(true); };
+      K.reglerEnrichi({ gravats: false });
+      for (let x = -39; x < -34; x += 0.1) {
+        const d = window.__fxP(x, 0);
+        K.placer(d.x, d.y, 70);
+        await window.__fxImages(1);
+      }
+      await window.__fxImages(30);
+    });
+    const a = await etat(), t0 = Date.now();
+    await page.click(".kta-v3d-mesurer");
+    await page.waitForSelector("#kta-v3d-mesure-copier", { timeout: 120000 });
+    const duree = Date.now() - t0;
+    const b = await etat();
+    verifier(memes(a, b).length === 0, nom + "réglages, cap, finesse et scène rendus à l'identique", memes(a, b));
+    await page.click("#kta-v3d-mesure-copier");
+    const r = await page.evaluate(function (sel) {
+      const c = document.querySelector(sel), lignes = Array.from(c.querySelectorAll("tbody tr"));
+      return { texte: window.__copie, vu: c.innerText, n: lignes.length,
+        ms: lignes.map(function (l) { return l.children[1].textContent; }),
+        sans: lignes.filter(function (l) { return l.firstChild.textContent.indexOf("Sans ") === 0; }).length };
+    }, CORPS);
+    console.log("  📏 mesure entière en " + Math.round(duree / 1000) + " s, " + r.n + " lignes");
+    verifier(duree < 60000 || moteur === "webkit", nom + "moins d'une minute", duree);
+    verifier(r.sans === 13 && r.n === 4 + 2 + 13 + 1 && r.ms.every(function (x) { return /^\d/.test(x); }),
+      nom + "une ligne chiffrée par cran, finesse et effet", r);
+    verifier(!!r.texte && r.texte.split("\n").length >= r.n + 6 && /En bougeant \(Élevé\) : \d+ images/.test(r.texte),
+      nom + "rapport copié, marche comprise", r.texte);
+    const fuite = await page.evaluate(function (q) {
+      const mots = [q.pid, window.PLAN_CONFIG.plan.name, window.PLAN_CONFIG.plan.id].concat(
+        (window.getEditorPoints() || []).map(function (p) { return p.id; }), ["uid", "pt_gr", "st_gr", "zn_gr"]);
+      const d = window.KtaVue3D.etat().pos;
+      [d.x, d.y].forEach(function (v) { mots.push(String(Math.round(v))); });
+      return mots.filter(function (m) { return m && String(m).length > 2 && q.texte.indexOf(m) >= 0; });
+    }, { pid: PID, texte: r.texte || "" });
+    verifier(fuite.length === 0, nom + "aucun nom, identifiant ni place dans le rapport", fuite);
+    await page.keyboard.press("Escape");
+    verifier(await page.locator("#kta-v3d-mesure").count() === 0 && (await page.evaluate(function () { return window.KtaVue3D.etat().ouvert; })),
+      nom + "Échap ferme le rapport, pas la vue");
+
+    // Fenêtre fermée en route.
+    await page.click(".kta-v3d-mesurer");
+    await page.waitForTimeout(moteur === "webkit" ? 2500 : 1200);
+    await page.click("#kta-v3d-mesure .kta-panneau-close");
+    await page.waitForTimeout(400);
+    const f = await etat();
+    const vit = await page.evaluate(async function () {
+      const K = window.KtaVue3D, i0 = K.etat().images, d = window.__fxP(-30, 0);
+      K.placer(d.x, d.y, 90);
+      await window.__fxImages(10);
+      return K.etat().images - i0;
+    });
+    verifier(memes(a, f).length === 0 && vit > 0, nom + "fenêtre fermée en route : réglages rendus, vue vivante", [memes(a, f), vit]);
+
+    // Vue fermée en route : la préférence de l'appareil n'a jamais bougé, la vue rouvre au même cran.
+    await page.evaluate(function () { window.setVue3DQualite("moyen"); });
+    await ouvrir("mixte", "moyen");
+    await page.click(".kta-v3d-mesurer");
+    await page.waitForTimeout(moteur === "webkit" ? 2500 : 1200);
+    const g = await page.evaluate(async function () {
+      const pendant = localStorage.getItem("myktamap_v3d_qualite_v1");
+      await window.KtaVue3D.fermer();
+      await new Promise(function (ok) { setTimeout(ok, 500); });
+      return [pendant, localStorage.getItem("myktamap_v3d_qualite_v1"), !!document.getElementById("kta-v3d-mesure"),
+        window.KtaVue3D.etat().ouvert];
+    });
+    verifier(g[0] === "moyen" && g[1] === "moyen" && !g[2] && !g[3], nom + "vue fermée en route : fenêtre partie, préférence intacte", g);
+
+    // Galerie : aucun effet, donc aucune ligne « Sans ».
+    await ouvrir("galerie", "moyen");
+    await page.click(".kta-v3d-mesurer");
+    await page.waitForSelector("#kta-v3d-mesure-copier", { timeout: 120000 });
+    const gal = await page.evaluate(function (sel) { return document.querySelectorAll(sel + " tbody tr").length; }, CORPS);
+    verifier(gal === 4 + 2 + 1, nom + "Galerie : crans et finesses seulement", gal);
+    await page.keyboard.press("Escape");
+    await page.evaluate(async function () { await window.KtaVue3D.fermer(); window.setVue3DQualite("bas"); });
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+  } finally { await t.ctx.close(); }
+}
+
 // ── 61 quattuordecies. Pentes posées à la main sur une eau (vue3dEau.js > _pentesEau, _partFond, _cielBassin,
 // _remonteePic ; KTA_V3D_SEUL=eau-pentes, Chromium) ──────────────────────────────────────────────────────────────────
 // Relevé FICTIF en mémoire, une galerie est-ouest, niveau de 2,5 m. Deux profondes identiques, l'une sans champ
@@ -30254,7 +30392,7 @@ async function sectionCapture(nav) {
       SEUL === "niveau-noye-3d" || SEUL === "ciel-eau" || SEUL === "eau-sol-abaisse" || SEUL === "eau-pentes" ||
       SEUL === "eau-creux-bord" || SEUL === "eau-decoupe" || SEUL === "rendu-enrichi" || SEUL === "qualite" ||
       SEUL === "eau-enrichie" || SEUL === "roche" || SEUL === "macon-irreguliere" || SEUL === "matieres" || SEUL === "ouvrages" ||
-      SEUL === "gravats" || SEUL === "avance" ||
+      SEUL === "gravats" || SEUL === "avance" || SEUL === "mesure" ||
       SEUL === "remonter-mixte" || SEUL === "colimacon-trou" || SEUL === "colimacon-saut" || SEUL === "restes-trou" ||
       SEUL === "entremeles" || SEUL === "dalle" || SEUL === "dalle-dessus" || SEUL === "dalle-epaisseur" ||
       SEUL === "plafond-debouche" || SEUL === "tranche-puits" || SEUL === "margelle" || SEUL === "zonejonction" ||
@@ -36872,11 +37010,12 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "eau-pentes") await sectionEauPentes(nav);
     if (!SEUL || SEUL === "rendu-enrichi" || SEUL === "qualite" || SEUL === "eau-enrichie" ||
       SEUL === "roche" || SEUL === "macon-irreguliere" || SEUL === "matieres" ||
-      SEUL === "ouvrages" || SEUL === "gravats" || SEUL === "avance") {
+      SEUL === "ouvrages" || SEUL === "gravats" || SEUL === "avance" || SEUL === "mesure") {
       const sectionsEn = [["rendu-enrichi", sectionRenduEnrichi], ["qualite", sectionQualite],
         ["eau-enrichie", sectionEauEnrichie], ["roche", sectionRoche],
         ["macon-irreguliere", sectionMaconIrreguliere], ["matieres", sectionMatieres],
-        ["ouvrages", sectionOuvrages], ["gravats", sectionGravats], ["avance", sectionAvance]].filter(function (s) { return !SEUL || SEUL === s[0]; });
+        ["ouvrages", sectionOuvrages], ["gravats", sectionGravats], ["avance", sectionAvance],
+        ["mesure", sectionMesure]].filter(function (s) { return !SEUL || SEUL === s[0]; });
       for (const s of sectionsEn) await s[1](nav);
       const wkEn = await lancerNavigateur.lancerMoteur("webkit");
       if (wkEn) {
@@ -36887,7 +37026,7 @@ async function sectionCapture(nav) {
           return c;
         };
         try { for (const s of sectionsEn) await s[1](wkEn); } finally { await wkEn.close(); }
-      } else console.log("  ℹ️ WebKit absent : § 62 à § 70 jouées sous Chromium seul");
+      } else console.log("  ℹ️ WebKit absent : § 62 à § 71 jouées sous Chromium seul");
     }
     if (!SEUL || SEUL === "restes-trou" || SEUL === "remonter-mixte") await sectionRemonterMixte(nav);
     if (!SEUL || SEUL === "restes-trou" || SEUL === "colimacon-trou") await sectionColimaconTrou(nav);

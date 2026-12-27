@@ -92,6 +92,8 @@
   V.aLier.push(function () { ({ MACON_MS, _finirMacon } = V); });
   let _apresRendu, _avantRendu, _preparer;   // vue3dAvance.js
   V.aLier.push(function () { ({ _apresRendu, _avantRendu, _preparer } = V); });
+  let _noterImage;   // vue3dMesure.js
+  V.aLier.push(function () { ({ _noterImage } = V); });
   let GABARIT, _aleaGraine, _altitudeVoisin, _annoncerNiveau, _appelGreffe, _appliquerPortee, _appliquerRendu,
     _bassinsDuNiveau, _bordEau, _casesAnneau, _cielBassin, _cotesBord, _eauCouvre, _eauDecoupe, _eauxSousDebouche,
     _horsEaux, _majEau, _portionsPan,
@@ -3225,6 +3227,8 @@
   // image à 60 Hz (le temps endormi ne compte pas, et un pas tenu avance dès cette image).
   function _imageCorps(e, ts, veille) {
     e.dessinee = false;
+    if (e.mesure) { e.tsPrec = 0; return; }   // « Mesurer la 3D » dessine elle-même
+    const brut = !veille && e.tsPrec && !e.endormie ? ts - e.tsPrec : 0;
     const dt = veille ? 0 : e.tsPrec && !e.endormie ? Math.min(0.1, (ts - e.tsPrec) / 1000) : e.endormie ? 1 / 60 : 0;
     if (!veille) { e.tsPrec = ts; e.endormie = false; }
     const k = e.touches;
@@ -3338,6 +3342,7 @@
     e.dessinee = true;
     _mesurerImage(ts, dt);
     if (e.compteur) {
+      _noterImage(brut);
       // Images qui se suivent seulement : la boucle dort au repos, un trou ne compte pas ; la dernière valeur reste.
       if (ts - e.compteurVu > 250) { e.compteurT0 = ts; e.compteurN = 0; } else e.compteurN++;
       e.compteurVu = ts;

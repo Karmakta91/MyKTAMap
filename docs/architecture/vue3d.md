@@ -29,7 +29,7 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
 
 ## Fichiers de la vue 3D
 
-Dix-sept fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre de `interface.js > VUE3D_FICHIERS`
+Dix-huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre de `interface.js > VUE3D_FICHIERS`
 (téléchargés en parallèle, exécutés dans l'ordre : `async = false`). Un fichier en échec : rien n'est gardé
 (`KtaVue3D` retiré, scripts ôtés), le toucher suivant recharge le tout. Même liste dans `sw.js` et le `README.md`
 (`scripts/check-vue3d-fichiers.js`). Lignes et Ko : état du découpage (phase 1).
@@ -52,6 +52,7 @@ Dix-sept fichiers, chargés **tous** au premier toucher du bouton cube, dans l'o
 | `vue3dOuvrages.js` | Métal rouillé et bois usé du rendu enrichi : grille, garde-corps, rampe, porte, cadre, outil (§ Métal et bois) | 499 | 30 |
 | `vue3dGravats.js` | Gravats du rendu enrichi : places permises au pied des parois, tirage, pierres, cases autour de soi (§ Gravats) | 429 | 23 |
 | `vue3dAvance.js` | Matières préparées avant d'être rencontrées : shaders compilés ensemble, textures peintes à l'arrêt (§ Matières prêtes d'avance) | 213 | 10 |
+| `vue3dMesure.js` | « Mesurer la 3D » du Mode Développeur : compteur, relevé des images en marchant, mesure cran par cran et effet par effet (§ Mesurer la 3D) | 293 | 13 |
 | `vue3dApi.js` | Greffe d'un add-on, ouvrir / fermer, état relu par les checkups, liaison, `window.KtaVue3D` | 1 291 | 80 |
 
 - ⚠️ contrat **espace partagé** (en-tête de `vue3d.js`) : `vue3d.js` crée `window.KtaVue3DInterne` (`V`). Chaque
@@ -1477,7 +1478,7 @@ Dix-sept fichiers, chargés **tous** au premier toucher du bouton cube, dans l'o
   portée = la portée réglée ; brouillard noir de 45 % à 100 % de la portée (§ Portée, § Lampe ci-dessus).
 - **Textes** : clés `vue3d.*` et `ui.vue3d.title`, lues au rendu (ligne `vue3d.stats` : images par seconde des
   images qui se suivent, densité ; option `stats` des mesures, ou Mode Développeur et
-  `getVue3DIps` allumés, relus à l'ouverture).
+  `getVue3DIps` allumés, relus à l'ouverture) ; dessous, « Mesurer la 3D » (§ Mesurer la 3D).
 
 ## Eau à sa profondeur (QCM du 19/12/2026)
 
@@ -2149,7 +2150,7 @@ un autre cran, ni texture ni ligne de shader, et l'eau est celle de § Eau à sa
 - **Coût** (relevé fictif, couloir inondé, image de 3 200 × 7 000 px, carte graphique d'un PC, au mieux de trois
   tours) : 3,0 ms l'image au cran Élevé, 2,3 ms sans aucun effet ; avec le reflet calculé et l'éclat, c'était 4,2 ms.
   Ni appel de dessin ni triangle de plus, une texture de 256 Ko.
-- **Limite** : jamais mesuré sur la carte graphique d'un vrai appareil.
+- **Limite** : jamais mesuré sur la carte graphique d'un vrai appareil (§ Mesurer la 3D, pour le lire sur place).
 
 ## Matières prêtes d'avance
 
@@ -2180,6 +2181,29 @@ un PC, le couloir de test donnait des images de 100 à 380 ms en marchant, alors
   ramasse-miettes. Temps processeur du rendu en Élevé, processeur ralenti quatre fois : 3,0-3,7 → 1,7-2,2 ms, image
   identique au pixel. Exception : la surface de l'eau, dont le calcul lit le côté regardé. Le § 70 compte les matières
   refaites d'une image à l'autre (aucune).
+
+## Mesurer la 3D (Mode Développeur)
+
+`js/vue3dMesure.js`. Bouton « Mesurer la 3D » sous le compteur d'images par seconde (`getVue3DIps`, Mode Développeur
+allumé), pour savoir ce que coûtent les crans et les effets **sur l'appareil qu'on tient**.
+
+- **Sur place**, en moins d'une minute (`MESURE.msTotal` : au-delà, les effets restants sont sautés et le rapport le dit) :
+  les quatre crans, Élevé aux finesses ×1,5 et ×1,25, chaque effet enrichi retiré seul (aucun en rendu Galerie), puis Élevé
+  relu — son écart avec la première lecture dit ce que vaut une petite différence ; l'écart de chaque effet se
+  compte depuis la moyenne des deux.
+- 🩸 L'écart entre deux images ne descend jamais sous la période de l'écran : chaque image de la mesure finit par la
+  **lecture d'un pixel**, qui attend le GPU. Moyenne de l'étape, pas médiane : l'horloge de Safari est à 1 ms près.
+  Par étape : temps d'une image, la pire, la première après le changement (shaders, textures, géométries), la
+  construction d'une tuile.
+- **En marchant** (`_noterImage`, compteur allumé) : temps entre deux images qui se suivent, médiane, 95 %, pire et nombre
+  au-dessus de 50 ms depuis le dernier changement de cran ; l'ouverture de la vue est à part. C'est là que se lisent les
+  à-coups : marcher une minute avant de mesurer.
+- ⚠️ contrat : rien n'est écrit dans les préférences de l'appareil pendant la mesure (`_changerQualite`, jamais
+  `reglerQualite`) ; `_rendre` remet cran, effets, finesse et cap, fenêtre fermée en route comprise ; vue fermée en
+  route, il n'y a rien à remettre. La boucle de la vue ne fait rien pendant la mesure (`e.mesure`).
+- 🔒 Le rapport (bouton Copier) porte la version, la carte graphique, l'écran, le rendu et des durées : ni nom de plan ou
+  d'objet, ni position, ni identifiant.
+- Checkup § 71 (`KTA_V3D_SEUL=mesure`).
 
 ## Guidage, fiche d'un POI et « Y aller » (QCM du 02/11/2026)
 

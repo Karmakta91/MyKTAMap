@@ -24,6 +24,7 @@
   const { EAU, _arreterEau, _etatEau, reglerCielEau } = V;   // vue3dEau.js
   const { _demonterEnrichi, _etatEnrichi, _lampeEnrichie, _reglerEnrichi } = V;   // vue3dEnrichi.js
   const { _etatAvance } = V;   // vue3dAvance.js
+  const { _arreterMesure } = V;   // vue3dMesure.js
   const { _finirMacon } = V;   // vue3dMacon.js
   const { APPUI_LONG, EBOULIS, INCLINAISON, ITI, LAMPE, LARGEUR_ITI, MOELLON, MOELLONS_MOTIF, MUR_PIERRE, PARPAING,
     PIERRE, RAYON_CORPS, RECUL, REMBLAIS, ROCHE, SOL, SURLIGNE, DRAPEAUX_REVEIL, VEILLE_MS, _alerte, _appareils,
@@ -543,6 +544,7 @@
     if (e.rendreRecherche) e.rendreRecherche();
     // Place libre retirée : l'équipe revoit la position du tracker (ou le partage tel qu'avant la 3D).
     if (e.publiee) { e.publiee = null; _prisePresence(null); }
+    _arreterMesure(e);
     // Ronde de la minuterie arrêtée ; un réveil demandé pendant le démontage trouve _e vide (vue3d.js > _image).
     clearInterval(e.veilleId);
     // Feuille de route ouverte depuis la consigne (_ouvrirFeuille) : sans lien vers la carte, elle part avec la vue.

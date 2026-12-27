@@ -2380,7 +2380,7 @@ Dans **⚙️ Configuration** de l'accueil → **🛠️ Mode Développeur** (sa
 
 **Page qui se fige** (plus aucun toucher, clic ni touche ne répond) : avec les logs détaillés allumés, l'app note chaque seconde si elle répond encore et ce que tu as touché (sans nom de plan). Recharge la page, puis **Exporter (.txt)** : le fichier joint ce relevé des trois dernières sessions.
 
-**Images par seconde en 3D**, au même endroit : une petite ligne en haut à gauche de la vue 3D donne la fluidité (images par seconde) et la finesse du dessin, que l'app baisse d'elle-même quand l'appareil peine. Utile si la vue saccade. Éteint par défaut.
+**Images par seconde en 3D**, au même endroit : une petite ligne en haut à gauche de la vue 3D donne la fluidité (images par seconde) et la finesse du dessin, que l'app baisse d'elle-même quand l'appareil peine. Utile si la vue saccade. Éteint par défaut. Dessous, le bouton **Mesurer la 3D** : marche une minute dans la vue, touche-le, attends moins d'une minute sans rien toucher, puis **Copier le rapport** pour l'envoyer à qui t'aide. Il dit ce que coûte chaque réglage sur ton appareil ; il ne contient ni ton plan ni ta position, et tes réglages sont remis ensuite.
 
 Le mode développeur contient aussi **🔧 Voir l'état du cache (Service Worker)** : le détail, fichier par fichier, de ce que résume la pastille hors-ligne.
 

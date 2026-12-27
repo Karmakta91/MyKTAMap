@@ -856,7 +856,7 @@
     l.renvoi.intensity = haut ? 0 : e.lampe.intensity * LUMIERE.renvoi / (1 + 0.12 * d * d);
   }
 
-  Object.assign(V, { LIRE, _ancresDe, _apresEnrichi, _bruit3, _cleEau, _cleEnrichi, _demonterEnrichi, _doux,
+  Object.assign(V, { EFFETS, LIRE, _ancresDe, _apresEnrichi, _bruit3, _cleEau, _cleEnrichi, _demonterEnrichi, _doux,
     _eauSansRenvoi, _enrichirShader, _etatEnrichi, _gererOmbres, _jusquA, _lampeEnrichie, _libreDe, _majEnrichi, _montre,
     _mouillable, _paroisDans, _paroisIrregulieres, _poserTaches, _reglerEnrichi, _rubansLigne, _suivreEnrichi, _texBruit });
 })();
