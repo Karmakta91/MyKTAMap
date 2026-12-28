@@ -141,6 +141,10 @@ verif(
     !("pointSol" in f(k, { nord: 12, pointSol: { fx: 0.5, fy: 0.5 } })) &&
     f(k, { nord: 3, pointSol: { fx: 0.9, fy: 0.9 } }, { pointSol: { fx: 0.1, fy: 0.1 } }).pointSol.fx === 0.1,
     "pointSol dit où est un puits ou une entrée du plan : il reste sur l'appareil.");
+  verif("forages lus et état d'avant leur calage : ni exportés, ni écrasés à l'import",
+    !("calageForage" in f(k, { calageForage: { lus: [] } })) &&
+    f(k, { calageForage: 1 }, { calageForage: { sert: "a" } }).calageForage.sert === "a",
+    "calageForage porte la référence d'un forage du plan : il reste sur l'appareil.");
   verif("export : verifVus retiré, le reste gardé", exp.nord === 12 && !("verifVus" in exp),
     "Les « Vu, normal » (verifVus) sont un avis de l'appareil : jamais dans l'export du profil.");
   const imp = f(k, { nord: 3, verifVus: ["C1|vieux"] }, { verifVus: ["C1|local"] });

@@ -1460,6 +1460,17 @@ function ecartVersProfondeurs(profondeurs, hauteurs, niveau, ecart) {
   return t;
 }
 
+// Sols après calage d'UN niveau sur une profondeur lue (js/sousSolCalage.js) : son sol devient `sol` (négatif vers le bas)
+// et TOUS les niveaux qui ont un sol suivent du même déplacement, au-dessus comme au-dessous : aucun écart ne change.
+// Rend une NOUVELLE table, ou null si ce niveau n'a pas de sol.
+function decalerProfondeurs(profondeurs, niveau, sol) {
+  const t = Object.assign({}, profondeurs || {}), ancien = t[_cleNiveau(niveau)];
+  if (!Number.isFinite(ancien) || !Number.isFinite(sol)) return null;
+  const delta = _arrondiMm(sol - ancien);
+  Object.keys(t).forEach(function (k) { if (Number.isFinite(t[k])) t[k] = _arrondiMm(t[k] + delta); });
+  return t;
+}
+
 // Correction locale d'UNE hauteur (vue 3D, ⛏️ Volume exploité). Refus si ≤ 0.
 function setHauteurNiveau(niveau, value, planId) {
   const pid = planId || window._currentLoadedPlanId || "default";
@@ -1549,6 +1560,7 @@ window.getNiveauVertical       = getNiveauVertical;
 window.getPlanNiveauxVerticaux = getPlanNiveauxVerticaux;
 window.calculerNiveauVertical  = calculerNiveauVertical;
 window.ecartVersProfondeurs    = ecartVersProfondeurs;
+window.decalerProfondeurs      = decalerProfondeurs;
 window.getHauteurNiveau        = getHauteurNiveau;
 window.getHauteurNiveauDuPlan  = getHauteurNiveauDuPlan;
 window.setHauteurNiveau        = setHauteurNiveau;
@@ -1626,6 +1638,75 @@ function setPlanPointSol(planId, p) {
 }
 window.getPlanPointSol = getPlanPointSol;
 window.setPlanPointSol = setPlanPointSol;
+
+// ── Profondeurs calées sur un forage (outil Sous-sol, js/sousSolCalage.js) ─────
+// Par plan, pref `calageForage` = { lus: [{ id, nom, niveau, lu (m sous la surface), toit (vrai : toit du vide, faux : sol) }],
+//   sert (id du forage qui sert, ou null), avant: { sols (table de la pref, ou null : celle du plan), point, sert } (pour
+//   annuler), apres: { sols, point } (ce que le calage a posé) }. Propre à CET appareil, jamais exporté.
+// ⚠️ contrat : `sert` et l'annulation ne valent que tant que les sols sont ceux du calage. Une saisie faite ensuite dans les
+//   Réglages gagne, l'annuler l'effacerait. Se lit par getPlanCalageForage, qui rend { lus, sert, annulable }.
+const FORAGES_LUS_MAX = 50;
+function _memesSols(a, b) {
+  const ka = Object.keys(a || {}), kb = Object.keys(b || {});
+  return ka.length === kb.length && ka.every(function (k) { return a[k] === b[k]; });
+}
+function _memePoint(a, b) { return a && b ? a.fx === b.fx && a.fy === b.fy : !a && !b; }
+function _lusValides(l) {
+  return (Array.isArray(l) ? l : []).filter(function (f) {
+    return f && typeof f.id === "string" && Number.isInteger(f.niveau) && Number.isFinite(f.lu) && f.lu > 0;
+  });
+}
+function getPlanCalageForage(planId) {
+  const prefs = _readPlanPrefs(planId || window._currentLoadedPlanId || "default"), c = prefs.calageForage || {};
+  const enPlace = !!c.sert && !!c.apres && !!prefs.niveauxProfondeur && _memesSols(prefs.niveauxProfondeur, c.apres.sols);
+  return { lus: _lusValides(c.lus), sert: enPlace ? c.sert : null, annulable: enPlace && !!c.avant };
+}
+// Retient ce qu'on a lu dans un forage, sans rien changer aux profondeurs.
+function noterForageLu(planId, lu) {
+  const pid = planId || window._currentLoadedPlanId || "default", prefs = _readPlanPrefs(pid);
+  const c = Object.assign({}, prefs.calageForage);
+  if (!_lusValides([lu]).length) return false;
+  c.lus = _lusValides(c.lus).filter(function (f) { return f.id !== lu.id; })
+    .concat({ id: lu.id, nom: String(lu.nom || ""), niveau: lu.niveau, lu: lu.lu, toit: lu.toit === true }).slice(-FORAGES_LUS_MAX);
+  prefs.calageForage = c;
+  _writePlanPrefs(pid, prefs);
+  return true;
+}
+// Pose la table `sols` (decalerProfondeurs) et le point du forage, et garde l'état d'avant.
+function calerPlanSurForage(planId, sols, point, lu) {
+  const pid = planId || window._currentLoadedPlanId || "default", p0 = _readPlanPrefs(pid);
+  const avant = { sols: p0.niveauxProfondeur || null, point: getPlanPointSol(pid), sert: getPlanCalageForage(pid).sert };
+  if (!_pointSolValide(point) || !noterForageLu(pid, lu) || !setPlanProfondeurs(pid, sols)) return false;
+  setPlanPointSol(pid, point);
+  const prefs = _readPlanPrefs(pid), c = prefs.calageForage;
+  const inchange = avant.sert === lu.id && _memesSols(avant.sols, prefs.niveauxProfondeur) && _memePoint(avant.point, prefs.pointSol);
+  if (!inchange) c.avant = avant;    // revalider la même chose ne doit pas faire oublier l'état d'avant
+  c.sert = lu.id;
+  c.apres = { sols: prefs.niveauxProfondeur, point: prefs.pointSol };
+  _writePlanPrefs(pid, prefs);
+  return true;
+}
+// Un pas en arrière : sols d'avant (pref retirée si le plan donnait les siens) ; le point, seulement s'il est encore celui
+// du calage. Ce qui a été lu reste noté.
+function annulerCalageForage(planId) {
+  const pid = planId || window._currentLoadedPlanId || "default";
+  if (!getPlanCalageForage(pid).annulable) return false;
+  const prefs = _readPlanPrefs(pid), c = prefs.calageForage, avant = c.avant;
+  if (avant.sols) prefs.niveauxProfondeur = avant.sols; else delete prefs.niveauxProfondeur;
+  if (_memePoint(prefs.pointSol, c.apres.point)) {
+    if (avant.point) prefs.pointSol = avant.point; else delete prefs.pointSol;
+  }
+  c.sert = avant.sert;
+  c.apres = { sols: avant.sols, point: avant.point };
+  delete c.avant;
+  _writePlanPrefs(pid, prefs);
+  _signalerNiveauxVerticaux();
+  return true;
+}
+window.getPlanCalageForage = getPlanCalageForage;
+window.noterForageLu       = noterForageLu;
+window.calerPlanSurForage  = calerPlanSurForage;
+window.annulerCalageForage = annulerCalageForage;
 
 // ── Rendu de la vue 3D (js/vue3d.js) : "mixte", "structures" ou "galerie", retenu par plan ──────────────────
 // Par plan, pref `vue3dRendu` (le choix de l'utilisateur) ; absente → null. Autre valeur refusée.

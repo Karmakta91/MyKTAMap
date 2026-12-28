@@ -8,8 +8,9 @@
 //   fiches des points, regroupement, repères, puces des calques, messages de panne, crédit.
 // Expose window.KtaSousSolFiches, lu par sousSolCarte.js (carte de l'accueil) et sousSolPlan.js (carte du plan).
 // Une `vue` = { map, versCarte(o) → position Leaflet, res, surAltitude(), decimales?, noteAltitude?, niveaux?(o) → textes,
-//   marges?(), cote? } : la carte où la fiche s'ouvre, le résultat affiché, la place qu'elle y a (px), et ce qui part
-//   pour une altitude. 🔒 `niveaux` parle du plan : montré à l'écran, jamais dans le texte copié ou partagé.
+//   calage?(o) → { textes, boutons: [{ geste, ico, texte }], agir(geste) } | null (sousSolCalage.js), marges?(), cote? } : la
+//   carte où la fiche s'ouvre, le résultat affiché, la place qu'elle y a (px), et ce qui part pour une altitude.
+//   🔒 `niveaux` et `calage` parlent du plan : montrés à l'écran, jamais dans le texte copié ou partagé.
 // Aucune requête ici : tout passe par window.KtaSousSol (sousSolDonnees.js), sa porte.
 // 🔒 Tout texte venu du réseau passe par ktaEsc avant d'entrer dans le HTML.
 // 🩸 La fiche est une popup de la CARTE, pas du marqueur : l'autoPan déplace la vue, qui retire et repose les
@@ -97,14 +98,16 @@
     }
     return l.filter(function (x) { return x[1]; });
   }
-  function _corpsFiche(vue, o) {
-    const niveaux = vue.niveaux ? vue.niveaux(o) : [];
+  function _blocNiveaux(textes) {
+    return textes.length ? '<div class="kta-soussol-niveaux">' + textes.map(function (txt, i) {
+      return '<div class="kta-popup-desc' + (i ? " kta-tx-muted" : "") + '">' + esc(txt) + "</div>";
+    }).join("") + "</div>" : "";
+  }
+  function _corpsFiche(vue, o, calage) {
     return '<div class="kta-popup-desc kta-tx-muted">' + _ico(ICONES[o.c]) + " " + esc(_t("soussol.un." + o.c)) +
       (o.id ? " · " + esc(o.id) : "") + "</div>" + _lignes(o).map(function (x) { return _ligne(x[0], x[1]); }).join("") +
       (o.doublon ? '<div class="kta-popup-desc">' + esc(_t("soussol.fiche.doublon", { ref: o.doublon })) + "</div>" : "") +
-      (niveaux.length ? '<div class="kta-soussol-niveaux">' + niveaux.map(function (txt, i) {
-        return '<div class="kta-popup-desc' + (i ? " kta-tx-muted" : "") + '">' + esc(txt) + "</div>";
-      }).join("") + "</div>" : "");
+      _blocNiveaux(vue.niveaux ? vue.niveaux(o) : []) + _blocNiveaux(calage ? calage.textes : []);
   }
   // Fiche en texte, à copier ou à partager : la donnée publique, sa position, sa source, sa licence et sa date.
   function texteFiche(o, res) {
@@ -172,10 +175,16 @@
   }
   // Altitude donnée par le BRGM : sa ligne suffit, pas de bouton. Ouvrir une fiche n'envoie jamais rien.
   function ouvrirFiche(vue, o) {
-    const connue = o.sol !== null && o.sol !== undefined;
+    const connue = o.sol !== null && o.sol !== undefined, calage = vue.calage ? vue.calage(o) : null;
     const p = popup(vue, o, '<div class="kta-popup-point"><b>' + esc(nomDe(o)) + '</b><div data-kta-fiche-corps="1">' +
-      _corpsFiche(vue, o) + '</div><div class="kta-popup-actions kta-soussol-gestes">' + (connue ? "" : boutonAltitude(vue)) +
-      _boutonsTexte() + "</div></div>", true);
+      _corpsFiche(vue, o, calage) + '</div><div class="kta-popup-actions kta-soussol-gestes">' + (connue ? "" : boutonAltitude(vue)) +
+      (calage ? calage.boutons : []).map(function (b) {
+        return '<button class="kta-popup-btn" type="button" data-soussol-calage="' + b.geste + '">' + _ico(b.ico) + " " + esc(b.texte) + "</button>";
+      }).join("") + _boutonsTexte() + "</div></div>", true);
+    const el = calage && p.getElement && p.getElement();
+    if (el) el.querySelectorAll("[data-soussol-calage]").forEach(function (b) {
+      b.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); calage.agir(b.getAttribute("data-soussol-calage")); });
+    });
     brancherAltitude(vue, p, o.lat, o.lon);
     _brancherTexte(vue, p, o);
   }

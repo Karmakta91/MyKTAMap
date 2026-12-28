@@ -20,8 +20,8 @@
 (function () {
   "use strict";
 
-  const S = window.KtaSousSol, F = window.KtaSousSolFiches, R = window.KtaSousSolResultats, K = window.KtaSousSolCoupe;
-  if (!S || !F || !R || !K) { console.warn("[SousSolPlan] module de l'outil absent : outil indisponible"); return; }
+  const S = window.KtaSousSol, F = window.KtaSousSolFiches, R = window.KtaSousSolResultats, K = window.KtaSousSolCoupe, P = window.KtaSousSolCalage;
+  if (!S || !F || !R || !K || !P) { console.warn("[SousSolPlan] module de l'outil absent : outil indisponible"); return; }
 
   const PANE = "ktaSousSol";
   const RAYON_GROUPE = 44;      // px : deux points plus proches se regroupent
@@ -118,13 +118,17 @@
   // 🩸 Le Générateur pré-remplit sa table (config.js > proposerProfondeurs) : une table du plan-config égale à cette
   // proposition n'a peut-être jamais été mesurée. Elle est tenue pour inconnue, sauf validée dans les Réglages du plan
   // (préférence) : mieux vaut ne rien dire que situer un forage sur une valeur supposée.
-  function _solsDesNiveaux() {
+  function _tableSaisie() {
     const t = (typeof window.getPlanProfondeurs === "function" && window.getPlanProfondeurs()) || {}, cles = Object.keys(t);
     if (window.PLAN_CONFIG && window.PLAN_CONFIG.plan && window.PLAN_CONFIG.plan.niveauxProfondeur === t) {
       const p = window.proposerProfondeurs(cles.map(Number));
-      if (cles.every(function (k) { return t[k] === p[k]; })) return [];
+      if (cles.every(function (k) { return t[k] === p[k]; })) return {};
     }
-    return cles.filter(function (k) { return Number.isFinite(t[k]) && t[k] < 0; })
+    return t;
+  }
+  function _solsDesNiveaux() {
+    const t = _tableSaisie();
+    return Object.keys(t).filter(function (k) { return Number.isFinite(t[k]) && t[k] < 0; })
       .map(function (k) { return { niveau: Number(k), sol: -t[k] }; }).sort(function (a, b) { return a.sol - b.sol; });
   }
   // → [phrase, réserve], ou [] sans profondeur connue d'un côté ou de l'autre.
@@ -144,6 +148,7 @@
     get res() { return _res; },
     versCarte: _versCarte,
     niveaux: _faceAuxNiveaux,
+    calage: function (o) { return P.fiche(_pourCalage, o); },
     surAltitude: function () { _ignCite = true; _majCredit(); },
     decimales: DECIMALES_ALTI,
     get noteAltitude() { return _t("soussol.plan.altiNote"); },
@@ -185,9 +190,29 @@
         return p ? L.latLng(window.convertCoord(p.fx * Number(window.APP_CONFIG.imageWidth), p.fy * _hauteur())) : null;
       },
       definirPoint: function (ll) {
-        window.setPlanPointSol(null, { fx: ll.lng / Number(window.APP_CONFIG.imageWidth), fy: 1 - ll.lat / _hauteur() });
+        window.setPlanPointSol(null, _fraction(ll));
       }
     }
+  };
+  function _fraction(ll) { return { fx: ll.lng / Number(window.APP_CONFIG.imageWidth), fy: 1 - ll.lat / _hauteur() }; }
+  // Ce que le calage de la profondeur sur un forage (sousSolCalage.js) lit du plan.
+  const _pourCalage = {
+    plan: {
+      multi: _multi,
+      table: _tableSaisie,
+      niveaux: function () {
+        const l = _multi() ? window.APP_CONFIG.availableLevels || [] : [0];
+        return l.concat(Object.keys(_tableSaisie()).map(Number)).filter(function (n, i, x) { return Number.isInteger(n) && x.indexOf(n) === i; });
+      },
+      pieces: _pourCoupe.plan.pieces,
+      echelle: function () { return Number(window.APP_CONFIG.scale); },
+      px: function (o) { return _pourCoupe.plan.px(_versCarte(o)); },
+      fraction: function (o) { return _fraction(_versCarte(o)); }
+    },
+    fermerFiche: function () { if (_map) _map.closePopup(); },
+    // Le plan a pu être quitté ou l'outil fermé pendant que la fenêtre était ouverte.
+    revenir: function (o) { if (_map && _transfo) F.ouvrirFiche(_vue, o); },
+    change: function () { K.profondeursChangees(); }
   };
 
   // ── Marqueurs ──────────
@@ -473,6 +498,7 @@
     if (!_map) return;
     if (_attente) { S.annuler(); _tour++; _attente = null; }
     K.arreter();
+    P.fermer();
     R.fermer();
     const map = _map;
     map.off("zoomend", _abaisser);
@@ -509,6 +535,7 @@
     if (!_map) { _oublier(); return; }
     _transfo = _lireCalage();
     if (!_transfo) { fermer(); _oublier(); return; }
+    P.fermer();
     _map.closePopup();
     if (_attente) { S.annuler(); _tour++; _attente = null; }
     if (_res && !S.couvre(_res.zone, _boite(_image()))) { _res = null; _garde = null; }

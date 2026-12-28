@@ -64,9 +64,10 @@
   // Champs de `myktamap_plan_prefs_<plan>` propres à l'appareil (décision produit) : retirés à l'export, ignorés
   // dans un vieux fichier, et gardés de l'appareil cible quand l'import remplace la clé. `verifVus` = « Vu,
   // normal » de Vérifier le plan (config.js > getPlanVerifVus : avis personnel) ; `pointSol` = point où les profondeurs
-  // sont vraies (getPlanPointSol : une place précise sur le plan).
+  // sont vraies (getPlanPointSol : une place précise sur le plan) ; `calageForage` = forages lus et état d'avant leur
+  // calage (getPlanCalageForage : leur référence situe le plan).
   const PLAN_PREFS_PREFIX = "myktamap_plan_prefs_";
-  const PLAN_PREFS_APPAREIL = ["verifVus", "pointSol"];
+  const PLAN_PREFS_APPAREIL = ["verifVus", "pointSol", "calageForage"];
   function _sansChampsAppareil(key, val, garderDe) {
     if (key.indexOf(PLAN_PREFS_PREFIX) !== 0 || !val || typeof val !== "object" || Array.isArray(val)) return val;
     const c = Object.assign({}, val);

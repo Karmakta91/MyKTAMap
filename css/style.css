@@ -19955,6 +19955,24 @@ body.kta-presentation-mode .kta-soussol-bande-plan { bottom: env(safe-area-inset
 .kta-soussol-niveaux { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--kta-bordure); }
 .kta-soussol-ligne small { display: block; font-size: 11.5px; }
 
+/* Fenêtre « Caler la profondeur » (sousSolCalage.js) */
+.kta-calage-texte { margin: 0 0 8px; font-size: 13px; line-height: 1.45; }
+.kta-calage-choix { flex-direction: column; align-items: flex-start; gap: 0; margin: 10px 0; }
+.kta-calage-choix > span,
+.kta-calage-saisie > span { font-size: 13px; font-weight: 600; color: var(--kta-texte); }
+.kta-calage-choix label { min-height: 40px; font-size: 14px; }
+.kta-calage-saisie { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+/* 16 px : en dessous, iOS zoome la page à la saisie */
+.kta-calage-saisie .kta-cfg-input { max-width: 160px; min-height: 44px; font-size: 16px; }
+.kta-calage-table { width: 100%; margin: 12px 0 8px; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--kta-texte); }
+.kta-calage-table th, .kta-calage-table td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--kta-bordure); font-weight: 400; }
+.kta-calage-table th:first-child { text-align: left; }
+.kta-calage-table thead th { font-size: 12px; color: var(--kta-texte-3); }
+.kta-calage-table .kta-calage-vise { background: var(--kta-accent-fond); }
+.kta-calage-table .kta-calage-vise th { font-weight: 700; }
+.kta-calage-ligne { margin: 6px 0; font-size: 13px; line-height: 1.45; }
+#kta-soussol-calage .kta-coupe-actions { margin-top: 12px; }
+
 /* ── Coupe du terrain (sousSolCoupe.js, sousSolCoupeVue.js, sousSolCoupeDessin.js) ──────────
    Teintes : jetons --kta-coupe-* (tête de feuille), relus par le canvas à chaque dessin. */
 /* Ligne A-B : cernée, lisible sur une photo aérienne comme sur un plan clair */

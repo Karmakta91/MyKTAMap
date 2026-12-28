@@ -295,6 +295,9 @@ node scripts/check-sous-sol.js || exit $?
 # Coupe du terrain (outil Sous-sol) : calcul execute, ligne envoyee arrondie et au geste seul, rien de suppose entre deux forages.
 node scripts/check-coupe-terrain.js || exit $?
 
+# Profondeur calee sur un forage (outil Sous-sol) : calcul execute, ecarts gardes, profondeur atteinte jamais proposee, retour en arriere.
+node scripts/check-calage-forage.js || exit $?
+
 # Guidage de l'itineraire sur reseaux fictifs (quand annoncer, raccords a vol d'oiseau).
 node scripts/check-guidage.js || exit $?
 

@@ -482,6 +482,7 @@ const ASSETS_TO_CACHE = [
   "./js/sousSolCoupeDessin.js",
   "./js/sousSolCoupeVue.js",
   "./js/sousSolCoupe.js",
+  "./js/sousSolCalage.js",
   "./js/sousSolCarte.js",
   "./js/sousSolPlan.js",
   "./js/osmHomePreview.js",

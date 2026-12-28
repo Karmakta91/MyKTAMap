@@ -406,8 +406,17 @@
     _tracerLigne();
   }
 
+  // Profondeurs ou point changés depuis la fiche d'un forage : repère et bande relus, la ligne reste.
+  function profondeursChangees() {
+    if (!_h) return;
+    _annuler();
+    _majRepere();
+    _h.refaire();
+  }
+
   window.KtaSousSolCoupe = {
     demarrer: demarrer, arreter: arreter, actif: function () { return !!_h; }, bandeHtml: bandeHtml, bouton: bouton, calageChange: calageChange,
+    profondeursChangees: profondeursChangees,
     // Lecture pour le harnais : jamais une voie d'écriture.
     etat: function () {
       return { phase: _phase, a: _a, b: _b, L: _h ? _longueur() : 0, ecart: _ecart, forages: _h ? _forages().length : 0, attente: !!_ctrl };

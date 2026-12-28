@@ -223,7 +223,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ---
 
-## 🟢 L'application : modules JS (201 modules)
+## 🟢 L'application : modules JS (202 modules)
 
 > 137 modules chargés par `index.html` + 3 hors `index.html`. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
@@ -374,6 +374,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `sousSolCoupeDessin.js` | Coupe du terrain, dessin sur canvas, le même à l'écran et dans l'image enregistrée ; jamais de roche supposée entre deux forages |
 | `sousSolCoupeVue.js` | Coupe du terrain, fenêtre : dessin, repère au doigt, légende, réserve, liste des forages, image |
 | `sousSolCoupe.js` | Coupe du terrain, sur les cartes de l'accueil et du plan : ligne A-B posée et déplacée, bande, relief demandé à l'IGN au geste « Voir la coupe » |
+| `sousSolCalage.js` | Outil Sous-sol, sur un plan : galerie sous un forage, profondeur des niveaux calée sur le vide qu'il a rencontré, aperçu avant et après, forages en désaccord |
 | `sousSolCarte.js` | Outil Sous-sol, interface sur la carte de l'accueil : « Chercher ici », recherche par ville ou point, zones gardées |
 | `sousSolPlan.js` | Outil Sous-sol sur un plan calé : points posés par le géoréférencement, zone demandée élargie et arrondie, consultation seule |
 | `osmHomePreview.js` | Widget Vue OSM de l'accueil : plans géoréférencés empilés sur le fond choisi, sans charger de plan |
@@ -637,6 +638,7 @@ rejoue tout le pre-commit. Consultatif = appelé sans `|| exit`, il avertit sans
 | `check-osm-outils.js` | Outils mesure / coordonnées de la Vue OSM non exclusifs, différents entre les vues ou non démontés | pre-commit |
 | `check-sous-sol.js` | Outil Sous-sol : requête hors de la porte unique, case décochée, en incognito ou interrupteur `OUVERT_A_TOUS` baissé, texte qui le dirait réservé au Mode Développeur, domaine absent d'un texte de transparence ou d'une CSP | pre-commit |
 | `check-coupe-terrain.js` | Coupe du terrain : calcul exécuté (projection, forages, galeries, épaisseurs, échelle), ligne envoyée non arrondie ou sans geste, réserve ou grossissement perdus, donnée du plan dans l'image | pre-commit |
+| `check-calage-forage.js` | Profondeur calée sur un forage : calcul exécuté (tous les niveaux suivent, écarts gardés, refus au-dessus de la surface, galerie sous le point, forages en désaccord, retour en arrière), profondeur atteinte proposée comme celle du vide, textes manquants | pre-commit |
 | `check-osm-pile.js` | Pile de plans du widget OSM : principal mal promu, groupes morts gardés | pre-commit |
 | `check-outils-dessin-sync.js` | Pastille d'outil de dessin qui ment après Ctrl+Z | pre-commit |
 | `check-pdf-texte.js` | Texte de PDF hors police (accents perdus, symboles) ou texte libre non filtré par `ktaTextePdf` | pre-commit |
@@ -798,6 +800,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-sous-sol.js` | Outil Sous-sol (réponses BRGM et IGN fabriquées) : ouvrir, bouger la carte et changer le rayon sans requête, « Chercher ici » = la zone du cercle, case décochée et incognito sans requête, calques, fiches, pannes, CSP, zones gardées hors ligne, transparence, icône au téléphone, résumé, liste, fichiers, volume maximal, 390 px et tablette |
 | `smoke/checkup-sous-sol-plan.js` | Outil Sous-sol sur un relevé fictif calé en mémoire (réponses fabriquées) : zone envoyée élargie et arrondie, points à leur place, altitude au toucher, plan orienté, plan non calé, hors ligne, rien dans la session ni les groupes du plan, forage face aux niveaux, bas du plan au-dessus de la bande par un vrai glissé, 390 px et PC, sombre et clair |
 | `smoke/checkup-coupe-terrain.js` | Coupe du terrain, accueil et relevé fictif calé en mémoire (réponses fabriquées) : rien ne part avant « Voir la coupe », ligne arrondie, case coupée / incognito / hors ligne sans requête, relief absent ou troué, galeries et épaisseurs recalculées à part, point retenu, glissé d'un bout sans rien redessiner, plan orienté, image sans rien du plan, 320 px à PC, sombre et clair |
+| `smoke/checkup-calage-forage.js` | Profondeur calée sur un forage, relevé fictif calé en mémoire (réponses fabriquées) : fiche dedans, à côté, loin, sans profondeur, un seul niveau ; fenêtre sans rien de choisi d'avance, aperçu, refus, Valider, annuler, deux forages en désaccord, plan quitté, aucune requête de plus, coupe du terrain qui suit, 320 px à PC, sombre et clair |
 | `smoke/checkup-osm-empilement.js` | Vue OSM : les POI restent au-dessus des tuiles du plan |
 | `smoke/checkup-osm-legende.js` | Légende du plan en lecture seule depuis les deux cartes OSM |
 | `smoke/checkup-home-outils-fermes.js` | Outils de la carte de l'accueil (Mesurer, Coordonnées, « 📍 Moi », plein écran) fermés à l'ouverture d'un plan |
