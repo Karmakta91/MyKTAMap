@@ -223,6 +223,8 @@
   // `o` facultatif : { zones : contours des zones en volume compris, sauf(contour) : contours écartés, contours :
   // liste qui reçoit les contours fermés (m), dont les faces ne sont alors pas rendues, sansTubes : structures et
   // zones seules, arcs : liste qui reçoit les arcs }.
+  // 🩸 Un arc n'est pas une paroi : sa ligne barre le passage. Elle n'est rendue qu'à qui demande `arcs` ; prise pour
+  // un mur, elle laissait une bande d'ombre au sol et au ciel, et la lampe s'y renvoyait.
   function _paroisDans(x0, z0, x1, z1, o) {
     const e = _e, sc = e.sc, out = [], vus = new Set(), L = _lignesScene(), c = L.c, G = e.volumes && e.volumes.cases;
     const poser = function (a, b, d, f) {
@@ -240,7 +242,10 @@
         const k = i + "," + j;
         if (G) (G.get(k) || []).forEach(contour);
         (L.cases.get(k) || []).forEach(function (x) {
-          if (o && o.arcs && x.o.type === "arc" && o.arcs.indexOf(x.o) < 0) o.arcs.push(x.o);
+          if (x.o.type === "arc") {
+            if (!o || !o.arcs) return;
+            if (o.arcs.indexOf(x.o) < 0) o.arcs.push(x.o);
+          }
           if (x.ligne || (o && o.zones)) _contoursDe(x).forEach(contour);
         });
       }

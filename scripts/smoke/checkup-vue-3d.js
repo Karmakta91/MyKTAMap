@@ -67,7 +67,7 @@
 // KTA_V3D_SEUL=textures) : deux motifs distincts avec relief, sans couture, sol peu contrasté, carré calé sur le monde,
 // noirs une fois coupé, reprise du contexte, temps de dessin.
 // Rendu enrichi (§ 62, KTA_V3D_SEUL=rendu-enrichi) : éteint et galerie identiques, chaque effet, creux bornés, raccords
-// sans jour, collisions inchangées, mémoire rendue. Menu « Textures » (§ 63, KTA_V3D_SEUL=qualite) : reprise
+// sans jour, collisions inchangées, mémoire rendue ; aucune ombre en travers d'un arc (KTA_V3D_SEUL=arc-ombre). Menu « Textures » (§ 63, KTA_V3D_SEUL=qualite) : reprise
 // des trois anciens réglages, bascule à chaud entre crans, mémoire, clavier, doigt, 390 px, tablette et PC, deux thèmes.
 // Eau et roche mouillée (§ 64, KTA_V3D_SEUL=eau-enrichie) : Moyen et Galeries identiques, chaque eau et chaque effet,
 // dessous de la surface, repos, mémoire. Roche redessinée (§ 65, KTA_V3D_SEUL=roche) : répétition mesurée, bancs suivis
@@ -18079,6 +18079,86 @@ async function sectionRenduEnrichi(nav) {
   } finally { await t.ctx.close(); }
 }
 
+// ── 62 bis. Pas d'ombre au sol en travers d'un arc (vue3dEnrichi.js > _paroisDans ; KTA_V3D_SEUL=arc-ombre) ───────────
+// Relevé FICTIF : un passage de 3,2 m entre deux piliers, un arc en travers. Exigé, occlusion seule contre aucun effet :
+// au milieu du passage, ni le sol ni le ciel ne changent ; au pied des piliers, l'ombre reste.
+const ARC_OMBRE_SCENE = function () {
+  const P = window.__fxP;
+  const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+  window.setStructures([
+    { uid: "st_ao_a", type: "pilier-1", level: 0, points: rect(-16, -6, -8, -1.6) },
+    { uid: "st_ao_b", type: "pilier-1", level: 0, points: rect(-16, 1.6, -8, 6) },
+    { uid: "st_ao_arc", type: "arc", level: 0, points: [P(-12, -1.6), P(-12, 1.6)] }
+  ]);
+  window.setRoads([{ uid: "tr_ao", type: "principal", level: 0, points: [P(-40, 0), P(30, 0)] }]);
+};
+async function sectionArcOmbre(nav) {
+  const moteur = nav.browserType().name(), nom = "§ 62 bis " + (moteur === "webkit" ? "WebKit " : "");
+  console.log("§ 62 bis — pas d'ombre en travers d'un arc (" + moteur + ")");
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-arc-ombre", [0], { "0": -10 }, { "0": 2.5 }, ARC_OMBRE_SCENE,
+    { reducedMotion: "reduce", viewport: { width: 640, height: 440 } });
+  const page = t.page;
+  try {
+    await page.addStyleTag({ content: ".kta-vue3d.kta-essai-nu > *:not(canvas) { visibility: hidden !important; }" });
+    const image = async function (occlusion) {
+      await page.evaluate(async function (o) {
+        const q = {};
+        ["occlusion", "textures", "lampe", "parois", "macon", "eau", "mouille", "roche", "eboulis", "sol", "ciel",
+          "ouvrages", "gravats"].forEach(function (k) { q[k] = o && k === "occlusion"; });
+        window.KtaVue3D.reglerEnrichi(q);
+        document.getElementById("kta-vue3d").classList.add("kta-essai-nu");
+        await window.__fxImages(12);
+      }, occlusion);
+      await page.waitForTimeout(150);
+      const b = (await page.screenshot()).toString("base64");
+      if (process.env.KTA_CAPTURES) {
+        require("fs").writeFileSync(require("path").join(process.env.KTA_CAPTURES,
+          "arc-" + moteur + "-" + rendu + (occlusion ? "-avec" : "-sans") + ".png"), Buffer.from(b, "base64"));
+      }
+      return b;
+    };
+    let rendu = "";
+    for (rendu of ["structures", "mixte"]) {
+      await page.evaluate(async function (r) {
+        await window.__fxOuvrir(-8.5, 0, 270, 0, r);
+        window.KtaVue3D.reglerQualite("eleve");
+        await window.__fxImages(40);
+      }, rendu);
+      const sans = await image(false), avec = await image(true);
+      // Plus grand assombrissement (0 à 255) : milieu du passage, au sol puis au ciel ; toute l'image.
+      // Près de l'horizon, rien n'est mesuré : au loin, la galerie resserrée porte sa propre ombre.
+      const d = await page.evaluate(async function (q) {
+        const lire = function (b) {
+          return new Promise(function (ok) {
+            const img = new Image();
+            img.onload = function () {
+              const c = document.createElement("canvas");
+              c.width = img.width; c.height = img.height;
+              const g = c.getContext("2d");
+              g.drawImage(img, 0, 0);
+              ok({ w: c.width, h: c.height, d: g.getImageData(0, 0, c.width, c.height).data });
+            };
+            img.src = "data:image/png;base64," + b;
+          });
+        };
+        const A = await lire(q[0]), B = await lire(q[1]), r = { sol: 0, ciel: 0, partout: 0 };
+        for (let y = 0; y < A.h; y++) {
+          for (let x = 0; x < A.w; x++) {
+            const i = (y * A.w + x) * 4, e = A.d[i] - B.d[i];
+            r.partout = Math.max(r.partout, e);
+            if (Math.abs(x / A.w - 0.5) > 0.04) continue;
+            if (y > A.h * 0.7) r.sol = Math.max(r.sol, e); else if (y < A.h * 0.4) r.ciel = Math.max(r.ciel, e);
+          }
+        }
+        return r;
+      }, [sans, avec]);
+      verifier(d.sol <= 2 && d.ciel <= 2, nom + rendu + " : ni bande au sol ni au ciel sous l'arc", d);
+      verifier(d.partout >= 10, nom + rendu + " : l'ombre au pied des piliers reste", d);
+    }
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+  } finally { await t.ctx.close(); }
+}
+
 // ── 63. Qualité graphique (menu déroulant de la tuile ⚙️ ; config.js > getVue3DQualite, vue3dOutils.js > reglerQualite ;
 // KTA_V3D_SEUL=qualite, Chromium et WebKit) ──────────────────────────────────────────────────────────────────────────
 // Relevé FICTIF du § 62. Exigé : les 27 combinaisons des trois anciens réglages donnent le bon cran sans rien écrire ;
@@ -30405,8 +30485,8 @@ async function sectionCapture(nav) {
       SEUL === "solfiltre" || SEUL === "eau" || SEUL === "eauvoisines" || SEUL === "eaumasse" || SEUL === "eaucouloir" ||
       SEUL === "noyee-entremeles" || SEUL === "echelle-noyee" || SEUL === "siphon-passages" ||
       SEUL === "niveau-noye-3d" || SEUL === "ciel-eau" || SEUL === "eau-sol-abaisse" || SEUL === "eau-pentes" ||
-      SEUL === "eau-creux-bord" || SEUL === "eau-decoupe" || SEUL === "rendu-enrichi" || SEUL === "qualite" ||
-      SEUL === "eau-enrichie" || SEUL === "roche" || SEUL === "macon-irreguliere" || SEUL === "matieres" || SEUL === "ouvrages" ||
+      SEUL === "eau-creux-bord" || SEUL === "eau-decoupe" || SEUL === "rendu-enrichi" || SEUL === "arc-ombre" ||
+      SEUL === "qualite" || SEUL === "eau-enrichie" || SEUL === "roche" || SEUL === "macon-irreguliere" || SEUL === "matieres" || SEUL === "ouvrages" ||
       SEUL === "gravats" || SEUL === "avance" || SEUL === "mesure" ||
       SEUL === "remonter-mixte" || SEUL === "colimacon-trou" || SEUL === "colimacon-saut" || SEUL === "restes-trou" ||
       SEUL === "entremeles" || SEUL === "dalle" || SEUL === "dalle-dessus" || SEUL === "dalle-epaisseur" ||
@@ -37023,10 +37103,11 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "eau-sol-abaisse" || SEUL === "eau-creux-bord") await sectionEauCreuxBord(nav);
     if (!SEUL || SEUL === "eau-decoupe") await sectionEauDecoupe(nav);
     if (!SEUL || SEUL === "eau-pentes") await sectionEauPentes(nav);
-    if (!SEUL || SEUL === "rendu-enrichi" || SEUL === "qualite" || SEUL === "eau-enrichie" ||
-      SEUL === "roche" || SEUL === "macon-irreguliere" || SEUL === "matieres" ||
+    if (!SEUL || SEUL === "rendu-enrichi" || SEUL === "arc-ombre" || SEUL === "qualite" ||
+      SEUL === "eau-enrichie" || SEUL === "roche" || SEUL === "macon-irreguliere" || SEUL === "matieres" ||
       SEUL === "ouvrages" || SEUL === "gravats" || SEUL === "avance" || SEUL === "mesure") {
-      const sectionsEn = [["rendu-enrichi", sectionRenduEnrichi], ["qualite", sectionQualite],
+      const sectionsEn = [["rendu-enrichi", sectionRenduEnrichi], ["arc-ombre", sectionArcOmbre],
+        ["qualite", sectionQualite],
         ["eau-enrichie", sectionEauEnrichie], ["roche", sectionRoche],
         ["macon-irreguliere", sectionMaconIrreguliere], ["matieres", sectionMatieres],
         ["ouvrages", sectionOuvrages], ["gravats", sectionGravats], ["avance", sectionAvance],
