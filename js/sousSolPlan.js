@@ -27,9 +27,10 @@
   const RAYON_GROUPE = 44;      // px : deux points plus proches se regroupent
   const DECIMALES_ALTI = 4;     // point envoyé à l'IGN : ~10 m
   const VEILLE_MS = 1000;       // relecture de l'urgence et de la carte : aucun des deux n'émet d'événement commun
-  const VAR_HAUTEUR = "--kta-soussol-bande-h";   // hauteur de la bande : crédit, boussole et bouton nord passent au-dessus
+  const VAR_HAUTEUR = "--kta-soussol-bande-h";   // hauteur de la bande : boussole et bouton nord passent au-dessus
+  const VAR_CREDIT = "--kta-soussol-credit-h";   // hauteur du crédit : il ne bouge pas, la bande se pose dessus
 
-  let _map = null, _couche = null, _bande = null, _obs = null, _veille = null, _credit = null;
+  let _map = null, _couche = null, _bande = null, _obs = null, _veille = null, _credit = null, _creditVu = null;
   let _transfo = null;          // KmzExport.buildTransformCalib du calage effectif
   let _planId = null;           // plan des résultats en mémoire
   let _res = null;              // dernier résultat : gardé quand l'outil se ferme
@@ -385,6 +386,7 @@
     if (!ctrl) return;
     ctrl.addAttribution(texte);
     _credit = { map: _map, texte: texte };
+    _mesurer();
   }
   function _toutRedire() { _placer(); _majBande(); _redessiner(); _majCredit(); }
 
@@ -454,6 +456,16 @@
     _suivreBande();
   }
   function _surMouvement() { _suivreBande(); _dessiner(); }
+  // Hauteurs de la bande et du crédit (nulle quand il est caché). Le crédit change de hauteur avec ses textes (fond allumé
+  // ou éteint) et son contrôle peut naître après la bande : observé dès qu'il existe.
+  function _mesurer() {
+    if (!_bande) return;
+    const c = _map.attributionControl ? _map.attributionControl.getContainer() : null, st = document.documentElement.style;
+    if (_obs && c && c !== _creditVu) { _creditVu = c; _obs.observe(c); }
+    st.setProperty(VAR_CREDIT, (c ? c.getBoundingClientRect().height : 0) + "px");
+    st.setProperty(VAR_HAUTEUR, Math.ceil(_bande.getBoundingClientRect().height) + "px");
+    _suivreBande();
+  }
   function ouvrir() {
     if (_map) return true;
     if (!S.enService()) return false;
@@ -481,15 +493,10 @@
     _bande.addEventListener("click", _surBande);
     document.body.appendChild(_bande);
     document.body.classList.add("kta-soussol-ouvert");
-    const mesurer = function () {
-      if (!_bande) return;
-      document.documentElement.style.setProperty(VAR_HAUTEUR, Math.ceil(_bande.getBoundingClientRect().height) + "px");
-      _suivreBande();
-    };
-    if (typeof ResizeObserver === "function") { _obs = new ResizeObserver(mesurer); _obs.observe(_bande); }
+    if (typeof ResizeObserver === "function") { _obs = new ResizeObserver(_mesurer); _obs.observe(_bande); }
     _veille = setInterval(_veiller, VEILLE_MS);
     _toutRedire();
-    mesurer();
+    _mesurer();
     if (!_res) _relireGardee();
     console.log("[SousSolPlan] outil ouvert");
     return true;
@@ -514,8 +521,8 @@
     if (_obs) _obs.disconnect();
     _bande.remove();
     document.body.classList.remove("kta-soussol-ouvert");
-    document.documentElement.style.removeProperty(VAR_HAUTEUR);
-    _map = _couche = _bande = _obs = _veille = _groupes = _poseur = null;
+    [VAR_HAUTEUR, VAR_CREDIT].forEach(function (v) { document.documentElement.style.removeProperty(v); });
+    _map = _couche = _bande = _obs = _veille = _groupes = _poseur = _creditVu = null;
     _majCredit();
   }
   function basculer() { if (_map) fermer(); else ouvrir(); }

@@ -1451,7 +1451,9 @@ ligne, elle passe sous le message : `osmHomePreview.js > _ajouterSousSol`), lign
   une zone gardée reste, sans nom ni identifiant de plan.
 - Un outil armé (`_modeClicCarteActif`) ou un objet du plan touché passent avant la fiche du sol. Une urgence ferme
   l'outil et l'empêche de s'ouvrir.
-- La bande mesure sa hauteur dans `--kta-soussol-bande-h` : crédit, boussole et bouton nord passent au-dessus.
+- **Le crédit ne bouge pas** : il reste sur la barre d'état, la bande se pose dessus (`--kta-soussol-credit-h`, mesuré : sa
+  hauteur suit ses textes). La bande mesure la sienne dans `--kta-soussol-bande-h` ; boussole et bouton nord passent
+  au-dessus des deux.
 - **Limite sud abaissée** (`_abaisser`) : tant que l'outil est ouvert, `map.options.maxBounds` descend de ce que la bande
   cache, converti au zoom courant, sinon le bas du plan resterait dessous. Refait au zoom, au changement de taille de la
   bande et chaque seconde ; vue tournée, les quatre côtés reculent d'autant (la butée tournée elle-même est l'affaire de

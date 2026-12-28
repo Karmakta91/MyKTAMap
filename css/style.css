@@ -680,8 +680,18 @@ html, body {
 #map.kta-credits-carte .leaflet-control-attribution {
   position: fixed;
   right: 0;
-  /* Au-dessus de la bande de l'outil Sous-sol quand elle est ouverte (sousSolPlan.js). */
-  bottom: calc(var(--kta-statusbar-h, 52px) + var(--kta-soussol-bande-h, 0px));
+  bottom: var(--kta-statusbar-h, 52px);
+}
+body.kta-presentation-mode #map.kta-credits-carte .leaflet-control-attribution { bottom: env(safe-area-inset-bottom, 0px); }
+/* Bande de l'outil Sous-sol ouverte : posée sur le crédit, qui reste à sa place et en prend la largeur (aucun jour). */
+body.kta-soussol-ouvert #map.kta-credits-carte .leaflet-control-attribution {
+  box-sizing: border-box;
+  min-width: min(100vw, 460px);
+  border-radius: 0;
+  text-align: right;
+}
+@media (max-width: 699px) {
+  body.kta-soussol-ouvert #map.kta-credits-carte .leaflet-control-attribution { min-width: 100vw; }
 }
 .kta-credits-carte .leaflet-control-attribution a {
   font-size: inherit;
@@ -19801,15 +19811,15 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
 /* Rien ne peut partir : la raison remplace ce que l'envoi dirait. */
 .kta-soussol-raison:not(:empty) + .kta-soussol-envoi { display: none; }
 
-/* Bande sur la carte du plan (sousSolPlan.js), posée sur la barre d'état ; sous les panneaux de la barre du haut et les
-   fenêtres. Sa hauteur (--kta-soussol-bande-h) remonte le crédit des données et, au téléphone, la boussole et le bouton
-   nord : rien n'est caché dessous. */
+/* Bande sur la carte du plan (sousSolPlan.js), posée sur le crédit des données, lui-même sur la barre d'état ; sous les
+   panneaux de la barre du haut et les fenêtres. Sa hauteur (--kta-soussol-bande-h) et celle du crédit
+   (--kta-soussol-credit-h) remontent, au téléphone, la boussole et le bouton nord : rien n'est caché dessous. */
 .kta-soussol-bande-plan {
   position: fixed;
   z-index: 1040;
   left: 0;
   right: 0;
-  bottom: var(--kta-statusbar-h, 52px);
+  bottom: calc(var(--kta-statusbar-h, 52px) + var(--kta-soussol-credit-h, 0px));
   box-sizing: border-box;
   max-height: 36vh;
   max-height: 36dvh;
@@ -19837,8 +19847,8 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
 }
 /* Barre d'outils de droite : elle s'arrête au-dessus de la bande et du crédit, son bas s'atteint en défilant. */
 body.kta-refonte-v1.kta-soussol-ouvert .leaflet-top.leaflet-right {
-  max-height: calc(100vh - 72px - var(--kta-statusbar-h, 52px) - var(--kta-soussol-bande-h, 0px) - env(safe-area-inset-top, 0px));
-  max-height: calc(100dvh - 72px - var(--kta-statusbar-h, 52px) - var(--kta-soussol-bande-h, 0px) - env(safe-area-inset-top, 0px));
+  max-height: calc(100vh - 72px - var(--kta-statusbar-h, 52px) - var(--kta-soussol-bande-h, 0px) - var(--kta-soussol-credit-h, 0px) - env(safe-area-inset-top, 0px));
+  max-height: calc(100dvh - 72px - var(--kta-statusbar-h, 52px) - var(--kta-soussol-bande-h, 0px) - var(--kta-soussol-credit-h, 0px) - env(safe-area-inset-top, 0px));
 }
 /* Plan orienté : chiffre et dessin restent droits (un losange tourné de 45° passerait pour le carré des carrières). */
 .kta-bearing-on .kta-soussol-groupe b,
@@ -19871,13 +19881,13 @@ body.kta-refonte-v1.kta-soussol-ouvert .leaflet-top.leaflet-right {
 @media (max-width: 699px) {
   body.kta-refonte-v1 .kta-compass-widget,
   body.kta-refonte-v1.kta-multilevel-active .kta-compass-widget {
-    bottom: calc(var(--kta-statusbar-h, 52px) + 36px + var(--kta-soussol-bande-h, 0px)) !important;
+    bottom: calc(var(--kta-statusbar-h, 52px) + 36px + var(--kta-soussol-bande-h, 0px) + var(--kta-soussol-credit-h, 0px)) !important;
   }
   .leaflet-control.kta-nord-ctrl {
-    bottom: calc(var(--kta-statusbar-h, 52px) + 36px + var(--kta-nord-sur-boussole) + var(--kta-soussol-bande-h, 0px));
+    bottom: calc(var(--kta-statusbar-h, 52px) + 36px + var(--kta-nord-sur-boussole) + var(--kta-soussol-bande-h, 0px) + var(--kta-soussol-credit-h, 0px));
   }
 }
-body.kta-presentation-mode .kta-soussol-bande-plan { bottom: env(safe-area-inset-bottom, 0px); }
+body.kta-presentation-mode .kta-soussol-bande-plan { bottom: calc(env(safe-area-inset-bottom, 0px) + var(--kta-soussol-credit-h, 0px)); }
 
 /* Fenêtre de recherche */
 .kta-soussol-form { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; border: none; min-width: 0; }

@@ -751,12 +751,27 @@ async function ecrans(navig, fermer) {
       const x = document.querySelector(b + " .kta-panneau-close").getBoundingClientRect();
       const av = document.querySelector(b + " .kta-soussol-avert").getBoundingClientRect();
       const outils = document.querySelector("#map .leaflet-top.leaflet-right").getBoundingClientRect();
-      return { part: r.height / window.innerHeight, credit: a.width > 0 && a.bottom <= r.top + 1.5,
-        surBarre: r.bottom >= barre.top - 2 && r.bottom - barre.top < 8, avert: av.top >= r.top && av.bottom <= barre.top + 1,
-        outils: outils.bottom <= a.top + 5, croix: x.top - r.top < 24 && r.right - x.right < 24 };
+      return { part: r.height / window.innerHeight, credit: a.width > 0 && Math.abs(a.top - r.bottom) <= 1.5,
+        surBarre: Math.abs(a.bottom - barre.top) < 8, avert: av.top >= r.top && av.bottom <= r.bottom + 1,
+        outils: outils.bottom <= r.top + 5, large: a.left <= r.left + 1.5, bas: a.bottom, croix: x.top - r.top < 24 && r.right - x.right < 24 };
     }, BANDE);
-    verif("bande posée sur la barre d'état, bornée, avertissement en vue, crédit et outils au-dessus, croix en haut à droite",
-      g.part <= (t[0] === "paysage" ? 0.505 : 0.365) && g.credit && g.surBarre && g.avert && g.outils && g.croix, g);
+    verif("bande posée sur le crédit, lui sur la barre d'état, bornée, avertissement en vue, outils au-dessus, croix en haut à droite",
+      g.part <= (t[0] === "paysage" ? 0.505 : 0.365) && g.credit && g.surBarre && g.large && g.avert && g.outils && g.croix, g);
+    // Le crédit ne change pas de place : fond allumé, bande ouverte puis fermée ; plus haut (deux crédits), rien ne se chevauche.
+    const place = await p.evaluate(async function (b) {
+      const dire = function (s) { const r = document.querySelector(s).getBoundingClientRect(); return { haut: r.top, bas: r.bottom, droite: r.right }; };
+      const attendre = function () { return new Promise(function (ok) { setTimeout(ok, 500); }); }, C = "#map .leaflet-control-attribution";
+      window.FondOsmPlan.allumer(); await attendre();
+      const ouvert = dire(C), bande = dire(b);
+      window.KtaSousSolPlan.fermer(); await attendre();
+      const ferme = dire(C);
+      window.KtaSousSolPlan.ouvrir(); await attendre();
+      window.FondOsmPlan.eteindre(); await attendre();
+      return { ouvert: ouvert, bande: bande, ferme: ferme, apres: [dire(b).bas, dire(C).haut] };
+    }, BANDE);
+    verif("crédit à la même place, bande ouverte ou fermée, sans chevauchement", Math.abs(place.ouvert.bas - place.ferme.bas) < 0.5 &&
+      Math.abs(place.ouvert.droite - place.ferme.droite) < 0.5 && Math.abs(place.bande.bas - place.ouvert.haut) <= 1.5 &&
+      Math.abs(place.apres[0] - place.apres[1]) <= 1.5, place);
     await cocher(p, "mouvements");
     await p.click(BANDE + " [data-g='replier']");
     await p.waitForTimeout(400);
