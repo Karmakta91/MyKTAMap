@@ -8,9 +8,10 @@
 // checkup-calage-forage.js — checkup de release du calage de la profondeur des niveaux sur un forage (outil Sous-sol :
 // js/sousSolCalage.js), sous Chromium et WebKit. Relevé fictif calé EN MÉMOIRE en pleine mer ; réponses du BRGM et de l'IGN
 // FABRIQUÉES ici (page.route) : aucune requête ne sort. 🩸 Service worker bloqué, sinon page.route ne voit pas la page.
-// F  fiche : dedans, tout près, loin, profondeurs jamais saisies, un seul niveau. S  saisie : rien de choisi d'avance, aperçu,
+// F  fiche : dedans, tout près, loin, profondeurs jamais saisies. S  saisie : rien de choisi d'avance, aperçu,
 //    refus, fermer sans valider, Valider, annuler, réglage refait ensuite, plan quitté, coupe du terrain qui suit.
-// D  deux forages en désaccord : garder l'un, utiliser l'autre. T  320 et 390 px, paysage, PC, deux thèmes.
+// D  deux forages en désaccord : garder l'un, utiliser l'autre. U  plan à un seul niveau : saisir sa profondeur, caler,
+//    et rien d'autre n'en change (itinéraire, profil en long, GPX, KML, vue 3D, menus de niveaux). T  320 et 390 px, paysage, PC, deux thèmes.
 // Usage : node scripts/smoke/checkup-calage-forage.js   (SMOKE_PORT ; KTA_MOTEURS=chromium|webkit ; PARTIE=saisie ; CAPTURES=<dossier>)
 // Doc : docs/architecture/vue-osm.md (Outil Sous-sol, Profondeur calée sur un forage)
 "use strict";
@@ -106,17 +107,23 @@ async function surPlan(navig, o) {
   await attendre(p, function () { return !!window.map && !!window.PLAN_CONFIG && !!window.PLAN_CONFIG.plan; }, 90000);
   await p.waitForTimeout(2200);
   await caler(p, A, B);
-  voisinY = await p.evaluate(function (table) {
-    const c = function (x, y) { return { x: x, y: y }; }, r = function (uid, level, l) { return { uid: uid, type: "principal", level: level, points: l }; };
+  voisinY = await p.evaluate(function (a) {
+    const table = a.table, c = function (x, y) { return { x: x, y: y }; }, r = function (uid, level, l) { return { uid: uid, type: "principal", level: level, points: l }; };
     // Sous A : niveaux 0 et -1. Sous B : niveau 0. En bas : niveau -1.
     window.setRoads([r("rd_cf_1", 0, [c(1000, 200), c(1000, 1900)]), r("rd_cf_2", 0, [c(2550, 200), c(2550, 1900)]),
       r("rd_cf_3", -1, [c(600, 1100), c(1500, 1100)]), r("rd_cf_4", -1, [c(2900, 1700), c(3800, 1700)])]);
     if (window.renderEditor) window.renderEditor();
-    window.APP_CONFIG.multiLevel = true;
+    window.APP_CONFIG.multiLevel = !a.un;
     window.APP_CONFIG.availableLevels = [1, 0, -1];
-    window.PLAN_CONFIG.plan.niveauxProfondeur = table;
+    window.PLAN_CONFIG.plan.niveauxProfondeur = table || undefined;
+    if (a.un) {
+      // Comme un vrai plan à un niveau : la plupart des tracés sans niveau, un au niveau 0.
+      document.body.classList.remove("kta-multilevel-active");
+      window.setRoads([r("rd_cf_1", undefined, [c(1000, 200), c(1000, 1900)]), r("rd_cf_2", 0, [c(1000, 1100), c(2550, 1100), c(2550, 1900)])]);
+      if (window.renderEditor) window.renderEditor();
+    }
     return 1700 - 5.25 * window.APP_CONFIG.scale;
-  }, o && "table" in o ? o.table : { "1": -14, "0": -20, "-1": -25.5 });
+  }, { un: !!(o && o.un), table: o && o.un ? null : o && "table" in o ? o.table : { "1": -14, "0": -20, "-1": -25.5 } });
   await p.evaluate(function () { window.KtaSousSolPlan.ouvrir(); });
   await p.waitForTimeout(300);
   await p.click(PLAN + " [data-g='chercher']");
@@ -224,9 +231,6 @@ async function fiches(navig, fermer) {
   await fiche(p, "Point A");
   await p.click("[data-soussol-copier]");
   verif("texte copié : rien du plan", !/galerie|réglé|niveau/.test(await p.evaluate(function () { return window.__copie; })) && s.n() === n);
-  await p.evaluate(function () { window.APP_CONFIG.multiLevel = false; });
-  t = await fiche(p, "Point A");
-  verif("plan à un seul niveau : dit, pas de bouton mort", /un seul niveau/.test(t) && !await vu(p, "[data-soussol-calage]"), t);
   await fermer(s);
   s = await surPlan(navig, { table: null }); p = s.page;
   t = await fiche(p, "Point A");
@@ -341,6 +345,102 @@ async function desaccord(navig, fermer) {
   await fermer(s);
 }
 
+// Tout ce qui lit des profondeurs hors de l'outil, relevé en une fois : doit être le même avant et après la saisie.
+function resteDeLApp(p) {
+  return p.evaluate(async function () {
+    const out = {};
+    const r = await window.Pathfinder.computeRoute([{ x: 1000, y: 300 }, { x: 2550, y: 1800 }], {});
+    out.itineraire = JSON.stringify([r.totalDistance, r.path]);
+    const pf = window.ProfondeurNiveaux.construireProfil(r.path);
+    out.profil = JSON.stringify([pf.connus, pf.zMin, pf.montee]);
+    window.KmzExport.setCalibration(window._currentLoadedPlanId, window.PLAN_CONFIG.plan.georef);
+    const vrai = window.ktaEnregistrerFichier;
+    let blob = null;
+    window.ktaEnregistrerFichier = function (b) { blob = b; };
+    out.gpxOk = window.GpxIO.exporter({}).ok;
+    window.ktaEnregistrerFichier = vrai;
+    out.gpx = (blob ? await blob.text() : "").replace(/<time>[^<]*<\/time>/g, "");
+    out.kml = window.KmzExport.genererKml({ transform: window.KmzExport.buildTransformCalib(window.OsmView.getGeorefEffectif()), planName: "x", imageW: window.APP_CONFIG.imageWidth,
+      imageH: window.APP_CONFIG.imageHeight, include: { roads: true, points: true, zones: true, structures: true, jonctions: true }, data: { roads: window.getRoads(), points: [{ nom: "P", x: 1000, y: 500, level: 0 }], zones: [], structures: [] } });
+    out.kml = typeof out.kml === "string" ? out.kml : JSON.stringify(out.kml);
+    out.niveaux = JSON.stringify([window.APP_CONFIG.multiLevel, window.getNiveauxNoyes(), document.body.classList.contains("kta-multilevel-active"), !!document.querySelector(".kta-niv-seg-btn")]);
+    out.vue3d = "absente";
+    if (await window.KtaVue3D.ouvrir({ depart: { x: 1000, y: 700, cap: 0 }, distanceVue: 30 })) {
+      await new Promise(function (f) { setTimeout(f, 1500); });
+      const e = window.KtaVue3D.etat({ scene: true });
+      out.vue3d = JSON.stringify([e.niveau, e.hauteur, e.niveauEdition, e.boites, e.yMax, e.position]);
+      await window.KtaVue3D.fermer({ recaler: false });
+    }
+    // La vue 3D déplace la carte : les points du plan reviennent à l'écran.
+    window.map.fitBounds([[0, 0], [window.APP_CONFIG.imageHeight, window.APP_CONFIG.imageWidth]], { animate: false });
+    return out;
+  });
+}
+async function unNiveau(navig, fermer) {
+  console.log("— U : plan à un seul niveau —");
+  const s = await surPlan(navig, { un: true }), p = s.page, n = s.n();
+  await p.evaluate(function () { window.KtaSousSolPlan.fermer(); });
+  const pret = await p.evaluate(function () { return window.ktaChargerVue3D ? window.ktaChargerVue3D().then(function () { return !!window.KtaVue3D; }) : !!window.KtaVue3D; });
+  const avant = await resteDeLApp(p);
+  await p.evaluate(function () { window.KtaSousSolPlan.ouvrir(); });
+  await p.waitForTimeout(500);
+  let t = await fiche(p, "Point A");
+  verif("sans profondeur : la fiche le dit et propose de la saisir, pas de caler", /tombe dans une galerie, dont la profondeur n'est pas saisie/.test(t) && !/niveau/i.test(t) &&
+    await vu(p, "[data-soussol-calage='saisir']") && !await vu(p, "[data-soussol-calage='caler']"), t);
+  await capture(p, "u1-fiche");
+  await geste(p, "saisir");
+  const SOL = "#kta-prof-modal .kta-prof-val", HAUT = "#kta-prof-modal .kta-prof-h";
+  verif("même fenêtre, une ligne : sol VIDE (rien d'inventé) et hauteur seuls", await vu(p, SOL) && await vu(p, HAUT) && await p.inputValue(SOL) === "" && await p.inputValue(HAUT) === "2" &&
+    await p.locator("#kta-prof-modal .kta-prof-ligne[data-ligne]").count() === 1 && await p.evaluate(function () {
+    return [".kta-prof-ecart", ".kta-prof-pl", ".kta-prof-sans", ".kta-prof-niv", ".kta-prof-col-ecart"].every(function (c) {
+      return Array.from(document.querySelectorAll("#kta-prof-modal " + c)).every(function (e) { return !e.getClientRects().length; });
+    });
+  }));
+  await p.click("#kta-prof-ok");
+  await p.waitForTimeout(500);
+  verif("validée sol vide : aucune profondeur écrite", await table(p) === "{}" && await p.evaluate(function () {
+    return !/niveauxProfondeur/.test(localStorage.getItem("myktamap_plan_prefs_" + window._currentLoadedPlanId) || "");
+  }), await table(p));
+  await geste(p, "saisir");
+  await p.fill(SOL, "20");
+  verif("20 sans signe moins : signalé, pas corrigé en douce", /écris -20/.test(await texte(p, "#kta-prof-modal .kta-prof-incoherence")));
+  await capture(p, "u2-signe");
+  await p.fill(SOL, "-20");
+  verif("-20 : plus de remarque", !await vu(p, "#kta-prof-modal .kta-prof-incoherence"));
+  await capture(p, "u3-saisie");
+  await p.fill(HAUT, "2.5");
+  await p.click("#kta-prof-ok");
+  await p.waitForTimeout(500);
+  t = await texte(p, POPUP);
+  verif("saisie : la fiche revient et propose de caler, sans parler de niveau", /dans une galerie, sol réglé à 20 m/.test(t) && /plus bas que tes galeries \(sol à 20 m/.test(t) && !/niveau/i.test(t) &&
+    await vu(p, "[data-soussol-calage='caler']"), t);
+  await capture(p, "u4-fiche");
+  await p.evaluate(function () { window.setHauteurNiveau(0, 2); window.KtaSousSolPlan.fermer(); });
+  const apres = await resteDeLApp(p);
+  verif("témoins valides : itinéraire tracé, exports remplis, vue 3D ouverte", pret && avant.gpxOk && avant.gpx.indexOf("<trk>") > 0 && /coordinates/.test(avant.kml) && avant.vue3d !== "absente" &&
+    JSON.parse(avant.itineraire)[0] > 1000, [pret, avant.gpx.length, avant.kml.length, avant.vue3d.slice(0, 200)]);
+  for (const k of Object.keys(avant)) verif("profondeur saisie, inchangé : " + k, avant[k] === apres[k], [String(avant[k]).slice(0, 300), String(apres[k]).slice(0, 300)]);
+  await p.evaluate(function () { window.KtaSousSolPlan.ouvrir(); });
+  await p.waitForTimeout(500);
+  await fiche(p, "Point A");
+  await geste(p, "caler");
+  await saisir(p, "toit", "35");
+  t = await texte(p, FENETRE);
+  verif("calage : sol avant et après, sans colonne ni mot « niveau »", await lignes(p) === "20 m|37 m" && /sol des galeries descend de 17 m/.test(t) && !/niveau/i.test(t), [await lignes(p), t]);
+  await capture(p, "u5-calage");
+  await valider(p);
+  t = await texte(p, POPUP);
+  verif("validé : sol, point et phrase", await table(p) === JSON.stringify({ "0": -37 }) && /calées sur ce forage\. Toit du vide lu à 35 m\./.test(t) && await p.evaluate(function () { return !!window.getPlanPointSol(); }), t);
+  await geste(p, "annuler");
+  verif("annulé : la profondeur saisie revient", await table(p) === JSON.stringify({ "0": -20 }), await table(p));
+  await p.evaluate(function () { window.map.closePopup(); window.setPlanProfondeurs(null, { "0": -20, "-1": -30 }); window.ProfondeurNiveaux.ouvrirSaisie(); });
+  await p.fill(SOL, "");
+  await p.click("#kta-prof-ok");
+  verif("sol effacé : retiré, sans toucher à un autre niveau gardé d'avant", await table(p) === JSON.stringify({ "-1": -30 }), await table(p));
+  verif("aucune requête de tout ce parcours", s.n() === n, s.n() - n);
+  await fermer(s);
+}
+
 async function ecrans(navig, fermer) {
   for (const t of [["390px", 390, 844, "dark"], ["390px", 390, 844, "light"], ["320px", 320, 640, "dark"], ["320px", 320, 640, "light"], ["paysage", 844, 390, "dark"],
     ["pc", 1366, 768, "dark"], ["pc", 1366, 768, "light"]]) {
@@ -366,6 +466,16 @@ async function ecrans(navig, fermer) {
     await capture(p, nom + "-3bas");
     await valider(p);
     verif("« Valider » s'atteint et agit", JSON.parse(await table(p))["0"] === -37);
+    // Fenêtre de saisie d'un plan à un niveau, remarque sur le signe comprise.
+    await p.evaluate(function () { window.map.closePopup(); window.APP_CONFIG.multiLevel = false; window.ProfondeurNiveaux.ouvrirSaisie(); });
+    await p.fill("#kta-prof-modal .kta-prof-val", "20");
+    await capture(p, nom + "-4unniveau");
+    const m3 = await p.evaluate(MESURE, "#kta-prof-modal"), c3 = await p.evaluate(CONTRASTE, "#kta-prof-modal *"), g3 = await p.evaluate(function () {
+      const b = document.querySelector("#kta-prof-modal .kta-readme-modal-boite"), k = b.querySelector(".kta-readme-modal-corps"), r = b.getBoundingClientRect(), x = document.getElementById("kta-prof-close").getBoundingClientRect();
+      return { croix: [r.right - x.right, x.top - r.top], boite: [r.left, r.right, r.top, r.bottom], ecran: [window.innerWidth, window.innerHeight], deborde: k.scrollWidth - k.clientWidth };
+    });
+    verif("saisie à un niveau : entière, lisible, croix en haut à droite, rien ne déborde", !m3.hors.length && !c3.length && g3.croix[0] < 24 && g3.croix[1] < 24 && g3.deborde <= 0 &&
+      g3.boite[0] >= 0 && g3.boite[1] <= g3.ecran[0] && g3.boite[2] >= 0 && g3.boite[3] <= g3.ecran[1] + 0.5, { m: m3, c: c3, g: g3 });
     await fermer(s);
   }
 }
@@ -373,7 +483,7 @@ async function ecrans(navig, fermer) {
 async function jouer(navig) {
   const erreurs = [];
   const fermer = async function (s) { erreurs.push.apply(erreurs, s.etat.erreurs.concat(s.etat.autres)); await s.ctx.close(); };
-  for (const partie of [fiches, saisie, desaccord, ecrans]) {
+  for (const partie of [fiches, saisie, desaccord, unNiveau, ecrans]) {
     if (process.env.PARTIE && process.env.PARTIE.split(",").indexOf(partie.name) < 0) continue;
     try { await partie(navig, fermer); } catch (e) { verif(partie.name + " interrompu : " + (e && e.stack || e), false); }
   }

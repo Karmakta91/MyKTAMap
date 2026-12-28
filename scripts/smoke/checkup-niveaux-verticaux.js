@@ -299,6 +299,9 @@ function saisir(page, sel, valeur) {
     };
     const libelles = { multi: await page.evaluate(lireLanceur) };
     libelles.mono = await reouvrirConfig(false);
+    // La table du plan fictif (0 à -25 m) relue comme un plan à un niveau : son sol seul.
+    const etatMono = await page.evaluate(function () { return document.getElementById("cfg_niveaux_etat").textContent; });
+    verifier(/25/.test(etatMono) && !/niveau/i.test(etatMono), "lanceur, un seul niveau : l'état dit la profondeur (« " + etatMono + " »)");
     await reouvrirConfig(true);
     Object.assign(libelles, await page.evaluate(function () {
       const t = window.I18n.t;

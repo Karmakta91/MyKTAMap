@@ -612,7 +612,22 @@ async function plan(navig, fermer) {
   await p.evaluate(function () { window.APP_CONFIG.multiLevel = false; window.PLAN_CONFIG.plan.niveauxProfondeur = undefined; window.KtaSousSolPlan.ouvrir(); });
   await p.waitForTimeout(400);
   await poser(p, PLAN, [0.1, 0.3], [0.9, 0.7]);
-  verif("plan à un seul niveau, sans profondeur : dit", /un seul niveau/.test(await texte(p, PLAN)));
+  t = await texte(p, PLAN);
+  verif("plan à un seul niveau, sans profondeur : dit où la saisir, bouton qui y mène", /saisis leur profondeur \(Réglages › Profondeur et hauteur des galeries\)/.test(t) &&
+    await vu(p, PLAN + " [data-coupe='profondeurs']"), t);
+  await geste(p, PLAN, "profondeurs");
+  await p.fill("#kta-prof-modal .kta-prof-val", "-12");
+  await p.click("#kta-prof-ok");
+  await p.waitForTimeout(400);
+  verif("saisie : la bande la relit, le point déjà choisi sert", /placées d'après le point choisi/.test(await texte(p, PLAN)), await texte(p, PLAN));
+  await capture(p, "p5-un-niveau");
+  await voir(p, PLAN);
+  t = await texte(p, FENETRE);
+  const D1 = (await vue(p)).D.niveaux;
+  verif("plan à un seul niveau : ses galeries dans la coupe, à leur profondeur, sans numéro de niveau", D1.length === 1 && D1[0].segments.length > 0 && D1[0].sol === 12 &&
+    /galeries : .*de terrain au-dessus/i.test(t) && !/niveau 0|niv\. 0/.test(t), [D1, t]);
+  await capture(p, "p6-un-niveau-coupe");
+  await fermerVue(p);
   await fermer(s);
 }
 
