@@ -79,6 +79,12 @@
   `qui: Claude · action: QCM (calques, aperçu, image, message) puis lot · fini: positions GPS
   inchangées à moins de 0,1 m, calage 2 points, checkup vert · depuis: 06/12/2026 · taille: S · id: regenerer-redresse`
 
+- **Outil Sous-sol : lien vers la fiche BRGM d'un forage** — décidé le 28/12/2026 avec « Caler la profondeur », pas posé : InfoTerre est
+  fermé depuis octobre 2026, sa refonte était annoncée pour fin décembre. La fenêtre donne la référence à citer et dit le site fermé
+  (`calforage.coupe`, 3 langues, et les 3 guides) : à corriger le jour de la réouverture.
+  `qui: Claude · action: regarder infoterre.brgm.fr ; rouvert, relever l'adresse d'une fiche par référence et poser le lien
+  · fini: la fiche du forage s'ouvre depuis la fenêtre, phrase « site fermé » retirée · depuis: 28/12/2026 · taille: XS · id: sous-sol-lien-fiche`
+
 - **Outil Sous-sol : carte géologique en fond de carte** — la carte du BRGM au 1/50 000, décidée le 27/12/2026 après la coupe
   du terrain. Elle change la CSP (`img-src`) des trois serveurs : rien à coder avant.
   `qui: KARMA · action: dire quand compléter la CSP des trois serveurs · fini: carte affichée ou écartée · depuis: 28/12/2026

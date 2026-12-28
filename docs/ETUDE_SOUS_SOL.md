@@ -77,6 +77,28 @@ Choix de réalisation : bouts arrondis à 4 décimales partout (~10 m), accueil 
 forage hors des deux bouts n'est pas montré ; un forage bien plus profond que le reste est coupé par une flèche ; l'épaisseur
 s'arrête au plafond de la galerie (son sol plus la hauteur du niveau).
 
+## Caler la profondeur sur un forage
+
+Décisions du 28/12/2026. Quand un forage tombe dans une galerie du plan, sa coupe peut dire à quelle profondeur est le vide.
+
+1. **Jamais automatique.** Le service ne donne que la profondeur **atteinte** : un forage de 45 m a pu traverser un vide à 20 m. Elle
+   n'est ni présentée ni pré-remplie comme celle du vide ; l'utilisateur saisit ce qu'il a lu, et rien ne change sans « Valider ».
+2. **Toit ou sol** est demandé, sans choix d'avance. L'app règle le sol : toit lu + hauteur de la galerie.
+3. **Tous les niveaux qui ont une profondeur se décalent d'autant**, même plus hauts et sans galerie à cet endroit : tous les écarts sont gardés.
+4. **Deux forages qui se contredisent** : l'écart est montré, l'utilisateur choisit lequel sert. Pas de moyenne.
+5. **L'endroit du forage devient le point où les profondeurs sont vraies**, celui de la coupe du terrain, et c'est dit.
+6. **Rien n'est affirmé sur la position** : forage et calage du plan ont chacun quelques mètres d'erreur, plus qu'une galerie n'est large.
+
+Choix de réalisation : une galerie à 10 m au plus compte, avec sa distance ; le niveau proposé est le plus haut (d'après sa profondeur réglée)
+de ceux où le point tombe dedans, sinon des voisins, et les autres restent au choix ; un niveau sans profondeur ne bouge pas ;
+des profondeurs jamais saisies (valeurs d'usine) mènent d'abord à la saisie ; refus si une galerie sortirait du sol ; une valeur plus
+profonde que le forage est signalée, pas refusée ; un seul retour en arrière, tant que les profondeurs n'ont pas été refaites à la main.
+Ce qui a été lu reste sur l'appareil, par plan, jamais exporté.
+
+**Lien vers la fiche du BRGM : décidé, pas posé.** InfoTerre est fermé depuis le 21/10/2026 (page de fermeture relue le 28/12/2026) et les fiches
+des ouvrages sont annoncées indisponibles ; une version bêta était prévue fin décembre 2026. Un lien ne mènerait nulle part : la fenêtre
+donne la référence à citer au BRGM.
+
 ## Services
 
 Tous sans clé, en CORS ouvert, interrogés depuis le navigateur. Vérifiés à la main sur Orléans.
@@ -126,5 +148,8 @@ Ces licences s'affichent au pied de la carte et dans la fenêtre « En savoir pl
 - Essai sur appareil, accueil et mode plan : fluidité après une grosse recherche surtout.
 - **Coupe du terrain** : essai sur appareil (glissé d'un bout, lisibilité au soleil et sous terre). Question ouverte : un plan
   à **un seul niveau** n'a pas de profondeur à saisir dans les Réglages, ses galeries ne sont donc pas dessinées.
+- **Lien vers la fiche d'un forage** : à poser quand le nouvel InfoTerre aura une adresse par ouvrage ; la phrase « site fermé » part avec.
+- **Caler la profondeur d'un plan à un seul niveau** : il faut d'abord une profondeur à saisir pour lui.
+- **Galeries non tracées** : un plan dessiné par ses seules structures (piliers, fronts) n'a pas de galerie à trouver sous un forage.
 - **Carte géologique** du BRGM au 1/50 000 en fond de carte : attend `img-src` de la CSP sur les trois serveurs.
 - Piste non décidée : les points dans les exports du plan.

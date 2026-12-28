@@ -1409,6 +1409,7 @@ consultation, sur la carte de l'accueil en plein écran et sur un plan calé. D�
 | `sousSolCoupeDessin.js` (`window.KtaCoupeDessin`) | coupe, dessin sur canvas : le même pour l'écran et pour l'image enregistrée |
 | `sousSolCoupeVue.js` (`window.KtaCoupeVue`) | coupe, fenêtre : dessin, repère, légende, réserve, liste, image |
 | `sousSolCoupe.js` (`window.KtaSousSolCoupe`) | coupe, sur les cartes : poser et déplacer la ligne A-B, bande, demande du relief |
+| `sousSolCalage.js` (`window.KtaSousSolCalage`) | profondeur des niveaux calée sur un forage : galerie sous le point, calcul, fenêtre |
 | `sousSolPlan.js` (`window.KtaSousSolPlan`) | carte du plan ; ouvert par le panneau du fond de carte (`fondOsmPlan.js`) |
 
 **🔒 Porte unique.** Toute requête part de `_requete`, qui passe `_porte()` : `enService()` (constante
@@ -1503,6 +1504,23 @@ galeries, point choisi). Tant qu'elle est active, `_majBande` rend `K.bandeHtml(
   le suivre ne redessine rien.
 
 🛡️ `check-coupe-terrain.js` (calcul et demande exécutés) · `checkup-coupe-terrain.js`, Chromium et WebKit, réponses fabriquées.
+
+### Profondeur calée sur un forage
+
+`sousSolFiches.js > ouvrirFiche` demande à la vue `calage(o)` (plan seulement) ses phrases et ses boutons ; `sousSolPlan.js > _pourCalage`
+est l'hôte. Décisions : `docs/ETUDE_SOUS_SOL.md`.
+
+- ⚠️ **La profondeur atteinte n'est jamais celle du vide** : le champ ne se remplit que d'une lecture déjà faite par l'utilisateur.
+- **Galerie sous le point** (`galeries`) : mêmes pièces que la coupe (`KtaGalerie.modele`), à `MARGE_M` (10 m) près. Le niveau proposé est le
+  plus haut d'après son sol **réglé**, dedans avant voisin ; l'utilisateur peut en prendre un autre. Sans échelle, la fiche se tait.
+- **Calcul** (`calculer`) : sol = lu, plus la hauteur du niveau si c'est le toit ; `config.js > decalerProfondeurs` déplace tous les niveaux
+  réglés. Ne pas passer par `ecartVersProfondeurs`, qui ne déplace que ceux du dessous. Refus si un plafond sortirait du sol.
+- **Écriture** (`config.js`) : `calerPlanSurForage` pose sols et `pointSol` et garde l'état d'avant ; `noterForageLu` retient une lecture sans rien
+  changer ; `annulerCalageForage` rend l'état d'avant. Pref `calageForage`, propre à l'appareil, jamais exportée. ⚠️ Une saisie faite ensuite
+  dans les Réglages gagne : le forage ne « sert » plus et l'annuler disparaît.
+- La coupe ouverte se relit par `KtaSousSolCoupe.profondeursChangees`. Aucune requête. Un plan à un niveau : la fiche le dit, sans bouton.
+
+🛡️ `check-calage-forage.js` (calcul et préférences exécutés) · `checkup-calage-forage.js`, Chromium et WebKit, réponses fabriquées.
 
 ### Dessin et états
 
