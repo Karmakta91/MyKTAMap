@@ -494,7 +494,7 @@ async function resultats(navig, fermer) {
   await parPanneau(p);
   await chercher(p);
   const cases = await p.evaluate(function () { return Array.from(document.querySelectorAll("#kta-soussol-plan .kta-soussol-case")).map(function (b) { return b.textContent; }); });
-  verif("résumé : points du plan seulement", cases.length === 3 && /profond34 m/.test(cases[1]) && /34$/.test(cases[2]), cases);
+  verif("résumé : points du plan seulement", cases.length === 4 && /profond34 m/.test(cases[1]) && /34$/.test(cases[2]), cases);
   await capture(p, "p13-bande");
   const h = await p.evaluate(function () { return document.querySelector("#kta-soussol-plan").getBoundingClientRect().height / window.innerHeight; });
   verif("la bande laisse la carte : 36 % de l'écran au plus, avertissement en vue", h <= 0.361 && await vu(p, BANDE + " .kta-soussol-avert"), h);

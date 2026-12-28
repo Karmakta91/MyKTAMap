@@ -637,7 +637,7 @@ async function resultats(navig, fermer) {
   await fini(p);
   await p.waitForTimeout(700);
   const cases = await p.evaluate(function () { return Array.from(document.querySelectorAll(".kta-soussol-case")).map(function (b) { return b.textContent; }); });
-  verif("résumé : le plus proche, le forage le plus profond, la liste", cases.length === 3 && /proche0 m/.test(cases[0]) && /profond44 m/.test(cases[1]) && /1.309/.test(cases[2]), cases);
+  verif("résumé : le plus proche, le forage le plus profond, la liste, puis la coupe", cases.length === 4 && /proche0 m/.test(cases[0]) && /profond44 m/.test(cases[1]) && /1.309/.test(cases[2]), cases);
   await p.click(".kta-soussol-case[data-g='profond']");
   await p.waitForTimeout(700);
   const fiche = await texte(p, ".kta-popup-point");
