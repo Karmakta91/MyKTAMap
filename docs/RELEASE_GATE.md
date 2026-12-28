@@ -24,7 +24,8 @@ unique : **aucun guard n'exécute l'app dans un navigateur**. La porte comble ce
 > il est refusé si `sw.js > CACHE_NAME` ou `js/copyright.js > build` ne suivent pas (🔒 **noyau, jamais
 > dérogeable** — sans eux la mise à jour n'atteint jamais les clients), ou si `README.md` (bloc « Version
 > courante » + entrée du journal), `NETWORK_AUDIT.md`/`.html` (en-tête + historique) et `AI_CONTEXT.md`
-> n'ont pas suivi (📄 dérogeable).
+> n'ont pas suivi (📄 dérogeable). S'il y a eu des `feat` depuis le bump précédent, les tableaux « Fonctionnalités
+> principales » du README et le guide `README_USER.md` doivent aussi avoir changé (📄 dérogeable).
 > **Déroger = une ligne dans le message de commit**, qui reste donc dans l'historique Git :
 > `Docs-deroge: <motif · risque accepté · rattrapage>`. C'est la même règle que ci-dessous — jamais en
 > silence — appliquée au niveau du commit. ⚠️ Il lit le **repo**, pas le serveur : il ne remplace pas

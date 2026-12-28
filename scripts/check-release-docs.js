@@ -8,7 +8,8 @@
 // Deux niveaux, comme le RELEASE_GATE :
 //   🔒 NOYAU, jamais dérogeable : les 3 sources de version concordent. Un CACHE_NAME oublié = le service
 //      worker ressert l'ancien cache, la mise à jour n'atteint jamais les clients.
-//   DOC, dérogeable : README, Audit réseau (md + html générés) et AI_CONTEXT suivent. Sans AI_CONTEXT
+//   DOC, dérogeable : README, Audit réseau (md + html générés), AI_CONTEXT et, s'il y a eu des `feat` depuis le
+//      bump précédent, les tableaux de fonctions du README et le guide utilisateur suivent. Sans AI_CONTEXT
 //      à jour, la modale Aide IA nie les features livrées.
 // ⚠️ Déroger = ligne `Docs-deroge: <motif · risque accepté · rattrapage>` dans le message (décision humaine,
 //    jamais écrite par l'IA), qui reste dans l'historique.
@@ -165,6 +166,33 @@ doc(
   stages.indexOf("docs/applications/AI_CONTEXT.md") !== -1,
   "docs/applications/AI_CONTEXT.md — c'est la source de la modale 🤖 Aide IA : non mise à jour, elle nie les features livrées."
 );
+
+// DOC — nouveautés livrées depuis le bump précédent : les textes qui DÉCRIVENT l'app doivent avoir bougé depuis,
+// dans n'importe quel commit. Les contrôles ci-dessus ne lisent que des numéros de version.
+const bumpAvant = (gitOuNull(["log", "-1", "--format=%H", "--", "version.json"]) || "").trim();
+const nouveautes = bumpAvant ? (gitOuNull(["log", "--no-merges", "--format=%s", bumpAvant + "..HEAD"]) || "")
+  .split(/\r?\n/).filter((s) => /^feat\b/.test(s)) : [];
+if (nouveautes.length) {
+  const fonctions = (txt) => {
+    const t = String(txt || "").replace(/\r\n/g, "\n"), i = t.search(/^## .*Fonctionnalités principales/m);
+    return i < 0 ? "" : t.slice(i, t.indexOf("\n## ", i + 5));
+  };
+  const change = (p, extraire) => {
+    const avant = gitOuNull(["show", bumpAvant + ":" + p]), apres = depuisIndex(p);
+    return !!apres && extraire(apres) !== extraire(avant);
+  };
+  const liste = "\n       Nouveautés depuis le bump précédent :\n" + nouveautes.map((s) => "         - " + s).join("\n");
+  doc(
+    "README.md > « Fonctionnalités principales » suit les " + nouveautes.length + " nouveauté(s)",
+    change("README.md", fonctions),
+    "README.md — aucune ligne de « Fonctionnalités principales » n'a changé." + liste
+  );
+  doc(
+    "docs/applications/README_USER.md suit les " + nouveautes.length + " nouveauté(s)",
+    change("docs/applications/README_USER.md", (x) => String(x || "").replace(/\r\n/g, "\n")),
+    "docs/applications/README_USER.md (+ .en, .es) — le guide n'a pas bougé." + liste
+  );
+}
 
 // ── 4. Verdict ──────
 const bloquant = echecsNoyau.length > 0 || (echecsDoc.length > 0 && !motifDero);

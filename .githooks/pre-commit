@@ -380,3 +380,4 @@ node scripts/check-addons.js || exit $?
 
 # Architecture du README : modules js/ (ordre d'index.html), css/, scripts/, docs/architecture/ = fichiers reels.
 node scripts/check-readme-modules.js || exit $?
+node scripts/check-schema-archi.js || exit $?

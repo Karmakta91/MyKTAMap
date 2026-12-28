@@ -12,9 +12,9 @@
 > [@karma_kta](https://www.instagram.com/karma_kta/) ou [contact@myktamap.fr](mailto:contact@myktamap.fr).
 > Présentation : [pro.myktamap.fr/?presentation](https://pro.myktamap.fr/?presentation).
 
-**🗺️ Architecture générale** (gate → home → écran plan, modules JS, clés de stockage — légende : 🟡 hub · ⬛ 100 % offline · 🔵 accès réseau opt-in · 🔴 sécurité/secours) :
+**🗺️ Architecture générale** (de l'entrée à l'écran plan, avec les principaux modules JS) :
 
-<img src="docs/architecture/overview.svg" alt="MyKTAMap — architecture générale" width="680">
+<img src="docs/architecture/overview.svg" alt="MyKTAMap — architecture générale" width="860">
 
 ## 📦 Version courante — `v2.43.1` (27/12/2026)
 
@@ -45,39 +45,44 @@ Conçue pour le terrain : **100 % hors-ligne** par défaut (Service Worker + Ind
 | **Multi-niveau (M-LVL)** : étages, jonctions interniveau (fiche : note, niveaux reliés, suppression), filtre de niveau, niveau d'un objet modifiable, sol / hauteur de galerie / écart par niveau (Générateur, ⚙️ Réglages), niveau **noyé** (obstacle dur de l'itinéraire, vague sur la pastille, eau jusqu'au plafond en vue 3D) | `interface.js`, `config.js`, `convertirObjet.js`, `profondeurNiveaux.js`, `pathfinder.js` |
 | Calques image (légende, surimpressions) + calibration 2 points | `map.js`, `imageLayerCalibration*.js` |
 | Calques de données (`devmap-data` JSON) | `utils.js > ajouterPointsDepuisJSON` |
-| Points d'intérêt : tags, notes, photos IDB (ré-encodées sans EXIF) | `editor.js`, `photos.js`, `photoViewer.js` |
+| Points d'intérêt : tags, notes, photos IDB (ré-encodées sans EXIF), point précis quand l'icône est décalée, date de constat d'un danger, hauteur libre d'une chatière, escaliers et puits reliant des niveaux | `editor.js`, `photos.js`, `photoViewer.js`, `poiPrecis.js`, `poiDanger.js`, `poiChatiere.js`, `poiJonction.js` |
 | Tracés (Principal / Secondaire / Chemin / Jonction / Itinéraire) | `road.js` |
-| Zones polygonales (eau / remblais / effondrement / inaccessible / jonction entre deux niveaux) | `zones.js` |
-| Structures (pilier 1ère / 2e masse, mur, mur en ligne qui coupe l'itinéraire, fronts) | `structures.js` |
-| Mesure distance + surface (polygone shoelace) | `measure.js` |
+| Zones polygonales (eau, comblé, sol relevé / sol abaissé, effondrement, inaccessible, jonction entre deux niveaux), sur un ou plusieurs niveaux | `zones.js`, `masseSol.js`, `galerieEmprise.js` |
+| Structures (pilier 1ère / 2e masse, pilier à bras en un clic, mur, mur en ligne qui coupe l'itinéraire, fronts, arc de soutènement) ; **Additionner** des structures voisines en une seule | `structures.js`, `additionnerStructures.js` |
+| **Détecter sur l'image** : piliers et fronts, galeries transformées en tracés, remplir une forme au clic ; aperçu avant de valider (carte, Éditeur de données, Générateur) | `ktaDetection*.js`, `detectionStructures.js`, `detectionGenerateur.js` |
+| Reprendre un dessin : ajuster les sommets, sélection multiple ou par zone (convertir, supprimer, changer de niveau), calque de données repassé en modification | `ajusterSommets.js`, `selectionMulti.js`, `selectionZone.js`, `calqueSession.js` |
+| Mesure distance + surface, longueur totale des tracés par type, volume exploité d'un secteur | `measure.js`, `interfaceDistanceTotale.js`, `volumeExploite.js` |
 | **Undo / Redo global** (Ctrl+Z / Ctrl+Y, 50 entrées FIFO) | `historyManager.js` |
 | Heatmap densité d'activité | `heatmap.js` |
 | **Légende personnalisable** (rename / hide / types customs dessinables) | `legendCustomization.js` |
 | **Favoris** par plan + export/import JSON | `favoris.js` |
 | Recherche unifiée (Ctrl/Cmd+K, tous calques + session) | `searchPoints.js` |
-| Modale **Filtres unifiée** (tags / types, live update) | `filterPanel.js` |
+| Modale **Filtres unifiée** (tags / types, live update) · ⚙️ Réglages du plan | `filterPanel.js`, `interfaceConfig.js` |
 
 ### 🧭 Tracker et navigation
 
 | Fonctionnalité | Module(s) clé(s) |
 |---|---|
-| Tracker PDR (capteurs mobile, expérimental) + timeline persistée par plan | `tracking.js`, `ktaPodometre.js`, `compass.js` |
+| Tracker PDR (capteurs mobile, expérimental) + timeline persistée par plan ; comptage des pas réglable (taille, sensibilité, allure, calibrage) et diagnostic | `tracking.js`, `ktaPodometre.js`, `compass.js`, `trackerReglages.js`, `podoAssistant.js` |
 | Recalage : clic carte, « 📍 Je suis ici », arrivée de portail | `tracking.js` |
 | Prise en main du tracker en 4 étapes (capteurs, boussole, « Je suis ici », pas), proposée au premier démarrage, relançable | `trackerPriseEnMain.js` |
 | Itinéraire Dijkstra sur le réseau de tracés (waypoints, évitements par tag, pauses estimées) | `pathfinder.js`, `roadGraph.js`, `interfaceItineraire.js` |
 | **Itinéraire vivant** : replanification au recalage + validation d'étapes au passage | `interfaceItineraire.js`, `tracking.js` |
 | **Deuxième trajet comparé** : « Ajouter des évitements » après « Y aller » (deux tracés, écart de distance et de temps, Garder / Prendre) et autre sortie proposée à l'approche d'un carrefour quand elle évite un obstacle (carte et 3D) | `itiAlternative.js`, `itiGuidage.js` |
+| **Survol de l'itinéraire** avant de partir, sur la carte ou en vue 3D (vitesse, pause, ralenti aux étapes) | `itiSurvol.js`, `itiSurvolCarte.js` |
 | Replay session tracker (timeline + slider + export CSV) | `trackerReplay.js` |
 | Boussole / heading + calage par appareil + définition du nord du plan | `compass.js`, `boussoleCalage.js`, `northPicker.js` |
 | ⛑️ **« Je suis perdu »** (isochrone Dijkstra) · 🚨 **Panique** · sortie d'urgence la plus proche | `lostMode.js`, `emergencyMode.js`, `sortieUrgence.js` |
 | 🎤 Commandes vocales (BETA, push-to-talk, ~18 commandes FR) + synthèse vocale | `voiceCommand.js`, `voiceTts.js` |
-| 🧊 **Vue 3D** autour de sa position : plan en relief, déplacement à la règle du pas, tracés jonction marchés en galerie en pente (changement de niveau sans écran noir), 🔍 recherche de la carte qui y emmène en 3D, « Je suis ici ? » à la fermeture, plafond au-dessus de l'eau réglable par plan (Toujours / Noyée seule / Jamais), eau d'un sol abaissé creusée au fond du creux, pentes posées à la main sur une eau (autres bords à pic) | `vue3d*.js` (huit fichiers et three.js dans `lib/three/`, chargés à la demande) |
+| 🧊 **Vue 3D** autour de sa position : plan en relief, déplacement à la règle du pas, tracés jonction marchés en galerie en pente (changement de niveau sans écran noir), 🔍 recherche de la carte qui y emmène en 3D, « Je suis ici ? » à la fermeture, plafond au-dessus de l'eau réglable par plan (Toujours / Noyée seule / Jamais), eau d'un sol abaissé creusée au fond du creux, pentes posées à la main sur une eau (autres bords à pic) | `vue3d*.js` (et three.js dans `lib/three/`, chargés à la demande) |
+| 🎮 **Add-ons** greffés à la vue 3D, dont le jeu Cavale (chacun s'éteint dans la Configuration) | `ktaAddons.js`, `addons/` |
 
 ### 🌀 Multi-plans et inter-plan
 
 | Fonctionnalité | Module(s) clé(s) |
 |---|---|
 | **Registre multi-plans** (localStorage + ZIP IndexedDB, auto-discovery serveur `data/index.json`) | `planRegistry.js` |
+| 📥 **Garder hors ligne** un plan du serveur, ou tout un dossier de l'accueil | `planOffline.js`, `dossierHorsLigne.js` |
 | **Liaisons inter-plan « portails »** (bidirectionnelles, snapshots auto-rafraîchis, tag builtin portail) | `interPlanLinks.js` |
 | Gestionnaire « 🌀 Mes liaisons » : liste + **vue graphe SVG** (plans = nœuds, portails = arêtes) | `interPlanLinks.js`, `planNetwork.js` |
 | **Recherche multi-plans** (scan de la bibliothèque sans charger les plans) | `crossPlanSearch.js` |
@@ -88,10 +93,12 @@ Conçue pour le terrain : **100 % hors-ligne** par défaut (Service Worker + Ind
 
 | Fonctionnalité | Module(s) clé(s) |
 |---|---|
-| Session JSON Full / Avancé + conversion session → calque de données | `sessionExporter.js`, `sessionPersist.js` |
+| Session JSON Full / Avancé (aperçu avant import) + conversion session → calque de données | `sessionExporter.js`, `sessionPersist.js`, `sessionStore.js`, `interfaceImportExport.js` |
 | **Export anonymisé** (ids remappés, photos ré-encodées sans EXIF, fail-closed) | `sessionExporter.js` |
 | **Générateur de plan ZIP** (Nouveau / Modifier, mode Simple / Avancé, tuiles V2, canvas vierge ; marges blanches retirées en V2 : un plan modifié garde son repère, un nouveau plan aux calques, calage GPS ou calages d’images saisis demande s’il faut les décaler, tous ensemble) | `createConf.js` |
-| Import unifié ZIP / KMZ / GPX (drop zone home + générateur) | `homeLoader.js`, `kmzImport.js`, `gpxImport.js` |
+| Import unifié ZIP / KMZ / GPX (drop zone home + générateur), plusieurs ZIP à la fois | `homeLoader.js`, `importMasse.js`, `kmzImport.js`, `gpxImport.js` |
+| Import **SIG** : GeoJSON, KML et KMZ vectoriels convertis en plan ; GeoTIFF calé lu par le Générateur (image et calage) | `sigImport.js`, `tiffGeoref.js` |
+| **Mettre à jour le plan** : la session devient une nouvelle version du plan | `majPlan.js` |
 | 🌍 **KMZ géolocalisé** export / import round-trip (Google Earth, OsmAnd, Avenza, Locus) | `kmzExport.js`, `kmzImport.js` |
 | 📤 **GPX 1.1** export / import (TopoDroid, OsmAnd, Strava, Garmin) | `gpxIO.js`, `gpxImport.js` |
 | 🖼️ Export PNG / JPG (Rapide / Avancé + légende dessinée) · 📄 PDF imprimable A0 → A4 | `exporter.js`, `pdfExport.js` |
@@ -107,12 +114,13 @@ Conçue pour le terrain : **100 % hors-ligne** par défaut (Service Worker + Ind
 | 💾 Backups multi-rotations sessions (10 FIFO IDB) | `sessionBackups.js` |
 | 📔 **Le Carnet** : archive automatique des sorties (durée, distance, ajouts, tracé, note) + timeline multi-plans | `journal.js`, `journalUi.js` |
 | 👤 Export / import de **profil utilisateur complet** | `profileExportImport.js` |
+| 🖼️ **Mes photos** : toutes les photos de l'appareil, y compris celles d'un point supprimé | `photosGalerie.js` |
 
 ### 🆘 Mode Secours (coordination de recherche)
 
 | Fonctionnalité | Module(s) clé(s) |
 |---|---|
-| Création de scénario : équipes (palette OTAN), parcours, zones de recherche, itinéraires Pathfinder, niveau M-LVL par équipe | `secoursMode.js` |
+| Création de scénario : équipes (palette OTAN), parcours, zones de recherche, découpage en secteurs et balayage, itinéraires Pathfinder, niveau M-LVL par équipe | `secoursMode.js`, `secoursBalayage.js` |
 | Exécution terrain : 3 rôles live (👤 Opérateur / 🚨 Équipe step-by-step / 🚑 Secouriste libre), 7 statuts d'étape, timer avec pause | `secoursMode.js` |
 | Photos terrain (store IDB dédié) + rapports 3 formats × 3 scopes | `secoursPhotos.js`, `secoursMode.js` |
 | Partage scénario `.mkmsec.json` export / import avec preview | `secoursMode.js` |
@@ -121,21 +129,26 @@ Conçue pour le terrain : **100 % hors-ligne** par défaut (Service Worker + Ind
 
 | Fonctionnalité | Module(s) clé(s) |
 |---|---|
-| 🗝️ **UnlockGate** (barrière communautaire) · 🔐 **PinLock** (PIN 4-6 + biométrie) · verrouillage depuis la home | `unlockGate.js`, `pinLock.js` |
+| 👋 Écran « Bienvenue » · 🗝️ **UnlockGate** (barrière communautaire) · 🔐 **PinLock** (PIN 4-6 + biométrie) · verrouillage depuis la home | `bienvenue.js`, `unlockGate.js`, `pinLock.js` |
 | ⚖️ **Gate CGU au boot** (avant la saisie du code) + séquenceur premier lancement | `legalGate.js`, `firstRunFlow.js` |
 | 🕶️ **Mode incognito** (shim Storage + IDB, zéro trace locale) | `incognitoMode.js` |
 | 🚫 Denylist de ZIP fuités (hash SHA-256, `denylist.json`) | `planDenylist.js` |
 | 📊 Audit réseau exposé in-app + journal réseau du loader | `networkAudit.js`, `loaderNetAudit.js` |
 | 🚨 Alertes publiques (incendie, fermeture, info — `alert.json`) | `alertChecker.js`, `interfaceAlerts.js` |
+| 🔌 **Connexion serveur** facultative (éteinte par défaut) : licence signée, points d'extension neutres, présences affichées sur le plan | `ktaExtensions.js`, `proLicense.js`, `ktaPresences.js` |
 
-### 🌍 Vue OSM (opt-in réseau)
+### 🌍 Fonds de carte et sous-sol (opt-in réseau)
 
 | Fonctionnalité | Module(s) clé(s) |
 |---|---|
 | Modale OSM (ouverte par le Mode Secours) : plan projeté sur fond OpenStreetMap via géoréférencement 2 points | `osmView.js` |
-| Fond OpenStreetMap sous le plan (bouton carte du haut) : interrupteur, transparence du plan, « Ma position » | `fondOsmPlan.js` |
+| Fond de carte sous le plan (bouton carte du haut) : interrupteur, transparence du plan, « Ma position » | `fondOsmPlan.js` |
+| Choix du fond : OpenStreetMap, IGN aérien, IGN plan (un seul accord, partagé par toutes les cartes) | `fondsCarte.js` |
 | Cartes OSM (modale et widget de l'accueil) tournées à la main (deux doigts, Maj + molette, bouton nord), nord en haut à chaque ouverture | `osmView.js`, `osmHomePreview.js`, `mapBearing.js` |
 | Widget aperçu OSM sur la home | `osmHomePreview.js` |
+| Mesurer une distance ou une surface et relever des coordonnées GPS sur la carte | `osmMesure.js`, `osmCoords.js` |
+| ⛏️ **Sous-sol** (données publiques du BRGM, rien ne part sans un geste) : forages, cavités et géologie autour d'un point ou sous un plan calé, résumé, fiches, CSV et GeoJSON | `sousSol*.js` |
+| **Coupe du terrain** entre deux points, et profondeur des niveaux calée sur ce qu'un forage a rencontré | `sousSolCoupe*.js`, `sousSolCalage.js` |
 | Légende du plan en lecture seule depuis les deux cartes OSM (avertissement si plusieurs plans) | `interfaceLegende.js` |
 
 ### 🎨 UI / UX
@@ -145,13 +158,13 @@ Conçue pour le terrain : **100 % hors-ligne** par défaut (Service Worker + Ind
 | 🌍 **Multi-langue FR / EN / ES** (`window.I18n`, dicos `lang/*.json`, FR fallback universel) | `langManager.js` |
 | ☀️ Thème **clair / sombre** global | `themeManager.js` |
 | 🎬 Refonte interface : header bar + sidebars unifiées + status bar | `refonteInterface.js`, `interface.js` |
-| 📱 **PWA installable** + mode hors-connexion (Service Worker précache) | `manifest.json`, `sw.js` |
+| 📱 **PWA installable** + mode hors-connexion (Service Worker précache) | `manifest.json`, `sw.js`, `swRegister.js` |
 | 🔁 UpdateChecker semver + force update sur mismatch de cache | `updateChecker.js`, `loaderSwModals.js` |
-| 🎓 Tutoriel premier lancement (26 cards, FR/EN) | `tutorial.js` |
-| 📖 Aide intégrée FR/EN + documentation in-app + contexte IA | `interfaceDocs.js` |
+| 🎓 Tutoriel premier lancement (FR / EN / ES) | `tutorial.js` |
+| 📖 Aide intégrée et documentation in-app (FR / EN / ES) + contexte IA | `interfaceDocs.js` |
 | ⌨️ Raccourcis clavier globaux + cheatsheet | `shortcuts.js`, `shortcutsCheatsheet.js` |
-| 🎬 Mode présentation · 📜 Mode Histoire (récit de sortie) | `presentationMode.js`, `modeHistoire.js` |
-| 👤 Profil utilisateur : gamification, rangs, hauts faits | `userProfile.js`, `profileGamification.js`, `profileAchievements.js` |
+| 🎬 Mode présentation · 📜 Mode Histoire (note libre et documents PDF du plan, visionneuse intégrée) | `presentationMode.js`, `modeHistoire.js`, `visionneusePdf.js` |
+| 👤 Profil utilisateur : gamification, rangs, hauts faits, fond d'écran de l'accueil · ⚙️ Configuration de l'app | `userProfile.js`, `profileGamification.js`, `profileAchievements.js`, `homeProfile.js`, `homeConfig.js` |
 
 ### ⚡ Performance et robustesse
 
@@ -225,7 +238,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ## 🟢 L'application : modules JS (202 modules)
 
-> 137 modules chargés par `index.html` + 3 hors `index.html`. Pas de bundler ni de transpileur : la plupart sont des
+> Chargés par `index.html`, ou à la demande pour quelques-uns. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
 > chargement = l'ordre des `<script src="js/…">` d'`index.html`** (source de vérité) : les groupes ci-dessous le
 > suivent ligne à ligne. Ajouter un module = `index.html` + `sw.js > ASSETS_TO_CACHE` + sa ligne ici, à sa place
@@ -691,6 +704,7 @@ rejoue tout le pre-commit. Consultatif = appelé sans `|| exit`, il avertit sans
 | `check-wakelock.js` | Écran allumé non repris (verrou fantôme iOS), vibration active par défaut | pre-commit |
 | `check-xss.js` | Gestionnaire inline dans la fiche d'un point, filtre d'entrée qui laisse passer une charge d'attaque, `ktaConfirm` à balisage sans `opts.html` (cliquet du nombre d'appels `html`) ou avec un échappement en trop, donnée brute dans un `ktaConfirm` html ou une infobulle `bindTooltip` | pre-commit |
 | `check-readme-modules.js` | Tables de ce README (modules `js/`, `css/`, `scripts/`, `docs/architecture/`) désaccordées des fichiers et d'`index.html` | pre-commit |
+| `check-schema-archi.js` | Schéma `overview.svg` (fabriqué depuis sa table `PLAN`, `--ecrire`) et « Fonctionnalités principales » de ce README : tout module de `js/` y a sa place | pre-commit |
 
 **Outils**
 

@@ -763,6 +763,7 @@ documentées ici pour la doctrine.
 | Script | Garde quoi | Bug fondateur |
 |---|---|---|
 | `check-no-pro-leak.js` | frontière community ↔ pro : aucun fichier pro (`*.php`, `pro/`, `backend/`, modules pro nommés) | — (préventif) |
+| `check-schema-archi.js` | schéma `overview.svg` fabriqué depuis sa table `PLAN` (`--ecrire`) et « Fonctionnalités principales » du `README.md` : tout module de `js/` est rangé dans une case et cité dans un tableau, sauf la liste `SOCLE` | schéma dessiné à la main resté des mois en arrière, sans la vue 3D ni le sous-sol, pendant que chaque bump passait au vert |
 | `check-noms-reels.js` | dépôt public : aucun nom réel lié aux relevés (département des relevés et variantes) dans un fichier suivi, un chemin ou un message de commit (`--message`, branché aussi au `commit-msg` et à `ci-commits.sh`). Comparaison par **empreinte sha256** du mot normalisé (accents, casse, camelCase, `_`) : le nom n'est pas écrit dans le contrôle — limite : une empreinte de mot courant se retrouve par essai d'une liste de candidats. Liste hors dépôt facultative `~/.myktamap/noms-interdits.txt` (mots en clair, poste seul). Fichiers indexés ; en CI ou `--tout`, tous les fichiers suivis. Hors portée : `data/`, `lib/`, binaires. Sans dérogation | nom du département des relevés réels resté en exemple d'étiquette, de dossier, de sous-titre et de mesure dans `js/`, `scripts/`, le journal et `docs/architecture/` au passage public du dépôt (11/10/2026) |
 | `check-connexion-serveur.js` | connexion serveur (v2.0.0) : validation de l'app ET de ConfAdmin exécutées sur la même table de cas, états, index injoignable ≠ connexion coupée, licence importée insuffisante, aucune requête dans `ktaExtensions.js` | — (préventif, né avec la fonction) |
 | `check-export-anonyme.js` | export anonymisé : exécute `_anonymiserSession` sur une session piégée et cherche le marqueur dans TOUT le JSON produit | liaisons inter-plan (vrais noms de plan et de point) livrées par l'export anonymisé de v1.57.0 à v2.0.0 |
@@ -808,7 +809,7 @@ documentées ici pour la doctrine.
 | | Contrôle | Dérogeable |
 |---|---|---|
 | 🔒 **Noyau** | `sw.js > CACHE_NAME` et `js/copyright.js > build` portent la version de `version.json` | ❌ jamais — un échec ici = l'app ne se met pas à jour chez l'user |
-| 📄 **Doc** | `README.md` (bloc « Version courante » + entrée en tête du journal) · `NETWORK_AUDIT.md`/`.html` (en-tête « À jour pour la version ») + historique (`### vX.Y.Z` dans le `.md`, `<h3>` dans le `.html` généré) · `AI_CONTEXT.md` a bougé dans le commit | ⚠️ oui |
+| 📄 **Doc** | `README.md` (bloc « Version courante » + entrée en tête du journal) · `NETWORK_AUDIT.md`/`.html` (en-tête « À jour pour la version ») + historique (`### vX.Y.Z` dans le `.md`, `<h3>` dans le `.html` généré) · `AI_CONTEXT.md` a bougé dans le commit · **s'il y a eu des `feat` depuis le bump précédent** : « Fonctionnalités principales » du `README.md` et `README_USER.md` ont changé depuis ce bump | ⚠️ oui |
 
 **Déroger** : une ligne `Docs-deroge: <motif · risque accepté · rattrapage>` dans le message (≥ 5 caractères, lignes commentées `#` ignorées — sinon la trace disparaîtrait du commit final). Cas légitime canonique : le hotfix « bump de cache seul » type v1.75.1.
 
