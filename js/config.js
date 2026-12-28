@@ -1206,7 +1206,12 @@ function setPlanProfondeurs(planId, table) {
 }
 
 // Profondeur d'UN niveau, ou null (non renseignée et sans profondeur se traitent pareil).
+// ⚠️ contrat : toujours null sur le plan ouvert s'il n'a qu'UN niveau. Sa profondeur, facultative, ne sert qu'à l'outil
+// Sous-sol (qui lit getPlanProfondeurs) : itinéraire, profil en long, 3D, Secours et exports lisent ici et restent les
+// mêmes, saisie ou non. 🩸 Ses objets portent un niveau 0 ou aucun : un KMZ en enterrerait la moitié.
 function getProfondeurNiveau(niveau, planId) {
+  const ouvert = !planId || !window._currentLoadedPlanId || planId === window._currentLoadedPlanId;
+  if (ouvert && window.APP_CONFIG && window.APP_CONFIG.multiLevel === false) return null;
   const t = getPlanProfondeurs(planId);
   const v = t[String(niveau)];
   return Number.isFinite(v) ? v : null;

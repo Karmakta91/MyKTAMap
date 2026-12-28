@@ -98,9 +98,11 @@
   function _sol(z) { return Number.isFinite(z) ? (z > 0 ? "+" : "") + _m(Math.abs(z)) : _t("nonRegle"); }
   function _cle(o) { return String(o.id || F.nomDe(o)); }
   function _luDe(id) { return window.getPlanCalageForage().lus.find(function (f) { return f.id === id; }) || null; }
-  function _phraseLu(f) { return _t(f.toit ? "luToit" : "luSol", { m: _m(f.lu), niveau: _niv(f.niveau) }); }
-  function _phraseEcart(x) {
-    const p = { nom: x.f.nom || x.f.id, lu: _phraseLu(x.f), m: _m(Math.abs(x.ecart)) };
+  // `un` : "Mono" sur un plan à un niveau (textes sans numéro de niveau), sinon "".
+  function _un(plan) { return plan.multi() ? "" : "Mono"; }
+  function _phraseLu(f, un) { return _t((f.toit ? "luToit" : "luSol") + un, { m: _m(f.lu), niveau: _niv(f.niveau) }); }
+  function _phraseEcart(x, un) {
+    const p = { nom: x.f.nom || x.f.id, lu: _phraseLu(x.f, un), m: _m(Math.abs(x.ecart)) };
     return _t(!x.ecart ? "autre.accord" : x.ecart > 0 ? "autre.haut" : "autre.bas", p);
   }
 
@@ -109,16 +111,15 @@
     if (o.c !== "forages") return null;
     const plan = hote.plan, g = galeries(plan, plan.px(o));
     if (!g) return null;
-    const x = g.choix, textes = [], boutons = [], c = window.getPlanCalageForage(), lu = _luDe(_cle(o)), sert = !!lu && c.sert === lu.id;
+    const x = g.choix, textes = [], boutons = [], c = window.getPlanCalageForage(), lu = _luDe(_cle(o)), sert = !!lu && c.sert === lu.id, un = _un(plan);
     const p = x && { niveau: _niv(x.niveau), sol: _sol(x.sol), m: _m(Math.max(1, Math.round(x.m))) }, ou = x && x.m ? "pres" : "dedans";
     if (!x) textes.push(_t("aucune", { m: _m(MARGE_M) }));
-    else if (!plan.multi()) textes.push(_t(ou + "Mono", p) + " " + _t("unNiveau"));
     else {
-      textes.push(_t(ou + (x.sol === null ? "SansSol" : ""), p));
+      textes.push(_t(ou + (x.sol === null ? "SansSol" : "") + un, p));
       boutons.push(x.sol === null ? { geste: "saisir", ico: "m-niveaux", texte: F.t("coupeterrain.gal.saisir") }
         : { geste: "caler", ico: "m-niveaux", texte: _t(sert ? "btnRevoir" : "btnCaler") });
     }
-    if (lu && plan.multi()) textes.push(_t(sert ? "sert" : "note") + " " + _phraseLu(lu));
+    if (lu) textes.push(_t(sert ? "sert" : "note") + " " + _phraseLu(lu, un));
     if (sert && c.annulable) boutons.push({ geste: "annuler", ico: "undo-2", texte: _t("btnAnnuler") });
     if (x) textes.push(_t("approx"));
     return { textes: textes, boutons: boutons, agir: function (geste) {
@@ -137,11 +138,11 @@
   // ── Fenêtre ──────────
   let _fen = null;
   function _tableHtml(plan, avant, r, niveau) {
-    const l = plan.niveaux().sort(function (a, b) { return b - a; });
-    return '<table class="kta-calage-table"><thead><tr><th scope="col">' + esc(_t("col.niveau")) + '</th><th scope="col">' + esc(_t("col.avant")) +
+    const l = plan.niveaux().sort(function (a, b) { return b - a; }), multi = plan.multi();
+    return '<table class="kta-calage-table"><thead><tr>' + (multi ? '<th scope="col">' + esc(_t("col.niveau")) + "</th>" : "") + '<th scope="col">' + esc(_t("col.avant")) +
       '</th><th scope="col">' + esc(_t("col.apres")) + "</th></tr></thead><tbody>" + l.map(function (n) {
         const z = avant[String(n)], regle = Number.isFinite(z);
-        return "<tr" + (n === niveau ? ' class="kta-calage-vise"' : "") + '><th scope="row">' + esc(_niv(n)) + "</th><td>" + esc(_sol(z)) + "</td><td>" +
+        return "<tr" + (n === niveau ? ' class="kta-calage-vise"' : "") + ">" + (multi ? '<th scope="row">' + esc(_niv(n)) + "</th>" : "") + "<td>" + esc(_sol(z)) + "</td><td>" +
           (r && regle ? "<b>" + esc(_sol(r.table[String(n)])) + "</b>" : "—") + "</td></tr>";
       }).join("") + "</tbody></table>";
   }
@@ -167,7 +168,7 @@
         '<button type="button" class="kta-btn kta-btn-ghost" data-calage="garder" hidden></button></div>';
   }
   function _ouvrir(hote, o, g) {
-    const plan = hote.plan, id = _cle(o), point = plan.fraction(o), table = plan.table(), lu0 = _luDe(id);
+    const plan = hote.plan, id = _cle(o), point = plan.fraction(o), table = plan.table(), lu0 = _luDe(id), un = _un(plan);
     const l = g.l.filter(function (x) { return x.sol !== null; });
     const depart = lu0 && l.some(function (x) { return x.niveau === lu0.niveau; }) ? lu0.niveau : g.choix.niveau;
     fermer();
@@ -188,10 +189,10 @@
       if (r) {
         if (x.toit) ligne(_t("calcul", { lu: _m(x.lu), h: _m(window.getNiveauVertical(n).hauteurM), sol: _m(r.sol) }));
         if (r.erreur) ligne(_t("surface"), "kta-tx-err");
-        else ligne(_t(!r.delta ? "pareil" : r.delta > 0 ? "descend" : "monte", { m: _m(Math.abs(r.delta)) }));
+        else ligne(_t(!r.delta ? "pareil" : (r.delta > 0 ? "descend" : "monte") + un, { m: _m(Math.abs(r.delta)) }));
         if (o.prof > 0 && x.lu > o.prof) ligne(_t("tropProfond", { m: _m(o.prof) }), "kta-tx-warn");
       }
-      ecarts.forEach(function (e) { ligne(_phraseEcart(e), e.ecart ? "kta-tx-warn" : "kta-tx-muted"); });
+      ecarts.forEach(function (e) { ligne(_phraseEcart(e, un), e.ecart ? "kta-tx-warn" : "kta-tx-muted"); });
       if (ok) {
         const p0 = window.getPlanPointSol(), ici = p0 && Math.abs(p0.fx - point.fx) < 1e-6 && Math.abs(p0.fy - point.fy) < 1e-6;
         if (!ici) ligne(_t(p0 ? "pointChange" : "point"), "kta-tx-muted");
@@ -214,7 +215,7 @@
         window.noterForageLu(null, x);
         F.toast(_t("gardee"), "success");
       } else if (window.calerPlanSurForage(null, r.table, point, x)) {
-        F.toast(_t("fait", { niveau: _niv(x.niveau), m: _m(r.sol) }), "success");
+        F.toast(_t("fait" + un, { niveau: _niv(x.niveau), m: _m(r.sol) }), "success");
         hote.change();
       }
       f.close();

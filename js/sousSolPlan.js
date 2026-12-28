@@ -114,7 +114,8 @@
   function _zone() { return S.zoneAutour(_boite(_limites())); }
 
   // ── Profondeur d'un forage face aux niveaux du plan ──────────
-  // Sols des niveaux SOUS la surface (config.js > getPlanProfondeurs, négatif vers le bas), du plus haut au plus bas.
+  // Sols des niveaux SOUS la surface (config.js > getPlanProfondeurs, négatif vers le bas), du plus haut au plus bas. Plan à
+  // un niveau : le niveau 0, le seul que sa fenêtre de saisie écrit (profondeurNiveaux.js).
   // 🩸 Le Générateur pré-remplit sa table (config.js > proposerProfondeurs) : une table du plan-config égale à cette
   // proposition n'a peut-être jamais été mesurée. Elle est tenue pour inconnue, sauf validée dans les Réglages du plan
   // (préférence) : mieux vaut ne rien dire que situer un forage sur une valeur supposée.
@@ -128,7 +129,7 @@
   }
   function _solsDesNiveaux() {
     const t = _tableSaisie();
-    return Object.keys(t).filter(function (k) { return Number.isFinite(t[k]) && t[k] < 0; })
+    return Object.keys(t).filter(function (k) { return Number.isFinite(t[k]) && t[k] < 0 && (_multi() || k === "0"); })
       .map(function (k) { return { niveau: Number(k), sol: -t[k] }; }).sort(function (a, b) { return a.sol - b.sol; });
   }
   // → [phrase, réserve], ou [] sans profondeur connue d'un côté ou de l'autre.
@@ -138,8 +139,8 @@
     const dire = function (x) {
       return x && { niveau: (x.niveau > 0 ? "+" : "") + x.niveau, sol: window.formatDistance(x.sol, x.sol % 1 ? 1 : 0) };
     };
-    const n = l.filter(function (x) { return o.prof >= x.sol; }).length, a = dire(l[n - 1]), b = dire(l[n]);
-    return [!a ? _t("soussol.niveaux.audessus", b) : !b ? _t("soussol.niveaux.audessous", a)
+    const n = l.filter(function (x) { return o.prof >= x.sol; }).length, a = dire(l[n - 1]), b = dire(l[n]), un = _multi() ? "" : "Mono";
+    return [!a ? _t("soussol.niveaux.audessus" + un, b) : !b ? _t("soussol.niveaux.audessous" + un, a)
       : _t("soussol.niveaux.entre", { niveau: a.niveau, sol: a.sol, niveau2: b.niveau, sol2: b.sol }), _t("soussol.niveaux.reserve")];
   }
 
@@ -201,8 +202,8 @@
       multi: _multi,
       table: _tableSaisie,
       niveaux: function () {
-        const l = _multi() ? window.APP_CONFIG.availableLevels || [] : [0];
-        return l.concat(Object.keys(_tableSaisie()).map(Number)).filter(function (n, i, x) { return Number.isInteger(n) && x.indexOf(n) === i; });
+        if (!_multi()) return [0];
+        return (window.APP_CONFIG.availableLevels || []).concat(Object.keys(_tableSaisie()).map(Number)).filter(function (n, i, x) { return Number.isInteger(n) && x.indexOf(n) === i; });
       },
       pieces: _pourCoupe.plan.pieces,
       echelle: function () { return Number(window.APP_CONFIG.scale); },

@@ -638,7 +638,7 @@ rejoue tout le pre-commit. Consultatif = appelé sans `|| exit`, il avertit sans
 | `check-osm-outils.js` | Outils mesure / coordonnées de la Vue OSM non exclusifs, différents entre les vues ou non démontés | pre-commit |
 | `check-sous-sol.js` | Outil Sous-sol : requête hors de la porte unique, case décochée, en incognito ou interrupteur `OUVERT_A_TOUS` baissé, texte qui le dirait réservé au Mode Développeur, domaine absent d'un texte de transparence ou d'une CSP | pre-commit |
 | `check-coupe-terrain.js` | Coupe du terrain : calcul exécuté (projection, forages, galeries, épaisseurs, échelle), ligne envoyée non arrondie ou sans geste, réserve ou grossissement perdus, donnée du plan dans l'image | pre-commit |
-| `check-calage-forage.js` | Profondeur calée sur un forage : calcul exécuté (tous les niveaux suivent, écarts gardés, refus au-dessus de la surface, galerie sous le point, forages en désaccord, retour en arrière), profondeur atteinte proposée comme celle du vide, textes manquants | pre-commit |
+| `check-calage-forage.js` | Profondeur calée sur un forage : calcul exécuté (plan à un ou plusieurs niveaux, tous les niveaux suivent, écarts gardés, refus au-dessus de la surface, galerie sous le point, forages en désaccord, retour en arrière), profondeur atteinte proposée comme celle du vide, textes manquants | pre-commit |
 | `check-osm-pile.js` | Pile de plans du widget OSM : principal mal promu, groupes morts gardés | pre-commit |
 | `check-outils-dessin-sync.js` | Pastille d'outil de dessin qui ment après Ctrl+Z | pre-commit |
 | `check-pdf-texte.js` | Texte de PDF hors police (accents perdus, symboles) ou texte libre non filtré par `ktaTextePdf` | pre-commit |

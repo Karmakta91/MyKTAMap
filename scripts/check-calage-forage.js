@@ -90,6 +90,7 @@ g = ou({ "0": null, "-1": -30 }, { "0": ICI, "-1": ICI }, 15, 15);
 t("niveau sans profondeur : montré, jamais choisi s'il y en a un réglé", g.choix.niveau === -1 && g.l[1].sol === null, g);
 t("aucune profondeur saisie : le plus haut des numéros, sans sol", json(ou({}, { "-1": ICI, "0": ICI }, 15, 15).choix) === json({ niveau: 0, sol: null, m: 0 }));
 t("niveau réglé au-dessus de la surface : pas sous le forage", ou({ "1": 3, "0": -5 }, { "1": ICI, "0": ICI }, 15, 15).choix.niveau === 0);
+t("plan à un niveau, voisin compris : le niveau 0, le seul", json(ou({ "0": -20 }, { "0": ICI }, 100, 15).l) === json([{ niveau: 0, sol: -20, m: 7 }]));
 t("plan sans échelle : rien, plutôt qu'une réponse fausse", ou({ "0": -20 }, { "0": null }, 15, 15) === null);
 
 // ── 4. Deux forages ──────────
@@ -143,14 +144,18 @@ t("un seul endroit pose les profondeurs, derrière le bouton", (CODE.match(/cale
   /delegate\(c, "click", "\[data-calage\]"[\s\S]*calerPlanSurForage\(/.test(CODE));
 t("aperçu refait à la saisie seulement : à la perte du focus, WebKit perdrait le clic sur « Valider »", /f\.on\(c, "input", maj\)/.test(CODE) && !/"change", maj/.test(CODE));
 t("aucune requête, aucun lien vers un autre site", !/fetch\(|XMLHttpRequest|S\.(chercher|altitude|profil)\(|https?:\/\//.test(CODE.replace(/^\/\*![\s\S]*?\*\//, "")));
-// Clés composées : lieu (pres, dedans) + « Mono » ou « SansSol ».
-const cites = Array.from(CODE.matchAll(/"([a-z][\w.]*)"/gi), function (x) { return x[1]; }).concat("dedansMono", "presMono", "dedansSansSol", "presSansSol");
+// Clés composées : lieu (pres, dedans) + « SansSol », et « Mono » sur un plan à un niveau.
+const cites = Array.from(CODE.matchAll(/"([a-z][\w.]*)"/gi), function (x) { return x[1]; })
+  .concat("dedansMono", "presMono", "dedansSansSol", "presSansSol", "dedansSansSolMono", "presSansSolMono", "luToitMono", "luSolMono", "descendMono", "monteMono", "faitMono");
 const directes = Array.from(CODE.matchAll(/\b_t\("([\w.]+)"/g), function (x) { return x[1]; });
 ["fr", "en", "es"].forEach(function (lg) {
   const d = JSON.parse(lire("lang/" + lg + ".json")), x = function (k) { return d["calforage." + k] || ""; };
   const manque = directes.filter(function (k) { return !x(k); });
   const morts = Object.keys(d).filter(function (k) { return /^calforage\./.test(k) && cites.indexOf(k.slice(10)) < 0; });
   t(lg + " : tous les textes existent, aucun de trop", !manque.length && !morts.length, { manque: manque, morts: morts });
+  t(lg + " : textes d'un plan à un niveau, sans numéro ni pluriel de niveau", Object.keys(d).filter(function (k) { return /^calforage\..*Mono$/.test(k); }).every(function (k) {
+    return !/\{niveau\}|niveau|level|nivel/i.test(d[k]);
+  }));
   t(lg + " : la fenêtre dit que la profondeur atteinte n'est pas celle du vide", /traverser|gone through|atravesar/.test(x("intro")) && /\{m\}/.test(x("intro")), x("intro"));
 });
 console.log(ko ? "\n⛔ calage sur un forage : " + ko + " contrôle(s) en échec" : "\n🎉 calage sur un forage : les écarts tiennent, rien ne change sans Valider");

@@ -220,9 +220,7 @@
     const p = _h.plan;
     if (!p) return null;
     const sols = p.sols();
-    if (!sols.length) {
-      return p.multi() ? { texte: _t("gal.sansProfondeur"), geste: "profondeurs", bouton: _t("gal.saisir") } : { texte: _t("gal.unNiveau") };
-    }
+    if (!sols.length) return { texte: _t(p.multi() ? "gal.sansProfondeur" : "gal.sansProfondeurMono"), geste: "profondeurs", bouton: _t("gal.saisir") };
     if (p.pieces(sols[0].niveau) === null) return { texte: _t("gal.sansEchelle") };
     return p.point() ? { ok: true, texte: _t("gal.ok"), geste: "point", bouton: _t("gal.changer") }
       : { texte: _t("gal.sansPoint"), geste: "point", bouton: _t("gal.choisir") };

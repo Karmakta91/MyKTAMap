@@ -17935,10 +17935,13 @@ body.kta-theme-light .kta-convert-choix:hover { background: rgba(60, 110, 200, 0
 .kta-prof-col-sans, .kta-prof-col-noye { white-space: nowrap; }
 .kta-prof-entete .kta-prof-niv { font-size: 11px; font-weight: 600; color: var(--kta-texte-3); }
 .kta-prof-mono .kta-prof-ligne { grid-template-columns: 38px minmax(0, 140px); }
-.kta-prof-mono .kta-prof-val, .kta-prof-mono .kta-prof-ecart, .kta-prof-mono .kta-prof-sans,
-.kta-prof-mono .kta-prof-pl, .kta-prof-mono .kta-prof-col-pl,
-.kta-prof-mono .kta-prof-col-sol, .kta-prof-mono .kta-prof-col-ecart,
-.kta-prof-mono .kta-prof-col-sans, .kta-prof-mono .kta-prof-col-noye { display: none; }
+.kta-prof-mono .kta-prof-ecart, .kta-prof-mono .kta-prof-sans, .kta-prof-mono .kta-prof-pl,
+.kta-prof-mono .kta-prof-col-pl, .kta-prof-mono .kta-prof-col-ecart,
+.kta-prof-mono .kta-prof-col-sans, .kta-prof-mono .kta-prof-col-noye,
+.kta-prof-mono:not(.kta-prof-mono-sol) .kta-prof-val, .kta-prof-mono:not(.kta-prof-mono-sol) .kta-prof-col-sol,
+.kta-prof-mono-sol .kta-prof-niv { display: none; }
+/* Plan à un niveau dans ⚙️ : sol et hauteur, sans numéro de niveau. */
+.kta-prof-mono-sol .kta-prof-ligne { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .kta-prof-unite { font-size: 12px; color: var(--kta-texte-3); }
 .kta-prof-sans {
   justify-self: center; display: flex; align-items: center; gap: 5px;
@@ -19966,7 +19969,7 @@ body.kta-presentation-mode .kta-soussol-bande-plan { bottom: env(safe-area-inset
 .kta-calage-saisie .kta-cfg-input { max-width: 160px; min-height: 44px; font-size: 16px; }
 .kta-calage-table { width: 100%; margin: 12px 0 8px; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--kta-texte); }
 .kta-calage-table th, .kta-calage-table td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--kta-bordure); font-weight: 400; }
-.kta-calage-table th:first-child { text-align: left; }
+.kta-calage-table th:first-child, .kta-calage-table td:first-child { text-align: left; }
 .kta-calage-table thead th { font-size: 12px; color: var(--kta-texte-3); }
 .kta-calage-table .kta-calage-vise { background: var(--kta-accent-fond); }
 .kta-calage-table .kta-calage-vise th { font-weight: 700; }

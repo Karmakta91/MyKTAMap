@@ -883,7 +883,7 @@ function _bindCfgGeorefLanceur() {
 
 // Niveaux en hauteur (sol, hauteur de galerie, écart) : un lanceur ici, la table dans sa fenêtre
 // (profondeurNiveaux.js > ouvrirSaisie, la même qu'au bas de la pastille « Niv X »).
-// Plan à un seul niveau : il n'y a que la hauteur des galeries à régler, le libellé le dit.
+// Plan à un seul niveau : la profondeur et la hauteur des galeries, sans parler de niveaux.
 function _renderCfgNiveauxLanceur() {
   const t = window.I18n.t;
   const mono = !(window.APP_CONFIG && window.APP_CONFIG.multiLevel === true);
@@ -908,6 +908,9 @@ function _cfgRafraichirEtatNiveaux() {
   if (multi) {
     const sols = niv.some(function (n) { return n.solM !== null; });
     txt += " · " + t(sols ? "prof.etat.sols" : "prof.etat.sansSols");
+  } else {
+    const z = niv[0].solM;
+    txt += " · " + (z === null ? t("prof.etat.sansSol") : t("prof.etat.sol", { m: (z > 0 ? "+" : "") + window.formatDistance(Math.abs(z), z % 1 ? 1 : 0) }));
   }
   el.textContent = txt;
 }
