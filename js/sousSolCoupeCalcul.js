@@ -5,10 +5,12 @@
  */
 
 // sousSolCoupeCalcul.js — « Coupe du terrain » (outil Sous-sol) : le calcul, sans carte, sans écran, sans réseau.
-// Expose window.KtaCoupeCalcul : ECARTS, LONG_MIN, LONG_MAX, axe, forages, altitudeA, intervalles, niveaux, echelle, lecture.
+// Expose window.KtaCoupeCalcul : ECARTS, LONG_MIN, LONG_MAX, axe, forages, altitudeA, tete, intervalles, niveaux, echelle, lecture.
 // Unités : mètres. `d` = distance le long de la ligne depuis A, `e` = écart à la ligne, `z` = altitude.
 //   Profil du sol = [{ d, z }] par `d` croissant, `z` nul là où l'IGN ne sait pas : on n'invente rien dans un trou.
-// ⚠️ contrat (décision produit) : rien n'est interpolé entre deux forages, aucune couche de roche n'est rendue ici.
+// ⚠️ contrat : aucune couche de roche ici. Ce qui est supposé entre deux forages vient de sousSolCouches.js, qui ne relie que des
+//   forages qui s'encadrent, et la fenêtre le dit SUPPOSÉ.
+//   Un forage dont les couches sont connues porte `z`, l'altitude de sa tête d'après le BRGM ; les autres partent du relief.
 // ⚠️ contrat : un niveau est À PLAT, à l'altitude du sol au point choisi par l'utilisateur moins sa profondeur.
 //   L'épaisseur de terrain va du sol au PLAFOND de la galerie (son sol plus sa hauteur), pas à son sol.
 // Garde-fou : scripts/check-coupe-terrain.js · doc : docs/architecture/vue-osm.md (Outil Sous-sol, Coupe du terrain).
@@ -64,6 +66,9 @@
     }
     return null;
   }
+
+  // Altitude de la tête d'un forage.
+  function tete(D, f) { return Number.isFinite(f.z) ? f.z : altitudeA(D.profil, f.d); }
 
   // Morceaux de la ligne p0 → p1 (px du plan) dans des pièces convexes [[x, y]…] → [[d0, d1]] réunis, en m sur L.
   function intervalles(pieces, p0, p1, L) {
@@ -133,18 +138,20 @@
     const profs = D.forages.map(function (f) { return f.prof; }).filter(Boolean).sort(function (a, b) { return a - b; });
     const plafond = fond ? Math.max(40, 2 * fond) : Math.max(60, 2 * (profs[Math.floor(profs.length / 2)] || 0));
     D.forages.forEach(function (f) {
-      const z = f.prof ? altitudeA(D.profil, f.d) : null;
-      if (z !== null) bas = Math.min(bas, z - Math.min(f.prof, plafond));
+      const z = f.prof ? tete(D, f) : null;
+      if (z === null) return;
+      bas = Math.min(bas, z - Math.min(f.prof, plafond));
+      haut = Math.max(haut, z);
     });
     const manque = Math.max(0, HAUTEUR_MIN - (haut - bas));
     bas -= manque;
     const marge = (haut - bas) * 0.08;
-    haut += marge; bas -= marge;
+    haut += marge / 2; bas -= marge;
     const pas = _pas(haut - bas), graduations = [];
-    for (let z = Math.ceil(bas / pas) * pas; z <= haut; z += pas) graduations.push(Math.round(z * 1000) / 1000);
+    for (let z = Math.ceil(bas / pas) * pas; z <= haut; z += pas) graduations.push(Math.round(z * 1000) / 1000 || 0);     // jamais « -0 »
     return { zHaut: haut, zBas: bas, grossissement: (D.L / largeur) / ((haut - bas) / hauteur), graduations: graduations,
       coupes: D.forages.filter(function (f) {
-        const z = f.prof ? altitudeA(D.profil, f.d) : null;
+        const z = f.prof ? tete(D, f) : null;
         return z !== null && z - f.prof < bas;
       }).length };
   }
@@ -164,6 +171,6 @@
 
   window.KtaCoupeCalcul = {
     ECARTS: ECARTS, LONG_MIN: LONG_MIN, LONG_MAX: LONG_MAX,
-    axe: axe, forages: forages, altitudeA: altitudeA, intervalles: intervalles, niveaux: niveaux, echelle: echelle, lecture: lecture
+    axe: axe, forages: forages, altitudeA: altitudeA, tete: tete, intervalles: intervalles, niveaux: niveaux, echelle: echelle, lecture: lecture
   };
 })();

@@ -478,6 +478,7 @@ const ASSETS_TO_CACHE = [
   "./js/sousSolDonnees.js",
   "./js/sousSolFiches.js",
   "./js/sousSolResultats.js",
+  "./js/sousSolCouches.js",
   "./js/sousSolCoupeCalcul.js",
   "./js/sousSolCoupeDessin.js",
   "./js/sousSolCoupeVue.js",
@@ -1549,7 +1550,7 @@ self.addEventListener("fetch", (event) => {
   // centaines d'entrées comptées dans le plafond du cache de l'app.
   // Même sortie pour l'outil Sous-sol (BRGM, recherche de ville et altitude IGN) : ses zones gardées vivent dans sa
   // base (js/sousSolDonnees.js), et rien d'une zone cherchée ne doit rester dans CACHE_NAME.
-  if (/^https?:\/\/(?:data\.geopf\.fr|geoservices\.brgm\.fr|(?:[a-z]+\.)?tile\.openstreetmap\.org)\//i.test(reqUrl)) return;
+  if (/^https?:\/\/(?:data\.geopf\.fr|geoservices\.brgm\.fr|data\.geoscience\.fr|(?:[a-z]+\.)?tile\.openstreetmap\.org)\//i.test(reqUrl)) return;
 
   // PLAN ZIP DÉCLARÉ PAR L'INDEX (`"zip": "data/x.zip"`) : RÉSEAU SEUL.
   // Le hors-ligne d'un tel plan est la copie gardée en IndexedDB (PlanRegistry.saveBlob),

@@ -32,10 +32,10 @@ const code = function (s) { return s.replace(/^[ \t]*\/\/.*$/gm, "").replace(/\/
 
 const MOTEUR = lire("js/sousSolDonnees.js"), CARTE = lire("js/sousSolCarte.js"), FICHES = lire("js/sousSolFiches.js"), PLAN = lire("js/sousSolPlan.js"),
   RESULTATS = lire("js/sousSolResultats.js"),
-  COUPE = ["Calcul", "Dessin", "Vue", ""].map(function (x) { return lire("js/sousSolCoupe" + x + ".js"); }).join("\n");   // détail : check-coupe-terrain.js
+  COUPE = ["CoupeCalcul", "CoupeDessin", "CoupeVue", "Coupe", "Couches", "Calage"].map(function (x) { return lire("js/sousSol" + x + ".js"); }).join("\n");   // détail : check-coupe-terrain.js
 const CONSTANTE = /const OUVERT_A_TOUS = (true|false);/;
 const OUVERT = MOTEUR.replace(CONSTANTE, "const OUVERT_A_TOUS = true;"), RESERVE = MOTEUR.replace(CONSTANTE, "const OUVERT_A_TOUS = false;");
-const DOMAINES = ["geoservices.brgm.fr", "data.geopf.fr"];
+const DOMAINES = ["geoservices.brgm.fr", "data.geopf.fr", "data.geoscience.fr"];
 
 // ── 1. Une seule porte ──────────
 const RESEAU = /\bfetch\s*\(|XMLHttpRequest|sendBeacon|new\s+WebSocket|new\s+EventSource|\.src\s*=/g;
@@ -87,7 +87,8 @@ async function tout(m) {
   const codes = [];
   for (const g of [function () { return m.S.chercher(ZONE); }, function () { return m.S.chercherVille("Orléans"); },
     function () { return m.S.centreVille({ nom: "Orléans", code: "45234", lat: 47.87, lon: 1.91 }); },
-    function () { return m.S.altitude(46.5, 2.5); }, function () { return m.S.profil(ZONE, { lat: 46.51, lon: 2.5 }).catch(function (e) { if (e.code !== "reponse") throw e; }); }]) {
+    function () { return m.S.altitude(46.5, 2.5); }, function () { return m.S.profil(ZONE, { lat: 46.51, lon: 2.5 }).catch(function (e) { if (e.code !== "reponse") throw e; }); },
+    function () { return m.S.couches(m.S.carreau(ZONE)); }]) {
     try { await g(); codes.push("ok"); } catch (e) { codes.push(e.code || String(e)); }
   }
   return codes;
@@ -274,7 +275,7 @@ const point = function (i, extra) {
   ["fr", "en", "es"].forEach(function (l) {
     const d = JSON.parse(lire("lang/" + l + ".json"));
     const cite = function (txt) { return DOMAINES.every(function (x) { return String(txt).indexOf(x) >= 0; }); };
-    t(l + " : la case et la fenêtre de transparence citent les deux domaines", cite(d["home.privacy.sousSolToggle"]) && cite(d["home.netdoc.verify3"]) &&
+    t(l + " : la case et la fenêtre de transparence citent les trois domaines", cite(d["home.privacy.sousSolToggle"]) && cite(d["home.netdoc.verify3"]) &&
       cite(d["netaudit.whitelist.brgm"] + d["netaudit.whitelist.ignSousSol"]));
     t(l + " : la fenêtre de recherche et la bande du plan les citent avant l'envoi", ["soussol.rech.envoi", "soussol.plan.invite"].every(function (k) {
       return /\{brgm\}/.test(d[k]) && /\{ign\}/.test(d[k]);
@@ -292,16 +293,16 @@ const point = function (i, extra) {
     t(l + " : toutes les clés composées existent", manque.length === 0, manque);
   });
   const audit = lire("docs/applications/NETWORK_AUDIT.md");
-  t("NETWORK_AUDIT.md cite les deux domaines, la base locale et la clé", DOMAINES.concat(["myktamap_sous_sol", "myktamap_sous_sol_opt_in_v1"])
+  t("NETWORK_AUDIT.md cite les trois domaines, la base locale et la clé", DOMAINES.concat(["myktamap_sous_sol", "myktamap_sous_sol_opt_in_v1"])
     .every(function (x) { return audit.indexOf(x) >= 0; }));
   ["docker/nginx-docker.conf", "docs/nginx-csp-config.conf", "docs/nginx-myktamap.conf"].forEach(function (f) {
     const l = (lire(f).match(/connect-src [^;"]+/g) || []).filter(function (x) { return /openstreetmap/.test(x); });
-    t(f + " : connect-src ouvre les deux domaines", l.length > 0 && l.every(function (x) { return DOMAINES.every(function (d) { return x.indexOf("https://" + d) >= 0; }); }), l.length);
+    t(f + " : connect-src ouvre les trois domaines", l.length > 0 && l.every(function (x) { return DOMAINES.every(function (d) { return x.indexOf("https://" + d) >= 0; }); }), l.length);
   });
   const sorties = (lire("sw.js").match(/if \(\/\^https.*?\/i\.test\(reqUrl\)\) return;/g) || []).map(function (l) {
     return vm.runInNewContext(l.slice(4, l.indexOf(".test(")));
   });
-  t("le service worker laisse passer les deux domaines", DOMAINES.every(function (d) {
+  t("le service worker laisse passer les trois domaines", DOMAINES.every(function (d) {
     return sorties.some(function (re) { return re.test("https://" + d + "/x"); });
   }), sorties.map(String));
 

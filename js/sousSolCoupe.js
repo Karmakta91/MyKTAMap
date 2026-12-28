@@ -10,8 +10,10 @@
 //   hote = { map, bande, versGps(ll), versCarte({ lat, lon }), res(), garde(), attente(), replie(), refaire(), zone(centre, m) → zone
 //   à chercher, chercher(zone), envoi(zone) → texte, montrer(o), surAltitude(), plan? }. `plan` (carte d'un plan calé) = { sols() → [{ niveau,
 //   sol }], multi(), pieces(niveau) → [[[x, y]…]] | null sans échelle, px(ll), point() → LatLng | null, definirPoint(ll) }.
-// Aucune requête ici : KtaSousSol.profil et .altitude, derrière sa porte. 🔒 Rien ne part avant « Voir la coupe » ; ce
-//   qui part, arrondi, est écrit juste dessous. La même ligne revue ne redemande rien.
+// Aucune requête ici : KtaSousSol.profil, .altitude et .couches, derrière sa porte. 🔒 Rien ne part avant « Voir la coupe » ;
+//   ce qui part, arrondi, est écrit juste dessous. La même ligne revue ne redemande rien.
+// ⚠️ Les couches apportent TOUS les forages du couloir : une recherche faite avant n'ajoute que leurs fiches. Service des couches
+//   en panne ou refusé par le serveur : la coupe s'ouvre quand même, avec les forages de la recherche, et le dit.
 // 🩸 Le toucher qui pose un point est pris en CAPTURE sur le conteneur : ni la fiche d'un objet ni celle du sol ne
 //   s'ouvre, et la vue tournée le reste (armer un « mode clic carte » la redresserait, mapBearing.js).
 // 🩸 Poignées déplacées à la main (pointeur → mouseEventToLatLng, adapté à la rotation) : le glissé des marqueurs de
@@ -22,8 +24,8 @@
 (function () {
   "use strict";
 
-  const S = window.KtaSousSol, F = window.KtaSousSolFiches, C = window.KtaCoupeCalcul, V = window.KtaCoupeVue;
-  if (!S || !F || !C || !V) { console.warn("[Coupe] module absent : coupe du terrain indisponible"); return; }
+  const S = window.KtaSousSol, F = window.KtaSousSolFiches, C = window.KtaCoupeCalcul, V = window.KtaCoupeVue, G = window.KtaCouches;
+  if (!S || !F || !C || !V || !G) { console.warn("[Coupe] module absent : coupe du terrain indisponible"); return; }
 
   const PANE = "ktaCoupe";
 
@@ -34,6 +36,8 @@
   let _groupe = null, _traits = null, _poignees = {}, _repere = null;
   let _profil = null;           // { cle, l: [{ t, z }], date }
   let _sol = null;              // { cle, z, erreur } : altitude du sol au point choisi
+  let _couches = null;          // { cle, forages, date, tronque, erreur } : KtaSousSol.couches pour cette ligne
+  let _recus = 0;               // forages reçus pendant la demande
   let _ctrl = null;             // demande en cours
   let _message = "";
   let _appui = null;
@@ -45,9 +49,19 @@
   function _gps() { return _a && _b ? { a: _h.versGps(_a), b: _h.versGps(_b) } : null; }
   function _axe() { const g = _gps(); return g ? C.axe(g.a, g.b) : null; }
   function _longueur() { const X = _axe(); return X ? X.L : 0; }
+  function _rects() { const g = _gps(); return S.couloir(g.a, g.b, !!_h.plan); }
+  // Couches de la ligne posée, ou null si elle a bougé depuis.
+  function _couchesIci() { return _couches && _b && _couches.cle === _cle(_gps()) ? _couches : null; }
+  // Forages de la recherche, plus ceux que seules les couches ont apportés.
+  function _tousForages() {
+    const r = _h.res(), l = r ? r.objets : [], c = _couchesIci();
+    if (!c) return l;
+    const vus = new Set(l.map(function (o) { return o.id; }));
+    return l.concat(c.forages.filter(function (o) { return !vus.has(o.id); }));
+  }
   function _forages() {
-    const r = _h.res(), g = _gps();
-    return r && g ? C.forages(r.objets, g.a, g.b, _ecart) : [];
+    const g = _gps();
+    return g ? C.forages(_tousForages(), g.a, g.b, _ecart) : [];
   }
   // 🩸 Une ligne au diamètre de sa zone a ses quatre coins dehors de quelques mètres : tolérés, à la précision des bouts
   // envoyés. Sans cela, la plus longue ligne permise ne serait jamais couverte, même par la plus grande zone.
@@ -238,28 +252,32 @@
   }
   // Ce qui part, ou pourquoi rien ne peut partir.
   function _envoiHtml(bloque, dejaVue, g) {
-    if (!bloque) return '<div class="kta-tx-muted">' + esc(_t(dejaVue ? "envoiFait" : g && g.ok ? "envoiPoint" : "envoi", S.DOMAINES)) + "</div>";
+    if (!bloque) return '<div class="kta-tx-muted">' + esc(dejaVue ? _t("envoiFait")
+      : _t(g && g.ok ? "envoiPoint" : "envoi", S.DOMAINES) + " " + _t(_h.plan ? "envoiCouchesPlan" : "envoiCouches", S.DOMAINES)) + "</div>";
     return F.ligneMessage(F.texteErreur(bloque)) +
       (bloque === "coupe" ? V.btn("rallumer", esc(F.t("soussol.btn.rallumer")), "kta-btn-primary kta-btn-small") : "");
   }
-  // Sans recherche de forages sous la ligne, la coupe serait vide sans le dire.
+  // Couches non reçues et pas de recherche sous la ligne : la coupe serait vide sans le dire.
   function _rechercheHtml(res) {
+    const c = _couchesIci();
     if (_h.attente()) return F.ligneMessage(F.t("soussol.etat.attente"), "kta-tx-muted");
+    if (!c || !c.erreur) return "";
     if (_couverte(res)) return (res.couches.forages || {}).erreur ? F.ligneMessage(_t("note.incomplet")) : "";
     // Déjà cherché, et la même recherche ne couvrirait pas mieux (ligne en marge d'un plan) : la refaire ne sert à rien.
     const z = _zoneLigne(), ferme = !!S.raison() || (!!res && !_couverte({ zone: z }));
     return '<div class="kta-coupe-galeries"><span>' + esc(_t(res ? "horsZone" : "sansRecherche") + (ferme ? "" : " " + _h.envoi(z))) + "</span>" +
       (ferme ? "" : V.btn("chercher", F.ico("search") + " " + esc(_t("chercher")), "kta-btn-ghost kta-btn-small")) + "</div>";
   }
+  function _attente() { return _t("attente") + (_recus ? " " + _t("attenteRecus", { n: F.nb(_recus) }) : ""); }
   function _corpsPret() {
     const res = _h.res(), long = _longueur(), court = long < C.LONG_MIN, g = _etatGaleries();
     // Une ligne déjà demandée se revoit sans réseau ; le point du sol changé depuis, lui, repartirait.
-    const dejaVue = !!_profil && _profil.cle === _cle(_gps()) && (!g || !g.ok || (!!_sol && !_sol.erreur && _sol.cle === _cleSol()));
+    const c = _couchesIci(), dejaVue = !!_profil && _profil.cle === _cle(_gps()) && !!c && !c.erreur && (!g || !g.ok || (!!_sol && !_sol.erreur && _sol.cle === _cleSol()));
     const bloque = dejaVue ? null : S.raison();
     return '<div><b class="kta-coupe-longueur">' + esc(_t("ligne", { m: _m(long) })) + "</b>" +
-        (res ? " · " + esc(_t("compte", { n: F.nb(_forages().length), m: _m(_ecart) })) : "") + "</div>" +
+        (res || c ? " · " + esc(_t("compte", { n: F.nb(_forages().length), m: _m(_ecart) })) : "") + "</div>" +
       (court ? F.ligneMessage(_t("tropCourte", { m: _m(C.LONG_MIN) })) : "") +
-      (_ctrl ? F.ligneMessage(_t("attente"), "kta-tx-muted") : "") +
+      (_ctrl ? F.ligneMessage(_attente(), "kta-tx-muted kta-coupe-attente") : "") +
       '<div class="kta-coupe-actions">' + V.btn("voir", F.ico("m-sol-relief") + " " + esc(_t("voir")), "kta-btn-primary", court || !!bloque || !!_ctrl) +
         V.btn("refaire", esc(_t("refaire")), "kta-btn-ghost") + "</div>" +
       _envoiHtml(bloque, dejaVue, g) +
@@ -312,14 +330,26 @@
     if (!g || _ctrl || C.axe(g.a, g.b).L < C.LONG_MIN) return;
     const ctrl = _ctrl = new AbortController(), cle = _cle(g), gal = _etatGaleries(), avecSol = !!gal && !!gal.ok;
     _message = "";
+    _recus = 0;
     h.map.closePopup();
     h.refaire();
     try {
+      // Relief d'abord : sans lui il n'y a pas de coupe, et les couches pèsent bien plus.
       if (!_profil || _profil.cle !== cle) {
         const l = await S.profil(g.a, g.b, ctrl.signal);
         if (_ctrl !== ctrl) return;
         _profil = { cle: cle, l: l, date: new Date().toISOString() };
         h.surAltitude();
+      }
+      if ((!_couchesIci() || _couches.erreur) && _profil.l.some(function (x) { return x.z !== null; })) {
+        const r = await S.couches(_rects(), ctrl.signal, function (n) {
+          if (_ctrl !== ctrl) return;
+          _recus = n;
+          const e = h.bande.querySelector(".kta-coupe-attente");
+          if (e) e.textContent = _attente();
+        });
+        if (_ctrl !== ctrl) return;
+        _couches = Object.assign(r, { cle: cle });
       }
       if (avecSol && (!_sol || _sol.erreur || _sol.cle !== _cleSol())) {
         const p = h.versGps(h.plan.point()), k = _cleSol();
@@ -339,6 +369,33 @@
     }
     if (_h === h) h.refaire();
   }
+  // Passes posées sur les forages montrés, et fond supposé : tous les forages décrits autour de la ligne y servent, montrés ou non.
+  // → { fond | null, exclus, decrits }
+  function _couchesDeLaCoupe(g, profil, montres, recus) {
+    const X = C.axe(g.a, g.b), solA = function (d) { return C.altitudeA(profil, d); }, autour = [];
+    recus.forEach(function (o) {
+      if (!o.passes.length) return;
+      const p = X.projeter(o);
+      if (Math.abs(p.e) < G.RAYON_M && p.d > -G.RAYON_M && p.d < X.L + G.RAYON_M) autour.push({ f: o, d: p.d, e: p.e });
+    });
+    const P = G.preparer(autour, solA), par = new Map(recus.map(function (o) { return [o.id, o]; }));
+    montres.forEach(function (f) {
+      const o = par.get(f.o.id);
+      if (!o || !o.passes.length) return;
+      f.passes = o.passes;
+      f.rangs = o.passes.map(function (p) { return G.rang(p.code); });
+      f.marques = o.passes.map(G.vide);
+      f.vides = G.vides(o);
+      f.z = o.sol !== null && P.exclus[o.id] !== "altitude" ? o.sol : solA(f.d);
+      if (!Number.isFinite(f.z)) delete f.passes;       // ni altitude ni relief : rien où l'accrocher
+    });
+    const ds = Array.from(new Set(profil.map(function (p) { return p.d; }).concat(montres.filter(function (f) { return f.passes; })
+      .map(function (f) { return f.d; })))).sort(function (a, b) { return a - b; });
+    const fond = P.n > 1 ? G.fond(P, ds, solA) : null, exclus = {};
+    montres.forEach(function (f) { if (P.exclus[f.o.id]) exclus[f.o.id] = P.exclus[f.o.id]; });
+    return { fond: fond && fond.some(function (q) { return q.c.some(function (x, k) { return k && x && x.t - x.b > 0.3; }); }) ? fond : null,
+      exclus: exclus, decrits: montres.filter(function (f) { return f.passes; }).length };
+  }
   function _montrer(g, avecSol, gal) {
     const h = _h, long = C.axe(g.a, g.b).L, plan = h.plan, res = h.res();
     const profil = _profil.l.map(function (p) { return { d: p.t * long, z: p.z }; });
@@ -350,17 +407,25 @@
           segments: C.intervalles(plan.pieces(n.niveau), p0, p1, long) };
       }), _sol.z, profil);
     }
-    const notes = [];
-    if (!res) notes.push(_t("sansRecherche"));
+    const c = _couchesIci(), forages = _forages(), notes = [];
+    const K = c ? _couchesDeLaCoupe(g, profil, forages, c.forages) : { fond: null, exclus: {} };
+    if (!c || c.erreur) {
+      notes.push(!c ? _t("couches.erreur") : c.erreur === "csp" ? _t("couches.csp", S.DOMAINES) : _t("couches.erreur") + " " + F.texteErreur(c.erreur));
+    } else if (c.tronque) notes.push(_t("couches.tronque"));
+    const sansFond = K.decrits ? "couches.nonReliees" : "couches.aucune";
+    if (c && !K.fond && !c.erreur) notes.push(_t(sansFond));
+    const n = Object.keys(K.exclus).length;
+    if (K.fond && n) notes.push(_t("couches.exclus", { n: F.nb(n) }));
+    if (c && !c.erreur) { /* les couches ont apporté tous les forages du couloir */ } else if (!res) notes.push(_t("sansRecherche"));
     else {
       const e = res.couches.forages;
       if (!_couverte(res)) notes.push(_t("horsZone"));
       if (e && (e.erreur || e.tronque)) notes.push(_t("note.incomplet"));
     }
     if (avecSol && _sol.z === null) notes.push(_sol.erreur ? _t("gal.solErreur") + " " + F.texteErreur(_sol.erreur) : _t("gal.solInconnu"));
-    V.ouvrir({ L: long, profil: profil, forages: _forages(), niveaux: niveaux }, {
-      ecart: _ecart, multi: !!plan && plan.multi(), plan: !!plan, notes: notes, cherche: !!res,
-      galeries: gal && !gal.ok ? _galeriesHtml(gal) : "", dateIgn: _profil.date, dateBrgm: res ? res.date : "",
+    V.ouvrir({ L: long, profil: profil, forages: forages, niveaux: niveaux, fond: K.fond, exclus: K.exclus }, {
+      ecart: _ecart, multi: !!plan && plan.multi(), plan: !!plan, notes: notes, cherche: !!res || (!!c && !c.erreur),
+      galeries: gal && !gal.ok ? _galeriesHtml(gal) : "", dateIgn: _profil.date, dateBrgm: c && c.forages.length ? c.date : res ? res.date : "",
       montrer: h.montrer, geste: _geste
     });
   }
@@ -397,7 +462,7 @@
     h.bande.removeEventListener("change", _surEcart);
     _groupe.remove();
     _traits.svg.remove();
-    _h = _phase = _a = _b = _groupe = _traits = _repere = _profil = _sol = _appui = null;
+    _h = _phase = _a = _b = _groupe = _traits = _repere = _profil = _sol = _couches = _appui = null;
     _poignees = {}; _message = "";
   }
   // Calage du plan modifié : la ligne garde sa place sur l'image, sa place au sol change.
@@ -405,7 +470,7 @@
     if (!_h) return;
     _annuler();
     V.fermer();
-    _profil = _sol = null;
+    _profil = _sol = _couches = null;
     _tracerLigne();
   }
 
@@ -422,7 +487,8 @@
     profondeursChangees: profondeursChangees,
     // Lecture pour le harnais : jamais une voie d'écriture.
     etat: function () {
-      return { phase: _phase, a: _a, b: _b, L: _h ? _longueur() : 0, ecart: _ecart, forages: _h ? _forages().length : 0, attente: !!_ctrl };
+      return { phase: _phase, a: _a, b: _b, L: _h ? _longueur() : 0, ecart: _ecart, forages: _h ? _forages().length : 0, attente: !!_ctrl,
+        couches: _h && _couchesIci() ? { n: _couches.forages.length, erreur: _couches.erreur, tronque: _couches.tronque } : null };
     }
   };
 })();

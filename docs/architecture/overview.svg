@@ -103,7 +103,7 @@
   <text class="t t-net" x="480.0" y="636">Fond de carte et sous-sol</text>
   <text class="d" x="480.0" y="656">OSM ou IGN sous le plan, forages et</text>
   <text class="d" x="480.0" y="672">cavités du BRGM, coupe du terrain</text>
-  <text class="m" x="480.0" y="695">fondOsmPlan · sousSolPlan · +9</text>
+  <text class="m" x="480.0" y="695">fondOsmPlan · sousSolPlan · +10</text>
   <rect class="off" x="637.3" y="618" width="286.7" height="92" rx="5"/>
   <text class="t t-off" x="780.7" y="636">Recherche, filtres, légende</text>
   <text class="d" x="780.7" y="656">Dans le plan ou dans tous les plans,</text>

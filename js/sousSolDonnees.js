@@ -6,8 +6,9 @@
 
 // sousSolDonnees.js — moteur de l'outil « Sous-sol » : données publiques du BRGM autour d'un point, sans interface.
 // Expose window.KtaSousSol : enService, autorise, definirAutorise, raison, lirePoint,
-//   chercherVille, centreVille, chercher, annuler, altitude, profil, zoneAutour, couvre, zones { lister, lire, garder, supprimer,
-//   couvrant }, COUCHES, DOMAINES, RAYONS… Une zone = un cercle { lat, lon, rayonKm } ou un rectangle { lat, lon, emprise }.
+//   chercherVille, centreVille, chercher, annuler, altitude, profil, couloir, couches, passesDe, zoneAutour, couvre, zones { lister,
+//   lire, garder, supprimer, couvrant }, COUCHES, DOMAINES, RAYONS… Une zone = un cercle { lat, lon, rayonKm } ou un rectangle
+//   { lat, lon, emprise }. ⚠️ COUCHES = les quatre calques de points ; `couches` = les couches géologiques lues par les forages.
 // Aucune dépendance à Leaflet ni au plan : positions en { lat, lon } WGS84, à convertir par l'appelant.
 // 🔒 PORTE UNIQUE : toute requête de l'outil part de `_requete`, qui passe d'abord par `_porte()`. Un appel posé ailleurs
 //   échapperait à la case de Configuration, au mode incognito et à l'interrupteur OUVERT_A_TOUS (check-sous-sol.js).
@@ -32,7 +33,8 @@
   const CLE = "myktamap_sous_sol_opt_in_v1";
   const URL_BRGM = "https://geoservices.brgm.fr/";
   const URL_IGN = "https://data.geopf.fr/";
-  const DOMAINES = { brgm: "geoservices.brgm.fr", ign: "data.geopf.fr" };
+  const URL_COUCHES = "https://data.geoscience.fr/api/gsmlbh/ogc/features/v1/collections/gsmlbh:Borehole/items";
+  const DOMAINES = { brgm: "geoservices.brgm.fr", ign: "data.geopf.fr", couches: "data.geoscience.fr" };
   const RAYONS = [1, 3, 5];           // km
   const TAILLE_PAGE = 1000;           // plafond du serveur
   const PAGES_MAX = 5;                // par couche : au-delà, la couche est dite tronquée
@@ -395,6 +397,130 @@
     } finally { if (_recherche === ctrl) _recherche = null; }
   }
 
+  // ── Couches géologiques des forages (coupe du terrain) ──────────
+  // 🩸 ~11 Ko par forage, sans compression et sans filtre possible, qu'il ait des couches ou non : on demande le couloir de la
+  // ligne, par rectangles, et le total est borné.
+  const PAGE_COUCHES = 250, FORAGES_MAX = 2000, BUDGET_MS = 45000, EN_PARALLELE = 3;
+  const PAS_COULOIR = 0.005, MARGE_COULOIR_M = 400;     // au-delà, un forage ne rend plus le fond plus juste (étude)
+  const TEXTE_MAX = 400;
+  // Rectangles à demander pour la ligne a → b. Accueil : des tranches le long de la ligne, MARGE_COULOIR_M de chaque côté,
+  // bords calés sur une grille (~500 m ; ~1 km au-delà de 4 km).
+  // 🔒 Plan (`surPlan`) : zoneAutour appliquée à la ligne, découpée sur sa grille de 2 km : ni plus fine ni mieux placée que la
+  // zone des forages. Toujours dans le même ordre : commencer par le rectangle le plus proche dirait où est la ligne.
+  function couloir(a, b, surPlan) {
+    const sud = Math.min(a.lat, b.lat), nord = Math.max(a.lat, b.lat), ouest = Math.min(a.lon, b.lon), est = Math.max(a.lon, b.lon);
+    const mil = function (v) { return Math.round(v * 1000) / 1000; }, l = [];
+    if (surPlan) {
+      const z = zoneAutour({ sud: sud, nord: nord, ouest: ouest, est: est });
+      if (!z) return l;
+      for (let y = z.emprise.sud; y < z.emprise.nord - 1e-9; y = mil(y + PAS_PLAN)) {
+        for (let x = z.emprise.ouest; x < z.emprise.est - 1e-9; x = mil(x + PAS_PLAN)) l.push({ sud: y, ouest: x, nord: mil(y + PAS_PLAN), est: mil(x + PAS_PLAN) });
+      }
+      return l;
+    }
+    const kLat = 111195, kLon = kLat * Math.cos((sud + nord) / 2 * Math.PI / 180), mLat = MARGE_COULOIR_M / kLat, mLon = MARGE_COULOIR_M / kLon;
+    const pas = distanceM(a, b) > 4000 ? 2 * PAS_COULOIR : PAS_COULOIR;
+    const bas = function (v) { return mil(Math.floor(v / pas + 1e-9) * pas); }, haut = function (v) { return mil(Math.ceil(v / pas - 1e-9) * pas); };
+    const enLon = (est - ouest) * kLon >= (nord - sud) * kLat;       // tranches en travers de l'axe où la ligne avance
+    // Ce que la ligne balaie sur l'autre axe quand elle avance de u0 à u1, marge comprise (plus large si elle est en biais).
+    const balayer = function (u0, u1) {
+      const A = enLon ? [a.lon, a.lat] : [a.lat, a.lon], B = enLon ? [b.lon, b.lat] : [b.lat, b.lon], du = B[0] - A[0];
+      const v = function (u) { const t = du ? Math.max(0, Math.min(1, (u - A[0]) / du)) : 0; return A[1] + t * (B[1] - A[1]); };
+      const pente = Math.abs((enLon ? (B[1] - A[1]) * kLat / (du * kLon || 1) : (B[1] - A[1]) * kLon / (du * kLat || 1)));
+      const m = (enLon ? mLat : mLon) * Math.hypot(1, pente);
+      return [bas(Math.min(v(u0), v(u1)) - m), haut(Math.max(v(u0), v(u1)) + m)];
+    };
+    const fin = enLon ? haut(est + mLon) : haut(nord + mLat);
+    for (let u = enLon ? bas(ouest - mLon) : bas(sud - mLat); u < fin - 1e-9; u = mil(u + pas)) {
+      const v = balayer(u, u + pas);
+      l.push(enLon ? { sud: v[0], ouest: u, nord: v[1], est: mil(u + pas) } : { sud: u, ouest: v[0], nord: mil(u + pas), est: v[1] });
+    }
+    return l;
+  }
+  // Rectangle de la grille des plans qui contient ce point (calage sur un forage) : il est situé à ~2 km près, pas mieux.
+  function carreau(p) {
+    const y = Math.floor(p.lat / PAS_PLAN), x = Math.floor(p.lon / PAS_PLAN), mil = function (v) { return Math.round(v * PAS_PLAN * 1000) / 1000; };
+    return [{ sud: mil(y), ouest: mil(x), nord: mil(y + 1), est: mil(x + 1) }];
+  }
+  // Forage reçu → { c, id, nom, lat, lon, sol, prof, passes: [{ a, b, code, texte }]… } : un objet de fiche ordinaire, plus ses passes
+  // (m sous le sol, de haut en bas, sans recouvrement). Une passe vient en deux lignes, texte et formation, réunies par ses cotes ;
+  // deux formations pour les mêmes cotes : aucune n'est retenue.
+  function convertirCouches(f) {
+    const g = f && f.geometry, c = g && g.type === "Point" ? g.coordinates : null, p = (f && f.properties) || {};
+    const id = _texte(f && f.id);
+    if (!id || !c || !Number.isFinite(c[0]) || !Number.isFinite(c[1])) return null;
+    const q = function (o) { return o && o.Quantity && Number.isFinite(o.Quantity.value) ? o.Quantity.value : null; };
+    const par = new Map();
+    (Array.isArray(p.logElement) ? p.logElement : []).forEach(function (e) {
+      const x = (e && e.properties) || {}, a = q(x.mappedIntervalBegin), b = q(x.mappedIntervalEnd);
+      if (a === null || b === null || a < 0 || b <= a) return;
+      const cle = a + "|" + b, o = par.get(cle) || { a: a, b: b, code: null, texte: "" };
+      const code = (/_GLU0*([A-Z]{4})$/.exec(_texte(x.collectionIdentifier && x.collectionIdentifier.value)) || [])[1];
+      if (code) o.code = o.code === null || o.code === code ? code : "";
+      if (!o.texte) o.texte = _texte(x.description).slice(0, TEXTE_MAX);
+      par.set(cle, o);
+    });
+    const passes = [];
+    Array.from(par.values()).sort(function (x, y) { return x.a - y.a || x.b - y.b; }).forEach(function (x) {
+      const der = passes[passes.length - 1], a = der ? Math.max(x.a, der.b) : x.a;
+      if (x.b - a > 0.005) passes.push({ a: a, b: x.b, code: x.code || "", texte: x.texte });
+    });
+    const d = ((p.indexData || {}).BoreholeDetails || {}), pos = (p.referenceLocation || {}).properties || {};
+    return { c: "forages", id: id, nom: id, lat: c[1], lon: c[0], nature: "", prof: q(d.boreholeLength), sol: _altitudeSol(pos.elevation), eau: null, dateEau: "",
+      date: _date((d.dateOfDrilling || {}).endPosition), precision: "", coupe: passes.length ? "validee" : "", passes: passes };
+  }
+  // Mémoire de la page : rectangle déjà reçu en entier → ses forages. Vidée avec oublierCouches.
+  let _recues = new Map();
+  const _cleRect = function (e) { return [e.ouest, e.sud, e.est, e.nord].map(function (v) { return v.toFixed(3); }).join(","); };
+  function oublierCouches() { _recues = new Map(); }
+  function couchesConnues(rects) { return rects.every(function (e) { return _recues.has(_cleRect(e)); }); }
+  // rects → { date, forages (avec ou sans couches), tronque, erreur }. Une panne en route garde ce qui est arrivé et se dit ; un
+  // abandon, une case décochée rejettent. `surAvance(n)` : forages reçus jusqu'ici.
+  async function couches(rects, signal, surAvance) {
+    _porte();
+    const vus = new Map(), debut = Date.now();
+    let erreur = null, tronque = false, recus = 0, date = "";
+    const file = [];
+    rects.forEach(function (e) {
+      const m = _recues.get(_cleRect(e));
+      if (m) { m.l.forEach(function (o) { vus.set(o.id, o); }); date = date && date < m.date ? date : m.date; } else file.push({ e: e, i: 0, l: [] });
+    });
+    const page = async function (x) {
+      const j = _json(await _requete(URL_COUCHES + "?f=application/geo%2Bjson&limit=" + PAGE_COUCHES + (x.i ? "&startIndex=" + x.i : "") + "&bbox=" + _cleRect(x.e), signal));
+      if (!Array.isArray(j.features)) throw _err("reponse", "features absent");
+      j.features.forEach(function (f) { const o = convertirCouches(f); if (o) { x.l.push(o); vus.set(o.id, o); } });
+      recus += j.features.length;
+      x.i += PAGE_COUCHES;
+      if (j.features.length >= PAGE_COUCHES && !(Number.isFinite(j.numberMatched) && j.numberMatched <= x.i)) file.push(x);
+      else _recues.set(_cleRect(x.e), { l: x.l, date: new Date().toISOString() });
+      if (surAvance) surAvance(vus.size);
+    };
+    const ouvrier = async function () {
+      while (file.length && !erreur) {
+        if (recus >= FORAGES_MAX || Date.now() - debut > BUDGET_MS) { tronque = true; return; }
+        try { await page(file.shift()); } catch (x) {
+          if (x.code === "annule") throw x;
+          erreur = erreur || x.code || "reponse";
+          console.warn("[SousSol] couches :", x.message);
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: EN_PARALLELE }, ouvrier));
+    if (signal && signal.aborted) throw _err("annule");
+    _porte();
+    return { date: date || new Date().toISOString(), forages: Array.from(vus.values()), tronque: tronque, erreur: erreur };
+  }
+  // Passes déjà reçues de ce forage ([] si le BRGM n'en a pas), null si elles n'ont pas été demandées.
+  function passesDe(o) {
+    let vu = null;
+    _recues.forEach(function (m, cle) {
+      const f = m.l.find(function (x) { return x.id === o.id; }), e = cle.split(",").map(Number);
+      if (f) vu = f.passes;
+      else if (!vu && o.lon >= e[0] && o.lat >= e[1] && o.lon <= e[2] && o.lat <= e[3]) vu = [];
+    });
+    return vu;
+  }
+
   // ── Zones gardées hors ligne (IndexedDB) ──────────
   const IDB = "myktamap_sous_sol", STORE = "zones";
   let _db = null;
@@ -469,6 +595,12 @@
     annuler: annuler,
     altitude: altitude,
     profil: profil,
+    couloir: couloir,
+    carreau: carreau,
+    couches: couches,
+    couchesConnues: couchesConnues,
+    passesDe: passesDe,
+    oublierCouches: oublierCouches,
     distanceM: distanceM,
     emprise: emprise,
     zoneAutour: zoneAutour,

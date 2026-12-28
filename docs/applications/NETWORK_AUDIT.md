@@ -104,6 +104,7 @@ envoyé** (réponse : aucune de tes données ; pour l'outil Sous-sol, l'endroit 
 | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | `GET` | Quand la **Vue carte** s'affiche pour un plan calibré GPS — widget de l'accueil (dès son chargement, sans clic), fenêtre Vue carte du Mode Secours, ou **fond OSM sous le plan** allumé à la main (bouton 🌍 du mode plan). **Active par défaut**, désactivable dans ⚙️ Configuration | Afficher les tuiles d'OpenStreetMap en fond du plan calibré GPS | **Aucune** (cookies omis, juste les coordonnées géographiques `{z}/{x}/{y}` de la tuile, anonymisé par CDN OSM) |
 | `https://data.geopf.fr/wmts?…&LAYER=…&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}` | `GET` | **Seulement si tu choisis un fond IGN** (« IGN – photos aériennes » ou « IGN – plan », dans le panneau du bouton 🌍 ou le bandeau de la Vue carte), puis aux mêmes moments que la ligne OpenStreetMap ci-dessus. Coupé par la même case **Fonds de carte** et par le mode incognito ; **jamais hors ligne** | Afficher les photos aériennes ou le plan de l'IGN (Géoplateforme) en fond du plan calibré GPS | **Aucune** (cookies omis, juste la couche et les coordonnées `{z}/{x}/{y}` de la tuile, comme pour OSM) |
 | `https://geoservices.brgm.fr/<service>?SERVICE=WFS&…&TYPENAMES=…&BBOX=…` (`<service>` = `geologie`, `odmgm` ou `risques`) | `GET` | **Outil Sous-sol seulement**, seulement **quand tu lances une recherche** (« Chercher ici », « Chercher autour du plan », une ville, un point) : une requête par calque (4), plus une par tranche de 1 000 points (5 au plus par calque). Coupé par la case **Outil Sous-sol** et par le mode incognito | Lire les données publiques du sous-sol autour d'un lieu ou d'un plan calé : forages et puits, carrières et mines fermées, mouvements de terrain, cavités | **La zone cherchée** : un rectangle autour du centre et du rayon choisis, arrondi au millième de degré (une centaine de mètres). Sur un plan, un rectangle élargi et arrondi à environ 2 km, pas l'emprise du plan. Ni cookie, ni page d'origine détaillée, rien de tes plans |
+| `https://data.geoscience.fr/api/gsmlbh/ogc/features/v1/collections/gsmlbh:Borehole/items?f=…&limit=250&bbox=…` | `GET` | **Outil Sous-sol seulement**, quand tu touches « Voir la coupe » (Coupe du terrain) ou « Demander ses couches au BRGM » (Caler la profondeur). Une requête par morceau de zone, plus une par tranche de 250 forages, 2 000 forages environ au plus (une trentaine de Mo) | Lire les couches géologiques traversées par les forages (BRGM) | **La zone autour de la ligne** : des rectangles arrondis à 500 m ou plus, au moins 400 m de chaque côté de la ligne. Sur un plan, la zone élargie et arrondie à environ 2 km, comme pour une recherche, jamais la ligne. Pour un seul forage, le carré de 2 km qui le contient, jamais lequel. La même ligne revue ne redemande rien |
 | `https://data.geopf.fr/geocodage/search?q=…&type=municipality&limit=5` | `GET` | **Outil Sous-sol seulement**, quand tu cherches un nom de ville (jamais pendant la frappe) | Trouver la position de la ville | **Le texte tapé** |
 | `https://data.geopf.fr/geocodage/search?q=mairie&index=poi&citycode=…&limit=10` | `GET` | **Outil Sous-sol seulement**, juste après la ligne précédente, pour la ville retenue | Centrer la recherche sur la mairie plutôt que sur le milieu de la commune | **Le code de la commune trouvée** |
 | `https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json?lon=…&lat=…` | `GET` | **Outil Sous-sol seulement**, quand tu touches « Altitude du sol » dans une fiche (le bouton n'est là que si le BRGM ne donne pas l'altitude) | Donner l'altitude du sol à ce point | **Le point touché** (5 décimales, environ 1 m ; sur un plan, 4 décimales, une dizaine de mètres) |
@@ -145,8 +146,8 @@ Le body attendu est exactement `"OK"`.
 > appels de l'app (`version.json`, `alert.json`, `denylist.json`, `deploiement.json`, `data/index.json`, `data/reglages.json`,
 > `lang/*.json`, `ping.html`, licence pro) sont **relatifs à l'origine qui sert l'app** ;
 > les seules cibles externes écrites en dur sont les fonds de carte, `tile.openstreetmap.org` et
-> `data.geopf.fr` (IGN), dans une seule table (`js/fondsCarte.js`), et les deux services de l'outil Sous-sol,
-> `geoservices.brgm.fr` (BRGM) et `data.geopf.fr` (IGN), dans un seul fichier (`js/sousSolDonnees.js`). C'est
+> `data.geopf.fr` (IGN), dans une seule table (`js/fondsCarte.js`), et les services de l'outil Sous-sol,
+> `geoservices.brgm.fr` et `data.geoscience.fr` (BRGM), `data.geopf.fr` (IGN), dans un seul fichier (`js/sousSolDonnees.js`). C'est
 > voulu : une copie de l'app servie ailleurs (self-host, kiosque, ou copie tierce) appelle
 > **sa propre** origine et jamais `myktamap.fr` — elle ne reçoit donc ni nos alertes, ni
 > notre liste de révocation, ni nos mises à jour, et nous ne recevons rien d'elle. C'est
@@ -320,14 +321,14 @@ qui a sa propre case (cf. « Couper les sites extérieurs »).
 Ces licences permettent la réutilisation gratuite, à condition de citer la source. Les liens ne s'ouvrent que si tu
 les touches : l'app ne contacte pas ces sites d'elle-même.
 
-### À propos de l'outil Sous-sol `geoservices.brgm.fr` et `data.geopf.fr`
+### À propos de l'outil Sous-sol `geoservices.brgm.fr`, `data.geoscience.fr` et `data.geopf.fr`
 
 L'outil **Sous-sol** montre, sur la carte de l'accueil et sur un plan géoréférencé, ce que les bases publiques connaissent autour d'un lieu :
 forages et puits, carrières et mines fermées, mouvements de terrain, cavités (BRGM), avec l'altitude du sol (IGN).
 Il marche sans plan calé, et même sans plan.
 
 - **L'outil est autorisé d'office, mais rien ne part sans un geste de ta part.** Ouvrir l'outil, déplacer la carte,
-  changer le rayon ou ouvrir une fiche n'envoie rien. Seuls une recherche, le bouton « Altitude du sol » ou « Voir la coupe » envoient ;
+  changer le rayon ou ouvrir une fiche n'envoie rien. Seuls une recherche, « Altitude du sol », « Voir la coupe » ou « Demander ses couches au BRGM » envoient ;
   ce qui part et à qui est écrit à l'écran avant.
 - **Pour l'interdire** : décoche **Outil Sous-sol** dans ⚙️ Configuration → 🔒 Confidentialité & Audit. **Aucune
   requête** ensuite, l'outil n'ouvre plus que les zones déjà gardées, et aucune mise à jour ne revient sur ton refus.
@@ -338,6 +339,10 @@ Il marche sans plan calé, et même sans plan.
   calé sur une grille fixe d'environ 2 km. Il dit **le secteur** où se trouve ton plan, pas l'endroit exact ni sa forme.
   Le nom, l'image et les points du plan ne partent pas. Si le secteur lui-même doit rester secret, ne lance pas la
   recherche.
+- **Ce qui part au BRGM pour les couches du sous-sol** (`data.geoscience.fr`) : quand tu touches « Voir la coupe », des rectangles
+  autour de ta ligne, 400 m au moins de chaque côté, bords arrondis. Ils disent à peu près où passe la ligne. Depuis un plan, c'est
+  la zone élargie et arrondie à environ 2 km, demandée toujours dans le même ordre : la ligne ne s'en déduit pas. « Demander ses
+  couches au BRGM » envoie le carré de 2 km du forage. Service refusé ou en panne : la coupe s'ouvre sans couches et le dit.
 - **Ce qui part à l'IGN** : le nom de ville tapé, quand tu lances la recherche ; le point dont tu demandes l'altitude,
   quand tu touches le bouton (arrondi à une dizaine de mètres sur un plan) ; les deux bouts de la ligne d'une coupe du
   terrain, quand tu touches « Voir la coupe », toujours arrondis à une dizaine de mètres. Ils disent où passe ta ligne :
@@ -356,7 +361,8 @@ Il marche sans plan calé, et même sans plan.
   `localStorage`, clé `myktamap_sous_sol_opt_in_v1`.
 - **Le service worker n'y touche pas** : ces réponses ne sont jamais rangées dans le cache de l'app.
 - **Vérifier** : 📋 le journal réseau montre ces requêtes (ce sont des `fetch`), F12 → Réseau aussi. Une recherche par
-  ville donne une ligne `data.geopf.fr` puis au moins quatre lignes `geoservices.brgm.fr` ; case décochée, aucune.
+  ville donne une ligne `data.geopf.fr` puis au moins quatre lignes `geoservices.brgm.fr` ; une coupe, une ligne `data.geopf.fr` puis
+  des lignes `data.geoscience.fr` ; case décochée, aucune.
 - **Ce que valent ces données** : indicatives, incomplètes, positions approximatives, parfois anciennes. L'absence de
   point ne veut dire ni absence de cavité, ni absence de danger ; elles ne donnent aucun droit d'accès et ne servent
   pas à décider d'une descente.
@@ -440,7 +446,7 @@ carte est présent. Pour couper :
 1. **Page d'accueil → ⚙️ Configuration**
 2. Section **🔒 Confidentialité & Audit**
 3. Décoche **Fonds de carte** (OpenStreetMap, ou l'IGN si tu choisis un de ses fonds)
-4. Décoche aussi **Outil Sous-sol** (BRGM pour les points, IGN pour les villes, les altitudes et le relief des coupes)
+4. Décoche aussi **Outil Sous-sol** (BRGM pour les points et les couches, IGN pour les villes, les altitudes et le relief des coupes)
 
 ⚠️ L'IGN sert aux deux usages : décocher « Fonds de carte » ne l'empêche pas de répondre à l'outil Sous-sol, et
 inversement.
@@ -493,7 +499,7 @@ Tu peux vérifier la CSP appliquée :
 3. Clic sur la première requête (le HTML de la page)
 4. Onglet **Headers** → cherche `Content-Security-Policy`
 
-La directive clé est `connect-src 'self' blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://geoservices.brgm.fr https://data.geopf.fr` — le
+La directive clé est `connect-src 'self' blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://geoservices.brgm.fr https://data.geoscience.fr https://data.geopf.fr` — le
 navigateur n'acceptera pas d'envoyer des données ailleurs. OpenStreetMap ne sert que les images du fond de la
 Vue carte ; les deux derniers domaines ne servent qu'à l'outil Sous-sol, quand tu y lances une recherche. Un serveur dont la
 configuration ne les cite pas encore bloque simplement cet outil, qui le dit. Les images des fonds IGN sont permises

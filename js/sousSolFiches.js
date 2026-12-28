@@ -49,7 +49,7 @@
   }
   function _toast(msg, type) { if (window.OOMGuard && window.OOMGuard.showToast) window.OOMGuard.showToast(msg, type || "info"); }
   function _texteErreur(code) {
-    return _t("soussol.err." + code, { brgm: S.DOMAINES.brgm, ign: S.DOMAINES.ign });
+    return _t("soussol.err." + code, S.DOMAINES);
   }
 
   // ── Avertissement ──────────

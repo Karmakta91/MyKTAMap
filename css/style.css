@@ -39,6 +39,24 @@
   --kta-coupe-niv-2:    #e0693a;
   --kta-coupe-niv-3:    #ff4ecb;
   --kta-coupe-niv-4:    #b39bff;
+  /* Couches géologiques, de la plus jeune à la plus vieille (sousSolCouches.js) : les mêmes dans les deux thèmes */
+  --kta-couche-1:       #a7a590;
+  --kta-couche-2:       #f3f7a8;
+  --kta-couche-3:       #dc7a9e;
+  --kta-couche-4:       #299053;
+  --kta-couche-5:       #9fde8b;
+  --kta-couche-6:       #dc9877;
+  --kta-couche-7:       #88851a;
+  --kta-couche-8:       #3a9fd0;
+  --kta-couche-9:       #fbd09a;
+  --kta-couche-10:      #f6b0dc;
+  --kta-couche-11:      #b04a5e;
+  --kta-couche-12:      #77dde0;
+  --kta-couche-13:      #80501f;
+  --kta-couche-14:      #4c6c9e;
+  --kta-couche-15:      #eeeaff;
+  --kta-couche-sans:    #a9adb8;   /* hachure d'une passe sans formation */
+  --kta-couche-trait:   #e8eaf0;
   --kta-info-fond:      rgba(140, 180, 255, 0.06);
   --kta-info-bord:      rgba(140, 180, 255, 0.18);
   --kta-info-bord-fort: rgba(140, 180, 255, 0.40);
@@ -13080,6 +13098,8 @@ body.kta-theme-light {
   --kta-coupe-niv-2:    #b8420f;
   --kta-coupe-niv-3:    #a0147a;
   --kta-coupe-niv-4:    #5b3fb0;
+  --kta-couche-sans:    #6b6f7b;
+  --kta-couche-trait:   #2a2f3d;
   --kta-info-fond:      rgba(30, 95, 153, 0.08);
   --kta-info-bord:      rgba(30, 95, 153, 0.30);
   --kta-info-bord-fort: rgba(70, 110, 200, 0.50);
@@ -19995,6 +20015,9 @@ body.kta-presentation-mode .kta-soussol-bande-plan { bottom: calc(env(safe-area-
 .kta-calage-table thead th { font-size: 12px; color: var(--kta-texte-3); }
 .kta-calage-table .kta-calage-vise { background: var(--kta-accent-fond); }
 .kta-calage-table .kta-calage-vise th { font-weight: 700; }
+.kta-calage-vide { font-weight: 600; }
+.kta-calage-demande { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--kta-bordure-forte); border-radius: 6px; }
+.kta-calage-demande .kta-btn { min-height: 44px; }
 .kta-calage-ligne { margin: 6px 0; font-size: 13px; line-height: 1.45; }
 #kta-soussol-calage .kta-coupe-actions { margin-top: 12px; }
 
@@ -20059,7 +20082,7 @@ body.kta-presentation-mode .kta-soussol-bande-plan { bottom: calc(env(safe-area-
 .kta-coupe-actions + .kta-soussol-aide { margin-top: 8px; }
 
 /* Fenêtre « Coupe A → B » */
-.kta-coupe-vue { position: relative; height: 300px; overflow: hidden; border-radius: 6px; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.kta-coupe-vue { position: relative; height: clamp(300px, 48vh, 520px); overflow: hidden; border-radius: 6px; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; }
 .kta-coupe-vue:focus-visible { outline: 2px solid var(--kta-interaction); outline-offset: 2px; }
 .kta-coupe-vue canvas { display: block; width: 100%; height: 100%; }
 .kta-coupe-curseur { position: absolute; left: -1px; top: 0; width: 0; border-left: 2px solid var(--kta-texte); pointer-events: none; }
@@ -20091,7 +20114,39 @@ body.kta-presentation-mode .kta-soussol-bande-plan { bottom: calc(env(safe-area-
 .kta-coupe-cle[data-jeton="1"] { background: var(--kta-coupe-niv-2); }
 .kta-coupe-cle[data-jeton="2"] { background: var(--kta-coupe-niv-3); }
 .kta-coupe-cle[data-jeton="3"] { background: var(--kta-coupe-niv-4); }
-.kta-coupe-legende ~ .kta-tx-warn { margin: 6px 0; font-size: 13px; line-height: 1.4; }
+.kta-coupe-cle[data-jeton="couche"],
+.kta-coupe-cle[data-jeton="sans"],
+.kta-coupe-cle[data-jeton="terre"],
+.kta-coupe-cle[data-jeton="vide"] { box-sizing: border-box; width: 18px; height: 13px; border: 1px solid var(--kta-texte); transform: translateY(2px); }
+.kta-coupe-cle[data-jeton="terre"] { background: var(--kta-coupe-terre); }
+.kta-coupe-cle[data-jeton="sans"] { background: repeating-linear-gradient(135deg, var(--kta-couche-sans) 0 1px, var(--kta-coupe-terre) 1px 4px); }
+.kta-coupe-cle[data-jeton="vide"] {
+  background: repeating-linear-gradient(45deg, var(--kta-texte) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(135deg, var(--kta-texte) 0 1px, var(--kta-surface) 1px 4px);
+}
+.kta-coupe-sous-titre { margin: 12px 0 0; font-size: 13px; font-weight: 600; color: var(--kta-texte); }
+.kta-coupe-formations { columns: 230px; column-gap: 20px; margin-top: 4px; }
+.kta-coupe-formations li { break-inside: avoid; }
+/* Couche touchée : hauteur réservée, passer d'une couche à l'autre ne fait pas bouger la fenêtre */
+.kta-coupe-passe:has(.kta-coupe-passe-tete) { min-height: 116px; }
+.kta-coupe-passe {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--kta-bordure-forte);
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--kta-texte);
+}
+.kta-coupe-passe .kta-coupe-cle { display: inline-block; margin-right: 4px; }
+.kta-coupe-passe p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.kta-coupe-passe-tete { display: flex; align-items: center; gap: 6px; }
+.kta-coupe-passe-tete > span { flex: 1 1 auto; min-width: 0; }
+.kta-coupe-passe-tete .kta-btn { flex: 0 0 auto; min-width: 44px; min-height: 44px; }
+.kta-coupe-fond-choix { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; color: var(--kta-texte); cursor: pointer; }
+.kta-coupe-fond-choix input { flex: 0 0 auto; width: 20px; height: 20px; }
+.kta-coupe-fond-choix small { display: block; font-size: 12px; line-height: 1.4; }
+.kta-coupe-legendes ~ .kta-tx-warn { margin: 6px 0; font-size: 13px; line-height: 1.4; }
 .kta-coupe-reserve {
   margin: 10px 0;
   padding: 8px 10px;

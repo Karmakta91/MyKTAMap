@@ -15,8 +15,8 @@
 //   5. altitude des niveaux et épaisseur jusqu'au PLAFOND, niveau qui sort du sol ;
 //   6. échelle : la valeur annoncée est celle du dessin, un forage très profond est coupé ;
 //   7. demande : porte de l'outil, bouts toujours arrondis, un seul envoi, réponse incomplète ;
-//   8. rien d'interpolé entre deux forages, réserve et grossissement toujours montrés, rien du plan dans l'image,
-//      aucune requête en dehors du geste « Voir la coupe ».
+//   8. réserve et grossissement toujours montrés, rien du plan dans l'image, aucune requête en dehors du geste « Voir la
+//      coupe ». Couches géologiques : check-coupe-couches.js.
 "use strict";
 
 const fs = require("fs");
@@ -154,7 +154,7 @@ const reponse = function (z) {
     /async function _voir\(\) \{[\s\S]*?S\.profil\([\s\S]*?S\.altitude\([\s\S]*?\n {2}\}/.test(c) && (c.match(/_voir\(\)/g) || []).length === 2 && /quoi === "voir"\) _voir\(\);/.test(c) &&
     !/S\.(profil|altitude|chercher)\(/.test(v + d));
   t("altitude du point choisi demandée arrondie", /S\.altitude\(p\.lat, p\.lon, ctrl\.signal, 4\)/.test(c));
-  t("aucun dégradé ni trame dans le terrain : rien ne passe pour une couche", !/createLinearGradient|createRadialGradient|createPattern/.test(d));
+  t("aucun dégradé ni motif dans le terrain : rien ne passe pour une couche", !/createLinearGradient|createRadialGradient|createPattern/.test(d));
   t("réserve montrée à l'écran et portée par l'image", /esc\(_reserve\(c\)\)/.test(v) && /notes: v\.T\.notes\.concat\(_reserve\(v\.D\)\)/.test(v));
   t("grossissement écrit sous le dessin, valeur calculée", /T\.axe\(ech\.grossissement\)/.test(d));
   t("rien du plan dans la fenêtre ni dans l'image : ni son nom, ni son id, ni une position", !/PLAN_CONFIG|_currentLoadedPlanId|formatGpsCoords|\.lat\b|\.lon\b/.test(v + d));
@@ -167,10 +167,10 @@ const reponse = function (z) {
     const dico = JSON.parse(lire("lang/" + lg + ".json")), x = function (k) { return dico["coupeterrain." + k] || ""; };
     const manque = cles.filter(function (k) { return !x(k); });
     t(lg + " : tous les textes de la coupe existent", !manque.length, manque);
-    t(lg + " : ce qui part à l'IGN est dit arrondi, domaine cité ; la réserve dit rien de supposé et pas de solidité", [x("envoi"), x("envoiPoint")].every(function (s) {
+    t(lg + " : ce qui part à l'IGN est dit arrondi, domaine cité ; sans couches, la réserve dit qu'on ne les connaît pas, et pas de solidité", [x("envoi"), x("envoiPoint")].every(function (s) {
       return /\{ign\}/.test(s) && /arrondis|rounded|redondeados/.test(s);
-    }) && /rien n'est supposé|nothing is assumed|no se supone nada/.test(x("reserve")) && /solidité|solid|solidez/.test(x("reserve")), [x("envoi"), x("reserve")]);
+    }) && /on ne les connaît pas|are not known|no se conocen/.test(x("reserve")) && /solidité|solid|solidez/.test(x("reserve")), [x("envoi"), x("reserve")]);
   });
-  console.log(ko ? "\n⛔ coupe du terrain : " + ko + " contrôle(s) en échec" : "\n🎉 coupe du terrain : le calcul tient, rien n'est supposé");
+  console.log(ko ? "\n⛔ coupe du terrain : " + ko + " contrôle(s) en échec" : "\n🎉 coupe du terrain : le calcul tient, rien ne part sans un geste");
   process.exit(ko ? 1 : 0);
 })();

@@ -535,7 +535,7 @@
   }
   function basculer() { if (_map) fermer(); else ouvrir(); }
 
-  window.addEventListener("mktm:plan-ferme", function () { fermer(); _oublier(); });
+  window.addEventListener("mktm:plan-ferme", function () { fermer(); _oublier(); S.oublierCouches(); });
   window.addEventListener("kta:modeDevChange", function () { if (!S.enService()) fermer(); });
   window.addEventListener("kta:sousSolOptInChange", function (e) {
     if (_erreur === "coupe" && e.detail.autorise) _erreur = null;
