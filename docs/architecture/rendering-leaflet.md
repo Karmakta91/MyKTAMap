@@ -512,8 +512,11 @@ par `map.setMaxBounds` (viscosité 1.0, posée à la création).
 - 🩸 **Plan fermé pendant le chargement de ses calques calés** : `_registerOverlay` compare la carte et le registre
   retenus à l'ouverture avec `window.map` / `window._ktaImageOverlays` ; un calque en retard est ignoré (ni registre, ni
   carte, ni limites du plan suivant).
-- Plan orienté (`mapBearing.js`) relit `map.options.maxBounds` à chaque pas de son pan au doigt : il suit sans code à
-  lui. Le fond OSM sous le plan (même carte) ne touche pas aux limites ; la fenêtre Vue OSM est une autre carte, sans
+- Vue tournée (`mapBearing.js`) : le pan au doigt relit `map.options.maxBounds` à chaque pas. 🩸 Leaflet tient l'écran
+  **droit** dans les limites : tourné, jusqu'à 250 px du plan restaient hors d'atteinte sur un écran large.
+  `_installerPatchLimites` tient à la place (`_limitCenter`, seulement si l'angle n'est pas nul) le plus grand rectangle
+  aux axes du plan contenu dans l'écran tourné (`_ecranUtile`) : chaque bord et chaque coin des limites peut venir à
+  l'écran. La vue redressée revient d'elle-même dans les limites (`_rentrer`). Checkup rotation-manuelle R15. Le fond OSM sous le plan (même carte) ne touche pas aux limites ; la fenêtre Vue OSM est une autre carte, sans
   limites.
 - Molette et pincement zooment autour du point visé : `maxZoom` (2) est fixe et `minZoom` ne borne que le dézoom ;
   hors des limites, c'est le bornage de Leaflet qui ramenait la vue (rebond), rien d'autre (aucun `fitBounds` ni

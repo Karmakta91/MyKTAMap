@@ -85,11 +85,11 @@
   // garde son écouteur. Vue tournée : le bas de l'écran peut être n'importe quel côté du plan, tous reculent.
   function _abaisser() {
     if (!_map || !_bande) return;
-    const l = _limites(), r = _bande.getBoundingClientRect(), t = _map.getSize();
+    const l = _limites(), r = _bande.getBoundingClientRect();
     if (!_origine) return;
     const tournee = !!window.MapBearing && Math.abs(window.MapBearing.getBearing()) > 0.01;
     const cache = r.height ? Math.max(0, _map.getContainer().getBoundingClientRect().bottom - r.top) : 0;
-    const px = (cache + (tournee ? Math.abs(t.x - t.y) / 2 : 0)) / _map.options.crs.scale(_map.getZoom());
+    const px = cache / _map.options.crs.scale(_map.getZoom());
     const cote = tournee ? px : 0;
     _zLimites = _map.getZoom();
     const n = L.latLngBounds([[l.getSouth() - px, l.getWest() - cote], [l.getNorth() + cote, l.getEast() + cote]]);

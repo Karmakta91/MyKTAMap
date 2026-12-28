@@ -1449,7 +1449,8 @@ ligne, elle passe sous le message : `osmHomePreview.js > _ajouterSousSol`), lign
 - La bande mesure sa hauteur dans `--kta-soussol-bande-h` : crédit, boussole et bouton nord passent au-dessus.
 - **Limite sud abaissée** (`_abaisser`) : tant que l'outil est ouvert, `map.options.maxBounds` descend de ce que la bande
   cache, converti au zoom courant, sinon le bas du plan resterait dessous. Refait au zoom, au changement de taille de la
-  bande et chaque seconde ; vue tournée, les quatre côtés reculent. 🔒 `_limites()` rend toujours les limites
+  bande et chaque seconde ; vue tournée, les quatre côtés reculent d'autant (la butée tournée elle-même est l'affaire de
+  `mapBearing.js`). 🔒 `_limites()` rend toujours les limites
   **d'origine** (zone demandée au BRGM, points « sur le plan ») ; elles sont rendues à la fermeture, celles que
   `ktaRecalculerLimitesCarte` aurait reposées entre-temps comprises.
 

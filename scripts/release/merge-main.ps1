@@ -197,12 +197,11 @@ if ($SkipGuards) {
     Stop-Net "Git Bash introuvable — impossible de lancer les garde-fous. Relance avec -SkipGuards UNIQUEMENT si tu viens de les passer à la main."
   }
   Info "exécution de .githooks/pre-commit ..."
-  # 🩸 Sortie envoyée dans un FICHIER, pas capturée : en PS 5.1, `2>&1` sur un
-  # exécutable natif emballe chaque ligne dans un ErrorRecord et fausse le
-  # comptage — et un tableau d'objets stringifié colle les lignes bout à bout,
-  # donc `(?m)^✅` ne matche plus rien. Un fichier, lu ligne par ligne, ne ment pas.
+  # 🩸 Sortie envoyée dans un FICHIER par BASH, pas par PowerShell : la redirection de PS 5.1 relit les octets dans
+  # la page de code de la console (« ✅ » devient « Ô£à », le relevé annonce 0 vert et aucun rouge n'est listé) et
+  # emballe chaque ligne d'erreur dans un ErrorRecord.
   $tmp = Join-Path $env:TEMP ("mkm-guards-" + [guid]::NewGuid().ToString("N") + ".log")
-  & $gitBash ".githooks/pre-commit" > $tmp 2>&1
+  & $gitBash -c "bash .githooks/pre-commit > '$($tmp -replace '\\', '/')' 2>&1"
   $code = $LASTEXITCODE
   $lignes = @(Get-Content $tmp -Encoding UTF8 -ErrorAction SilentlyContinue)
   Remove-Item $tmp -ErrorAction SilentlyContinue

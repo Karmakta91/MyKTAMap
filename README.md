@@ -851,7 +851,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-repositionner.js` | « Repositionner » un POI de session à la souris |
 | `smoke/checkup-retour-accueil.js` | Fermer un plan le vide, « Reprendre » le retrouve |
 | `smoke/checkup-rotation-bloquee.js` | Option « Bloquer la rotation de la carte » : deux doigts et Maj + molette coupés sur la carte du plan et les deux cartes OSM, plan orienté et vue 3D intacts, coût mesuré option active |
-| `smoke/checkup-rotation-manuelle.js` | Rotation manuelle de la carte 2D : seuil des deux doigts, bouton nord, outils armés, fiches et exports sous rotation, barre 2D en paysage bas |
+| `smoke/checkup-rotation-manuelle.js` | Rotation manuelle de la carte 2D : seuil des deux doigts, bouton nord, outils armés, fiches et exports sous rotation, butée de la vue tournée, barre 2D en paysage bas |
 | `smoke/checkup-rotation-memoire.js` | Carte tournée sur un plan lourd : canvas sous son budget, leviers ULTRA forcés puis rendus au nord, POI touchables, choix de l'utilisateur et case « Alléger la carte tournée » respectés |
 | `smoke/checkup-secours-une-intervention.js` | Une seule intervention Secours active à la fois sur un plan |
 | `smoke/checkup-stockage-refuse.js` | Premier lancement avec le stockage du site refusé (écriture ou accès qui lève) : message une fois, conditions une fois, accueil atteint ; cas normal inchangé |

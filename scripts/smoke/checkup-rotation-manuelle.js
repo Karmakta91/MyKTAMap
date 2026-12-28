@@ -12,7 +12,9 @@
 // (même canvas qu'à plat) · R9 mode plein écran redresse · R10 vue 3D aller-retour · R11 plan orienté qui reprend la
 // main · R12 changement de plan · R13 bouton nord en bas à gauche, hors de la barre de droite, sans chevauchement
 // (393 × 852, 430 × 932, 852 × 393, 1366 × 768 ; seul, boussole ouverte, mode Présentation) et barre 2D entière
-// (pilules de 30 px à 852 × 393, ou colonne pleine et ≥ 24 px, sans défiler) · R14 (Chromium) vrai geste tactile CDP.
+// (pilules de 30 px à 852 × 393, ou colonne pleine et ≥ 24 px, sans défiler) · R14 (Chromium) vrai geste tactile CDP ·
+// R15 butée : à tout angle, les quatre coins du plan viennent à l'écran, au-dessus de la barre d'état ; droite, la vue
+// redressée est revenue dans les limites.
 // 🩸 Les doigts simulés suivent la famille d'événements de Leaflet (`L.Browser.touchNative` : TouchEvent sous
 // Chromium, PointerEvent sous WebKit de bureau) : sinon le pinch-zoom de Leaflet ne voit rien et R1 passe à vide.
 // Usage : node scripts/smoke/checkup-rotation-manuelle.js · doc : docs/architecture/tracking.md §plan orienté
@@ -700,6 +702,56 @@ async function suite(nav, nomMoteur) {
       }
     } finally {
       await o.ctx.close();
+    }
+  }
+
+  // ── R15 — butée aux limites de la carte ──
+  for (const taille of [[390, 844], [844, 390], [1366, 690]]) {
+    console.log("— R15 : butée de la vue tournée (" + taille.join(" × ") + ") —");
+    const b = await ouvrirPlan(nav, { viewport: { width: taille[0], height: taille[1] } });
+    try {
+      const r15 = await b.page.evaluate(function () {
+        const m = window.map, C = window.APP_CONFIG, cr = m.getContainer().getBoundingClientRect();
+        const barre = document.getElementById("kta-refonte-statusbar");
+        const rb = barre && barre.getBoundingClientRect();
+        const bas = rb && rb.height ? rb.top : cr.bottom, mal = [], retour = [];
+        const coins = [[0, 0], [0, C.imageWidth], [C.imageHeight, 0], [C.imageHeight, C.imageWidth]];
+        // [nom, sens du glissé en px d'écran, dépassement (px) du coin le plus loin]
+        const cotes = [
+          ["bas", 0, 1, function (e) { return Math.max.apply(null, e.map(function (q) { return q.y; })) - bas; }],
+          ["haut", 0, -1, function (e) { return cr.top - Math.min.apply(null, e.map(function (q) { return q.y; })); }],
+          ["droite", 1, 0, function (e) { return Math.max.apply(null, e.map(function (q) { return q.x; })) - cr.right; }],
+          ["gauche", -1, 0, function (e) { return cr.left - Math.min.apply(null, e.map(function (q) { return q.x; })); }]];
+        const buter = function (vx, vy, deg) {
+          const a = -deg * Math.PI / 180;
+          const px = vx * Math.cos(a) - vy * Math.sin(a), py = vx * Math.sin(a) + vy * Math.cos(a);
+          for (let i = 0; i < 150; i++) {   // le pan de _panSuivre, pas à pas
+            const c = m.getCenter();
+            m.panBy([px * 40, py * 40], { animate: false });
+            m.panInsideBounds(m.options.maxBounds, { animate: false });
+            if (m.getCenter().equals(c)) break;
+          }
+        };
+        [-3, -2, -1].forEach(function (z) {
+          [0, 30, 45, 90, 135, 180, 215, 270].forEach(function (deg) {
+            cotes.forEach(function (k) {
+              if (deg) window.MapBearing.setManuel(deg); else window.MapBearing.reset();
+              m.setView([C.imageHeight / 2, C.imageWidth / 2], z, { animate: false });
+              buter(k[1], k[2], deg);
+              const d = Math.round(k[3](coins.map(window.__rm.versEcran)));
+              if (d > 2) mal.push("z" + z + " " + deg + "° " + k[0] + " : " + d + " px cachés");
+              window.MapBearing.reset();
+              const c = m.getCenter();
+              if (!m._limitCenter(c, z, L.latLngBounds(m.options.maxBounds)).equals(c)) retour.push("z" + z + " " + deg + "° " + k[0]);
+            });
+          });
+        });
+        return { mal: mal, retour: retour };
+      });
+      verifier(!r15.mal.length, "à tout angle, tout le plan peut venir à l'écran", r15.mal.slice(0, 6));
+      verifier(!r15.retour.length, "vue redressée : dans les limites, sans attendre le geste suivant", r15.retour.slice(0, 6));
+    } finally {
+      await b.ctx.close();
     }
   }
 
