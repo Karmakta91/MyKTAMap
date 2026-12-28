@@ -6,7 +6,7 @@
 
 // sousSolDonnees.js — moteur de l'outil « Sous-sol » : données publiques du BRGM autour d'un point, sans interface.
 // Expose window.KtaSousSol : enService, autorise, definirAutorise, raison, lirePoint,
-//   chercherVille, centreVille, chercher, annuler, altitude, zoneAutour, couvre, zones { lister, lire, garder, supprimer,
+//   chercherVille, centreVille, chercher, annuler, altitude, profil, zoneAutour, couvre, zones { lister, lire, garder, supprimer,
 //   couvrant }, COUCHES, DOMAINES, RAYONS… Une zone = un cercle { lat, lon, rayonKm } ou un rectangle { lat, lon, emprise }.
 // Aucune dépendance à Leaflet ni au plan : positions en { lat, lon } WGS84, à convertir par l'appelant.
 // 🔒 PORTE UNIQUE : toute requête de l'outil part de `_requete`, qui passe d'abord par `_porte()`. Un appel posé ailleurs
@@ -267,6 +267,25 @@
     return Number.isFinite(v) && v > -9999 ? v : null;
   }
 
+  // Relief le long d'une ligne (« Coupe du terrain ») → [{ t (0 en A, 1 en B), z | null }], par `t` croissant ; z nul hors
+  // couverture (mer, étranger). 🔒 Les deux bouts partent TOUJOURS arrondis à ~10 m, sans réglage : l'appelant qui
+  // demanderait plus fin donnerait la place d'un plan. Un point tous les 10 m environ, entre 20 et 200.
+  const DECIMALES_LIGNE = 4;
+  async function profil(a, b, signal) {
+    const f = function (v) { return v.toFixed(DECIMALES_LIGNE); };
+    const n = Math.max(20, Math.min(200, Math.round(distanceM(a, b) / 10) + 1));
+    const j = _json(await _requete(URL_IGN + "altimetrie/1.0/calcul/alti/rest/elevationLine.json?lon=" + f(a.lon) + "%7C" + f(b.lon) +
+      "&lat=" + f(a.lat) + "%7C" + f(b.lat) + "&resource=ign_rge_alti_wld&profile_mode=simple&sampling=" + n, signal));
+    const l = Array.isArray(j.elevations) ? j.elevations : [];
+    if (l.length < 2) throw _err("reponse", "profil vide");
+    // Place lue dans la réponse, sur les bouts envoyés : une réponse coupée en route ne s'étire pas sur toute la ligne.
+    const A = { x: Number(f(a.lon)), y: Number(f(a.lat)) }, vx = Number(f(b.lon)) - A.x, vy = Number(f(b.lat)) - A.y;
+    return l.filter(function (p) { return p && Number.isFinite(p.lon) && Number.isFinite(p.lat); }).map(function (p) {
+      const t = ((p.lon - A.x) * vx + (p.lat - A.y) * vy) / (vx * vx + vy * vy);
+      return { t: Math.max(0, Math.min(1, t)), z: Number.isFinite(p.z) && p.z > -9999 ? p.z : null };
+    }).sort(function (p, q) { return p.t - q.t; });
+  }
+
   // ── Conversion d'un objet ──────────
   function _texte(v) { return v === null || v === undefined ? "" : String(v).replace(/\s+/g, " ").trim(); }
   function _nombre(v) {
@@ -449,6 +468,7 @@
     chercher: chercher,
     annuler: annuler,
     altitude: altitude,
+    profil: profil,
     distanceM: distanceM,
     emprise: emprise,
     zoneAutour: zoneAutour,

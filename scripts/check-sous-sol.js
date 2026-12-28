@@ -31,7 +31,8 @@ const lire = function (p) { return fs.readFileSync(p, "utf8"); };
 const code = function (s) { return s.replace(/^[ \t]*\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, ""); };
 
 const MOTEUR = lire("js/sousSolDonnees.js"), CARTE = lire("js/sousSolCarte.js"), FICHES = lire("js/sousSolFiches.js"), PLAN = lire("js/sousSolPlan.js"),
-  RESULTATS = lire("js/sousSolResultats.js");
+  RESULTATS = lire("js/sousSolResultats.js"),
+  COUPE = ["Calcul", "Dessin", "Vue", ""].map(function (x) { return lire("js/sousSolCoupe" + x + ".js"); }).join("\n");   // détail : check-coupe-terrain.js
 const CONSTANTE = /const OUVERT_A_TOUS = (true|false);/;
 const OUVERT = MOTEUR.replace(CONSTANTE, "const OUVERT_A_TOUS = true;"), RESERVE = MOTEUR.replace(CONSTANTE, "const OUVERT_A_TOUS = false;");
 const DOMAINES = ["geoservices.brgm.fr", "data.geopf.fr"];
@@ -40,7 +41,7 @@ const DOMAINES = ["geoservices.brgm.fr", "data.geopf.fr"];
 const RESEAU = /\bfetch\s*\(|XMLHttpRequest|sendBeacon|new\s+WebSocket|new\s+EventSource|\.src\s*=/g;
 t("un seul appel réseau dans le moteur", (code(MOTEUR).match(RESEAU) || []).length === 1, code(MOTEUR).match(RESEAU));
 t("l'appel réseau passe d'abord la porte", /async function _requete\([^)]*\)\s*\{\s*_porte\(\);/.test(MOTEUR));
-t("aucun appel réseau dans les interfaces", !code(CARTE + FICHES + PLAN + RESULTATS).match(RESEAU));
+t("aucun appel réseau dans les interfaces", !code(CARTE + FICHES + PLAN + RESULTATS + COUPE).match(RESEAU));
 const AILLEURS = fs.readdirSync("js").filter(function (f) { return f.endsWith(".js"); }).filter(function (f) {
   return f !== "sousSolDonnees.js" && f !== "networkAudit.js" && code(lire("js/" + f)).indexOf("geoservices.brgm.fr") >= 0;
 });
@@ -86,7 +87,7 @@ async function tout(m) {
   const codes = [];
   for (const g of [function () { return m.S.chercher(ZONE); }, function () { return m.S.chercherVille("Orléans"); },
     function () { return m.S.centreVille({ nom: "Orléans", code: "45234", lat: 47.87, lon: 1.91 }); },
-    function () { return m.S.altitude(46.5, 2.5); }]) {
+    function () { return m.S.altitude(46.5, 2.5); }, function () { return m.S.profil(ZONE, { lat: 46.51, lon: 2.5 }).catch(function (e) { if (e.code !== "reponse") throw e; }); }]) {
     try { await g(); codes.push("ok"); } catch (e) { codes.push(e.code || String(e)); }
   }
   return codes;
@@ -236,8 +237,8 @@ const point = function (i, extra) {
   m = monter({ dev: true, cle: "1", reponse: function () { return { elevations: [100] }; } });
   await m.S.altitude(46.123456, 2.123456, undefined, 4);
   t("altitude d'un point du plan : quatre décimales envoyées (~10 m)", /lon=2\.1235&lat=46\.1235&/.test(m.urls[0]), m.urls[0]);
-  t("accueil : une seule recherche, lancée par un geste (« Chercher ici », relancer, fiche du sol, ville ou point)",
-    (code(CARTE).match(/S\.chercher\(/g) || []).length === 1 && (code(CARTE).match(/_lancer\(/g) || []).length === 6);
+  t("accueil : une seule recherche, lancée par un geste (« Chercher ici », relancer, fiche du sol, ville ou point, forages d'une coupe)",
+    (code(CARTE).match(/S\.chercher\(/g) || []).length === 1 && (code(CARTE).match(/_lancer\(/g) || []).length === 7 && !/S\.chercher\(/.test(code(COUPE)));
   t("l'interface du plan ne cherche que la zone élargie, et arrondit l'altitude", (code(PLAN).match(/S\.chercher\(/g) || []).length === 1 &&
     /S\.chercher\(_zone\(\)/.test(PLAN) && /function _zone\(\) \{ return S\.zoneAutour\(/.test(PLAN) && !/S\.altitude\(/.test(code(PLAN)) &&
     /const DECIMALES_ALTI = 4;/.test(PLAN) && /decimales: DECIMALES_ALTI/.test(PLAN));

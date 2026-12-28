@@ -20,8 +20,8 @@
 (function () {
   "use strict";
 
-  const S = window.KtaSousSol, F = window.KtaSousSolFiches, R = window.KtaSousSolResultats;
-  if (!S || !F || !R) { console.warn("[SousSolPlan] module de l'outil absent : outil indisponible"); return; }
+  const S = window.KtaSousSol, F = window.KtaSousSolFiches, R = window.KtaSousSolResultats, K = window.KtaSousSolCoupe;
+  if (!S || !F || !R || !K) { console.warn("[SousSolPlan] module de l'outil absent : outil indisponible"); return; }
 
   const PANE = "ktaSousSol";
   const RAYON_GROUPE = 44;      // px : deux points plus proches se regroupent
@@ -154,6 +154,41 @@
       return Math.max(20, Math.ceil(_map.getContainer().getBoundingClientRect().bottom - haut) + 12);
     }
   };
+  // Carte servie à la coupe du terrain (sousSolCoupe.js), avec les galeries du plan.
+  // ⚠️ `pieces` : les galeries comme la vue 3D les bâtit, à leur largeur en mètres ; null sans échelle.
+  // 🔒 La zone cherchée reste _zone() : la place de la ligne n'y change rien.
+  function _multi() { return window.APP_CONFIG.multiLevel === true; }
+  const _pourCoupe = {
+    get map() { return _map; },
+    get bande() { return _bande; },
+    versGps: _versGps,
+    versCarte: _versCarte,
+    res: function () { return _res; },
+    garde: function () { return _garde; },
+    attente: function () { return !!_attente; },
+    refaire: _majBande,
+    zone: function () { return _zone(); },
+    chercher: function () { _lancer(); },
+    envoi: function () { return _t("coupeterrain.envoiPlan", { brgm: S.DOMAINES.brgm }); },
+    montrer: _montrer,
+    surAltitude: _vue.surAltitude,
+    plan: {
+      sols: _solsDesNiveaux,
+      multi: _multi,
+      pieces: function (n) {
+        const m = window.KtaGalerie ? window.KtaGalerie.modele(_multi() ? n : null) : null;
+        return m ? m.pieces.map(function (p) { return p.pts; }) : null;
+      },
+      px: function (ll) { return { x: ll.lng, y: _hauteur() - ll.lat }; },
+      point: function () {
+        const p = window.getPlanPointSol();
+        return p ? L.latLng(window.convertCoord(p.fx * Number(window.APP_CONFIG.imageWidth), p.fy * _hauteur())) : null;
+      },
+      definirPoint: function (ll) {
+        window.setPlanPointSol(null, { fx: ll.lng / Number(window.APP_CONFIG.imageWidth), fy: 1 - ll.lat / _hauteur() });
+      }
+    }
+  };
 
   // ── Marqueurs ──────────
   function _pane(map) {
@@ -197,7 +232,7 @@
   let _appui = null;
   function _surAppui(e) { _appui = e.originalEvent; }
   function _surClic(e) {
-    if (!_map || _attente || Date.now() - _popupFermee < 80) return;
+    if (!_map || _attente || K.actif() || Date.now() - _popupFermee < 80) return;
     const o = e.originalEvent, a = _appui;
     _appui = null;
     if (a && o && Math.hypot(o.clientX - a.clientX, o.clientY - a.clientY) > 6) return;
@@ -276,8 +311,9 @@
   }
   function _majBande() {
     if (!_bande) return;
+    _bande.classList.toggle("kta-soussol-repliee", _replie && !K.actif());
+    if (K.actif()) { _bande.innerHTML = K.bandeHtml(); return; }
     const reussie = _reussie(), coupe = !S.autorise();
-    _bande.classList.toggle("kta-soussol-repliee", _replie);
     _bande.innerHTML =
       '<div class="kta-soussol-tete"><span class="kta-soussol-titre">' + _ico("m-sous-sol") + " <span>" +
         esc(_t("soussol.nom") + (_reussie() ? " · " + _t("soussol.plan.compte", { n: _nb(_surPlan.length) }) : "")) + "</span></span>" +
@@ -291,6 +327,7 @@
       (_res || _attente ? "" : coupe
         ? '<button type="button" class="kta-btn kta-btn-primary kta-btn-small" data-g="rallumer">' + esc(_t("soussol.btn.rallumer")) + "</button>"
         : '<button type="button" class="kta-btn kta-btn-primary kta-btn-small" data-g="chercher">' + _ico("search") + " " + esc(_t("soussol.plan.chercher")) + "</button>") +
+      (reussie || _attente ? "" : K.bouton()) +
       F.ligneAvertissement(reussie ? _res : null, !!_garde, reussie && !_surPlan.length);
   }
   function _surBande(e) {
@@ -306,6 +343,7 @@
     else if (quoi === "fermer") fermer();
     else if (quoi === "avert") F.ouvrirAvertissement(_res, !!_garde, [_t("soussol.plan.surface"), _t("soussol.plan.calage")]);
     else if (quoi === "rallumer") S.definirAutorise(true);   // la bande redit ce qui part, « Chercher » l'envoie
+    else if (quoi === "coupe") K.demarrer(_pourCoupe);
     else if (_res) R.geste(quoi, _ctx());
   }
   // Crédit dans le contrôle d'attribution de la carte du plan, à côté de celui du fond (fondsCarte.js > montrerCredits).
@@ -434,6 +472,7 @@
   function fermer() {
     if (!_map) return;
     if (_attente) { S.annuler(); _tour++; _attente = null; }
+    K.arreter();
     R.fermer();
     const map = _map;
     map.off("zoomend", _abaisser);
@@ -473,6 +512,7 @@
     _map.closePopup();
     if (_attente) { S.annuler(); _tour++; _attente = null; }
     if (_res && !S.couvre(_res.zone, _boite(_image()))) { _res = null; _garde = null; }
+    K.calageChange();
     _toutRedire();
     if (!_res) _relireGardee();
   });

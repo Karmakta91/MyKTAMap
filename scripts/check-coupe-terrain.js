@@ -1,0 +1,176 @@
+#!/usr/bin/env node
+/*!
+ * MyKTAMap (c) 2026 Flavien VIDAL (alias KARMA)
+ * https://myktamap.fr — Licence CC BY-NC-SA 4.0
+ * Usage commercial interdit sans accord ecrit prealable. Voir LICENSE.
+ */
+/* eslint-disable no-console */
+// check-coupe-terrain.js — garde-fou BLOQUANT de la « Coupe du terrain » (outil Sous-sol : js/sousSolCoupeCalcul.js,
+// sousSolCoupeDessin.js, sousSolCoupeVue.js, sousSolCoupe.js). La coupe se lit comme une vérité de terrain : le calcul et
+// la demande du relief sont EXÉCUTÉS ici, pas relus.
+//   1. ligne : longueur, projection, retour au point ;
+//   2. forages : écart, bouts de la ligne, pâles, profondeur inconnue ;
+//   3. relief : entre deux points, jamais dans un trou ;
+//   4. galeries : morceaux coupés par la ligne, sens des pièces indifférent, joints réunis ;
+//   5. altitude des niveaux et épaisseur jusqu'au PLAFOND, niveau qui sort du sol ;
+//   6. échelle : la valeur annoncée est celle du dessin, un forage très profond est coupé ;
+//   7. demande : porte de l'outil, bouts toujours arrondis, un seul envoi, réponse incomplète ;
+//   8. rien d'interpolé entre deux forages, réserve et grossissement toujours montrés, rien du plan dans l'image,
+//      aucune requête en dehors du geste « Voir la coupe ».
+"use strict";
+
+const fs = require("fs");
+const vm = require("vm");
+
+let ko = 0;
+const t = function (n, c, d) { console.log((c ? "✅ " : "❌ ") + n + (c || d === undefined ? "" : " — " + JSON.stringify(d))); if (!c) ko++; };
+const lire = function (p) { return fs.readFileSync(p, "utf8"); };
+const code = function (s) { return s.replace(/^[ \t]*\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, ""); };
+const pres = function (a, b, tol) { return Math.abs(a - b) <= tol; };
+
+const CALCUL = lire("js/sousSolCoupeCalcul.js"), DESSIN = lire("js/sousSolCoupeDessin.js"), VUE = lire("js/sousSolCoupeVue.js"),
+  COUPE = lire("js/sousSolCoupe.js"), MOTEUR = lire("js/sousSolDonnees.js");
+const w = {};
+vm.runInNewContext(CALCUL, { window: w });
+const C = w.KtaCoupeCalcul;
+
+// ── 1. Ligne ──────────
+const KM = Math.PI / 180 * 6371.0088;            // km par degré de latitude
+const A = { lat: 46.5, lon: 2.5 }, EST = { lat: 46.5, lon: 2.5 + 1 / (KM * Math.cos(46.5 * Math.PI / 180)) };
+const X = C.axe(A, EST);
+t("longueur d'une ligne d'un kilomètre", pres(X.L, 1000, 0.5), X.L);
+const nord = X.projeter({ lat: 46.5 + 0.08 / KM, lon: (A.lon + EST.lon) / 2 });
+t("projection : à mi-ligne, 80 m sur le côté", pres(nord.d, 500, 0.5) && pres(Math.abs(nord.e), 80, 0.2), nord);
+t("un point rendu par la ligne s'y reprojette au même endroit", [[0, 0], [300, -100], [1000, 250]].every(function (q) {
+  const r = X.projeter(X.point(q[0], q[1]));
+  return pres(r.d, q[0], 1e-6) && pres(r.e, q[1], 1e-6);
+}));
+const biais = C.axe({ lat: 46.5, lon: 2.5 }, { lat: 46.46, lon: 2.46 });
+t("ligne en biais de plusieurs kilomètres : même exactitude", pres(biais.projeter({ lat: 46.48, lon: 2.48 }).e, 0, 0.5) && pres(biais.projeter({ lat: 46.48, lon: 2.48 }).d, biais.L / 2, 0.5));
+
+// ── 2. Forages ──────────
+const F = function (d, e, prof, c) { return Object.assign({ c: c || "forages", id: d + "/" + e, prof: prof }, X.point(d, e)); };
+const objets = [F(500, 40, 12), F(200, -90, null), F(800, 100.5, 30), F(-5, 0, 9), F(1005, 0, 9), F(600, 60, 25), F(400, 10, 5, "cavites")];
+const f100 = C.forages(objets, A, EST, 100);
+t("forages : à 100 m au plus, entre A et B, rangés de A vers B, les autres calques écartés", f100.map(function (f) { return f.o.id; }).join() === "200/-90,500/40,600/60", f100);
+t("distance d'un forage à la ligne, sans signe", pres(f100[0].e, 90, 0.01) && pres(f100[1].e, 40, 0.01), f100);
+t("pâle au-delà de la moitié de l'écart", f100.map(function (f) { return f.pale; }).join() === "true,false,true", f100);
+t("profondeur inconnue : rendue inconnue, pas zéro", f100[0].prof === null && f100[1].prof === 12);
+t("écart de 250 m : le forage à 100,5 m entre ; de 50 m : un seul", C.forages(objets, A, EST, 250).length === 4 && C.forages(objets, A, EST, 50).length === 1);
+t("trois écarts proposés, bornes de longueur", C.ECARTS.join() === "50,100,250" && C.LONG_MIN === 50 && C.LONG_MAX === 5000);
+
+// ── 3. Relief ──────────
+const sol = [{ d: 0, z: 100 }, { d: 200, z: 120 }, { d: 400, z: null }, { d: 600, z: 110 }, { d: 1000, z: 90 }];
+t("altitude entre deux points connus", pres(C.altitudeA(sol, 100), 110, 1e-9) && pres(C.altitudeA(sol, 800), 100, 1e-9) && C.altitudeA(sol, 0) === 100 && C.altitudeA(sol, 1000) === 90);
+t("trou dans le relief : inconnu de part et d'autre, rien d'inventé", C.altitudeA(sol, 300) === null && C.altitudeA(sol, 400) === null && C.altitudeA(sol, 500) === null);
+
+// ── 4. Galeries coupées ──────────
+const carre = function (x0, y0, x1, y1) { return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; };
+const p0 = { x: 0, y: 50 }, p1 = { x: 1000, y: 50 };
+const seg = function (l) { return JSON.stringify(l.map(function (s) { return s.map(function (v) { return Math.round(v * 100) / 100; }); })); };
+t("une pièce traversée : sa part de ligne, en mètres", seg(C.intervalles([carre(100, 0, 140, 100)], p0, p1, 500)) === "[[50,70]]", C.intervalles([carre(100, 0, 140, 100)], p0, p1, 500));
+t("sens de parcours des sommets indifférent", seg(C.intervalles([carre(100, 0, 140, 100).reverse()], p0, p1, 500)) === "[[50,70]]");
+t("pièce à côté de la ligne, ou au-delà d'un bout : rien", C.intervalles([carre(100, 60, 140, 100), carre(1100, 0, 1200, 100), carre(-50, 0, -10, 100)], p0, p1, 500).length === 0);
+t("deux pièces jointes n'en font qu'une, deux séparées restent deux", seg(C.intervalles([carre(140, 0, 180, 100), carre(100, 0, 140, 100), carre(300, 0, 310, 100)], p0, p1, 500)) === "[[50,90],[150,155]]");
+t("pièce en biais", seg(C.intervalles([[[100, 0], [140, 0], [240, 100], [200, 100]]], p0, p1, 1000)) === "[[150,190]]");
+t("ligne qui commence dans la pièce ; pièce sans surface ignorée", seg(C.intervalles([carre(-10, 0, 20, 100), [[50, 0], [50, 100], [50, 50]]], p0, p1, 1000)) === "[[0,20]]");
+
+// ── 5. Niveaux ──────────
+const plat = [{ d: 0, z: 100 }, { d: 500, z: 110 }, { d: 1000, z: 100 }];
+const n = C.niveaux([{ niveau: -1, sol: 12, hauteur: 2, segments: [[400, 600]] }, { niveau: -2, sol: 3, hauteur: 2, segments: [[0, 10]] }, { niveau: -3, sol: 30, hauteur: 2, segments: [] }], 104, plat);
+t("altitude du niveau : sol au point choisi moins sa profondeur, à plat", n[0].zSol === 92 && n[0].zPlafond === 94, n[0]);
+t("épaisseur du sol au plafond, la plus faible et la plus forte, relief compris entre les bouts", pres(n[0].epMin, 14, 1e-9) && pres(n[0].epMax, 16, 1e-9) && !n[0].dehors, n[0]);
+t("galerie au-dessus du sol : épaisseur négative, dite dehors", n[1].epMin < 0 && n[1].dehors, n[1]);
+t("niveau sans galerie sous la ligne : aucune épaisseur", n[2].epMin === null && !n[2].dehors, n[2]);
+t("relief inconnu au-dessus : épaisseur inconnue", C.niveaux([{ niveau: 0, sol: 5, hauteur: 2, segments: [[390, 410]] }], 104, sol)[0].epMin === null);
+const R = C.lecture({ L: 1000, profil: plat, forages: [{ d: 505, e: 3, prof: 9 }], niveaux: n }, 500, 12);
+t("lecture au repère : sol, épaisseur, forage voisin", R.z === 110 && R.niveaux.length === 1 && R.niveaux[0].ep === 16 && R.forage.d === 505, R);
+
+// ── 6. Échelle ──────────
+const D = { L: 1000, profil: plat, forages: [{ d: 500, e: 0, prof: 20 }, { d: 300, e: 0, prof: 900 }], niveaux: n };
+const e = C.echelle(D, 400, 250);
+t("grossissement annoncé = celui du dessin", pres(e.grossissement, (250 / (e.zHaut - e.zBas)) / (400 / 1000), 1e-9), e);
+t("un forage de 900 m est coupé, il n'écrase pas le reste", e.coupes === 1 && e.zHaut - e.zBas < 150, e);
+t("tout ce qui compte tient dans le cadre", e.zHaut > 110 && e.zBas < 92 && e.graduations.every(function (z) { return z >= e.zBas && z <= e.zHaut; }) && e.graduations.length >= 2, e);
+const ras = C.echelle({ L: 1000, profil: [{ d: 0, z: 50 }, { d: 1000, z: 50.4 }], forages: [], niveaux: [] }, 400, 250);
+t("terrain plat : trente mètres montrés au moins, pas une falaise", ras.zHaut - ras.zBas >= 30, ras);
+
+// ── 7. Demande du relief ──────────
+function moteur(o) {
+  const urls = [], ls = o.cle === undefined ? {} : { myktamap_sous_sol_opt_in_v1: o.cle };
+  const win = { DevMode: { isActive: function () { return false; } }, IncognitoMode: { isActive: function () { return !!o.incognito; } },
+    addEventListener: function () {}, dispatchEvent: function () {} };
+  const ctx = { window: win, document: { addEventListener: function () {} }, navigator: { onLine: !o.horsLigne },
+    localStorage: { getItem: function (k) { return k in ls ? ls[k] : null; }, setItem: function () {} }, CustomEvent: function () {},
+    fetch: function (url) {
+      urls.push(url);
+      const corps = Buffer.from(JSON.stringify(o.reponse ? o.reponse(new URL(url).searchParams) : {}));
+      return Promise.resolve({ ok: true, status: 200, headers: { get: function () { return "application/json"; } },
+        arrayBuffer: function () { return Promise.resolve(corps.buffer.slice(corps.byteOffset, corps.byteOffset + corps.length)); } });
+    },
+    AbortController: AbortController, TextDecoder: TextDecoder, TextEncoder: TextEncoder, URL: URL, Blob: Blob, setTimeout: setTimeout, clearTimeout: clearTimeout,
+    console: { warn: function () {}, log: function () {} } };
+  vm.runInNewContext(MOTEUR, ctx);
+  return { S: win.KtaSousSol, urls: urls };
+}
+const PA = { lat: 46.123456, lon: 2.123456 }, PB = { lat: 46.126789, lon: 2.129876 };
+const reponse = function (z) {
+  return function (q) {
+    const lon = q.get("lon").split("|").map(Number), lat = q.get("lat").split("|").map(Number), nb = Number(q.get("sampling"));
+    return { elevations: Array.from({ length: nb }, function (_, i) {
+      const k = i / (nb - 1);
+      return { lon: lon[0] + (lon[1] - lon[0]) * k, lat: lat[0] + (lat[1] - lat[0]) * k, z: z(k) };
+    }) };
+  };
+};
+(async function () {
+  const essayer = function (m) { return m.S.profil(PA, PB).then(function () { return "ok"; }, function (x) { return x.code; }); };
+  for (const c of [["case décochée", { cle: "0" }, "coupe"], ["incognito", { incognito: true }, "incognito"], ["hors ligne", { horsLigne: true }, "horsligne"]]) {
+    const m = moteur(c[1]), r = await essayer(m);
+    t("relief, " + c[0] + " : zéro requête", m.urls.length === 0 && r === c[2], { r: r, urls: m.urls });
+  }
+  let m = moteur({ reponse: reponse(function (k) { return k > 0.5 ? -99999 : 100 + k; }) });
+  const l = await m.S.profil(PA, PB), q = new URL(m.urls[0]).searchParams;
+  t("une seule requête, au service d'altitude de l'IGN", m.urls.length === 1 && /^https:\/\/data\.geopf\.fr\/altimetrie\/.*elevationLine\.json\?/.test(m.urls[0]), m.urls);
+  t("bouts arrondis à quatre décimales (~10 m), et rien d'autre de la ligne", q.get("lon") === "2.1235|2.1299" && q.get("lat") === "46.1235|46.1268" &&
+    Array.from(q.keys()).sort().join() === "lat,lon,profile_mode,resource,sampling", m.urls[0]);
+  t("aucun réglage ne permet d'envoyer plus fin", /const DECIMALES_LIGNE = 4;/.test(MOTEUR) && /async function profil\(a, b, signal\)/.test(MOTEUR));
+  t("relief rangé de A à B, valeur « sans donnée » de l'IGN rendue inconnue", l[0].t === 0 && l[l.length - 1].t === 1 && l[0].z === 100 && l[l.length - 1].z === null &&
+    l.every(function (p) { return p.z === null || p.z > 0; }), [l[0], l[l.length - 1]]);
+  m = moteur({ reponse: reponse(function () { return 10; }) });
+  await m.S.profil({ lat: 46, lon: 2 }, { lat: 46.04, lon: 2 });
+  const nMax = Number(new URL(m.urls[0]).searchParams.get("sampling"));
+  await m.S.profil({ lat: 46, lon: 2 }, { lat: 46.0005, lon: 2 });
+  t("nombre de points demandés borné (20 à 200)", nMax === 200 && Number(new URL(m.urls[1]).searchParams.get("sampling")) === 20, nMax);
+  m = moteur({ reponse: function (x) { const r = reponse(function () { return 10; })(x); r.elevations = r.elevations.slice(0, 10); return r; } });
+  const court = await m.S.profil(PA, PB);
+  t("réponse coupée en route : elle ne s'étire pas jusqu'à B", court[court.length - 1].t < 0.5, court[court.length - 1]);
+  m = moteur({ reponse: function () { return { elevations: [] }; } });
+  t("réponse vide : panne dite, pas une coupe plate", await essayer(m) === "reponse");
+
+  // ── 8. Ce que l'écran et l'image promettent ──────────
+  const c = code(COUPE), v = code(VUE), d = code(DESSIN);
+  t("relief et altitude demandés par « Voir la coupe » seulement", (c.match(/S\.profil\(/g) || []).length === 1 && (c.match(/S\.altitude\(/g) || []).length === 1 &&
+    /async function _voir\(\) \{[\s\S]*?S\.profil\([\s\S]*?S\.altitude\([\s\S]*?\n {2}\}/.test(c) && (c.match(/_voir\(\)/g) || []).length === 2 && /quoi === "voir"\) _voir\(\);/.test(c) &&
+    !/S\.(profil|altitude|chercher)\(/.test(v + d));
+  t("altitude du point choisi demandée arrondie", /S\.altitude\(p\.lat, p\.lon, ctrl\.signal, 4\)/.test(c));
+  t("aucun dégradé ni trame dans le terrain : rien ne passe pour une couche", !/createLinearGradient|createRadialGradient|createPattern/.test(d));
+  t("réserve montrée à l'écran et portée par l'image", /esc\(_reserve\(c\)\)/.test(v) && /notes: v\.T\.notes\.concat\(_reserve\(v\.D\)\)/.test(v));
+  t("grossissement écrit sous le dessin, valeur calculée", /T\.axe\(ech\.grossissement\)/.test(d));
+  t("rien du plan dans la fenêtre ni dans l'image : ni son nom, ni son id, ni une position", !/PLAN_CONFIG|_currentLoadedPlanId|formatGpsCoords|\.lat\b|\.lon\b/.test(v + d));
+  t("image enregistrée par la fonction commune", /window\.ktaEnregistrerFichier\(blob, "MyKTAMap_Coupe_" \+ v\.o\.dateIgn\.slice\(0, 10\) \+ "\.png"/.test(v));
+  t("le point choisi reste sur l'appareil", /PLAN_PREFS_APPAREIL = \[[^\]]*"pointSol"/.test(lire("js/profileExportImport.js")));
+  // Textes : les clés composées échappent à check-i18n.js, et la réserve ne doit pas se perdre à la traduction.
+  const cles = ["poserA", "poserB", "poserpoint", "envoi", "envoiPoint", "envoiFait", "sansRecherche", "horsZone"].concat(
+    Array.from((COUPE + VUE + CALCUL).matchAll(/_t\("([\w.]+)"[,)]/g), function (x) { return x[1]; }));
+  ["fr", "en", "es"].forEach(function (lg) {
+    const dico = JSON.parse(lire("lang/" + lg + ".json")), x = function (k) { return dico["coupeterrain." + k] || ""; };
+    const manque = cles.filter(function (k) { return !x(k); });
+    t(lg + " : tous les textes de la coupe existent", !manque.length, manque);
+    t(lg + " : ce qui part à l'IGN est dit arrondi, domaine cité ; la réserve dit rien de supposé et pas de solidité", [x("envoi"), x("envoiPoint")].every(function (s) {
+      return /\{ign\}/.test(s) && /arrondis|rounded|redondeados/.test(s);
+    }) && /rien n'est supposé|nothing is assumed|no se supone nada/.test(x("reserve")) && /solidité|solid|solidez/.test(x("reserve")), [x("envoi"), x("reserve")]);
+  });
+  console.log(ko ? "\n⛔ coupe du terrain : " + ko + " contrôle(s) en échec" : "\n🎉 coupe du terrain : le calcul tient, rien n'est supposé");
+  process.exit(ko ? 1 : 0);
+})();

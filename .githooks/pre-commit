@@ -292,6 +292,9 @@ node scripts/check-home-layout.js || exit $?
 # Outil Sous-sol (BRGM, IGN) : une seule porte vers le reseau, zero requete sans accord, domaines dits partout.
 node scripts/check-sous-sol.js || exit $?
 
+# Coupe du terrain (outil Sous-sol) : calcul execute, ligne envoyee arrondie et au geste seul, rien de suppose entre deux forages.
+node scripts/check-coupe-terrain.js || exit $?
+
 # Guidage de l'itineraire sur reseaux fictifs (quand annoncer, raccords a vol d'oiseau).
 node scripts/check-guidage.js || exit $?
 

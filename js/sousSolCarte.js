@@ -8,7 +8,7 @@
 // Bande sous la carte, prête dès l'ouverture : « Chercher ici » envoie la zone du cercle pointillé (centre de la carte,
 //   rayon choisi), puis calques à cocher, états, avertissement. Fenêtre (loupe) : ville, point GPS, zones gardées.
 //   Fiches, repères et textes communs avec la carte du plan : sousSolFiches.js ; résumé, liste, fichiers :
-//   sousSolResultats.js.
+//   sousSolResultats.js ; ligne A-B et profil du terrain : sousSolCoupe.js.
 // Expose window.KtaSousSolCarte : monter(map, hote), demonter(map), ouvrirRecherche, creditHtml, majVisibilite,
 //   texteErreur, etat. `hote` = { bande, zoneVue(pad), fermer(), surCredit() } (osmHomePreview.js).
 // Aucune requête ici : tout passe par window.KtaSousSol (sousSolDonnees.js), sa porte. ⚠️ Ouvrir
@@ -20,8 +20,8 @@
 (function () {
   "use strict";
 
-  const S = window.KtaSousSol, F = window.KtaSousSolFiches, R = window.KtaSousSolResultats;
-  if (!S || !F || !R) { console.warn("[SousSol] module de l'outil absent : outil indisponible"); return; }
+  const S = window.KtaSousSol, F = window.KtaSousSolFiches, R = window.KtaSousSolResultats, K = window.KtaSousSolCoupe;
+  if (!S || !F || !R || !K) { console.warn("[SousSol] module de l'outil absent : outil indisponible"); return; }
 
   const RAYON_GROUPE = 44;      // px : deux points plus proches se regroupent
   const ZOOM_DETAIL = 18;       // à partir d'ici, seuls les points superposés restent groupés
@@ -51,10 +51,28 @@
     surAltitude: function () { _ignCite = true; _majCredit(); },
     get noteAltitude() { return _t("soussol.alti.note", { ign: S.DOMAINES.ign }); }
   };
+  // Carte servie à la coupe du terrain (sousSolCoupe.js).
+  const _pourCoupe = {
+    get map() { return _map; },
+    get bande() { return _hote.bande; },
+    versGps: function (ll) { return { lat: ll.lat, lon: ll.lng }; },
+    versCarte: _vue.versCarte,
+    res: function () { return _res; },
+    garde: function () { return _garde; },
+    attente: function () { return !!_attente; },
+    refaire: _majBande,
+    zone: function (centre, m) {
+      return { lat: centre.lat, lon: centre.lon, nom: "", rayonKm: S.RAYONS.find(function (r) { return r * 1000 >= m; }) || S.RAYONS[S.RAYONS.length - 1] };
+    },
+    chercher: function (zone) { _lancer(zone); },
+    envoi: function (zone) { return _t("coupeterrain.envoiZone", { km: zone.rayonKm, brgm: S.DOMAINES.brgm }); },
+    montrer: _montrer,
+    surAltitude: _vue.surAltitude
+  };
 
   // Toucher le sol : coordonnées, altitude à la demande, recherche autour. Muet si Mesurer ou Coordonnées est armé.
   function _surClic(e) {
-    if (!_map || _attente) return;
+    if (!_map || _attente || K.actif()) return;
     const arme = function (m) { return !!(window[m] && window[m].estActif && window[m].estActif()); };
     if (arme("OsmMesure") || arme("OsmCoords")) return;
     const cible = e.originalEvent && e.originalEvent.target;
@@ -136,7 +154,7 @@
   }
   function _majVise() {
     if (!_map) return;
-    const z = _zoneVisee(), montrer = !_attente && !_dejaLa() && _map.getZoom() >= ZOOM_MIN;
+    const z = _zoneVisee(), montrer = !_attente && !K.actif() && !_dejaLa() && _map.getZoom() >= ZOOM_MIN;
     if (!montrer) { if (_vise) { _map.removeLayer(_vise); _vise = null; } }
     else if (_vise) {
       _vise.setLatLng([z.lat, z.lon]);
@@ -208,12 +226,22 @@
   function _majBande() {
     const b = _hote && _hote.bande;
     if (!b) return;
+    b.className = "kta-soussol-bande";
+    b.innerHTML = K.actif() ? K.bandeHtml() : _htmlBande();
+    _majVise();
+    // La bande prend sa hauteur à la carte ; centre gardé : « Chercher ici » le lit. Fin de recherche : la zone entière
+    // est recadrée dans la carte restante, sauf si l'utilisateur l'a déplacée entre-temps. Coupe : rien ne bouge sous le
+    // doigt, un bout de ligne qu'il vient de poser reste où il l'a mis.
+    requestAnimationFrame(function () {
+      if (!_map) return;
+      if (!_attente && _aCadrer && _cercle) { _aCadrer = false; _cadrerZone(true); } else _map.invalidateSize(K.actif() ? { pan: false } : undefined);
+    });
+  }
+  function _htmlBande() {
     const zone = _attente ? _attente.zone : _res && _res.zone;
     const reussie = _reussie(), bloque = S.raison();
     const rejouer = !_attente && !bloque && zone && (_erreur ? true : _res && S.COUCHES.some(function (c) { return _res.couches[c.id].erreur; }));
-    b.className = "kta-soussol-bande";
-    b.innerHTML =
-      '<div class="kta-soussol-tete"><span class="kta-soussol-titre">' + _ico("m-sous-sol") + " <span>" +
+    return '<div class="kta-soussol-tete"><span class="kta-soussol-titre">' + _ico("m-sous-sol") + " <span>" +
         esc(zone ? _titreZone(zone) : _t("soussol.nom")) + "</span></span>" +
         F.bouton("chercher", "search", "soussol.btn.chercher") +
         (!zone ? "" : F.bouton("garder", _garde ? "circle-check" : "save", _garde ? "soussol.btn.gardee" : "soussol.btn.garder", !reussie || !!_garde)) +
@@ -224,17 +252,11 @@
       (reussie ? R.resumeHtml(_ctx()) : "") +
       '<div class="kta-soussol-messages" role="status">' + _messages() + "</div>" +
       (_attente ? "" : _htmlViser()) +
+      (_attente || reussie ? "" : K.bouton()) +
       (bloque === "coupe" ? '<button type="button" class="kta-btn kta-btn-primary kta-btn-small" data-g="rallumer">' + esc(_t("soussol.btn.rallumer")) + "</button>" : "") +
       (bloque && !_attente ? '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small" data-g="chercher">' + _ico("save") + " " + esc(_t("soussol.garde.titre")) + "</button>" : "") +
       (rejouer ? '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small" data-g="rejouer">' + _ico("refresh-cw") + " " + esc(_t("soussol.btn.rejouer")) + "</button>" : "") +
       F.ligneAvertissement(reussie ? _res : null, !!_garde, reussie && !_res.objets.length);
-    _majVise();
-    // La bande prend sa hauteur à la carte ; centre gardé : « Chercher ici » le lit. Fin de recherche : la zone entière
-    // est recadrée dans la carte restante, sauf si l'utilisateur l'a déplacée entre-temps.
-    requestAnimationFrame(function () {
-      if (!_map) return;
-      if (!_attente && _aCadrer && _cercle) { _aCadrer = false; _cadrerZone(true); } else _map.invalidateSize();
-    });
   }
   function _surBande(e) {
     const p = e.target.closest(".kta-soussol-puce");
@@ -252,6 +274,7 @@
     else if (quoi === "garder") _garder();
     else if (quoi === "rejouer") _lancer((_derniereZone || _res.zone));
     else if (quoi === "rallumer") S.definirAutorise(true);
+    else if (quoi === "coupe") K.demarrer(_pourCoupe);
     else if (_res) R.geste(quoi, _ctx());
   }
   function _majCredit() { if (_hote && _hote.surCredit) _hote.surCredit(); }
@@ -450,6 +473,7 @@
   function demonter(map) {
     if (!_map || (map && map !== _map)) return;
     if (_fen && !_fen.closed) _fen.close();
+    K.arreter();
     R.fermer();
     if (_attente) { S.annuler(); _tour++; _attente = null; }
     _map.off("moveend", _dessiner);

@@ -34,6 +34,11 @@
   --kta-violet:         #a78bfa;
   --kta-magenta:        #ff4ecb;
   --kta-tuilage-v2:     #bb5fff;   /* 4,84:1 sur la surface (texte du libellé V2) */
+  --kta-coupe-terre:    #3a3126;   /* coupe du terrain ; un niveau garde sa teinte partout */
+  --kta-coupe-niv-1:    #f4c542;
+  --kta-coupe-niv-2:    #e0693a;
+  --kta-coupe-niv-3:    #ff4ecb;
+  --kta-coupe-niv-4:    #b39bff;
   --kta-info-fond:      rgba(140, 180, 255, 0.06);
   --kta-info-bord:      rgba(140, 180, 255, 0.18);
   --kta-info-bord-fort: rgba(140, 180, 255, 0.40);
@@ -13059,6 +13064,11 @@ body.kta-theme-light {
   --kta-violet:         #5b3fb0;
   --kta-magenta:        #a0147a;
   --kta-tuilage-v2:     #7a1fd6;   /* 6,6:1 sur la surface claire */
+  --kta-coupe-terre:    #e6dcc6;
+  --kta-coupe-niv-1:    #d99a00;
+  --kta-coupe-niv-2:    #b8420f;
+  --kta-coupe-niv-3:    #a0147a;
+  --kta-coupe-niv-4:    #5b3fb0;
   --kta-info-fond:      rgba(30, 95, 153, 0.08);
   --kta-info-bord:      rgba(30, 95, 153, 0.30);
   --kta-info-bord-fort: rgba(70, 110, 200, 0.50);
@@ -19701,9 +19711,8 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
   .kta-soussol-puce .kta-soussol-court { display: block; order: 1; flex: 0 0 100%; font-size: 11.5px; text-align: center; }
 }
 .kta-soussol-messages:empty { display: none; }
-/* Résumé : le plus proche, le plus profond, la liste */
+/* Résumé : le plus proche, le plus profond, la liste, la coupe */
 .kta-soussol-resume { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; align-self: stretch; max-width: 480px; }
-.kta-soussol-resume:empty { display: none; }
 .kta-soussol-case {
   display: flex;
   flex-direction: column;
@@ -19721,6 +19730,8 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
 }
 .kta-soussol-case small { font-size: 11.5px; color: var(--kta-texte-2); }
 .kta-soussol-case b { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+/* Quatre tuiles sur un très petit écran : deux libellés passent sur deux lignes, la carte garde sa part */
+@media (max-width: 359px) { .kta-soussol-case { padding: 1px 2px; } .kta-soussol-case small { line-height: 1.1; } }
 .kta-soussol-avert {
   display: flex;
   align-items: center;
@@ -19943,3 +19954,118 @@ body.kta-presentation-mode .kta-soussol-bande-plan { bottom: env(safe-area-inset
 /* Fiche d'un forage sur un plan : sa profondeur face aux niveaux */
 .kta-soussol-niveaux { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--kta-bordure); }
 .kta-soussol-ligne small { display: block; font-size: 11.5px; }
+
+/* ── Coupe du terrain (sousSolCoupe.js, sousSolCoupeVue.js, sousSolCoupeDessin.js) ──────────
+   Teintes : jetons --kta-coupe-* (tête de feuille), relus par le canvas à chaque dessin. */
+/* Ligne A-B : cernée, lisible sur une photo aérienne comme sur un plan clair */
+.kta-coupe-fond { stroke: #0a0d18; stroke-opacity: 0.85; }
+.kta-coupe-ligne { stroke: #ffffff; }
+.kta-coupe-bord { stroke: var(--kta-primaire); }
+.leaflet-container.kta-coupe-poser,
+.leaflet-container.kta-coupe-poser .leaflet-interactive { cursor: crosshair; }
+.kta-soussol-bande > .kta-btn[data-g="coupe"] { min-height: 36px; }
+/* Case de 44 px à prendre, pastille de 26 : la ligne reste visible autour du doigt */
+.kta-coupe-poignee {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto !important;
+  touch-action: none;
+  cursor: grab;
+}
+.kta-coupe-poignee b,
+.kta-coupe-repere b {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  border: 2px solid #0a0d18;
+  border-radius: 50%;
+  background: var(--kta-accent);
+  color: var(--kta-sur-accent);
+  font-size: 14px;
+}
+.kta-coupe-poignee.kta-coupe-prise { cursor: grabbing; }
+.kta-coupe-poignee.kta-coupe-prise b { outline: 3px solid var(--kta-accent-bord); }
+/* Point où les profondeurs du plan sont vraies : carré, pour ne pas passer pour un bout de la ligne */
+.kta-coupe-repere { display: flex; align-items: center; justify-content: center; }
+.kta-coupe-repere b { border-radius: 6px; background: var(--kta-surface); color: var(--kta-accent-texte); border-color: var(--kta-accent); }
+.kta-bearing-on .kta-coupe-poignee b,
+.kta-bearing-on .kta-coupe-repere b { rotate: calc(-1 * var(--kta-bearing, 0deg)); }
+
+/* Bande pendant la coupe */
+.kta-coupe-consigne { font-size: 14px; font-weight: 600; color: var(--kta-texte); }
+.kta-coupe-longueur { color: var(--kta-texte); font-variant-numeric: tabular-nums; }
+.kta-coupe-actions { display: flex; flex-wrap: wrap; gap: 8px; align-self: stretch; }
+.kta-coupe-actions .kta-btn { min-height: 44px; }
+.kta-coupe-actions .kta-btn-primary { flex: 1 1 auto; max-width: 320px; }
+.kta-coupe-galeries {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  align-self: stretch;
+  padding-top: 6px;
+  border-top: 1px solid var(--kta-bordure);
+  color: var(--kta-texte-2);
+}
+.kta-coupe-galeries > span { flex: 1 1 200px; }
+.kta-coupe-galeries .kta-btn { min-height: 36px; }
+.kta-coupe-actions + .kta-soussol-aide { margin-top: 8px; }
+
+/* Fenêtre « Coupe A → B » */
+.kta-coupe-vue { position: relative; height: 300px; overflow: hidden; border-radius: 6px; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.kta-coupe-vue:focus-visible { outline: 2px solid var(--kta-interaction); outline-offset: 2px; }
+.kta-coupe-vue canvas { display: block; width: 100%; height: 100%; }
+.kta-coupe-curseur { position: absolute; left: -1px; top: 0; width: 0; border-left: 2px solid var(--kta-texte); pointer-events: none; }
+.kta-coupe-curseur b {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  transform: translate(-50%, -50%);
+  padding: 2px 7px;
+  border: 1px solid var(--kta-accent-bord);
+  border-radius: 10px;
+  background: var(--kta-surface);
+  color: var(--kta-texte);
+  font-size: 12.5px;
+  font-style: normal;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.kta-coupe-curseur b[hidden] { display: none; }
+/* Deux lignes réservées : le texte change sous le doigt, le reste de la fenêtre ne bouge pas */
+.kta-coupe-lecture { margin: 6px 0 0; min-height: 2.8em; font-size: 13px; line-height: 1.4; color: var(--kta-texte); }
+.kta-coupe-legende { list-style: none; margin: 8px 0; padding: 0; font-size: 13px; line-height: 1.45; color: var(--kta-texte); }
+.kta-coupe-legende li { display: flex; align-items: baseline; gap: 8px; }
+.kta-coupe-legende li + li { margin-top: 5px; }
+.kta-coupe-cle { flex: 0 0 auto; width: 14px; height: 8px; background: var(--kta-texte-3); }
+.kta-coupe-cle[data-jeton="sol"] { height: 3px; background: var(--kta-ok); transform: translateY(-3px); }
+.kta-coupe-cle[data-jeton="forage"] { height: 12px; width: 12px; margin: 0 1px; border-radius: 50%; background: var(--kta-soussol-forages); transform: translateY(1px); }
+.kta-coupe-cle[data-jeton="0"] { background: var(--kta-coupe-niv-1); }
+.kta-coupe-cle[data-jeton="1"] { background: var(--kta-coupe-niv-2); }
+.kta-coupe-cle[data-jeton="2"] { background: var(--kta-coupe-niv-3); }
+.kta-coupe-cle[data-jeton="3"] { background: var(--kta-coupe-niv-4); }
+.kta-coupe-legende ~ .kta-tx-warn { margin: 6px 0; font-size: 13px; line-height: 1.4; }
+.kta-coupe-reserve {
+  margin: 10px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--kta-accent-bord);
+  border-radius: 6px;
+  background: var(--kta-accent-fond);
+  color: var(--kta-texte-2);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.kta-coupe-liste { margin-top: 10px; }
+.kta-coupe-liste summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--kta-texte); }
+.kta-coupe-liste summary::before { content: "▸"; margin-right: 8px; }
+.kta-coupe-liste[open] summary::before { content: "▾"; }
+.kta-coupe-liste .kta-soussol-ligne { min-height: 44px; }
+.kta-coupe-liste .kta-soussol-ligne > span:not(.kta-soussol-mesures) { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+@media (max-height: 500px) {
+  .kta-coupe-vue { height: 210px; }
+  .kta-coupe-lecture { min-height: 1.4em; }
+}

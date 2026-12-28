@@ -44,7 +44,7 @@
       "OpenStreetMap (tile.openstreetmap.org) — fond de la Vue carte, en lecture seule, coupé si tu décoches « Fonds de carte »",
       "IGN (data.geopf.fr) — fonds IGN aérien et plan, seulement si tu les choisis, en lecture seule, coupés si tu décoches « Fonds de carte »",
       "BRGM (geoservices.brgm.fr) — outil Sous-sol, seulement quand tu lances une recherche : reçoit la zone cherchée (un rectangle ; sur un plan ouvert, sa zone élargie et arrondie), renvoie les données publiques du sous-sol ; coupé si tu décoches « Outil Sous-sol »",
-      "IGN (data.geopf.fr) — outil Sous-sol, seulement quand tu le demandes : reçoit le nom de la ville tapée ou le point dont tu demandes l'altitude (sur un plan, arrondi à une dizaine de mètres) ; coupé si tu décoches « Outil Sous-sol », pas « Fonds de carte »"
+      "IGN (data.geopf.fr) — outil Sous-sol, seulement quand tu le demandes : reçoit le nom de la ville tapée ou le point dont tu demandes l'altitude (sur un plan, arrondi à une dizaine de mètres), ou les deux bouts de la ligne d'une coupe du terrain, toujours arrondis ; coupé si tu décoches « Outil Sous-sol », pas « Fonds de carte »"
     ];
     const sameOrigin = _t("netaudit.whitelist.sameOrigin", { origin: origin });
     const blob       = _t("netaudit.whitelist.blob");

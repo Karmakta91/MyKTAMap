@@ -1606,6 +1606,27 @@ function setPlanVerifVus(planId, cles) {
 window.getPlanVerifVus = getPlanVerifVus;
 window.setPlanVerifVus = setPlanVerifVus;
 
+// ── Point du plan où les profondeurs des niveaux sont vraies (« Coupe du terrain », js/sousSolCoupe.js) ─────
+// Par plan, pref `pointSol` = { fx, fy }, en FRACTION de l'image (0 à 1 depuis son coin haut gauche) : une image refaite à
+// une autre résolution le laisse à sa place. Propre à CET appareil, jamais exporté (profileExportImport.js) ; absent → null.
+function _pointSolValide(p) {
+  return !!p && Number.isFinite(p.fx) && Number.isFinite(p.fy) && Math.abs(p.fx) < 10 && Math.abs(p.fy) < 10;
+}
+function getPlanPointSol(planId) {
+  const p = _readPlanPrefs(planId || window._currentLoadedPlanId || "default").pointSol;
+  return _pointSolValide(p) ? { fx: p.fx, fy: p.fy } : null;
+}
+function setPlanPointSol(planId, p) {
+  const pid = planId || window._currentLoadedPlanId || "default";
+  const prefs = _readPlanPrefs(pid);
+  if (_pointSolValide(p)) prefs.pointSol = { fx: p.fx, fy: p.fy };
+  else delete prefs.pointSol;
+  _writePlanPrefs(pid, prefs);
+  return true;
+}
+window.getPlanPointSol = getPlanPointSol;
+window.setPlanPointSol = setPlanPointSol;
+
 // ── Rendu de la vue 3D (js/vue3d.js) : "mixte", "structures" ou "galerie", retenu par plan ──────────────────
 // Par plan, pref `vue3dRendu` (le choix de l'utilisateur) ; absente → null. Autre valeur refusée.
 // ⚠️ contrat : le rendu à afficher se lit par getRenduVue3D, jamais en relisant pref ou plan-config :
