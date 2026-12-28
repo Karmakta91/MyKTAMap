@@ -8,19 +8,22 @@
 // Expose window.KtaSousSolCalage : fiche(hote, o) → ce que la fiche du forage ajoute, fermer, et le calcul pur (galeries,
 //   calculer, autres, lireMetres). Hôte : sousSolPlan.js > _pourCalage { plan: { multi, table, niveaux, pieces(n), echelle,
 //   px(o), fraction(o) }, fermerFiche, revenir(o), change }.
-// ⚠️ contrat (décision produit) : le BRGM ne donne que la profondeur ATTEINTE par le forage, qui a pu traverser le vide et
-//   continuer. Elle n'est jamais proposée comme celle du vide : l'utilisateur saisit ce qu'il a lu, et rien ne change sans
-//   « Valider ». Deux forages en désaccord : il choisit, jamais de moyenne.
+// ⚠️ contrat (décision produit) : rien ne change sans « Valider ». La profondeur ATTEINTE par le forage n'est jamais proposée
+//   comme celle du vide (il a pu le traverser et continuer). Un vide décrit dans ses couches (KtaCouches.vides) l'est, source
+//   dite, comme valeur de départ ; ce qui a été lu et noté avant passe d'abord. Deux forages en désaccord : l'utilisateur
+//   choisit, jamais de moyenne.
 // ⚠️ contrat : on règle le SOL du niveau (toit lu + hauteur de galerie) ; tous les niveaux suivent (config.js >
 //   decalerProfondeurs), hauteurs et écarts ne bougent pas.
 // 🩸 Forage et calage du plan ont chacun quelques mètres d'erreur, plus qu'une galerie n'est large : la fiche dit où le
 //   point tombe sans l'affirmer, et un point tout près d'une galerie compte (MARGE_M).
-// Aucune requête ici. Garde-fou : scripts/check-calage-forage.js · doc : docs/architecture/vue-osm.md (Outil Sous-sol).
+// 🔒 Une seule demande, au bouton, par la porte de KtaSousSol : les forages du carreau de ~2 km, jamais ce point.
+// Garde-fou : scripts/check-calage-forage.js · doc : docs/architecture/vue-osm.md (Outil Sous-sol).
 
 (function () {
   "use strict";
 
   const MARGE_M = 10;
+  const VIDE_MIN_M = 1;         // plus mince, un vide décrit est dit mais pas proposé : personne n'y passe
 
   // ── Calcul ──────────
   // Distance (px) du point aux pièces convexes [[x, y]…] : 0 dedans, Infinity sans pièce.
@@ -82,9 +85,18 @@
     return v > 0 ? v : NaN;
   }
 
-  window.KtaSousSolCalage = { MARGE_M: MARGE_M, galeries: galeries, calculer: calculer, autres: autres, lireMetres: lireMetres };
-  const F = window.KtaSousSolFiches;
-  if (!F) return;
+  // Vides décrits dans les couches d'un forage → { l: [{ toit, sol, sorte }] proposables, choix: rang de celui dont le sol est le
+  //   plus proche du réglage (`sol` négatif, null : le premier), minces: [...] }.
+  function proposer(vides, sol) {
+    const l = vides.filter(function (v) { return v.sol - v.toit >= VIDE_MIN_M; });
+    const ecart = function (v) { return Number.isFinite(sol) ? Math.abs(v.sol + sol) : 0; };
+    return { l: l, choix: l.reduce(function (a, v, i) { return a < 0 || ecart(v) < ecart(l[a]) ? i : a; }, -1),
+      minces: vides.filter(function (v) { return l.indexOf(v) < 0; }) };
+  }
+
+  window.KtaSousSolCalage = { MARGE_M: MARGE_M, galeries: galeries, calculer: calculer, autres: autres, proposer: proposer, lireMetres: lireMetres };
+  const F = window.KtaSousSolFiches, S = window.KtaSousSol, G = window.KtaCouches;
+  if (!F || !S || !G) return;
 
   // ── Textes ──────────
   const esc = function (s) { return window.ktaEsc(s); };
@@ -106,6 +118,10 @@
     return _t(!x.ecart ? "autre.accord" : x.ecart > 0 ? "autre.haut" : "autre.bas", p);
   }
 
+  // Passes de ce forage déjà reçues → vides décrits ; null si elles n'ont pas été demandées.
+  function _videsDe(o) { const p = S.passesDe(o); return p && { l: G.vides({ passes: p }), n: p.length }; }
+  function _phraseVide(v) { return _t(v.sorte === "vide" ? "vide.vide" : "vide.carriere", { toit: _m(v.toit), sol: _m(v.sol) }); }
+
   // ── Fiche du forage ──────────
   function fiche(hote, o) {
     if (o.c !== "forages") return null;
@@ -120,6 +136,8 @@
         : { geste: "caler", ico: "m-niveaux", texte: _t(sert ? "btnRevoir" : "btnCaler") });
     }
     if (lu) textes.push(_t(sert ? "sert" : "note") + " " + _phraseLu(lu, un));
+    const decrits = _videsDe(o);
+    if (decrits) decrits.l.forEach(function (v) { textes.push(_t("vide.brgm") + " " + _phraseVide(v)); });
     if (sert && c.annulable) boutons.push({ geste: "annuler", ico: "undo-2", texte: _t("btnAnnuler") });
     if (x) textes.push(_t("approx"));
     return { textes: textes, boutons: boutons, agir: function (geste) {
@@ -152,9 +170,27 @@
         return '<label><input type="radio" name="' + nom + '" value="' + x[0] + '"' + (x[0] === choisi ? " checked" : "") + "><span>" + esc(x[1]) + "</span></label>";
       }).join("") + "</div>";
   }
+  // Ce que le BRGM dit du vide, ou de quoi le lui demander. `x` = proposition { l, choix, minces } | null (couches pas demandées).
+  function _brgmHtml(o, x, lu, etat) {
+    const p = function (txt, classe) { return '<p class="kta-calage-texte ' + (classe || "") + '">' + esc(txt) + "</p>"; };
+    if (x && (x.l.length || x.minces.length)) {
+      const intro = !x.l.length ? "vide.introMince" : lu ? "vide.introLu" : "vide.intro";
+      return p(_t(intro)) +
+        x.minces.map(function (v) { return p(_phraseVide(v) + (x.l.length ? " " + _t("vide.mince") : "")); }).join("") +
+        (x.l.length > 1 ? _choixHtml("kta-calage-vide", _t("vide.lequel"), x.l.map(function (v, i) { return [String(i), _phraseVide(v)]; }), lu ? "" : String(x.choix))
+          : x.l.length ? p(_phraseVide(x.l[0]), "kta-calage-vide") : "") +
+        p(_t("vide.reserve"), "kta-tx-muted");
+    }
+    const intro = p(_t(o.prof > 0 ? "intro" : "introSansProf", { m: _m(o.prof || 0) }));
+    const sans = x && (x.n ? "vide.aucun" : "vide.sansCouches");
+    if (sans) return intro + p(_t(sans), "kta-tx-muted");
+    if (S.raison()) return intro;
+    return intro + '<div class="kta-calage-demande"><p class="kta-calage-texte kta-tx-muted">' + esc(etat || _t("vide.envoi", S.DOMAINES)) + "</p>" +
+      '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small" data-calage="demander">' + esc(_t("vide.demander")) + "</button></div>";
+  }
   function _corps(o, l, niveau, lu) {
     const p = function (txt, classe) { return '<p class="kta-calage-texte ' + (classe || "") + '">' + esc(txt) + "</p>"; };
-    return p(_t(o.prof > 0 ? "intro" : "introSansProf", { m: _m(o.prof || 0) })) +
+    return '<div class="kta-calage-brgm">' + _brgmHtml(o, null, lu) + "</div>" +
       p(o.coupe ? _t("coupe", { ref: o.id }) : _t("sansCoupe"), "kta-tx-muted") +
       (l.length > 1 ? _choixHtml("kta-calage-niveau", _t("galerie"), l.map(function (g) {
         return [String(g.niveau), _t(g.m ? "choixPres" : "choix", { niveau: _niv(g.niveau), sol: _sol(g.sol), m: _m(Math.max(1, Math.round(g.m))) })];
@@ -205,10 +241,45 @@
       if (autre) garder.textContent = _t("btnGarder", { nom: autre.f.nom || autre.f.id });
       valider.textContent = _t(autre ? "btnCeluici" : "btnValider");
     };
+    // ── Vide décrit par le BRGM : valeur de départ tant que rien n'a été saisi ni noté. ──
+    let props = null, auto = !lu0;
+    const brgm = c.querySelector(".kta-calage-brgm");
+    const remplir = function () {
+      const v = auto && props && props.l.length ? props.l[Number(coche("kta-calage-vide") || props.choix)] : null;
+      if (!v) return;
+      if (!coche("kta-calage-mode")) c.querySelector('[name="kta-calage-mode"][value="sol"]').checked = true;
+      champ.value = String(Math.round((coche("kta-calage-mode") === "toit" ? v.toit : v.sol) * 100) / 100).replace(".", F.virgule());
+    };
+    const montrerVides = function (etat) {
+      const d = _videsDe(o), n = Number(coche("kta-calage-niveau") || l[0].niveau);
+      props = d ? Object.assign(proposer(d.l, table[String(n)]), { n: d.n }) : null;
+      brgm.innerHTML = _brgmHtml(o, props, !auto, etat);
+      remplir();
+    };
+    const demander = async function (b) {
+      const ctrl = new AbortController();
+      f.onClose(function () { ctrl.abort(); });
+      b.disabled = true;
+      b.textContent = _t("vide.attente");
+      let etat = "";
+      try {
+        const r = await S.couches(S.carreau(o), ctrl.signal);
+        if (r.erreur) etat = F.texteErreur(r.erreur); else if (S.passesDe(o) === null) etat = _t("vide.tronque");
+      } catch (x) { etat = F.texteErreur(x.code || "reseau"); }
+      if (f.closed) return;
+      montrerVides(etat);
+      maj();
+    };
     // 🩸 « input » seul : « change » part quand le champ perd le focus, donc entre l'appui et le relâché sur « Valider » ;
     // le texte du bouton récrit à ce moment, WebKit n'émet pas le clic.
-    f.on(c, "input", maj);
+    f.on(c, "input", function (e) {
+      if (e.target === champ) auto = false;
+      else if (e.target.name === "kta-calage-vide") auto = true;       // choisir un vide, c'est reprendre sa valeur
+      remplir();
+      maj();
+    });
     f.delegate(c, "click", "[data-calage]", function () {
+      if (this.getAttribute("data-calage") === "demander") { demander(this); return; }
       const x = lire(), r = x && calculer(table, x);
       if (!r || r.erreur) return;
       if (this.getAttribute("data-calage") === "garder") {
@@ -220,6 +291,7 @@
       }
       f.close();
     });
+    montrerVides();
     maj();
   }
   // Fermée par l'outil (plan quitté, calage GPS modifié) : la fiche ne revient pas.

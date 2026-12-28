@@ -11,7 +11,8 @@
 //   2. toit + hauteur = sol, refus au-dessus de la surface ;
 //   3. galerie sous le forage : le plus haut d'après la profondeur réglée, dedans avant voisin ;
 //   4. deux forages en désaccord ; 5. noter, caler, annuler, saisie faite entre-temps ;
-//   6. profondeur atteinte jamais proposée comme celle du vide, rien sans « Valider », aucun réseau, textes.
+//   6. vide décrit par le BRGM proposé, trop mince non ; profondeur atteinte jamais proposée ; rien sans « Valider » ; une seule
+//      demande, au bouton, pour le carreau ; textes.
 "use strict";
 
 const fs = require("fs");
@@ -137,17 +138,25 @@ t("préférence abîmée : lue sans erreur, rien d'inventé", c.lus.length === 1
 
 // ── 6. Ce que l'écran promet ──────────
 const champ = (CODE.match(/name="kta-calage-lu"[^\n]*/) || [""])[0];
-t("champ pré-rempli par la lecture de l'utilisateur seule, jamais par la profondeur atteinte", /value="' \+ esc\(lu \? /.test(champ) && !/prof/.test(champ) &&
-  !/lu: (o|p)\.prof|champ\.value = /.test(CODE), champ);
-t("toit ou sol : aucun choix d'avance", /lu \? \(lu\.toit \? "toit" : "sol"\) : ""\)/.test(CODE));
+const vds = [{ toit: 5, sol: 5.6, sorte: "vide" }, { toit: 12, sol: 14, sorte: "vide" }, { toit: 19, sol: 21.5, sorte: "carriere" }];
+let pr = m.P.proposer(vds, -20);
+t("vides décrits : celui dont le sol est le plus proche du réglage, le trop mince mis à part", pr.l.length === 2 && pr.choix === 1 && pr.minces.length === 1 && m.P.proposer(vds, -13).choix === 0, pr);
+pr = m.P.proposer(vds, null);
+t("niveau sans sol : le premier vide ; rien ou trop mince : rien de proposé", pr.choix === 0 && m.P.proposer([], -20).choix === -1 && m.P.proposer(vds.slice(0, 1), -20).choix === -1);
+t("champ rempli par la lecture de l'utilisateur ou par un vide décrit, jamais par la profondeur atteinte", /value="' \+ esc\(lu \? /.test(champ) && !/prof/.test(champ) &&
+  !/lu: (o|p)\.prof/.test(CODE) && (CODE.match(/champ\.value = /g) || []).length === 1 && /champ\.value = String\(Math\.round\(\(coche\("kta-calage-mode"\) === "toit" \? v\.toit : v\.sol\)/.test(CODE), champ);
+t("ce que l'utilisateur a lu ou saisi passe avant la proposition", /let props = null, auto = !lu0;/.test(CODE) && /if \(e\.target === champ\) auto = false;/.test(CODE) && /const v = auto && props/.test(CODE));
+t("toit ou sol : aucun choix d'avance sans vide décrit", /lu \? \(lu\.toit \? "toit" : "sol"\) : ""\)/.test(CODE));
 t("un seul endroit pose les profondeurs, derrière le bouton", (CODE.match(/calerPlanSurForage\(/g) || []).length === 1 && !/setPlanProfondeurs|setPlanHauteurs/.test(CODE) &&
   /delegate\(c, "click", "\[data-calage\]"[\s\S]*calerPlanSurForage\(/.test(CODE));
-t("aperçu refait à la saisie seulement : à la perte du focus, WebKit perdrait le clic sur « Valider »", /f\.on\(c, "input", maj\)/.test(CODE) && !/"change", maj/.test(CODE));
-t("aucune requête, aucun lien vers un autre site", !/fetch\(|XMLHttpRequest|S\.(chercher|altitude|profil)\(|https?:\/\//.test(CODE.replace(/^\/\*![\s\S]*?\*\//, "")));
+t("aperçu refait à la saisie seulement : à la perte du focus, WebKit perdrait le clic sur « Valider »", /f\.on\(c, "input", function/.test(CODE) && !/"change", maj/.test(CODE));
+t("une seule demande, au bouton, porte ouverte, pour le carreau et jamais le forage", (CODE.match(/S\.couches\(/g) || []).length === 1 && /S\.couches\(S\.carreau\(o\), ctrl\.signal\)/.test(CODE) &&
+  (CODE.match(/demander\(/g) || []).length === 1 && /=== "demander"\) \{ demander\(this\); return; \}/.test(CODE) && /if \(S\.raison\(\)\) return intro;/.test(CODE));
+t("aucune autre requête, aucun lien vers un autre site", !/fetch\(|XMLHttpRequest|S\.(chercher|altitude|profil)\(|https?:\/\//.test(CODE.replace(/^\/\*![\s\S]*?\*\//, "")));
 // Clés composées : lieu (pres, dedans) + « SansSol », et « Mono » sur un plan à un niveau.
 const cites = Array.from(CODE.matchAll(/"([a-z][\w.]*)"/gi), function (x) { return x[1]; })
   .concat("dedansMono", "presMono", "dedansSansSol", "presSansSol", "dedansSansSolMono", "presSansSolMono", "luToitMono", "luSolMono", "descendMono", "monteMono", "faitMono");
-const directes = Array.from(CODE.matchAll(/\b_t\("([\w.]+)"/g), function (x) { return x[1]; });
+const directes = Array.from(CODE.matchAll(/\b_t\((?:[^()"]*\? )?"([\w.]+)"/g), function (x) { return x[1]; });
 ["fr", "en", "es"].forEach(function (lg) {
   const d = JSON.parse(lire("lang/" + lg + ".json")), x = function (k) { return d["calforage." + k] || ""; };
   const manque = directes.filter(function (k) { return !x(k); });
