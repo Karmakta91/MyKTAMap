@@ -10,6 +10,8 @@
 // FABRIQUÉES ici (page.route) : aucune requête ne sort. 🩸 Service worker bloqué, sinon page.route ne voit pas la page.
 // F  fiche : dedans, tout près, loin, profondeurs jamais saisies. S  saisie : rien de choisi d'avance, aperçu,
 //    refus, fermer sans valider, Valider, annuler, réglage refait ensuite, plan quitté, coupe du terrain qui suit.
+// V  vide décrit par le BRGM : demandé au bouton pour le carreau de 2 km, proposé, jamais écrit sans valider, saisie à la main
+//    gagnante, plusieurs vides, trop mince, aucun, panne.
 // D  deux forages en désaccord : garder l'un, utiliser l'autre. U  plan à un seul niveau : saisir sa profondeur, caler,
 //    et rien d'autre n'en change (itinéraire, profil en long, GPX, KML, vue 3D, menus de niveaux). T  320 et 390 px, paysage, PC, deux thèmes.
 // Usage : node scripts/smoke/checkup-calage-forage.js   (SMOKE_PORT ; KTA_MOTEURS=chromium|webkit ; PARTIE=saisie ; CAPTURES=<dossier>)
@@ -30,6 +32,7 @@ const LS = {
   "myktamap_osm_view_opt_in": "1"
 };
 const RE_BRGM = /^https:\/\/geoservices\.brgm\.fr\//, RE_IGN = /^https:\/\/data\.geopf\.fr\/(geocodage|altimetrie)/;
+const RE_COUCHES = /^https:\/\/data\.geoscience\.fr\//;
 const RE_TUILE = /^https:\/\/(tile\.openstreetmap\.org|data\.geopf\.fr\/wmts)/;
 const CORS = { "access-control-allow-origin": "*" };
 const PLAN = "#kta-soussol-plan", FENETRE = "#kta-soussol-calage";
@@ -56,12 +59,28 @@ const FORAGES = function () {
   return [forage("BSSA", "Point A", 1000, 1100, { log_geol_valide: "Present" }), forage("BSSB", "Point B", 2550, 1150),
     forage("BSSC", "Point C", 3300, voisinY, { prof_atteinte: "" }), forage("BSSD", "Point D", 3300, 300)];
 };
+// Couches décrites, par forage : [base (m), texte]. Vide : le BRGM ne dit rien de ces forages.
+let COUCHES = null, panneCouches = false;
+function couches() {
+  return FORAGES().map(function (f) {
+    const id = f.properties.bss_id, q = function (v) { return { Quantity: { value: v } }; };
+    let a = 0;
+    return { type: "Feature", id: id, geometry: f.geometry, properties: { logElement: ((COUCHES || {})[id] || []).map(function (x) {
+      const e = { properties: { mappedIntervalBegin: q(a), mappedIntervalEnd: q(x[0]), description: x[1] } };
+      a = x[0];
+      return e;
+    }) } };
+  });
+}
 async function repondre(route) {
   const u = new URL(route.request().url()), q = u.searchParams;
   const envoyer = function (corps) {
     return route.fulfill({ status: 200, contentType: "application/json; charset=utf-8", headers: CORS, body: JSON.stringify(corps) })
       .catch(function () { /* requête abandonnée par la page */ });
   };
+  if (/geoscience/.test(u.hostname)) {
+    return panneCouches ? route.fulfill({ status: 503, headers: CORS, body: "" }) : envoyer({ numberMatched: 4, features: COUCHES ? couches() : [] });
+  }
   if (/elevationLine/.test(u.pathname)) {
     const lon = q.get("lon").split("|").map(Number), lat = q.get("lat").split("|").map(Number), n = Number(q.get("sampling"));
     return envoyer({ elevations: Array.from({ length: n }, function (_, i) {
@@ -77,13 +96,14 @@ async function repondre(route) {
 async function ouvrir(navig, o) {
   const ctx = await navig.newContext({ viewport: o.taille || { width: 390, height: 844 }, serviceWorkers: "block", hasTouch: o.tactile !== false });
   const page = await ctx.newPage();
-  const etat = { brgm: [], ign: [], autres: [], erreurs: [] };
+  const etat = { brgm: [], ign: [], couches: [], autres: [], erreurs: [] };
   page.on("pageerror", function (e) { etat.erreurs.push(String(e)); });
   page.on("console", function (m) { if (/Clé manquante|handler failed/.test(m.text())) etat.erreurs.push(m.text()); });
   page.on("request", function (r) {
     const u = r.url();
     if (RE_BRGM.test(u)) etat.brgm.push(u);
     else if (RE_IGN.test(u)) etat.ign.push(u);
+    else if (RE_COUCHES.test(u)) etat.couches.push(u);
     else if (!RE_TUILE.test(u) && /^https?:/.test(u) && u.indexOf(BASE) !== 0) etat.autres.push(u);
   });
   await page.addInitScript(function (ls) {
@@ -93,13 +113,14 @@ async function ouvrir(navig, o) {
   }, Object.assign({}, LS, o.ls || {}));
   await page.route(RE_BRGM, function (r) { return repondre(r); });
   await page.route(RE_IGN, function (r) { return repondre(r); });
+  await page.route(RE_COUCHES, function (r) { return repondre(r); });
   await page.route(RE_TUILE, function (r) { return r.fulfill({ status: 200, contentType: "image/png", headers: CORS, body: TUILE }); });
   await page.goto(BASE + "/index.html" + (o.incognito ? "?incognito=1" : ""), { waitUntil: "domcontentloaded" });
   await attendre(page, function () { return !!window.KtaSousSolCoupe && !!document.getElementById("ktaOsmHomeContent"); }, 20000);
   await page.waitForSelector("#splashOverlay", { state: "detached", timeout: 25000 });
   await page.waitForTimeout(500);
   await page.evaluate(function () { const b = document.getElementById("kta-alert-ok"); if (b) b.click(); });
-  return { ctx: ctx, page: page, etat: etat, n: function () { return etat.brgm.length + etat.ign.length; } };
+  return { ctx: ctx, page: page, etat: etat, n: function () { return etat.brgm.length + etat.ign.length + etat.couches.length; } };
 }
 async function surPlan(navig, o) {
   const s = await ouvrir(navig, o || {}), p = s.page;
@@ -252,7 +273,7 @@ async function saisie(navig, fermer) {
   let t = await texte(p, FENETRE);
   verif("ouverte : ni toit ni sol choisi, champ vide, bouton grisé", await grise(p) && await p.inputValue(FENETRE + " [name='kta-calage-lu']") === "" &&
     await p.evaluate(function () { return !document.querySelector("[name='kta-calage-mode']:checked"); }));
-  verif("profondeur atteinte dite pour ce qu'elle est, coupe et référence citées", /profondeur atteinte par ce forage, 45 m : il a pu traverser/.test(t) && /référence BSSA/.test(t), t);
+  verif("profondeur atteinte dite pour ce qu'elle est, coupe et référence citées", /Profondeur atteinte par ce forage : 45 m\. Il a pu traverser/.test(t) && /référence BSSA/.test(t), t);
   verif("deux galeries sous ce point : la plus haute choisie, l'autre au choix", await p.isChecked("[name='kta-calage-niveau'][value='0']") && await p.locator("[name='kta-calage-niveau']").count() === 2);
   await p.fill(FENETRE + " [name='kta-calage-lu']", "35");
   verif("sans toit ni sol : rien à valider", await grise(p) && /\+1\|14 m\|— 0\|20 m\|—/.test(await lignes(p)), await lignes(p));
@@ -441,6 +462,64 @@ async function unNiveau(navig, fermer) {
   await fermer(s);
 }
 
+async function videDecrit(navig, fermer) {
+  console.log("— V : vide décrit par le BRGM —");
+  COUCHES = { BSSA: [[4, "Remblai"], [10, "Calcaire"], [10.5, "Vide"], [22, "Calcaire"], [24.3, "Vide franc"], [33.1, "Calcaire <i>dur</i>"], [35.4, "Vide de carrière"], [45, "Argile"]],
+    BSSB: [[4, "Remblai"], [30, "Calcaire sans vide"]], BSSC: [[20, "Calcaire"], [20.6, "Vide"], [30, "Calcaire"]] };
+  const s = await surPlan(navig), p = s.page, n = s.n(), avant = await table(p), champ = function () { return p.inputValue(FENETRE + " [name='kta-calage-lu']"); };
+  const mode = function (m) { return p.check(FENETRE + " input[name='kta-calage-mode'][value='" + m + "']").then(function () { return p.waitForTimeout(120); }); };
+  await fiche(p, "Point A");
+  await geste(p, "caler");
+  let t = await texte(p, FENETRE);
+  verif("couches pas demandées : ce qui partirait est dit, rien ne part", /data\.geoscience\.fr/.test(t) && /carré d'environ 2 km autour du forage, jamais lequel/.test(t) && s.n() === n && await champ() === "", t);
+  await capture(p, "v0-demande");
+  panneCouches = true;
+  await p.click(FENETRE + " [data-calage='demander']");
+  await p.waitForTimeout(500);
+  verif("service en panne : dit, le bouton revient, la saisie à la main reste", /en panne/.test(await texte(p, FENETRE)) && await vu(p, FENETRE + " [data-calage='demander']:not([disabled])"), await texte(p, FENETRE));
+  panneCouches = false;
+  await p.click(FENETRE + " [data-calage='demander']");
+  await p.waitForSelector(FENETRE + " [name='kta-calage-vide']", { timeout: 5000 });
+  const u = s.etat.couches[s.etat.couches.length - 1], b = new URL(u).searchParams.get("bbox").split(",").map(Number);
+  verif("🔒 une requête : le carreau de 2 km, ni le forage ni sa référence", s.n() === n + 2 && b.every(function (x) { return Math.abs(x / 0.02 - Math.round(x / 0.02)) < 1e-6; }) &&
+    Math.abs(b[2] - b[0] - 0.02) < 1e-6 && Math.abs(b[3] - b[1] - 0.02) < 1e-6 && !/BSSA/.test(u), u);
+  t = await texte(p, FENETRE);
+  verif("vides proposés, source dite, le trop mince à part, celui le plus proche du réglage choisi", /Le BRGM décrit un vide/.test(t) && /Vide de 10 m à 10\.5 m sous le sol\. Trop mince/.test(t) &&
+    await p.locator("[name='kta-calage-vide']").count() === 2 && await p.isChecked("[name='kta-calage-vide'][value='0']") && await champ() === "24,3" && await p.isChecked("[name='kta-calage-mode'][value='sol']"), [t, await champ()]);
+  await p.check("[name='kta-calage-vide'][value='1']");
+  await p.waitForTimeout(120);
+  verif("autre vide : sa valeur, l'aperçu suit, rien n'est écrit", await champ() === "35,4" && await lignes(p) === "+1|14 m|29.4 m 0|20 m|35.4 m -1|25.5 m|40.9 m" && await table(p) === avant, [await champ(), await lignes(p)]);
+  await capture(p, "v1-propose");
+  await mode("toit");
+  verif("toit choisi : la cote du toit", await champ() === "33,1" && /Toit à 33\.1 m/.test(await texte(p, FENETRE)), await champ());
+  await p.fill(FENETRE + " [name='kta-calage-lu']", "30");
+  await mode("sol");
+  verif("saisi à la main : la proposition ne l'écrase plus", await champ() === "30");
+  await p.check("[name='kta-calage-vide'][value='0']");
+  await p.check("[name='kta-calage-vide'][value='1']");
+  await p.waitForTimeout(120);
+  verif("reprendre un vide reprend sa valeur", await champ() === "35,4");
+  await valider(p);
+  t = await texte(p, POPUP);
+  verif("validé : calé sur le vide, la fiche dit ce que le BRGM a décrit", JSON.parse(await table(p))["0"] === -35.4 && /Sol du vide lu à 35\.4 m/.test(t) && /D'après le BRGM, ce forage a rencontré un vide\. Carrière signalée de 33\.1 m à 35\.4 m/.test(t), t);
+  await geste(p, "caler");
+  verif("rouvert : la lecture validée est gardée, la proposition ne la remplace pas", await champ() === "35,4" && /Ta valeur est gardée/.test(await texte(p, FENETRE)) && !await p.isChecked("[name='kta-calage-vide'][value='0']"), await texte(p, FENETRE));
+  await p.keyboard.press("Escape");
+  await p.waitForTimeout(400);
+  await fiche(p, "Point B");
+  await geste(p, "caler");
+  verif("décrit sans vide : dit, champ vide, comme avant", /aucune ne dit un vide/.test(await texte(p, FENETRE)) && await champ() === "" && await grise(p) && !await vu(p, FENETRE + " [data-calage='demander']"), await texte(p, FENETRE));
+  await p.keyboard.press("Escape");
+  await p.waitForTimeout(400);
+  await fiche(p, "Point C");
+  await geste(p, "caler");
+  verif("vide trop mince : dit, rien de proposé", /trop mince pour une galerie/.test(await texte(p, FENETRE)) && /Vide de 20 m à 20\.6 m/.test(await texte(p, FENETRE)) && await champ() === "", await texte(p, FENETRE));
+  verif("les trois forages : une seule demande", s.n() === n + 2, s.n() - n);
+  await p.keyboard.press("Escape");
+  COUCHES = null;
+  await fermer(s);
+}
+
 async function ecrans(navig, fermer) {
   for (const t of [["390px", 390, 844, "dark"], ["390px", 390, 844, "light"], ["320px", 320, 640, "dark"], ["320px", 320, 640, "light"], ["paysage", 844, 390, "dark"],
     ["pc", 1366, 768, "dark"], ["pc", 1366, 768, "light"]]) {
@@ -483,7 +562,7 @@ async function ecrans(navig, fermer) {
 async function jouer(navig) {
   const erreurs = [];
   const fermer = async function (s) { erreurs.push.apply(erreurs, s.etat.erreurs.concat(s.etat.autres)); await s.ctx.close(); };
-  for (const partie of [fiches, saisie, desaccord, unNiveau, ecrans]) {
+  for (const partie of [fiches, saisie, videDecrit, desaccord, unNiveau, ecrans]) {
     if (process.env.PARTIE && process.env.PARTIE.split(",").indexOf(partie.name) < 0) continue;
     try { await partie(navig, fermer); } catch (e) { verif(partie.name + " interrompu : " + (e && e.stack || e), false); }
   }

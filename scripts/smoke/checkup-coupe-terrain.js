@@ -9,8 +9,10 @@
 // carte de l'accueil et sur un plan calé, sous Chromium et WebKit. Relevé fictif calé EN MÉMOIRE en pleine mer ;
 // réponses du BRGM et de l'IGN FABRIQUÉES ici (page.route) : aucune requête ne sort. 🩸 Service worker bloqué, sinon
 // page.route ne voit pas la page.
-// A  accueil : poser A et B n'envoie rien ; « Voir la coupe » = une requête, bouts arrondis, dits avant ; la revoir n'envoie
-//    rien ; forages, écart, glissé d'un bout (rien d'autre ne se redessine), ligne trop courte ou trop longue, image, liste.
+// A  accueil : poser A et B n'envoie rien ; « Voir la coupe » = le relief, bouts arrondis, puis les couches, dits avant ; la revoir
+//    n'envoie rien ; couches en panne ; forages, écart, glissé d'un bout (rien d'autre ne se redessine), ligne trop courte ou trop longue, image, liste.
+// C  couches géologiques : colonnes, passe touchée et au clavier, vide, fond supposé jamais croisé, égal au forage, interrupteur, image,
+//    forage écarté, service refusé par le serveur, réponse coupée, abandon.
 // R  refus et pannes : case coupée, incognito, hors ligne = zéro requête ; mer, trou dans le relief, service en panne.
 // P  plan : profondeurs absentes ou jamais saisies, point à choisir puis retenu, galeries et épaisseurs recalculées ici,
 //    POI du plan muet pendant la pose, rien dans la session, calage modifié, fermeture.
@@ -35,6 +37,7 @@ const LS = {
   "myktamap_osm_view_opt_in": "1"
 };
 const RE_BRGM = /^https:\/\/geoservices\.brgm\.fr\//, RE_IGN = /^https:\/\/data\.geopf\.fr\/(geocodage|altimetrie)/;
+const RE_COUCHES = /^https:\/\/data\.geoscience\.fr\//;
 const RE_TUILE = /^https:\/\/(tile\.openstreetmap\.org|data\.geopf\.fr\/wmts)/;
 const CORS = { "access-control-allow-origin": "*" };
 const ACCUEIL = "#ktaSousSolBande", PLAN = "#kta-soussol-plan", FENETRE = "#kta-soussol-coupe";
@@ -74,12 +77,51 @@ function forages(q) {
   }
   return l;
 }
+// Journal d'un forage : [formation, base (m), texte]. Couches qui descendent vers l'est ; 1 forage sur 3 n'en a pas ; le 7e saute une
+// formation, le 8e porte un vide, le 9e a un ordre impossible.
+function journal(n, est) {
+  const p = est * 3, l = [["AAVG", 3, "Remblai"], ["ATEW", 9 + p, "Calcaire de Saint-Ouen <b>gras</b>"], ["ATFD", 16 + p, "Sable verdâtre"], ["ATIN", 24 + p, "Marne et caillasses"], ["ATJF", 40 + p, "Calcaire dur"]];
+  if (n % 9 === 7) l.splice(2, 1);
+  if (n % 9 === 8) l.splice(4, 1, ["ATJF", 26 + p, "Calcaire"], ["ATJF", 28 + p, "Vide"], ["ATJF", 40 + p, "Calcaire dur"]);
+  if (n % 9 === 1) l.splice(1, 1, ["ATKA", 9 + p, "Calcaire grossier"]);
+  if (n % 9 === 5) l.splice(1, 1, ["AAAA", 9 + p, "Terrain indifférencié"]);
+  let a = 0;
+  const r = [];
+  l.forEach(function (x) {
+    const q = function (v) { return { Quantity: { value: v } }; }, e = function (plus) { return { properties: Object.assign({ mappedIntervalBegin: q(a), mappedIntervalEnd: q(x[1]) }, plus) }; };
+    r.push(e({ description: x[2] }), e({ collectionIdentifier: { value: "BSS_GLU000" + x[0] } }));
+    a = x[1];
+  });
+  return r;
+}
+// Forages sur une maille fixe : le même au même endroit, quel que soit le rectangle demandé.
+const PAS_LON = 0.0016, PAS_LAT = 0.0011;
+function couches(q) {
+  const b = q.get("bbox").split(",").map(Number), l = [];
+  for (let i = Math.ceil(b[0] / PAS_LON); i * PAS_LON <= b[2]; i++) {
+    for (let j = Math.ceil(b[1] / PAS_LAT); j * PAS_LAT <= b[3]; j++) {
+      const n = Math.abs(i * i * 31 + j * 17 + i * j * 7), lon = i * PAS_LON, est = (lon / 0.01) % 1;
+      l.push({ type: "Feature", id: "C" + i + "_" + j, geometry: { type: "Point", coordinates: [lon, j * PAS_LAT] }, properties: {
+        logElement: n % 3 ? journal(n, Math.abs(est)) : null, referenceLocation: { properties: { elevation: 106 } },
+        indexData: { BoreholeDetails: { boreholeLength: { Quantity: { value: 42 } } } } } });
+    }
+  }
+  const i0 = Number(q.get("startIndex") || 0), n = Number(q.get("limit"));
+  return { type: "FeatureCollection", numberMatched: l.length, features: l.slice(i0, i0 + n) };
+}
 async function repondre(route, etat) {
   const u = new URL(route.request().url()), q = u.searchParams;
   const envoyer = function (corps, statut) {
     return route.fulfill({ status: statut || 200, contentType: "application/json; charset=utf-8", headers: CORS, body: corps })
       .catch(function () { /* requête abandonnée par la page */ });
   };
+  if (/geoscience/.test(u.hostname)) {
+    if (etat.couches === "panne") return envoyer("{}", 503);
+    if (etat.couches === "refus") return route.abort("blockedbyclient").catch(function () { /* page fermée */ });
+    if (etat.retardCouches) await new Promise(function (r) { setTimeout(r, etat.retardCouches); });
+    const corps = JSON.stringify(couches(q));
+    return envoyer(etat.couches === "coupee" && ++etat.vues > 1 ? corps.slice(0, corps.length >> 1) : corps);
+  }
   if (etat.retard) await new Promise(function (r) { setTimeout(r, etat.retard); });
   if (/elevationLine/.test(u.pathname)) return etat.profil === "panne" ? envoyer("{}", 500) : envoyer(JSON.stringify(profil(q, etat.profil)));
   if (/altimetrie/.test(u.pathname)) return etat.point === "panne" ? envoyer("{}", 500) : envoyer(JSON.stringify({ elevations: [SOL_POINT] }));
@@ -91,13 +133,14 @@ async function repondre(route, etat) {
 async function ouvrir(navig, o) {
   const ctx = await navig.newContext({ viewport: o.taille || { width: 390, height: 844 }, serviceWorkers: "block", hasTouch: o.tactile !== false });
   const page = await ctx.newPage();
-  const etat = { brgm: [], ign: [], autres: [], erreurs: [], reponse: {} };
+  const etat = { brgm: [], ign: [], couches: [], autres: [], erreurs: [], reponse: {} };
   page.on("pageerror", function (e) { etat.erreurs.push(String(e)); });
   page.on("console", function (m) { if (/Clé manquante|\[Coupe\]/.test(m.text())) etat.erreurs.push(m.text()); });
   page.on("request", function (r) {
     const u = r.url();
     if (RE_BRGM.test(u)) etat.brgm.push(u);
     else if (RE_IGN.test(u)) etat.ign.push(u);
+    else if (RE_COUCHES.test(u)) etat.couches.push(u);
     else if (!RE_TUILE.test(u) && /^https?:/.test(u) && u.indexOf(BASE) !== 0) etat.autres.push(u);
   });
   await page.addInitScript(function (ls) {
@@ -107,13 +150,14 @@ async function ouvrir(navig, o) {
   }, Object.assign({}, LS, o.ls || {}));
   await page.route(RE_BRGM, function (r) { return repondre(r, etat.reponse); });
   await page.route(RE_IGN, function (r) { return repondre(r, etat.reponse); });
+  await page.route(RE_COUCHES, function (r) { return repondre(r, etat.reponse); });
   await page.route(RE_TUILE, function (r) { return r.fulfill({ status: 200, contentType: "image/png", headers: CORS, body: TUILE }); });
   await page.goto(BASE + "/index.html" + (o.incognito ? "?incognito=1" : ""), { waitUntil: "domcontentloaded" });
   await attendre(page, function () { return !!window.KtaSousSolCoupe && !!document.getElementById("ktaOsmHomeContent"); }, 20000);
   await page.waitForSelector("#splashOverlay", { state: "detached", timeout: 25000 });
   await page.waitForTimeout(500);
   await page.evaluate(function () { const b = document.getElementById("kta-alert-ok"); if (b) b.click(); });
-  return { ctx: ctx, page: page, etat: etat, n: function () { return etat.brgm.length + etat.ign.length; } };
+  return { ctx: ctx, page: page, etat: etat, n: function () { return etat.brgm.length + etat.ign.length + etat.couches.length; } };
 }
 // Accueil, carte en plein écran, sur le centre de la France. La carte n'est exposée nulle part : prise au vol.
 async function surAccueil(navig, o) {
@@ -309,23 +353,26 @@ async function accueil(navig, fermer) {
     !await vu(p, ".leaflet-popup"), { ha: ha, pa: pa });
   await toucher(p, [0.95, 0.25]);
   let e = await coupe(p), t = await texte(p, ACCUEIL);
-  verif("ligne posée : longueur, ce qui partira et à qui, arrondi ; forages pas encore cherchés, dit", e.phase === "pret" && /Ligne de/.test(t) &&
-    /data\.geopf\.fr/.test(t) && /arrondis à une dizaine de mètres/.test(t) && /pas été cherchés/.test(t) && /geoservices\.brgm\.fr/.test(t), t);
+  verif("ligne posée : longueur, ce qui partira, à qui et combien ; rien à chercher d'abord", e.phase === "pret" && /Ligne de/.test(t) &&
+    /data\.geopf\.fr/.test(t) && /arrondis à une dizaine de mètres/.test(t) && /data\.geoscience\.fr/.test(t) && /couloir autour de la ligne/.test(t) && /Mo en ville/.test(t) &&
+    !await vu(p, ACCUEIL + " [data-coupe='chercher']"), t);
   verif("RIEN N'EST PARTI avant « Voir la coupe »", s.n() === 0 && s.etat.autres.length === 0, s.etat);
   await capture(p, "a2-ligne");
+  s.etat.reponse.couches = "panne";
   await voir(p, ACCUEIL);
   const q = bouts(s.etat.ign[0]);
-  verif("« Voir la coupe » : une seule requête, le relief de la ligne", s.n() === 1 && /elevationLine\.json/.test(s.etat.ign[0]), s.etat.ign);
+  verif("« Voir la coupe » : une seule requête pour le relief, puis les couches", s.etat.ign.length === 1 && s.etat.brgm.length === 0 && s.etat.couches.length > 0 && /elevationLine\.json/.test(s.etat.ign[0]), s.etat.ign);
   verif("bouts arrondis à quatre décimales, et ce sont bien A et B", q.arrondis && Math.abs(q.a.lat - e.a.lat) <= 5.1e-5 && Math.abs(q.a.lng - e.a.lng) <= 5.1e-5 &&
     Math.abs(q.b.lat - e.b.lat) <= 5.1e-5 && Math.abs(q.b.lng - e.b.lng) <= 5.1e-5, { q: q, e: e });
   t = await texte(p, FENETRE);
-  verif("fenêtre : réserve, rien de supposé entre deux forages, source et date", /rien n'est supposé/.test(t) && /solidité du terrain/.test(t) &&
-    /Relief : IGN, reçu le/.test(t) && /pas été cherchés/.test(t), t);
+  verif("couches en panne : la coupe s'ouvre sans elles, le dit, réserve, source et date", /n'ont pas toutes été reçues/.test(t) && /en panne/.test(t) && /on ne les connaît pas/.test(t) && /solidité du terrain/.test(t) &&
+    /Relief : IGN, reçu le/.test(t) && !/SUPPOSÉ/.test(t) && !await vu(p, "input[name='kta-coupe-fond']"), t);
   await fermerVue(p);
+  const essais = s.etat.couches.length;
   await voir(p, ACCUEIL);
-  verif("même ligne revue : aucune requête", s.n() === 1 && await vu(p, FENETRE));
+  verif("même ligne revue : le relief ne repart pas, les couches sont redemandées", s.etat.ign.length === 1 && s.etat.couches.length > essais && await vu(p, FENETRE));
   await fermerVue(p);
-  verif("bande : dit que rien ne repart", /rien ne repart/.test(await texte(p, ACCUEIL)));
+  verif("bande : recherche proposée à la place des couches", /pas été cherchés/.test(await texte(p, ACCUEIL)) && /geoservices\.brgm\.fr/.test(await texte(p, ACCUEIL)), await texte(p, ACCUEIL));
 
   await p.click(ACCUEIL + " [data-coupe='chercher']");
   await chercheFinie(p, "KtaSousSolCarte");
@@ -345,7 +392,7 @@ async function accueil(navig, fermer) {
     });
   });
   verif("écart 50 / 100 / 250 m : le compte suit, sans requête", JSON.stringify([n50, n100, n250]) === JSON.stringify(attendus) && n50 > 0 && n50 < n250 &&
-    s.n() === 5 && new RegExp("moins de 50 m : " + n50).test(dit50), { lu: [n50, n100, n250], attendus: attendus });
+    s.etat.ign.length + s.etat.brgm.length === 5 && new RegExp("moins de 50 m : " + n50).test(dit50), { lu: [n50, n100, n250], attendus: attendus });
   await capture(p, "a3-forages");
 
   // Glissé d'un bout : vrai pointeur, prise décalée du centre.
@@ -360,8 +407,9 @@ async function accueil(navig, fermer) {
   await p.waitForTimeout(400);
   const hb2 = await poignee(p, "B"), apres = (await coupe(p)).L;
   verif("pendant le glissé : ni la carte ni la bande ne se refont, la longueur suit", pendant.intacte && pendant.centre && /Ligne de/.test(pendant.longueur), pendant);
-  verif("bout lâché là où le doigt l'a mené, aucune requête", loin(hb2, { x: hb.x - 110, y: hb.y + 50 }) < 2 && Math.abs(apres - avant) > 20 && s.n() === 5, { avant: hb, apres: hb2 });
+  verif("bout lâché là où le doigt l'a mené, aucune requête", loin(hb2, { x: hb.x - 110, y: hb.y + 50 }) < 2 && Math.abs(apres - avant) > 20 && s.etat.ign.length + s.etat.brgm.length === 5, { avant: hb, apres: hb2 });
 
+  s.etat.reponse.couches = "";
   await voir(p, ACCUEIL);
   const v = await vue(p);
   t = await texte(p, FENETRE);
@@ -394,9 +442,9 @@ async function accueil(navig, fermer) {
   await p.focus(".kta-coupe-vue");
   await p.keyboard.press("ArrowLeft");
   verif("repère au clavier, dit au lecteur d'écran", await texte(p, ".kta-coupe-lecture") !== lu2 &&
-    await p.getAttribute(".kta-coupe-vue", "aria-valuetext") === await texte(p, ".kta-coupe-lecture"));
+    (await p.getAttribute(".kta-coupe-vue", "aria-valuetext")).indexOf(await texte(p, ".kta-coupe-lecture")) === 0);
   const img = await image(p, "a6-image");
-  verif("image : PNG, date dans le nom", img.type === "image/png" && /^MyKTAMap_Coupe_\d{4}-\d\d-\d\d\.png$/.test(img.nom) && img.l === 1600 && img.h > 1000, { nom: img.nom, l: img.l, h: img.h });
+  verif("image : PNG, date dans le nom", img.type === "image/png" && /^MyKTAMap_Coupe_\d{4}-\d\d-\d\d\.png$/.test(img.nom) && img.l === 2000 && img.h > 1000, { nom: img.nom, l: img.l, h: img.h });
   await p.evaluate(function () { document.querySelector("#kta-soussol-coupe .kta-soussol-ligne").click(); });
   await p.waitForTimeout(900);
   verif("un forage de la liste s'ouvre sur la carte", !await vu(p, FENETRE) && await vu(p, ".kta-popup-point"));
@@ -417,6 +465,9 @@ async function accueil(navig, fermer) {
   verif("ligne trop longue : ramenée à 10 km (diamètre de la plus grande zone), dit, carte rapprochée", e.L <= 10000 && e.L > 9900 && /ramenée à 10/.test(await texte(p, ACCUEIL)) &&
     loin(await poignee(p, "A"), await poignee(p, "B")) > 100, { L: e.L, t: await texte(p, ACCUEIL) });
   await capture(p, "a7-longue");
+  s.etat.reponse.couches = "panne";
+  await voir(p, ACCUEIL);
+  await fermerVue(p);
   if (await vu(p, ACCUEIL + " [data-coupe='chercher']")) await p.click(ACCUEIL + " [data-coupe='chercher']");
   await chercheFinie(p, "KtaSousSolCarte");
   verif("ligne au diamètre : la zone de 5 km la couvre toute, plus rien à chercher", await p.evaluate(function () {
@@ -429,7 +480,9 @@ async function accueil(navig, fermer) {
     await vu(p, ACCUEIL + " [data-coupe='voir']") && !await vu(p, ACCUEIL + " input[name='kta-coupe-ecart']") && await vu(p, ACCUEIL + " .kta-soussol-avert"));
   await capture(p, "a7-longue-reduite");
   await p.click(ACCUEIL + " [data-g='replier']");
+  s.etat.reponse.couches = "";
   await voir(p, ACCUEIL);
+  verif("10 km : la coupe a ses couches, sans un millier de requêtes", (await vue(p)).D.fond !== null && s.etat.couches.length < 120, s.etat.couches.length);
   await capture(p, "a7-longue-coupe");
   await fermerVue(p);
   // Mesurer sur la carte de l'accueil : un seul outil à la fois, dans les deux sens.
@@ -460,6 +513,165 @@ async function accueil(navig, fermer) {
   await fermer(s);
 }
 
+// Dernière coupe ouverte, lue sans le code testé : chaque verticale du fond, chaque colonne.
+const lireCouches = function (p) {
+  return p.evaluate(function () {
+    const v = window.KtaCoupeVue.etat(), D = v.D, r = { fond: !!D.fond, verticales: 0, faux: null, ecart: 0, compares: 0, exclus: D.exclus, decrits: D.forages.filter(function (f) { return f.passes; }).length };
+    if (!D.fond) return r;
+    D.fond.forEach(function (q) {
+      let z = window.KtaCoupeCalcul.altitudeA(D.profil, q.d) + 1e-6;
+      q.c.forEach(function (x, k) {
+        if (!x) return;
+        r.verticales++;
+        if (x.t > z + 1e-6 || x.b > x.t + 1e-6) r.faux = r.faux || { d: q.d, k: k, x: x, z: z };
+        z = x.b;
+      });
+    });
+    return r;
+  });
+};
+// Centre à l'écran d'une passe d'un forage dessiné : celle que `quoi` choisit.
+const passe = function (p, quoi) {
+  return p.evaluate(function (q) {
+    const v = window.KtaCoupeVue.etat(), g = v.geo, r = document.querySelector(".kta-coupe-vue").getBoundingClientRect();
+    for (const f of g.dessines) {
+      const i = (f.passes || []).findIndex(function (x, n) { return (q === "vide" ? f.marques[n] : x.code === q) && g.y(f.z - x.b) - g.y(f.z - x.a) > 4 && g.y(f.z - x.b) < g.bas; });
+      if (i >= 0) return { x: r.left + g.x(f.d), y: r.top + (g.y(f.z - f.passes[i].a) + g.y(f.z - f.passes[i].b)) / 2, i: i, a: f.passes[i].a, b: f.passes[i].b, n: f.passes.length, id: f.o.id };
+    }
+    return null;
+  }, quoi);
+};
+async function geologie(navig, fermer) {
+  console.log("— C : couches géologiques —");
+  const s = await surAccueil(navig), p = s.page, PASSE = FENETRE + " .kta-coupe-passe";
+  await poser(p, ACCUEIL, [0.05, 0.6], [0.95, 0.35]);
+  await voir(p, ACCUEIL);
+  let t = await texte(p, FENETRE), r = await lireCouches(p), n = s.n();
+  verif("sans recherche : relief et couches demandés, forages dessinés avec leurs couches", s.etat.brgm.length === 0 && s.etat.ign.length === 1 && s.etat.couches.length > 0 && r.decrits > 2, { r: r, n: s.etat.couches.length });
+  verif("ce qui part aux couches : des rectangles arrondis, jamais les bouts", s.etat.couches.every(function (u) {
+    return new URL(u).searchParams.get("bbox").split(",").every(function (x) { return Math.abs(x / 0.005 - Math.round(x / 0.005)) < 1e-6; });
+  }), s.etat.couches[0]);
+  verif("fond : aucune couche croisée, aucune revenue deux fois", r.fond && r.verticales > 300 && !r.faux, r);
+  verif("légende par formation, de la plus jeune à la plus vieille, celles présentes seulement", await p.evaluate(function () {
+    const l = Array.from(document.querySelectorAll(".kta-coupe-formations li")).map(function (e) { return e.textContent; });
+    const n = l.map(function (x) { return parseInt(x, 10); });
+    return l.length >= 5 && /Remblais/.test(l[0]) && l.some(function (x) { return /Calcaire grossier/.test(x); }) && !l.some(function (x) { return /Craie|gypse/.test(x); }) && n.every(function (x, i) { return !i || x > n[i - 1]; });
+  }), t);
+  verif("réserve : SUPPOSÉ, ce qui n'y paraît pas, solidité", /SUPPOSÉ/.test(t) && /faille/.test(t) && /fontis/.test(t) && /solidité/.test(t));
+  await capture(p, "c1-couches");
+  let q = await passe(p, "ATEW");
+  await p.mouse.click(q.x, q.y);
+  await p.waitForTimeout(200);
+  t = await texte(p, PASSE);
+  verif("couche touchée : profondeurs, formation, texte du forage, échappé", /Calcaire de Saint-Ouen/.test(t) && t.indexOf("<b>gras</b>") >= 0 && /De 3 m à/.test(t) && !await p.evaluate(function (x) { return document.querySelector(x).querySelector("p.kta-tx-muted b"); }, PASSE), t);
+  await capture(p, "c2-passe");
+  await p.click(PASSE + " [data-passe='1']");
+  verif("flèche : la couche au-dessous", new RegExp("couche " + (q.i + 2) + " sur " + q.n).test(await texte(p, PASSE)), await texte(p, PASSE));
+  await p.focus(FENETRE + " .kta-coupe-vue");
+  await p.keyboard.press("ArrowUp");
+  verif("clavier : haut et bas changent de couche, dite au lecteur d'écran", new RegExp("couche " + (q.i + 1) + " sur " + q.n).test(await texte(p, PASSE)) &&
+    /Calcaire de Saint-Ouen, De 3 m/.test(await p.getAttribute(FENETRE + " .kta-coupe-vue", "aria-valuetext")), await p.getAttribute(FENETRE + " .kta-coupe-vue", "aria-valuetext"));
+  // Fond touché loin de toute colonne.
+  const vide = await p.evaluate(function () {
+    const v = window.KtaCoupeVue.etat(), g = v.geo, c = document.querySelector(".kta-coupe-vue").getBoundingClientRect(), xs = g.dessines.map(function (f) { return g.x(f.d); });
+    for (const u of v.D.fond) {
+      const x = g.x(u.d), k = u.c.findIndex(function (e, i) { return i > 1 && e && g.y(e.b) - g.y(e.t) > 8 && g.y(e.b) < g.bas; });
+      if (k > 0 && xs.every(function (y) { return Math.abs(y - x) > 20; })) return { x: c.left + x, y: c.top + (g.y(u.c[k].t) + g.y(u.c[k].b)) / 2, k: k };
+    }
+    return null;
+  });
+  if (vide) {
+    await p.mouse.click(vide.x, vide.y);
+    await p.waitForTimeout(150);
+  }
+  verif("fond touché : la formation, dite supposée", vide && /Supposé d'après les forages voisins/.test(await texte(p, PASSE)), [vide, await texte(p, PASSE)]);
+  await fermerVue(p);
+  await p.click(ACCUEIL + " input[value='250']");
+  await voir(p, ACCUEIL);
+  r = await lireCouches(p);
+  verif("écart élargi : plus de forages décrits, rien n'est redemandé", s.n() === n && r.decrits > 8 && !r.faux, { n: s.n() - n, r: r });
+  q = await passe(p, "vide");
+  if (q) { await p.mouse.click(q.x, q.y); await p.waitForTimeout(150); }
+  verif("vide décrit par un forage : mis à part, dans la fiche, la légende et la liste", q && /vide signalé/.test(await texte(p, PASSE)) && /Vide ou carrière signalé/.test(await texte(p, FENETRE + " .kta-coupe-legendes")) &&
+    /vide de \d+/.test(await texte(p, FENETRE + " .kta-coupe-liste")), [q, await texte(p, PASSE)]);
+  await capture(p, "c3-vide");
+  verif("forage à l'ordre impossible : écarté du fond, dit dans la liste et la fenêtre", Object.keys(r.exclus).length > 0 && /ordre impossible/.test(await texte(p, FENETRE + " .kta-coupe-liste")) &&
+    /écartés des couches supposées : \d/.test(await texte(p, FENETRE)), r.exclus);
+  const avec = await image(p, "c4-image");
+  const encre = function () {
+    return p.evaluate(function () {
+      const c = document.querySelector(".kta-coupe-vue canvas"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+      let h = 0;
+      for (let i = 0; i < d.length; i += 40) h = (h * 31 + d[i] + d[i + 1] * 3 + d[i + 2] * 7) % 1000003;
+      return h;
+    });
+  };
+  const e1 = await encre();
+  await p.uncheck(FENETRE + " input[name='kta-coupe-fond']");
+  await p.waitForTimeout(150);
+  t = await texte(p, FENETRE);
+  verif("interrupteur : le fond s'efface, la réserve et la légende suivent, les colonnes restent", await encre() !== e1 && !/SUPPOSÉ|Terrain sans couleur/.test(t) && /on ne les connaît pas/.test(t) && /Calcaire grossier/.test(t), t);
+  await capture(p, "c5-sans-fond");
+  const sans = await image(p, "c6-image-sans");
+  verif("image : la même que l'écran, avec ou sans couches supposées", avec.url !== sans.url && avec.h > sans.h, [avec.h, sans.h]);
+  await p.check(FENETRE + " input[name='kta-coupe-fond']");
+  await fermerVue(p);
+  verif("bande : dit que rien ne repart", /rien ne repart/.test(await texte(p, ACCUEIL)));
+  await voir(p, ACCUEIL);
+  verif("lire, toucher, basculer, revoir la même ligne : aucune requête", s.n() === n, s.n() - n);
+  await fermerVue(p);
+
+  // Pannes propres aux couches.
+  await geste(p, ACCUEIL, "refaire");
+  await p.evaluate(function () { window.__carte.setView([46.6, 2.7], 15, { animate: false }); });
+  await p.waitForTimeout(300);
+  await poser(p, ACCUEIL, [0.05, 0.6], [0.95, 0.35]);
+  s.etat.reponse.couches = "coupee"; s.etat.reponse.vues = 0;
+  await voir(p, ACCUEIL);
+  t = await texte(p, FENETRE);
+  verif("réponse coupée en route : ce qui est arrivé est montré, la panne est dite", /n'ont pas toutes été reçues/.test(t) && (await coupe(p)).couches.n > 0, [t, await coupe(p)]);
+  await fermerVue(p);
+  s.etat.reponse.couches = "refus";
+  await geste(p, ACCUEIL, "refaire");
+  await p.evaluate(function () { window.__carte.setView([46.7, 2.9], 15, { animate: false }); });
+  await p.waitForTimeout(300);
+  await poser(p, ACCUEIL, [0.05, 0.6], [0.95, 0.35]);
+  await voir(p, ACCUEIL);
+  verif("service refusé : la coupe s'ouvre sans couches et le dit", await vu(p, FENETRE) && !(await lireCouches(p)).decrits && /n'ont pas toutes été reçues/.test(await texte(p, FENETRE)), await texte(p, FENETRE));
+  await fermerVue(p);
+  // Refus par la CSP du serveur : même événement que celui du navigateur.
+  await p.evaluate(function () {
+    const f = window.fetch;
+    window.fetch = function (u) {
+      if (!/geoscience/.test(String(u))) return f.apply(window, arguments);
+      const e = new Event("securitypolicyviolation", { bubbles: true });
+      Object.defineProperty(e, "blockedURI", { value: String(u) });
+      Object.defineProperty(e, "effectiveDirective", { value: "connect-src" });
+      Object.defineProperty(e, "violatedDirective", { value: "connect-src" });
+      document.dispatchEvent(e);
+      return Promise.reject(new TypeError("Failed to fetch"));
+    };
+  });
+  await voir(p, ACCUEIL);
+  verif("CSP sans le nouveau domaine : coupe ouverte sans couches, l'hôte et la ligne à corriger sont nommés", await vu(p, FENETRE) &&
+    /n'autorise pas encore data\.geoscience\.fr \(ligne « connect-src »\)/.test(await texte(p, FENETRE)), await texte(p, FENETRE));
+  await capture(p, "c7-csp");
+  await fermerVue(p);
+  await p.reload();
+  await fermer(s);
+
+  const s2 = await surAccueil(navig), p2 = s2.page;
+  s2.etat.reponse.retardCouches = 1500;
+  await poser(p2, ACCUEIL, [0.05, 0.6], [0.95, 0.35]);
+  await p2.click(ACCUEIL + " [data-coupe='voir']");
+  await p2.waitForTimeout(500);
+  await p2.evaluate(function () { window.KtaSousSol.definirAutorise(false); });
+  await p2.waitForTimeout(1800);
+  const apres = s2.etat.couches.length;
+  verif("case décochée pendant les couches : abandonné, dit, plus rien ne part", !await vu(p2, FENETRE) && /coupé/.test(await texte(p2, ACCUEIL)) && !(await coupe(p2)).attente && apres <= 3, apres);
+  await fermer(s2);
+}
+
 async function refus(navig, fermer) {
   console.log("— R : refus, pannes, relief absent —");
   let s = await surAccueil(navig, { ls: { [CLE]: "0" } }), p = s.page;
@@ -467,7 +679,8 @@ async function refus(navig, fermer) {
   await poser(p, ACCUEIL, [0.1, 0.6], [0.9, 0.3]);
   verif("case décochée : dit, bouton grisé, rien à chercher", /coupé/.test(await texte(p, ACCUEIL)) && await grise() && !await vu(p, ACCUEIL + " [data-coupe='chercher']"), await texte(p, ACCUEIL));
   const forcer = function () {
-    return window.KtaSousSol.profil({ lat: 46.5, lon: 2.5 }, { lat: 46.51, lon: 2.5 }).catch(function () { /* attendu */ });
+    const S = window.KtaSousSol, rien = function () { /* attendu */ };
+    return S.profil({ lat: 46.5, lon: 2.5 }, { lat: 46.51, lon: 2.5 }).catch(rien).then(function () { return S.couches(S.carreau({ lat: 46.5, lon: 2.5 })); }).catch(rien);
   };
   await p.evaluate(forcer);
   verif("case décochée : ZÉRO REQUÊTE, même appelé par le code", s.n() === 0, s.etat);
@@ -625,6 +838,11 @@ async function plan(navig, fermer) {
   await p.waitForTimeout(400);
   const n = s.etat.ign.length;
   verif("calage modifié : la ligne reste sur l'image, son relief est à redemander", (await coupe(p)).phase === "pret" && !/rien ne repart/.test(await texte(p, PLAN)), await texte(p, PLAN));
+  verif("couches demandées depuis le plan : la zone arrondie à 2 km, jamais la ligne ; dit avant", s.etat.couches.length > 0 && s.etat.couches.every(function (u) {
+    return new URL(u).searchParams.get("bbox").split(",").every(function (x) { return Math.abs(x / 0.02 - Math.round(x / 0.02)) < 1e-6; });
+  }) && /élargie et arrondie à 2 km, jamais la ligne/.test(await texte(p, PLAN)), [s.etat.couches[0], await texte(p, PLAN)]);
+  s.etat.reponse.couches = "panne";
+  await p.evaluate(function () { window.KtaSousSol.oublierCouches(); });
   await voir(p, PLAN);
   verif("redemandé à sa nouvelle place", s.etat.ign.length === n + 2, s.etat.ign.length - n);
   await fermerVue(p);
@@ -750,7 +968,7 @@ async function ecrans(navig, fermer) {
 async function jouer(navig) {
   const erreurs = [];
   const fermer = async function (s) { erreurs.push.apply(erreurs, s.etat.erreurs.concat(s.etat.autres)); await s.ctx.close(); };
-  for (const partie of [accueil, refus, plan, oriente, ecrans]) {
+  for (const partie of [accueil, geologie, refus, plan, oriente, ecrans]) {
     if (process.env.PARTIE && process.env.PARTIE.split(",").indexOf(partie.name) < 0) continue;
     try { await partie(navig, fermer); } catch (e) { verif(partie.name + " interrompu : " + (e && e.stack || e), false); }
   }

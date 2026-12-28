@@ -504,7 +504,7 @@ async function coupuresEtTransparence(navig, fermer) {
 
   console.log("— S10 : serveur dont la CSP ne connaît pas les domaines —");
   s = await ouvrir(navig, { ls: { [CLE]: "1" }, csp: function (c) {
-    return c.replace(/(connect-src[^;]*) https:\/\/geoservices\.brgm\.fr https:\/\/data\.geopf\.fr/, "$1"); } });
+    return c.replace(/(connect-src[^;]*) https:\/\/geoservices\.brgm\.fr https:\/\/data\.geoscience\.fr https:\/\/data\.geopf\.fr/, "$1"); } });
   p = s.page;
   await parTuile(p);
   await chercher(p, "46.5, 2.5");
