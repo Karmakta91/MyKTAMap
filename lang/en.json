@@ -7884,7 +7884,7 @@
   "coupeterrain.leg.vide": "Void or quarry reported by the borehole (triangle: the layer mentions it)",
   "coupeterrain.leg.forageNu": "Borehole with no known layers; pale beyond {m} from the line",
   "coupeterrain.fond": "Assumed layers between boreholes",
-  "coupeterrain.fondAide": "From the boreholes within 800 m. Tested in Paris: 2 m off most of the time, sometimes more than 8 m.",
+  "coupeterrain.fondAide": "From the boreholes within 800 m. Between them, a layer's limit is assumed: within 2 m most of the time, sometimes more than 8 m off (tested in Paris).",
   "coupeterrain.liste.couches": "{n} layers",
   "coupeterrain.vide.vide": "void from {toit} to {sol}",
   "coupeterrain.vide.carriere": "quarry reported from {toit} to {sol}",

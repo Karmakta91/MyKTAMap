@@ -7884,7 +7884,7 @@
   "coupeterrain.leg.vide": "Vide ou carrière signalé par le forage (triangle : la couche en parle)",
   "coupeterrain.leg.forageNu": "Forage sans couches connues ; pâle au-delà de {m} de la ligne",
   "coupeterrain.fond": "Couches supposées entre les forages",
-  "coupeterrain.fondAide": "D'après les forages à moins de 800 m. Essai à Paris : 2 m d'écart le plus souvent, parfois plus de 8 m.",
+  "coupeterrain.fondAide": "D'après les forages à moins de 800 m. Entre eux, la limite d'une couche est supposée : à 2 m près le plus souvent, parfois à plus de 8 m (essai à Paris).",
   "coupeterrain.liste.couches": "{n} couches",
   "coupeterrain.vide.vide": "vide de {toit} à {sol}",
   "coupeterrain.vide.carriere": "carrière signalée de {toit} à {sol}",

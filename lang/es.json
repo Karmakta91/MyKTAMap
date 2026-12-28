@@ -7884,7 +7884,7 @@
   "coupeterrain.leg.vide": "Vacío o cantera señalado por el sondeo (triángulo: la capa lo menciona)",
   "coupeterrain.leg.forageNu": "Sondeo sin capas conocidas; pálido a más de {m} de la línea",
   "coupeterrain.fond": "Capas supuestas entre los sondeos",
-  "coupeterrain.fondAide": "Según los sondeos a menos de 800 m. Prueba en París: 2 m de diferencia casi siempre, a veces más de 8 m.",
+  "coupeterrain.fondAide": "Según los sondeos a menos de 800 m. Entre ellos, el límite de una capa es supuesto: a menos de 2 m la mayoría de las veces, a veces a más de 8 m (prueba en París).",
   "coupeterrain.liste.couches": "{n} capas",
   "coupeterrain.vide.vide": "vacío de {toit} a {sol}",
   "coupeterrain.vide.carriere": "cantera señalada de {toit} a {sol}",
