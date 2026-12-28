@@ -107,6 +107,7 @@ envoyé** (réponse : aucune de tes données ; pour l'outil Sous-sol, l'endroit 
 | `https://data.geopf.fr/geocodage/search?q=…&type=municipality&limit=5` | `GET` | **Outil Sous-sol seulement**, quand tu cherches un nom de ville (jamais pendant la frappe) | Trouver la position de la ville | **Le texte tapé** |
 | `https://data.geopf.fr/geocodage/search?q=mairie&index=poi&citycode=…&limit=10` | `GET` | **Outil Sous-sol seulement**, juste après la ligne précédente, pour la ville retenue | Centrer la recherche sur la mairie plutôt que sur le milieu de la commune | **Le code de la commune trouvée** |
 | `https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json?lon=…&lat=…` | `GET` | **Outil Sous-sol seulement**, quand tu touches « Altitude du sol » dans une fiche (le bouton n'est là que si le BRGM ne donne pas l'altitude) | Donner l'altitude du sol à ce point | **Le point touché** (5 décimales, environ 1 m ; sur un plan, 4 décimales, une dizaine de mètres) |
+| `https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevationLine.json?lon=…&lat=…&sampling=…` | `GET` | **Outil Sous-sol seulement**, quand tu touches « Voir la coupe » (Coupe du terrain). Sur un plan dont les niveaux ont une profondeur, une requête `elevation.json` de plus, pour le point que tu as choisi | Donner le relief le long de la ligne A-B | **Les deux bouts de la ligne**, toujours arrondis à 4 décimales (une dizaine de mètres), et le point choisi, arrondi de même. Ni les galeries, ni leur profondeur, ni rien d'autre du plan. La même ligne revue ne redemande rien |
 | `blob:<origin>/<uuid>` | `GET` | Chargement des tuiles V2 d'un plan tuilé | Déréférencer une tuile JPEG depuis le ZIP **déjà en mémoire** dans le navigateur | **Aucune** (blob URL = référence locale au navigateur, ne sort pas) |
 | `data:<mime>;base64,...` | `GET` | Icônes SVG inline, certains exports | Déréférencer une donnée encodée en base64 **dans le code de l'app** | **Aucune** (data URL = pas de fetch réseau réel) |
 
@@ -326,7 +327,7 @@ forages et puits, carrières et mines fermées, mouvements de terrain, cavités 
 Il marche sans plan calé, et même sans plan.
 
 - **L'outil est autorisé d'office, mais rien ne part sans un geste de ta part.** Ouvrir l'outil, déplacer la carte,
-  changer le rayon ou ouvrir une fiche n'envoie rien. Seuls une recherche ou le bouton « Altitude du sol » envoient ;
+  changer le rayon ou ouvrir une fiche n'envoie rien. Seuls une recherche, le bouton « Altitude du sol » ou « Voir la coupe » envoient ;
   ce qui part et à qui est écrit à l'écran avant.
 - **Pour l'interdire** : décoche **Outil Sous-sol** dans ⚙️ Configuration → 🔒 Confidentialité & Audit. **Aucune
   requête** ensuite, l'outil n'ouvre plus que les zones déjà gardées, et aucune mise à jour ne revient sur ton refus.
@@ -338,7 +339,9 @@ Il marche sans plan calé, et même sans plan.
   Le nom, l'image et les points du plan ne partent pas. Si le secteur lui-même doit rester secret, ne lance pas la
   recherche.
 - **Ce qui part à l'IGN** : le nom de ville tapé, quand tu lances la recherche ; le point dont tu demandes l'altitude,
-  quand tu touches le bouton (arrondi à une dizaine de mètres sur un plan).
+  quand tu touches le bouton (arrondi à une dizaine de mètres sur un plan) ; les deux bouts de la ligne d'une coupe du
+  terrain, quand tu touches « Voir la coupe », toujours arrondis à une dizaine de mètres. Ils disent où passe ta ligne :
+  si l'endroit doit rester secret, ne demande pas de coupe. Sur un plan, le point choisi pour tes galeries part avec.
 - **Aux deux, comme pour toute requête** : ton adresse IP, l'en-tête standard du navigateur et l'adresse du site
   (`https://myktamap.fr`, en-tête `Origin`). Les cookies sont omis, et la réponse ne peut pas en déposer.
 - **Ce qui ne part jamais** : tes plans, tes relevés, ta session. L'outil ne lit pas ta position GPS.
@@ -437,7 +440,7 @@ carte est présent. Pour couper :
 1. **Page d'accueil → ⚙️ Configuration**
 2. Section **🔒 Confidentialité & Audit**
 3. Décoche **Fonds de carte** (OpenStreetMap, ou l'IGN si tu choisis un de ses fonds)
-4. Décoche aussi **Outil Sous-sol** (BRGM pour les points, IGN pour les villes et les altitudes)
+4. Décoche aussi **Outil Sous-sol** (BRGM pour les points, IGN pour les villes, les altitudes et le relief des coupes)
 
 ⚠️ L'IGN sert aux deux usages : décocher « Fonds de carte » ne l'empêche pas de répondre à l'outil Sous-sol, et
 inversement.

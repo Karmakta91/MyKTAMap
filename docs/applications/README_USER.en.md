@@ -130,7 +130,7 @@ The author can broadcast **safety alerts** to the whole community: fire, access 
 
 **Your annotations, sessions, maps and personal data stay on your device: nothing is sent to a server or to a third-party service.**
 
-The app only contacts its own site (loading, updates, alerts, connection test) and OpenStreetMap, or the IGN if you pick one of its backgrounds, which serves the background of the **Map view** — on by default, can be turned off in ⚙️ Configuration. That service therefore sees the areas you look at, but none of your map data. The **Subsurface** tool also contacts the BRGM and the IGN, but only when you start a search or ask for an elevation; from a map, the area sent is enlarged and rounded. Two boxes in ⚙️ Configuration each turn off their own use: **Basemaps** and **Subsurface tool**.
+The app only contacts its own site (loading, updates, alerts, connection test) and OpenStreetMap, or the IGN if you pick one of its backgrounds, which serves the background of the **Map view** — on by default, can be turned off in ⚙️ Configuration. That service therefore sees the areas you look at, but none of your map data. The **Subsurface** tool also contacts the BRGM and the IGN, but only when you start a search or ask for an elevation or a terrain section; from a map, the area sent is enlarged and rounded. Two boxes in ⚙️ Configuration each turn off their own use: **Basemaps** and **Subsurface tool**.
 
 To check it yourself: ⚙️ Configuration (home screen) › **🔒 Privacy & Audit**:
 
@@ -1012,6 +1012,9 @@ The **Subsurface** tool shows what the BRGM's public databases know around a pla
 - **Copy, share**: in a point's details, with its position, the source, the licence and the date.
 - **Save** (in the list): a file for a spreadsheet (CSV) or for a map (GeoJSON), with the ticked layers. ⚠️ It contains the area you searched. From a map, it contains the whole district, and nothing from the map.
 - **Depth against the levels**: on a map whose level depths you have entered, a borehole's details say between which levels it stops. It is a rough idea: the relief is not taken into account.
+- **Terrain section**: in the band, **Terrain section** (or **Section**, next to the list). Tap the map to set A, then B; both ends can then be dragged with a finger. **Show the section** displays the ground in profile from the IGN, the boreholes within 50, 100 or 250 m at their depth (the farther ones pale), and the true value of the height enlargement. The line is at least 50 m and at most 5 km long. Slide your finger over the drawing to read a value; **Save the image** keeps a copy.
+- **Your galleries on the section**: on a georeferenced map, enter the depth of your levels (⚙️ Settings → **Levels: depth and height**), then tap once the place on the map where it is measured (the shaft, the entrance). The section places your galleries below and says how much ground lies above. This point stays on your device and can be changed whenever you like. A single-level map has no depth to enter: its galleries are not drawn.
+- **What the section does not say**: between two boreholes nothing is assumed, the rock is never drawn. Your galleries are flat, from the depth you entered. It is a rough idea, not to be used to judge how solid the ground is.
 - **Underground**: the save button of the band keeps the area on the device; it can be read again offline.
 
 ⚠️ This data is indicative and incomplete: no point does not mean no danger. It gives no right of access and is not meant for deciding on a descent. To turn the tool off: ⚙️ Configuration → 🔒 Privacy & Audit → **Subsurface tool**.

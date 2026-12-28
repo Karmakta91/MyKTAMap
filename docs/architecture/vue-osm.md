@@ -1405,6 +1405,10 @@ consultation, sur la carte de l'accueil en plein écran et sur un plan calé. D�
 | `sousSolFiches.js` (`window.KtaSousSolFiches`) | commun aux deux cartes : avertissement, fiches, altitude, regroupement, repères, puces, pannes, crédit |
 | `sousSolResultats.js` (`window.KtaSousSolResultats`) | commun : résumé, liste triée, fichiers CSV et GeoJSON. Reçoit un contexte de la carte appelante, n'en lit aucune |
 | `sousSolCarte.js` (`window.KtaSousSolCarte`) | carte de l'accueil ; monté et démonté par `osmHomePreview.js > ouvrirSousSol` / `_quitterSousSol` |
+| `sousSolCoupeCalcul.js` (`window.KtaCoupeCalcul`) | coupe du terrain, calcul pur : projection, forages proches, galeries coupées, épaisseurs, échelle |
+| `sousSolCoupeDessin.js` (`window.KtaCoupeDessin`) | coupe, dessin sur canvas : le même pour l'écran et pour l'image enregistrée |
+| `sousSolCoupeVue.js` (`window.KtaCoupeVue`) | coupe, fenêtre : dessin, repère, légende, réserve, liste, image |
+| `sousSolCoupe.js` (`window.KtaSousSolCoupe`) | coupe, sur les cartes : poser et déplacer la ligne A-B, bande, demande du relief |
 | `sousSolPlan.js` (`window.KtaSousSolPlan`) | carte du plan ; ouvert par le panneau du fond de carte (`fondOsmPlan.js`) |
 
 **🔒 Porte unique.** Toute requête part de `_requete`, qui passe `_porte()` : `enService()` (constante
@@ -1463,7 +1467,7 @@ l'autoPan retire et repose les marqueurs.
 
 ### Résultats
 
-Le résumé (le plus proche, le plus profond, la liste) suit les calques cochés. La liste montre cent lignes à la fois,
+Le résumé (le plus proche, le plus profond, la liste) suit les calques cochés ; sa dernière tuile ouvre la coupe du terrain. La liste montre cent lignes à la fois,
 triées par distance ou par profondeur ; une ligne mène au point et ouvre sa fiche. Copier et partager
 donnent position, source, licence et date. Fichiers : CSV (`;`, BOM, une cellule qui commencerait par `=`, `+`, `-` ou
 `@` est neutralisée) et GeoJSON, par `ktaEnregistrerFichier`. 🔒 Depuis un plan, le fichier contient **tout le secteur
@@ -1474,6 +1478,31 @@ seulement. Une table égale à `proposerProfondeurs` est tenue pour non saisie, 
 
 **Avertissement** (`sousSolFiches.js > ligneAvertissement`) : texte court d'une ligne, libellé accessible entier ;
 `vide` (aucun point trouvé) garde la phrase entière à l'écran.
+
+### Coupe du terrain
+
+Une ligne A-B posée sur l'une ou l'autre carte, vue de profil. `KtaSousSolCoupe.demarrer(hote)` prend la bande de la carte
+appelante ; l'hôte (contrat en tête de `sousSolCoupe.js`) donne ses conversions, ses résultats et, sur un plan, `plan` (niveaux,
+galeries, point choisi). Tant qu'elle est active, `_majBande` rend `K.bandeHtml()` et la fiche du sol se tait.
+
+- 🔒 **Une requête, un geste.** `KtaSousSol.profil(a, b)` est appelé par « Voir la coupe » seul ; les bouts partent toujours à
+  4 décimales, sans réglage. La même ligne revue ne redemande rien. Sur un plan, `altitude` du point choisi part avec (arrondie) ;
+  en panne, la coupe s'ouvre sans galeries et le dit.
+- **Pose** : le toucher est pris en **capture** sur le conteneur, ni fiche ni outil ne le voit. 🩸 Ne pas armer un « mode clic
+  carte » : `mapBearing.js` redresserait la vue. Poignées de 44 px déplacées à la main (`mouseEventToLatLng` suit la rotation, le
+  glissé des marqueurs de Leaflet non). Pendant le glissé, trois traits SVG bougent, ni la carte ni la bande ne se refont.
+- **Bornes** : 50 m à 5 km (`LONG_MIN`, `LONG_MAX`). Trop longue, le bout touché revient sur la ligne et c'est dit ; trop courte,
+  le bouton est grisé. `_montrerLigne` ramène les deux bouts au-dessus de la bande.
+- **Galeries** : pièces convexes de `KtaGalerie.modele(niveau)` coupées par la ligne en pixels du plan, rapportées à sa longueur.
+  Niveaux de `_solsDesNiveaux` (table d'usine = rien). Altitude = sol de l'IGN au point choisi − profondeur ; épaisseur jusqu'au
+  **plafond** (`getNiveauVertical(n).hauteurM`), min et max sur le relief. Point : pref `pointSol` (`config.js >
+  getPlanPointSol`), en fractions de l'image, jamais exportée.
+- **Relief absent** (mer, étranger : -99999) : rien n'est dessiné ni interpolé dans le trou, et la part est dite.
+- **Dessin** : terrain d'une seule teinte, jamais de dégradé ni de trame (se lirait comme une couche). Grossissement = celui de
+  l'échelle calculée. Teintes : jetons `--kta-coupe-*`, relus à chaque dessin. Le repère est un trait HTML par-dessus le canvas :
+  le suivre ne redessine rien.
+
+🛡️ `check-coupe-terrain.js` (calcul et demande exécutés) · `checkup-coupe-terrain.js`, Chromium et WebKit, réponses fabriquées.
 
 ### Dessin et états
 

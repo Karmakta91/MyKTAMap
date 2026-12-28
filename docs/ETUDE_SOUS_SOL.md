@@ -56,6 +56,27 @@ ou de l'endroit affiché, **sans avoir de plan calé, ni même de plan**.
   Les seuls points « sur le plan », ou leur distance à son centre, en dessineraient l'emprise. La fenêtre le dit.
 - **Sous terre** : une zone gardée qui couvre le plan se rouvre d'elle-même, sans réseau, avec sa date.
 
+## Coupe du terrain
+
+Décisions des 27 et 28/12/2026 :
+
+1. **Ligne droite à deux points**, posés au doigt puis déplaçables ; pas de ligne brisée. Vue de profil, à plat, sans bloc 3D.
+2. **Surface = relief de l'IGN**, le long de la ligne. La ligne part arrondie et l'écran le dit avant l'envoi ; rien ne part
+   sans « Voir la coupe ».
+3. **Forages à moins de 100 m de la ligne**, réglable à 50 ou 250 m ; ceux qui en sont loin sont plus pâles, avec leur distance.
+   Ce sont ceux de la recherche déjà faite : sans elle, un bouton la propose et dit ce qu'il envoie.
+4. **Niveaux et galeries** d'un plan calé, avec l'épaisseur de terrain au-dessus. La profondeur est celle des Réglages ; elle est
+   vraie sous **un point choisi** une fois par l'utilisateur, préférence de l'appareil. Le réseau est dessiné à plat à cette
+   altitude. Table absente ou restée à la proposition d'usine : pas de galeries, et l'écran dit où saisir.
+5. **Jamais de couches de roche interpolées** : rien n'est supposé entre deux forages, et l'écran comme l'image le disent, avec
+   l'avertissement (ordre de grandeur, pas la solidité du terrain).
+6. **Grossissement des hauteurs** affiché avec sa valeur calculée.
+7. **Image** enregistrable : sources, licence et date, sans nom de plan ni coordonnées.
+
+Choix de réalisation : bouts arrondis à 4 décimales partout (~10 m), accueil compris ; ligne de 50 m à 5 km, bornée et dite ; un
+forage hors des deux bouts n'est pas montré ; un forage bien plus profond que le reste est coupé par une flèche ; l'épaisseur
+s'arrête au plafond de la galerie (son sol plus la hauteur du niveau).
+
 ## Services
 
 Tous sans clé, en CORS ouvert, interrogés depuis le navigateur. Vérifiés à la main sur Orléans.
@@ -68,10 +89,11 @@ Tous sans clé, en CORS ouvert, interrogés depuis le navigateur. Vérifiés à 
 | Cavités | `https://geoservices.brgm.fr/risques` | `CAVITE_LOCALISEE` |
 | Position d'une ville | `https://data.geopf.fr/geocodage/search` | communes, puis la mairie du même nom (le point d'une commune est le centre de son contour, parfois à 3 km du bourg) |
 | Altitude du sol | `https://data.geopf.fr/altimetrie/…/elevation.json` | `ign_rge_alti_wld` |
+| Relief le long d'une ligne | `https://data.geopf.fr/altimetrie/…/elevationLine.json` | `ign_rge_alti_wld`, 20 à 200 points ; -99999 hors couverture (mer, étranger) |
 
 Le site InfoTerre, l'API Géorisques et les fiches d'ouvrage du BRGM ne répondaient pas : aucun lien n'y mène.
 Ce qui part : un rectangle arrondi à ~100 m vers l'extérieur (BRGM), celui d'un plan bien plus largement (§ Mode plan) ;
-le nom de ville tapé ou le point touché (IGN).
+le nom de ville tapé, le point touché ou les deux bouts arrondis d'une coupe (IGN).
 Jamais la position de l'appareil ni un contenu de plan.
 
 ## Licences
@@ -102,11 +124,7 @@ Ces licences s'affichent au pied de la carte et dans la fenêtre « En savoir pl
 ## Ce qui reste
 
 - Essai sur appareil, accueil et mode plan : fluidité après une grosse recherche surtout.
-- **Coupe du sous-sol** (décision de KARMA du 27/12/2026, à faire **après la v2.43.1**, rien n'est codé) :
-  - une ligne tracée au doigt sur la carte, vue de profil, à plat, **sans bloc 3D** ;
-  - le relief de l'IGN en surface, les forages proches de la ligne à leur profondeur, et, sur un plan calé, ses niveaux
-    et ses galeries dessous avec l'épaisseur de terrain au-dessus ;
-  - **jamais de couches de roche interpolées** entre deux forages : l'app ne montre que ce qui a été relevé ;
-  - la carte géologique du BRGM au 1/50 000 en fond de carte : `img-src` de la CSP à compléter sur les trois serveurs ;
-  - la ligne part arrondie à l'IGN, et l'écran le dit avant l'envoi, comme pour une altitude.
+- **Coupe du terrain** : essai sur appareil (glissé d'un bout, lisibilité au soleil et sous terre). Question ouverte : un plan
+  à **un seul niveau** n'a pas de profondeur à saisir dans les Réglages, ses galeries ne sont donc pas dessinées.
+- **Carte géologique** du BRGM au 1/50 000 en fond de carte : attend `img-src` de la CSP sur les trois serveurs.
 - Piste non décidée : les points dans les exports du plan.

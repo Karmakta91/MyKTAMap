@@ -79,11 +79,10 @@
   `qui: Claude · action: QCM (calques, aperçu, image, message) puis lot · fini: positions GPS
   inchangées à moins de 0,1 m, calage 2 points, checkup vert · depuis: 06/12/2026 · taille: S · id: regenerer-redresse`
 
-- **Outil Sous-sol : coupe du terrain** — décidée le 27/12/2026, à faire après la v2.43.1 : ligne tracée au doigt, relief de
-  l'IGN, forages proches à leur profondeur, niveaux d'un plan calé dessous. Contenu et limites :
-  `docs/ETUDE_SOUS_SOL.md` § Ce qui reste.
-  `qui: Claude · action: présenter une maquette et un QCM avant de coder · fini: coupe livrée ou écartée · depuis: 27/12/2026
-  · taille: L · id: sous-sol-coupe · après: sous-sol-brgm`
+- **Outil Sous-sol : carte géologique en fond de carte** — la carte du BRGM au 1/50 000, décidée le 27/12/2026 après la coupe
+  du terrain. Elle change la CSP (`img-src`) des trois serveurs : rien à coder avant.
+  `qui: KARMA · action: dire quand compléter la CSP des trois serveurs · fini: carte affichée ou écartée · depuis: 28/12/2026
+  · taille: S · id: sous-sol-geologie`
 
 ## Plus tard
 
