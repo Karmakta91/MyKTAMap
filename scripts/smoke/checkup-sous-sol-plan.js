@@ -390,6 +390,24 @@ async function pointsEtFiches(navig, fermer) {
   await p.waitForTimeout(400);
   verif("outil armé : le toucher sur un point BRGM va à l'outil, aucune fiche", !await vu(p, "#map .leaflet-popup") &&
     await p.evaluate(function () { return window.__clics; }) === 1, await p.evaluate(function () { return window.__clics; }));
+  // Un seul outil à la fois : ouvrir Sous-sol désarme celui de la carte ; un bandeau de geste en cours le tient fermé.
+  await p.evaluate(function () {
+    window.KtaSousSolPlan.fermer();
+    window.__desarme = 0;
+    window.ktaInscrireModeClic("essai", function () { window.__desarme++; window.modeMesure = false; });
+    window.KtaSousSolPlan.ouvrir();
+  });
+  verif("outil de la carte armé : ouvrir Sous-sol le désarme", await p.evaluate(function () { return window.__desarme === 1 && !window.ktaOutilArme() && window.KtaSousSolPlan.ouvert(); }));
+  await p.evaluate(function () {
+    const f = document.createElement("div");
+    f.className = "kta-iti-floater"; f.id = "essai-bandeau"; f.textContent = "Touche la carte";
+    document.body.appendChild(f);
+  });
+  await p.waitForTimeout(1300);
+  verif("bandeau d'un autre geste : la bande lui laisse la place, et ne se rouvre pas dessous", !await vu(p, BANDE) &&
+    await p.evaluate(function () { return window.KtaSousSolPlan.ouvrir(); }) === false && /Un autre outil/.test(await toasts(p)), await toasts(p));
+  await p.evaluate(function () { document.getElementById("essai-bandeau").remove(); window.KtaSousSolPlan.ouvrir(); });
+  await p.waitForTimeout(500);
   await p.evaluate(function () {
     window.modeMesure = false;
     window.__poi = L.marker([1251, 1500]).bindPopup("<b>POI du plan</b>").addTo(window.map);

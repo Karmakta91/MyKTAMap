@@ -414,9 +414,44 @@ async function accueil(navig, fermer) {
   await p.waitForTimeout(400);
   await poser(p, ACCUEIL, [0.1, 0.2], [0.9, 0.8]);
   e = await coupe(p);
-  verif("ligne trop longue : ramenée à 5 km, dit, carte rapprochée", e.L <= 5000 && e.L > 4900 && /ramenée à 5/.test(await texte(p, ACCUEIL)) &&
+  verif("ligne trop longue : ramenée à 10 km (diamètre de la plus grande zone), dit, carte rapprochée", e.L <= 10000 && e.L > 9900 && /ramenée à 10/.test(await texte(p, ACCUEIL)) &&
     loin(await poignee(p, "A"), await poignee(p, "B")) > 100, { L: e.L, t: await texte(p, ACCUEIL) });
   await capture(p, "a7-longue");
+  if (await vu(p, ACCUEIL + " [data-coupe='chercher']")) await p.click(ACCUEIL + " [data-coupe='chercher']");
+  await chercheFinie(p, "KtaSousSolCarte");
+  verif("ligne au diamètre : la zone de 5 km la couvre toute, plus rien à chercher", await p.evaluate(function () {
+    return window.KtaSousSolCarte.etat().res.zone.rayonKm;
+  }) === 5 && !await vu(p, ACCUEIL + " [data-coupe='chercher']") && !/dépasse|hors de la zone/i.test(await texte(p, ACCUEIL)), await texte(p, ACCUEIL));
+  await capture(p, "a7-longue-cherchee");
+  await p.click(ACCUEIL + " [data-g='replier']");
+  await p.waitForTimeout(400);
+  verif("bande de la coupe réduite : longueur, « Voir la coupe » et ce qui part restent ; écart et recherche s'effacent", /Ligne de/.test(await texte(p, ACCUEIL)) &&
+    await vu(p, ACCUEIL + " [data-coupe='voir']") && !await vu(p, ACCUEIL + " input[name='kta-coupe-ecart']") && await vu(p, ACCUEIL + " .kta-soussol-avert"));
+  await capture(p, "a7-longue-reduite");
+  await p.click(ACCUEIL + " [data-g='replier']");
+  await voir(p, ACCUEIL);
+  await capture(p, "a7-longue-coupe");
+  await fermerVue(p);
+  // Mesurer sur la carte de l'accueil : un seul outil à la fois, dans les deux sens.
+  await p.evaluate(function () { document.getElementById("ktaOsmHomeMesureBtn").click(); });
+  await p.waitForTimeout(300);
+  verif("Mesurer s'arme : la coupe s'arrête, la bande de la recherche revient", (await coupe(p)).phase === null && await vu(p, "#kta-osm-mes-floater") &&
+    await vu(p, ACCUEIL + " .kta-soussol-puces"));
+  await p.evaluate(function () { document.querySelector("#ktaSousSolBande [data-g='chercher']").click(); });
+  await p.waitForTimeout(300);
+  verif("fenêtre ouverte pendant une mesure : son bandeau n'est pas par-dessus", await p.evaluate(function () {
+    return getComputedStyle(document.getElementById("kta-osm-mes-floater")).visibility === "hidden";
+  }));
+  await capture(p, "a7-mesure-fenetre");
+  await p.keyboard.press("Escape");
+  await p.waitForTimeout(400);
+  verif("fenêtre fermée : la mesure revient", await p.evaluate(function () {
+    const f = document.getElementById("kta-osm-mes-floater");
+    return !!f && getComputedStyle(f).visibility === "visible";
+  }));
+  await p.click(ACCUEIL + " [data-g='coupe']");
+  await p.waitForTimeout(300);
+  verif("coupe ouverte pendant une mesure : la mesure se ferme", !await vu(p, "#kta-osm-mes-floater") && !!(await coupe(p)).phase);
   await geste(p, ACCUEIL, "fermer");
   verif("coupe fermée : la bande de la recherche revient, plus rien sur la carte", await vu(p, ACCUEIL + " .kta-soussol-puces") && !await vu(p, ".kta-coupe-ligne") &&
     !await vu(p, ".kta-coupe-poignee"));

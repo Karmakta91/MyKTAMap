@@ -7,7 +7,7 @@
 // sousSolCoupe.js — « Coupe du terrain » de l'outil Sous-sol : poser la ligne A-B sur la carte de l'accueil
 //   (sousSolCarte.js) ou d'un plan (sousSolPlan.js), puis demander sa coupe (sousSolCoupeVue.js la montre).
 // Expose window.KtaSousSolCoupe : demarrer(hote), arreter(), actif(), bandeHtml(), bouton(), calageChange(), etat().
-//   hote = { map, bande, versGps(ll), versCarte({ lat, lon }), res(), garde(), attente(), refaire(), zone(centre, m) → zone
+//   hote = { map, bande, versGps(ll), versCarte({ lat, lon }), res(), garde(), attente(), replie(), refaire(), zone(centre, m) → zone
 //   à chercher, chercher(zone), envoi(zone) → texte, montrer(o), surAltitude(), plan? }. `plan` (carte d'un plan calé) = { sols() → [{ niveau,
 //   sol }], multi(), pieces(niveau) → [[[x, y]…]] | null sans échelle, px(ll), point() → LatLng | null, definirPoint(ll) }.
 // Aucune requête ici : KtaSousSol.profil et .altitude, derrière sa porte. 🔒 Rien ne part avant « Voir la coupe » ; ce
@@ -49,13 +49,17 @@
     const r = _h.res(), g = _gps();
     return r && g ? C.forages(r.objets, g.a, g.b, _ecart) : [];
   }
-  function _zoneLigne() { const X = _axe(); return _h.zone(X.point(X.L / 2, 0), X.L / 2 + _ecart); }
+  // 🩸 Une ligne au diamètre de sa zone a ses quatre coins dehors de quelques mètres : tolérés, à la précision des bouts
+  // envoyés. Sans cela, la plus longue ligne permise ne serait jamais couverte, même par la plus grande zone.
+  const TOLERANCE_M = 10;
+  function _zoneLigne() { const X = _axe(); return _h.zone(X.point(X.L / 2, 0), Math.hypot(X.L / 2, _ecart) - TOLERANCE_M); }
   // Cette recherche couvre-t-elle toute la ligne, bords compris ?
   function _couverte(r) {
     const X = _axe();
     if (!r || !X) return false;
-    return [[0, -_ecart], [0, _ecart], [X.L, -_ecart], [X.L, _ecart]].every(function (p) {
-      const q = X.point(p[0], p[1]);
+    const m = X.L / 2, k = Math.max(0, 1 - TOLERANCE_M / Math.hypot(m, _ecart));
+    return [[-m, -_ecart], [-m, _ecart], [m, -_ecart], [m, _ecart]].every(function (p) {
+      const q = X.point(m + p[0] * k, p[1] * k);
       return S.couvre(r.zone, { sud: q.lat, nord: q.lat, ouest: q.lon, est: q.lon });
     });
   }
@@ -268,8 +272,8 @@
   function bandeHtml() {
     const res = _h.res();
     return '<div class="kta-soussol-tete"><span class="kta-soussol-titre">' + F.ico("m-sol-relief") + " <span>" + esc(_t("titre")) + "</span></span>" +
-      '<button type="button" class="kta-panneau-close" data-coupe="fermer" aria-label="' + esc(_t("fermer")) + '">✕</button></div>' +
-      '<div class="kta-soussol-messages" role="status">' + (_phase === "pret" ? (_message ? F.ligneMessage(_message) : "")
+      F.boutonReplier(_h.replie()) + '<button type="button" class="kta-panneau-close" data-coupe="fermer" aria-label="' + esc(_t("fermer")) + '">✕</button></div>' +
+      '<div class="kta-soussol-messages kta-coupe-messages" role="status">' + (_phase === "pret" ? (_message ? F.ligneMessage(_message) : "")
         : '<div class="kta-coupe-consigne">' + esc(_t("poser" + _phase)) + "</div>") + "</div>" +
       (_phase === "pret" ? _corpsPret() : _phase === "point" ? V.btn("annulerPoint", esc(_t("annuler")), "kta-btn-ghost kta-btn-small") : "") +
       F.ligneAvertissement(F.reussie(res) ? res : null, !!_h.garde(), false);
@@ -364,6 +368,7 @@
   // ── Ouvrir, fermer ──────────
   function demarrer(hote) {
     if (_h) arreter();
+    F.desarmerAutres(hote.map);
     _h = hote;
     _phase = "A";
     _monterLigne();

@@ -174,6 +174,7 @@
     garde: function () { return _garde; },
     attente: function () { return !!_attente; },
     refaire: _majBande,
+    replie: function () { return _replie; },
     zone: function () { return _zone(); },
     chercher: function () { _lancer(); },
     envoi: function () { return _t("coupeterrain.envoiPlan", { brgm: S.DOMAINES.brgm }); },
@@ -338,7 +339,7 @@
   }
   function _majBande() {
     if (!_bande) return;
-    _bande.classList.toggle("kta-soussol-repliee", _replie && !K.actif());
+    _bande.classList.toggle("kta-soussol-repliee", _replie);
     if (K.actif()) { _bande.innerHTML = K.bandeHtml(); return; }
     const reussie = _reussie(), coupe = !S.autorise();
     _bande.innerHTML =
@@ -346,7 +347,7 @@
         esc(_t("soussol.nom") + (_reussie() ? " · " + _t("soussol.plan.compte", { n: _nb(_surPlan.length) }) : "")) + "</span></span>" +
         (_res && !_attente ? F.bouton("chercher", "refresh-cw", "soussol.btn.rejouer") : "") +
         (_res || _attente ? F.bouton("garder", _garde ? "circle-check" : "save", _garde ? "soussol.btn.gardee" : "soussol.btn.garder", !reussie || !!_garde) : "") +
-        F.bouton("replier", _replie ? "chevron-up" : "chevron-down", _replie ? "soussol.plan.deplier" : "soussol.plan.replier") +
+        F.boutonReplier(_replie) +
         '<button type="button" class="kta-panneau-close" data-g="fermer" aria-label="' + esc(_t("soussol.btn.fermer")) + '">✕</button></div>' +
       (_res || _attente ? '<div class="kta-soussol-puces">' + F.puces(_coches, _compter) + "</div>" : "") +
       (reussie ? R.resumeHtml(_ctx()) : "") +
@@ -451,8 +452,13 @@
     const roads = typeof window.getRoads === "function" ? window.getRoads() || [] : [];
     return !!window.ItiSurvol.urgenceEnCours(roads.find(function (r) { return r && r.type === "itinerary" && !r._preview; }) || null);
   }
+  // Bandeau d'un geste en cours (choisir un point, recaler, supprimer…) : il flotte au même endroit que la bande.
+  function _autreBandeau() {
+    return Array.from(document.querySelectorAll(".kta-iti-floater, .kta-supp-trace-floater, .kta-recal-barre, .kta-racc-bandeau:not(.kta-iti-alt-haut), .kta-ajuster-bandeau"))
+      .some(function (e) { return e.getClientRects().length > 0; });
+  }
   function _veiller() {
-    if (_map && (_map !== window.map || _urgence())) fermer();
+    if (_map && (_map !== window.map || _urgence() || _autreBandeau())) fermer();
     _suivreBande();
   }
   function _surMouvement() { _suivreBande(); _dessiner(); }
@@ -474,6 +480,8 @@
     const id = window._currentLoadedPlanId || null, t = _lireCalage();
     if (_planId !== id) _oublier();
     if (!t) { F.toast(_t("soussol.plan.sansCalage"), "warn"); return false; }
+    F.desarmerAutres(window.map);
+    if (_autreBandeau()) { F.toast(_t("soussol.plan.autreOutil"), "warn"); return false; }
     _transfo = t;
     _planId = id;
     _map = window.map;

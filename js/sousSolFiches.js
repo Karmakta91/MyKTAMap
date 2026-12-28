@@ -340,6 +340,14 @@
   function reussie(res) {
     return !!res && S.COUCHES.some(function (c) { const e = res.couches[c.id]; return e && !e.erreur; });
   }
+  // Un seul outil à la fois sur la carte : ceux qui s'arment au doigt, ou dont le bandeau flotte par-dessus les fenêtres.
+  function desarmerAutres(map) {
+    ["OsmMesure", "OsmCoords"].forEach(function (m) { if (window[m]) window[m].desactiver(map); });
+    if (map === window.map && window._desactiverTousLesModes) window._desactiverTousLesModes();
+  }
+  function boutonReplier(replie) {
+    return bouton("replier", replie ? "chevron-up" : "chevron-down", replie ? "soussol.plan.deplier" : "soussol.plan.replier");
+  }
   function bouton(geste, ico, cle, off) {
     return '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small" data-g="' + geste + '" title="' + esc(_t(cle)) +
       '" aria-label="' + esc(_t(cle)) + '"' + (off ? " disabled" : "") + ">" + _ico(ico) + "</button>";
@@ -372,6 +380,8 @@
   window.KtaSousSolFiches = {
     t: _t, ico: _ico, nb: _nb, poids: _poids, jour: _jour, toast: _toast, texteErreur: _texteErreur,
     ouvrirAvertissement: ouvrirAvertissement,
+    desarmerAutres: desarmerAutres,
+    boutonReplier: boutonReplier,
     nomDe: nomDe,
     texteFiche: texteFiche,
     urlLicence: urlLicence,

@@ -5032,8 +5032,9 @@ body.kta-instance-pro #splashLicense .kta-licence-pro { display: inline-block; }
   .kta-osm-home-map { min-height: clamp(220px, 32vh, 480px); }
 }
 .kta-osm-home-footer {
-  padding: 4px 10px;
+  padding: 2px 8px;
   font-size: 10.5px;
+  line-height: 1.35;
   color: var(--kta-texte-3);
   border-top: 1px solid var(--kta-bordure);
   text-align: center;
@@ -18048,6 +18049,10 @@ body.kta-theme-light .kta-profil-tick   { fill: #5a6478; }
 body.kta-theme-light #kta-osm-coord-floater {
   background: #ffffff; color: var(--kta-texte); border-color: rgba(60, 110, 200, 0.5);
 }
+/* Bandeaux au-dessus des fenêtres (z-index) : une fenêtre ouverte les cache, ils reviennent à sa fermeture, points compris.
+   La Vue OSM, elle-même une fenêtre, garde les siens. */
+html:has(> .kta-readme-modal-overlay:not(#kta-osm-view-overlay)) #kta-osm-mes-floater,
+html:has(> .kta-readme-modal-overlay:not(#kta-osm-view-overlay)) #kta-osm-coord-floater { visibility: hidden; }
 body.kta-theme-light .kta-osm-coord-info { color: #1c4fa8; }
 
 body.kta-theme-light #kta-osm-mes-floater {
@@ -19214,12 +19219,13 @@ button.kta-cfg-ligne-action {
   /* La rangée « Afficher les plans du site » prend la hauteur de sa carte : rien n'est ajouté que le manque. */
   .loader-plans-filters { padding-top: 0; padding-bottom: 0; }
   .loader-plans-filter-row { min-height: 32px; }
-  /* Pied de l'accueil et de la Vue carte : les lignes qui portent un lien passent à 32 px, et chaque lien reçoit une
+  /* Pied de l'accueil : les lignes qui portent un lien passent à 32 px, et chaque lien reçoit une
      zone transparente de 32 px de haut, contenue dans sa ligne (soulignement et badge de version restent collés au
      texte). */
   .kta-loader-copyright-line2,
-  .kta-loader-contact,
-  .kta-osm-home-attr { line-height: 32px; }
+  .kta-loader-contact { line-height: 32px; }
+  /* Crédits de la carte (décision produit) : mentions légales, pas des commandes ; la place va à la carte. */
+  .kta-osm-home-attr { line-height: 20px; }
   .kta-loader-copyright-version { line-height: 15px; }
   .kta-loader-copyright a,
   .kta-osm-home-attr a,
@@ -19236,6 +19242,7 @@ button.kta-cfg-ligne-action {
     height: 32px;
     transform: translate(-50%, -50%);
   }
+  .kta-osm-home-attr a::after { height: 20px; }
   .kta-cnx-chip { min-height: 32px; }
   .kta-offline-dot { width: 32px; height: 32px; }
 }
@@ -19828,8 +19835,13 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
 /* Repliée : le titre et l'avertissement restent, jamais des points sans lui. */
 .kta-soussol-repliee .kta-soussol-puces,
 .kta-soussol-repliee .kta-soussol-resume,
-.kta-soussol-repliee .kta-soussol-messages,
-.kta-soussol-repliee > .kta-btn { display: none; }
+.kta-soussol-repliee .kta-soussol-messages:not(.kta-coupe-messages),
+.kta-soussol-repliee .kta-soussol-viser,
+.kta-soussol-repliee .kta-soussol-raison,
+.kta-soussol-repliee .kta-soussol-envoi,
+.kta-soussol-repliee .kta-soussol-rayons,
+.kta-soussol-repliee .kta-coupe-galeries,
+.kta-soussol-repliee > .kta-btn:not([data-coupe]) { display: none; }
 .kta-soussol-alti { flex: 1 0 100%; display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
 .kta-soussol-alti-note { font-size: 11.5px; }
 .kta-popup-actions .kta-soussol-alti .kta-popup-btn { flex: 0 0 auto !important; }

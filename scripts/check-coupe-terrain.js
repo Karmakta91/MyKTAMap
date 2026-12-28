@@ -57,7 +57,7 @@ t("distance d'un forage à la ligne, sans signe", pres(f100[0].e, 90, 0.01) && p
 t("pâle au-delà de la moitié de l'écart", f100.map(function (f) { return f.pale; }).join() === "true,false,true", f100);
 t("profondeur inconnue : rendue inconnue, pas zéro", f100[0].prof === null && f100[1].prof === 12);
 t("écart de 250 m : le forage à 100,5 m entre ; de 50 m : un seul", C.forages(objets, A, EST, 250).length === 4 && C.forages(objets, A, EST, 50).length === 1);
-t("trois écarts proposés, bornes de longueur", C.ECARTS.join() === "50,100,250" && C.LONG_MIN === 50 && C.LONG_MAX === 5000);
+t("trois écarts proposés, bornes de longueur", C.ECARTS.join() === "50,100,250" && C.LONG_MIN === 50 && C.LONG_MAX === 10000);
 
 // ── 3. Relief ──────────
 const sol = [{ d: 0, z: 100 }, { d: 200, z: 120 }, { d: 400, z: null }, { d: 600, z: 110 }, { d: 1000, z: 90 }];
@@ -138,10 +138,10 @@ const reponse = function (z) {
   t("relief rangé de A à B, valeur « sans donnée » de l'IGN rendue inconnue", l[0].t === 0 && l[l.length - 1].t === 1 && l[0].z === 100 && l[l.length - 1].z === null &&
     l.every(function (p) { return p.z === null || p.z > 0; }), [l[0], l[l.length - 1]]);
   m = moteur({ reponse: reponse(function () { return 10; }) });
-  await m.S.profil({ lat: 46, lon: 2 }, { lat: 46.04, lon: 2 });
+  await m.S.profil({ lat: 46, lon: 2 }, { lat: 46.08, lon: 2 });
   const nMax = Number(new URL(m.urls[0]).searchParams.get("sampling"));
   await m.S.profil({ lat: 46, lon: 2 }, { lat: 46.0005, lon: 2 });
-  t("nombre de points demandés borné (20 à 200)", nMax === 200 && Number(new URL(m.urls[1]).searchParams.get("sampling")) === 20, nMax);
+  t("nombre de points demandés borné (20 à 400)", nMax === 400 && Number(new URL(m.urls[1]).searchParams.get("sampling")) === 20, nMax);
   m = moteur({ reponse: function (x) { const r = reponse(function () { return 10; })(x); r.elevations = r.elevations.slice(0, 10); return r; } });
   const court = await m.S.profil(PA, PB);
   t("réponse coupée en route : elle ne s'étire pas jusqu'à B", court[court.length - 1].t < 0.5, court[court.length - 1]);

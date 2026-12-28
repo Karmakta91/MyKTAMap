@@ -13,7 +13,7 @@
 // puis sa zone de toucher est sondée au pixel par elementFromPoint sur sa ligne et sa colonne médianes (une zone
 // étendue par un pseudo-élément compte, un voisin qui la couvre la coupe). Au doigt : zone ≥ 32 × 32 et rien ne
 // dépasse à droite de l'écran. Souris : boîtes de TAILLES_SOURIS inchangées.
-// Hors règle : marqueurs et tracés de la carte (contenu, pas interface), attribution des tuiles.
+// Hors règle : marqueurs et tracés de la carte (contenu, pas interface), crédits de la carte.
 // Usage : node scripts/smoke/checkup-cibles-accueil.js (SMOKE_PORT, KTA_MOTEURS ; CIBLES_SHOTS=<dossier> : captures)
 // Doc : docs/architecture/ui.md, paragraphe « Accueil et fenêtre ≡ Filtres au doigt »
 // =====================================================================
@@ -70,7 +70,7 @@ function lister(racineSel) {
   const sel = "button, a[href], [role=button], [role=tab], summary, select, input, label";
   const vus = [];
   racine.querySelectorAll(sel).forEach(function (e) {
-    if (e.closest(".leaflet-marker-pane, .leaflet-overlay-pane, .leaflet-control-attribution, [hidden]")) return;
+    if (e.closest(".leaflet-marker-pane, .leaflet-overlay-pane, .leaflet-control-attribution, .kta-osm-home-attr, [hidden]")) return;
     if (e.tagName === "INPUT" && (e.type === "hidden" || e.closest("label"))) return;
     if (e.tagName === "LABEL" && !e.querySelector("input")) return;
     const r = e.getBoundingClientRect(), s = getComputedStyle(e);

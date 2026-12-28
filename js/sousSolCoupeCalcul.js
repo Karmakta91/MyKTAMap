@@ -19,11 +19,11 @@
   const R_TERRE = 6371008.8, RAD = Math.PI / 180;
   const ECARTS = [50, 100, 250];
   const LONG_MIN = 50;          // les bouts partent arrondis à ~10 m : plus court, la ligne ne voudrait plus rien dire
-  const LONG_MAX = 5000;
+  const LONG_MAX = 10000;       // diamètre de la plus grande zone cherchée (KtaSousSol.RAYONS)
   const JOINT_M = 0.05;         // deux morceaux de galerie plus proches n'en font qu'un (joints du modèle)
   const HAUTEUR_MIN = 30;       // m montrés au moins : un terrain plat ne doit pas passer pour une falaise
 
-  // Repère de la ligne A → B, à plat autour de son milieu (erreur bien sous le mètre à LONG_MAX).
+  // Repère de la ligne A → B, à plat autour de son milieu (erreur de l'ordre du mètre à LONG_MAX).
   function axe(a, b) {
     const kx = R_TERRE * RAD * Math.cos((a.lat + b.lat) / 2 * RAD), ky = R_TERRE * RAD;
     const vx = (b.lon - a.lon) * kx, vy = (b.lat - a.lat) * ky, L = Math.hypot(vx, vy);

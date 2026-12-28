@@ -269,11 +269,11 @@
 
   // Relief le long d'une ligne (« Coupe du terrain ») → [{ t (0 en A, 1 en B), z | null }], par `t` croissant ; z nul hors
   // couverture (mer, étranger). 🔒 Les deux bouts partent TOUJOURS arrondis à ~10 m, sans réglage : l'appelant qui
-  // demanderait plus fin donnerait la place d'un plan. Un point tous les 10 m environ, entre 20 et 200.
+  // demanderait plus fin donnerait la place d'un plan. Un point tous les 10 m environ, entre 20 et 400.
   const DECIMALES_LIGNE = 4;
   async function profil(a, b, signal) {
     const f = function (v) { return v.toFixed(DECIMALES_LIGNE); };
-    const n = Math.max(20, Math.min(200, Math.round(distanceM(a, b) / 10) + 1));
+    const n = Math.max(20, Math.min(400, Math.round(distanceM(a, b) / 10) + 1));
     const j = _json(await _requete(URL_IGN + "altimetrie/1.0/calcul/alti/rest/elevationLine.json?lon=" + f(a.lon) + "%7C" + f(b.lon) +
       "&lat=" + f(a.lat) + "%7C" + f(b.lat) + "&resource=ign_rge_alti_wld&profile_mode=simple&sampling=" + n, signal));
     const l = Array.isArray(j.elevations) ? j.elevations : [];

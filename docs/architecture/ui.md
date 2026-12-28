@@ -2600,9 +2600,10 @@ Nouveau dossier / Sélectionner, puces d'étiquette (pilule gardée), boutons de
 les plans du site » (la carte qui l'entoure perd son retrait vertical : elle ne grandit que du manque), sélecteur de
 plan, deux boutons étroits et recherche de la Vue carte, « J'ai compris », ▾ du pied ; dans Filtres, niveau actif,
 Tous / Actif seul / Tout afficher / Tout masquer, lignes à case des calques, boutons et curseur d'opacité. **Pied de
-l'accueil et de la Vue carte** : les lignes qui portent un lien passent à 32 px de haut et chaque lien (et le badge
+l'accueil** : les lignes qui portent un lien passent à 32 px de haut et chaque lien (et le badge
 de version) reçoit un `::after` transparent de 32 px contenu dans sa ligne, soulignement et badge collés au texte ;
-pastille hors ligne et pastille de connexion à 32 px. Rien de coupé à 390 px ni en paysage tablette (1180 × 820,
+pastille hors ligne et pastille de connexion à 32 px. Exception (décision produit) : les crédits sous la carte, mentions
+légales, restent à 20 px par ligne, la place va à la carte. Rien de coupé à 390 px ni en paysage tablette (1180 × 820,
 1366 × 1024 : la grille perd la hauteur prise par le pied, « Charger ce plan » reste visible). 🛡️
 `scripts/smoke/checkup-cibles-accueil.js` (Chromium et WebKit, zone sondée au pixel ; souris : tailles d'avant).
 

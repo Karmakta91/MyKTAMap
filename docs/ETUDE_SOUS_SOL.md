@@ -73,7 +73,7 @@ Décisions des 27 et 28/12/2026 :
 6. **Grossissement des hauteurs** affiché avec sa valeur calculée.
 7. **Image** enregistrable : sources, licence et date, sans nom de plan ni coordonnées.
 
-Choix de réalisation : bouts arrondis à 4 décimales partout (~10 m), accueil compris ; ligne de 50 m à 5 km, bornée et dite ; un
+Choix de réalisation : bouts arrondis à 4 décimales partout (~10 m), accueil compris ; ligne de 50 m à 10 km (le diamètre de la plus grande zone), bornée et dite ; un
 forage hors des deux bouts n'est pas montré ; un forage bien plus profond que le reste est coupé par une flèche ; l'épaisseur
 s'arrête au plafond de la galerie (son sol plus la hauteur du niveau).
 

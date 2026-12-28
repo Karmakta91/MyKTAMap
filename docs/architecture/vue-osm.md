@@ -88,9 +88,9 @@ attribution. Aucune autre URL de tuile n'est écrite dans `osmView.js`, `fondOsm
   porte sa propre CSP hors de ce dépôt : sans la même ligne, le repli ci-dessus s'applique.
 - **Widget de l'accueil** (`osmHomePreview.js > _poserFond`) : `creerCouche(courant().id)`, remplacée à chaque
   `kta:fondCarteChange` sans remonter le widget.
-  Pas de contrôle d'attribution Leaflet : le pied (`_majPied`) écrit le domaine contacté (`osm_home.footer.tiles`,
-  paramètre `{domaine}`) et l'attribution du fond, plus celle d'OSM et son domaine dès le premier remplacement d'une
-  tuile IGN (lu à `tileload`, `ktaReplis`).
+  Pas de contrôle d'attribution Leaflet : le pied (`_majPied`) écrit les seuls crédits exigés par les
+  licences, chaque source une fois : l'attribution du fond, plus celle d'OSM dès le premier remplacement d'une tuile IGN
+  (lu à `tileload`, `ktaReplis`), plus le BRGM. Les domaines contactés se lisent dans Configuration et l'audit réseau.
 - **Mode Secours** : sa carte est la fenêtre Vue carte (bouton 🌍 du scénario, capture du briefing), qui suit le fond.
   Le repli hors écran de la capture (`secoursMode.js > _captureOsmCanvasForBriefing`, Vue carte indisponible) prend
   `_idFondBriefing()` : 🔒 **sans la case Fonds de carte, en incognito ou hors ligne, `null` : aucune couche de tuiles, aucune requête**
@@ -1429,11 +1429,17 @@ ligne, elle passe sous le message : `osmHomePreview.js > _ajouterSousSol`), lign
 
 - **Bande prête dès l'ouverture**, carte agrandie. « Chercher ici » demande la zone du cercle pointillé
   (`_zoneVisee` : centre de la carte, rayon 1, 3 ou 5 km), dessiné en direct par `_majVise`. Grisé, raison écrite, tant
-  que la zone est celle déjà affichée (`_dejaLa`) ou que la carte est trop loin (`ZOOM_MIN`). La loupe ouvre la fenêtre :
+  que la zone est celle déjà affichée (`_dejaLa`) ou que la carte est trop loin (`ZOOM_MIN`). Une zone affichée, le cercle et
+  « Chercher ici » s'effacent (`_onVise`) : la carte se déplace librement, « Nouvelle recherche » les ramène. La loupe ouvre la fenêtre :
   ville, point GPS, zones gardées. Hors ligne, la bande le dit et ouvre les zones gardées.
 - **Carte sans plan** : outil ouvert, `mount()` rend le widget même sans plan calé, fonds coupés ou hors ligne ;
   `_renderWidget` accepte alors `sel` nul. 🔒 `_fondPermis()` garde les tuiles : fonds refusés, la carte est nue.
   Réduire le plein écran ferme l'outil ; les résultats restent en mémoire, rouvrir ne redemande rien.
+- **Réduire la bande** (chevron à côté de la croix, accueil, plan et coupe ; `F.boutonReplier`, `.kta-soussol-repliee`) : le titre et
+  l'avertissement restent. Une recherche lancée la rouvre à l'accueil : une panne doit se lire.
+- **Un seul outil à la fois** : ouvrir Sous-sol ou sa coupe ferme Mesurer et Coordonnées et désarme l'outil de la carte du plan
+  (`F.desarmerAutres`) ; Mesurer ou Coordonnées arrête la coupe (`arreterCoupe`). Une fenêtre ouverte cache leurs bandeaux
+  (CSS). Sur un plan, le bandeau d'un geste en cours (`_autreBandeau`) ferme la bande et l'empêche de s'ouvrir.
 - 🩸 Les deux cercles ont leur propre moteur SVG : la carte est en `preferCanvas`, et son canvas prendrait les touchers.
 
 ### Sur un plan calé
@@ -1494,7 +1500,7 @@ galeries, point choisi). Tant qu'elle est active, `_majBande` rend `K.bandeHtml(
 - **Pose** : le toucher est pris en **capture** sur le conteneur, ni fiche ni outil ne le voit. 🩸 Ne pas armer un « mode clic
   carte » : `mapBearing.js` redresserait la vue. Poignées de 44 px déplacées à la main (`mouseEventToLatLng` suit la rotation, le
   glissé des marqueurs de Leaflet non). Pendant le glissé, trois traits SVG bougent, ni la carte ni la bande ne se refont.
-- **Bornes** : 50 m à 5 km (`LONG_MIN`, `LONG_MAX`). Trop longue, le bout touché revient sur la ligne et c'est dit ; trop courte,
+- **Bornes** : 50 m à 10 km (`LONG_MIN`, `LONG_MAX`), le diamètre de la plus grande zone ; relief demandé en 20 à 400 points. Trop longue, le bout touché revient sur la ligne et c'est dit ; trop courte,
   le bouton est grisé. `_montrerLigne` ramène les deux bouts au-dessus de la bande.
 - **Galeries** : pièces convexes de `KtaGalerie.modele(niveau)` coupées par la ligne en pixels du plan, rapportées à sa longueur.
   Niveaux de `_solsDesNiveaux` (table d'usine = rien). Altitude = sol de l'IGN au point choisi − profondeur ; épaisseur jusqu'au

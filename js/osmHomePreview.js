@@ -694,7 +694,7 @@
       // opacité par plan, filtres globaux et tags vivent dans la modale « 🎚️ Plans & filtres »
       '<div class="kta-osm-home-map" id="ktaOsmHomeMap"></div>' +
       '<div id="ktaSousSolBande"></div>' +   // bande de l'outil Sous-sol, vide tant qu'il est fermé
-      // pied : domaine contacté et attribution du fond affiché (_majPied)
+      // pied : les seuls crédits exigés par les licences, chaque source une fois (_majPied)
       '<div class="kta-osm-home-footer">' +
         '<span id="ktaOsmHomeTuiles"></span> ' +
         '<span id="ktaOsmHomeAttr" class="kta-osm-home-attr"></span>' +
@@ -733,12 +733,14 @@
     const coordBtn = container.querySelector("#ktaOsmHomeCoordBtn");
     if (coordBtn) {
       coordBtn.addEventListener("click", function () {
+        if (window.KtaSousSolCarte) window.KtaSousSolCarte.arreterCoupe();
         if (window.OsmCoords) window.OsmCoords.activer(_mapInstance);
       });
     }
     const mesureBtn = container.querySelector("#ktaOsmHomeMesureBtn");
     if (mesureBtn) {
       mesureBtn.addEventListener("click", function () {
+        if (window.KtaSousSolCarte) window.KtaSousSolCarte.arreterCoupe();
         if (window.OsmMesure) window.OsmMesure.activer(_mapInstance);
       });
     }
@@ -3570,7 +3572,7 @@
     _majPied();
   }
 
-  // Pied selon le fond : domaine contacté, attribution (plus celle d'OSM après un remplacement).
+  // Pied selon le fond : son attribution (plus celle d'OSM après un remplacement), celle du sous-sol ; fond coupé, dit.
   function _majPied() {
     const F = window.KtaFondsCarte;
     if (!F) return;
@@ -3578,13 +3580,12 @@
     const repli = affiche.id !== F.OSM && !!(_fondLayer && _fondLayer.ktaReplis);
     const tuiles = document.getElementById("ktaOsmHomeTuiles");
     if (tuiles) {
-      tuiles.textContent = _fondPermis() ? window.I18n.t("osm_home.footer.tiles", {
-        domaine: affiche.domaine + (repli ? ", " + F.fond(F.OSM).domaine : "") }) : window.I18n.t("soussol.fondCoupe");
+      tuiles.textContent = _fondPermis() ? "" : window.I18n.t("soussol.fondCoupe");
     }
     const attr = document.getElementById("ktaOsmHomeAttr");
     // innerHTML : attributions de la table (constantes du module, liens compris), rien de l'utilisateur
     if (attr) {
-      const sousSol = window.KtaSousSolCarte ? window.KtaSousSolCarte.creditHtml() : "";
+      const sousSol = window.KtaSousSolCarte ? window.KtaSousSolCarte.creditHtml(_fondPermis() && affiche.id !== F.OSM) : "";
       attr.innerHTML = [_fondPermis() ? affiche.attribution + (repli ? " · " + F.ATTR_OSM : "") : "", sousSol]
         .filter(Boolean).join(" · ");
       attr.setAttribute("data-fond", affiche.id);

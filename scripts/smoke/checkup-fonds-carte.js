@@ -636,8 +636,8 @@ async function verifCreditMobile(page, sel, nomCarte, theme) {
     page = s.page;
     await allerAccueil(page);
     const a1 = await attendreAccueil(page);
-    verif("accueil OSM : tuiles OSM, aucune requête IGN, pied tile.openstreetmap.org et © OpenStreetMap (ODbL)",
-      a1.tuilesOsm > 0 && a1.tuilesIgn === 0 && s.etat.ign.length === 0 && /tile\.openstreetmap\.org/.test(a1.pied || "") &&
+    verif("accueil OSM : tuiles OSM, aucune requête IGN, pied réduit au crédit © OpenStreetMap (ODbL)",
+      a1.tuilesOsm > 0 && a1.tuilesIgn === 0 && s.etat.ign.length === 0 && a1.pied === "" &&
       a1.attribution === "© OpenStreetMap (ODbL)", a1);
 
     console.log("— A2 : le widget suit le fond choisi (IGN aérien) —");
@@ -645,18 +645,17 @@ async function verifCreditMobile(page, sel, nomCarte, theme) {
     const a2 = await attendreAccueil(page);
     verif("accueil IGN aérien : tuiles data.geopf.fr à la place des tuiles OSM, sans recharger",
       a2.tuilesIgn > 0 && a2.tuilesOsm === 0 && s.etat.ign.some(function (u) { return /ORTHOPHOTOS/.test(u); }), a2);
-    verif("accueil IGN : pied data.geopf.fr, attribution IGN seule",
-      /data\.geopf\.fr/.test(a2.pied || "") && !/openstreetmap/.test(a2.pied || "") && /IGN/.test(a2.attribution || "") &&
+    verif("accueil IGN : pied réduit à l'attribution IGN",
+      a2.pied === "" && /IGN/.test(a2.attribution || "") &&
       !/OpenStreetMap/.test(a2.attribution || ""), a2);
 
     console.log("— A3 : hors couverture (IGN en 404) dans le widget —");
     s.etat.ignHors = true;
     await page.evaluate(function () { window.KtaFondsCarte.choisir("ign-plan"); });
     const a3 = await attendreAccueil(page);
-    verif("accueil hors couverture : tuile OSM à la place, attribution IGN et OpenStreetMap, pied avec les deux domaines",
+    verif("accueil hors couverture : tuile OSM à la place, attribution IGN et OpenStreetMap",
       a3.tuilesOsm > 0 && s.etat.ign.some(function (u) { return /PLANIGNV2/.test(u); }) && /IGN/.test(a3.attribution || "") &&
-      /OpenStreetMap/.test(a3.attribution || "") && /data\.geopf\.fr/.test(a3.pied || "") &&
-      /tile\.openstreetmap\.org/.test(a3.pied || ""), a3);
+      /OpenStreetMap/.test(a3.attribution || "") && a3.pied === "", a3);
     s.etat.ignHors = false;
 
     console.log("— A4 : retour OSM dans le widget —");
@@ -666,7 +665,7 @@ async function verifCreditMobile(page, sel, nomCarte, theme) {
     await page.evaluate(function () { window.__acc.setZoom(window.__acc.getZoom() + 1, { animate: false }); });
     const a4 = await attendreAccueil(page);
     verif("accueil retour OSM : tuiles OSM, plus de requête IGN, pied et attribution OSM",
-      a4.tuilesOsm > 0 && a4.tuilesIgn === 0 && s.etat.ign.length === nIgnA && /tile\.openstreetmap\.org/.test(a4.pied || "") &&
+      a4.tuilesOsm > 0 && a4.tuilesIgn === 0 && s.etat.ign.length === nIgnA && a4.pied === "" &&
       !/IGN/.test(a4.attribution || ""),
       { a4: a4, ign: s.etat.ign.length - nIgnA });
 
