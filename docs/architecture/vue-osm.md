@@ -1494,8 +1494,8 @@ Une ligne A-B posée sur l'une ou l'autre carte, vue de profil. `KtaSousSolCoupe
 appelante ; l'hôte (contrat en tête de `sousSolCoupe.js`) donne ses conversions, ses résultats et, sur un plan, `plan` (niveaux,
 galeries, point choisi). Tant qu'elle est active, `_majBande` rend `K.bandeHtml()` et la fiche du sol se tait.
 
-- 🔒 **Une requête, un geste.** `KtaSousSol.profil(a, b)` est appelé par « Voir la coupe » seul ; les bouts partent toujours à
-  4 décimales, sans réglage. La même ligne revue ne redemande rien. Sur un plan, `altitude` du point choisi part avec (arrondie) ;
+- 🔒 **Un geste.** `KtaSousSol.profil(a, b)` puis `.couches(rects)` sont appelés par « Voir la coupe » seul ; les bouts partent toujours à
+  4 décimales, sans réglage. La même ligne revue ne redemande rien ; des couches en panne se redemandent sans le relief. Sur un plan, `altitude` du point choisi part avec (arrondie) ;
   en panne, la coupe s'ouvre sans galeries et le dit.
 - **Pose** : le toucher est pris en **capture** sur le conteneur, ni fiche ni outil ne le voit. 🩸 Ne pas armer un « mode clic
   carte » : `mapBearing.js` redresserait la vue. Poignées de 44 px déplacées à la main (`mouseEventToLatLng` suit la rotation, le
@@ -1507,18 +1507,42 @@ galeries, point choisi). Tant qu'elle est active, `_majBande` rend `K.bandeHtml(
   **plafond** (`getNiveauVertical(n).hauteurM`), min et max sur le relief. Point : pref `pointSol` (`config.js >
   getPlanPointSol`), en fractions de l'image, jamais exportée.
 - **Relief absent** (mer, étranger : -99999) : rien n'est dessiné ni interpolé dans le trou, et la part est dite.
-- **Dessin** : terrain d'une seule teinte, jamais de dégradé ni de trame (se lirait comme une couche). Grossissement = celui de
+- **Dessin** : terrain d'une seule teinte = rien n'est connu ; jamais de dégradé ni de motif. Grossissement = celui de
   l'échelle calculée. Teintes : jetons `--kta-coupe-*`, relus à chaque dessin. Le repère est un trait HTML par-dessus le canvas :
   le suivre ne redessine rien.
 
-🛡️ `check-coupe-terrain.js` (calcul et demande exécutés) · `checkup-coupe-terrain.js`, Chromium et WebKit, réponses fabriquées.
+**Couches géologiques** (`js/sousSolCouches.js`, calcul pur ; décisions et mesure : `docs/ETUDE_SOUS_SOL.md`)
+
+- **Demande** (`sousSolDonnees.js`) : `couloir(a, b, surPlan)` donne les rectangles ; accueil, des tranches le long de la ligne, 400 m de
+  chaque côté, bords sur une grille ; 🔒 plan, `zoneAutour` découpée en carreaux de 0,02° **dans un ordre fixe** (du plus proche au plus loin
+  trahirait la ligne). ~11 Ko par forage, sans compression ni filtre : 250 par page, 3 à la fois, arrêt à 2 000 forages ou 45 s
+  (`tronque`). Une panne garde ce qui est arrivé et la dit (`erreur`). Mémoire de la page par rectangle, `oublierCouches` en quittant un plan.
+- Les couches apportent **tous** les forages du couloir (même base que le WFS) : une recherche faite avant n'est plus nécessaire à la
+  coupe, elle n'ajoute que ses fiches. « Chercher » ne revient dans la bande que si les couches ont échoué.
+- **Une couleur = une formation**, jamais une roche : `FORMATIONS` (Île-de-France, code `GLU` du BRGM → 15 formations dans l'ordre
+  stratigraphique), teinte `--kta-couche-<rang + 1>`, la même dans les deux thèmes, toujours doublée de son numéro. Code hors table ou passe
+  sans code : hachures grises, texte du forage au toucher. ⚠️ Un code ajouté se vérifie contre le texte et la place des passes voisines.
+- **Fond supposé** (`preparer` puis `fond`) : on calcule les LIMITES entre formations, pas les couches (inverse de la distance, 6 plus
+  proches, 800 m), seulement entre deux forages qui les encadrent ; `_ordonner` les remet dans l'ordre à chaque verticale : deux couches ne
+  se croisent jamais. Formation absente sous une plus jeune = épaisseur nulle ; absente au-dessus de la première en place = érodée,
+  on n'en dit rien. Un forage qui commence sous une limite, ou s'arrête avant, ne compte que si le calcul le contredirait. Exclus et dits : ordre
+  impossible, altitude inconnue ou à plus de 12 m du relief, forage à plus de 15 m de trois voisins au moins.
+- **Vides** (`vide`, `vides`) : lus dans le texte des passes ; cotes écrites, sinon la passe entière quand elle est le vide ; « avec vides »
+  sans cote = signalé d'un triangle, sans profondeur.
+- **Lecture** : toucher une passe, ou haut / bas au clavier ; sur le fond, la formation supposée. Interrupteur du fond : dessin,
+  légende, réserve et image changent ensemble (`_changerFond`).
+
+🛡️ `check-coupe-terrain.js`, `check-coupe-couches.js` (calcul et demande exécutés) · `checkup-coupe-terrain.js`, Chromium et WebKit, réponses fabriquées.
 
 ### Profondeur calée sur un forage
 
 `sousSolFiches.js > ouvrirFiche` demande à la vue `calage(o)` (plan seulement) ses phrases et ses boutons ; `sousSolPlan.js > _pourCalage`
 est l'hôte. Décisions : `docs/ETUDE_SOUS_SOL.md`.
 
-- ⚠️ **La profondeur atteinte n'est jamais celle du vide** : le champ ne se remplit que d'une lecture déjà faite par l'utilisateur.
+- ⚠️ **La profondeur atteinte n'est jamais celle du vide** : le champ se remplit d'une lecture déjà faite par l'utilisateur, sinon d'un
+  vide que le BRGM décrit (`proposer` : 1 m de haut au moins, celui dont le sol est le plus proche du réglage), source dite. Ce qui
+  est saisi à la main gagne ; rien ne change sans « Valider ».
+- 🔒 **Une demande au bouton** si les couches n'ont pas été reçues : `couches(carreau(o))`, le carreau de 2 km, jamais le forage.
 - **Galerie sous le point** (`galeries`) : mêmes pièces que la coupe (`KtaGalerie.modele`), à `MARGE_M` (10 m) près. Le niveau proposé est le
   plus haut d'après son sol **réglé**, dedans avant voisin ; l'utilisateur peut en prendre un autre. Sans échelle, la fiche se tait.
 - **Calcul** (`calculer`) : sol = lu, plus la hauteur du niveau si c'est le toit ; `config.js > decalerProfondeurs` déplace tous les niveaux
@@ -1526,7 +1550,7 @@ est l'hôte. Décisions : `docs/ETUDE_SOUS_SOL.md`.
 - **Écriture** (`config.js`) : `calerPlanSurForage` pose sols et `pointSol` et garde l'état d'avant ; `noterForageLu` retient une lecture sans rien
   changer ; `annulerCalageForage` rend l'état d'avant. Pref `calageForage`, propre à l'appareil, jamais exportée. ⚠️ Une saisie faite ensuite
   dans les Réglages gagne : le forage ne « sert » plus et l'annuler disparaît.
-- La coupe ouverte se relit par `KtaSousSolCoupe.profondeursChangees`. Aucune requête.
+- La coupe ouverte se relit par `KtaSousSolCoupe.profondeursChangees`.
 - **Plan à un niveau** : ses galeries sont le niveau 0 de la table des sols (la clé que `getNiveauVertical(null)` lit déjà) et
   `KtaGalerie.modele(null)`, tous niveaux confondus ; un autre niveau resté en préférence est ignoré, pas effacé. Textes en `…Mono`,
   sans numéro de niveau. Saisie : `multilevel-pathfinding.md` § Hauteur et écart par niveau.
@@ -1543,8 +1567,8 @@ ajouter `zoomend` poserait tout deux fois. Au plus près (zoom 18 à l'accueil,
 zoom maximal sur un plan), seuls les points superposés restent groupés. Une forme par calque en plus de la couleur
 (`--kta-soussol-*`). Une couche en panne n'efface pas les autres ; date, crédit BRGM et enregistrement n'apparaissent
 que si au moins une couche a répondu. Un refus de CSP est reconnu par `securitypolicyviolation` et dit comme tel :
-`connect-src` doit porter `https://geoservices.brgm.fr` et `https://data.geopf.fr` (les tuiles IGN passent, elles, par
-`img-src`). `sw.js` ne touche pas ces domaines. Zones gardées : IDB `myktamap_sous_sol`, magasin `zones`.
+`connect-src` doit porter `https://geoservices.brgm.fr`, `https://data.geoscience.fr` et `https://data.geopf.fr` (les tuiles IGN
+passent, elles, par `img-src`). `sw.js` ne touche pas ces domaines. Zones gardées : IDB `myktamap_sous_sol`, magasin `zones`.
 
 🛡️ `check-sous-sol.js` (moteur exécuté, case absente / refusée, zone d'un plan jamais égale à son emprise, domaines
 cités dans les textes et les CSP) · `checkup-sous-sol.js` (accueil) et `checkup-sous-sol-plan.js` (plan), Chromium et

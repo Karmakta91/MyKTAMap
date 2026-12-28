@@ -64,12 +64,11 @@ Décisions des 27 et 28/12/2026 :
 2. **Surface = relief de l'IGN**, le long de la ligne. La ligne part arrondie et l'écran le dit avant l'envoi ; rien ne part
    sans « Voir la coupe ».
 3. **Forages à moins de 100 m de la ligne**, réglable à 50 ou 250 m ; ceux qui en sont loin sont plus pâles, avec leur distance.
-   Ce sont ceux de la recherche déjà faite : sans elle, un bouton la propose et dit ce qu'il envoie.
+   Ils arrivent avec les couches ; une recherche faite avant ajoute ses fiches. Couches en panne : un bouton propose la recherche.
 4. **Niveaux et galeries** d'un plan calé, avec l'épaisseur de terrain au-dessus. La profondeur est celle des Réglages ; elle est
    vraie sous **un point choisi** une fois par l'utilisateur, préférence de l'appareil. Le réseau est dessiné à plat à cette
    altitude. Table absente ou restée à la proposition d'usine : pas de galeries, et l'écran dit où saisir.
-5. **Jamais de couches de roche interpolées** : rien n'est supposé entre deux forages, et l'écran comme l'image le disent, avec
-   l'avertissement (ordre de grandeur, pas la solidité du terrain).
+5. **Couches géologiques** (28/12/2026, remplace « jamais de couches interpolées ») : détail ci-dessous.
 6. **Grossissement des hauteurs** affiché avec sa valeur calculée.
 7. **Image** enregistrable : sources, licence et date, sans nom de plan ni coordonnées.
 
@@ -77,13 +76,39 @@ Choix de réalisation : bouts arrondis à 4 décimales partout (~10 m), accueil 
 forage hors des deux bouts n'est pas montré ; un forage bien plus profond que le reste est coupé par une flèche ; l'épaisseur
 s'arrête au plafond de la galerie (son sol plus la hauteur du niveau).
 
+### Couches géologiques
+
+Décisions du 28/12/2026 :
+
+1. **Une seule légende, par formation, jamais par roche** : même couleur = même formation, dans l'ordre stratigraphique, les plus jeunes en
+   haut, seulement celles présentes. Couche hors table ou sans code : le texte du forage, en gris hachuré, jamais une couleur inventée.
+2. **Forages en couleurs pleines**, à l'échelle ; toucher une couche donne ses profondeurs, sa formation et le texte du BRGM.
+3. **Entre les forages, couches supposées** : pâles, limites en tireté, seulement là où des forages les encadrent. Jamais croisées, dans
+   l'ordre, une formation absente s'amincit et disparaît. Un interrupteur les cache. L'écran et l'image disent SUPPOSÉ, et qu'une
+   faille, un fontis ou une carrière n'y paraît pas.
+4. **Vides et carrières** dits par un forage : dessin à part, dits dans la légende et la liste.
+5. **Service** : `data.geoscience.fr` (BRGM). Il ne sait pas filtrer : on reçoit aussi les forages sans couches, ~11 Ko chacun.
+
+**Table des formations** : le lexique officiel des codes ne répond pas. Rattachement établi sur 1 434 forages décrits de Paris, contre leurs
+textes et leur superposition : 3 seulement ont un ordre impossible. Deux regroupements voulus : argile plastique, fausses glaises et sables
+d'Auteuil (ils alternent, et ne sont pas séparés partout au même endroit), marnes infragypseuses avec les masses et marnes du gypse
+(deux codes voisins disent la même unité). Hors d'Île-de-France, les colonnes restent en gris et rien n'est supposé.
+
+**Mesure « forage caché »** (Paris, 250 forages retirés un par un, puis prédits par leurs voisins) : toit d'une couche à **1,8 m** en médiane,
+**7,6 m** neuf fois sur dix (505 toits) ; 76 % des mètres colorés portent la bonne formation. Rayon de 400 m : 1,7 m et 7,3 m, mais trois fois
+plus de terrain sans couleur ; le nombre de voisins ne change rien. Le contact argile / marnes de Meudon est le moins sûr (6,8 m).
+
+**Pas fait, à décider** : garder les couches dans une zone hors ligne. Réduites à ce que la coupe lit, elles pèsent ~2 Ko par forage
+décrit ; mais les obtenir pour une zone de 1 km en ville demande de recevoir 10 à 30 Mo une fois.
+
 ## Caler la profondeur sur un forage
 
 Décisions du 28/12/2026. Quand un forage tombe dans une galerie du plan, sa coupe peut dire à quelle profondeur est le vide.
 
-1. **Jamais automatique.** Le service ne donne que la profondeur **atteinte** : un forage de 45 m a pu traverser un vide à 20 m. Elle
-   n'est ni présentée ni pré-remplie comme celle du vide ; l'utilisateur saisit ce qu'il a lu, et rien ne change sans « Valider ».
-2. **Toit ou sol** est demandé, sans choix d'avance. L'app règle le sol : toit lu + hauteur de la galerie.
+1. **Jamais automatique.** La profondeur **atteinte** n'est pas celle du vide : un forage de 45 m a pu traverser un vide à 20 m. Elle
+   n'est ni présentée ni pré-remplie comme telle. Quand les couches du forage décrivent un vide, l'app le **propose** comme valeur de
+   départ, source dite (28/12/2026) ; sinon l'utilisateur saisit ce qu'il a lu. Rien ne change sans « Valider ».
+2. **Toit ou sol** est demandé, sans choix d'avance s'il n'y a pas de vide décrit (sinon le sol, que l'app règle directement). L'app règle le sol : toit lu + hauteur de la galerie.
 3. **Tous les niveaux qui ont une profondeur se décalent d'autant**, même plus hauts et sans galerie à cet endroit : tous les écarts sont gardés.
 4. **Deux forages qui se contredisent** : l'écart est montré, l'utilisateur choisit lequel sert. Pas de moyenne.
 5. **L'endroit du forage devient le point où les profondeurs sont vraies**, celui de la coupe du terrain, et c'est dit.
@@ -111,6 +136,7 @@ Tous sans clé, en CORS ouvert, interrogés depuis le navigateur. Vérifiés à 
 |---|---|---|
 | Forages et ouvrages déclarés (BSS) | `https://geoservices.brgm.fr/geologie` (WFS 2.0) | `BSS_TOTAL_SANS_LABEL` |
 | Exploitations fermées | `https://geoservices.brgm.fr/odmgm` | `EXPLOIT_FERMEE_P` |
+| Couches des forages | `https://data.geoscience.fr/api/gsmlbh/ogc/features/v1/…/gsmlbh:Borehole/items` | OGC API Features, `bbox`, `limit`, `startIndex` ; même base que la BSS |
 | Mouvements de terrain | `https://geoservices.brgm.fr/risques` | `MVT_LOCALISE` |
 | Cavités | `https://geoservices.brgm.fr/risques` | `CAVITE_LOCALISEE` |
 | Position d'une ville | `https://data.geopf.fr/geocodage/search` | communes, puis la mairie du même nom (le point d'une commune est le centre de son contour, parfois à 3 km du bourg) |
@@ -118,7 +144,8 @@ Tous sans clé, en CORS ouvert, interrogés depuis le navigateur. Vérifiés à 
 | Relief le long d'une ligne | `https://data.geopf.fr/altimetrie/…/elevationLine.json` | `ign_rge_alti_wld`, 20 à 200 points ; -99999 hors couverture (mer, étranger) |
 
 Le site InfoTerre, l'API Géorisques et les fiches d'ouvrage du BRGM ne répondaient pas : aucun lien n'y mène.
-Ce qui part : un rectangle arrondi à ~100 m vers l'extérieur (BRGM), celui d'un plan bien plus largement (§ Mode plan) ;
+Ce qui part : un rectangle arrondi à ~100 m vers l'extérieur (BRGM), celui d'un plan bien plus largement (§ Mode plan) ; pour les
+couches, un couloir autour de la ligne, 400 m au moins de chaque côté, ou la zone arrondie du plan ;
 le nom de ville tapé, le point touché ou les deux bouts arrondis d'une coupe (IGN).
 Jamais la position de l'appareil ni un contenu de plan.
 
@@ -144,13 +171,14 @@ Ces licences s'affichent au pied de la carte et dans la fenêtre « En savoir pl
   parfois coupé : `decoder` et `convertir` les réparent, sans rien inventer.
 - Une cavité « anthropique » du BSS peut n'être qu'une tranchée : elle reste un ouvrage déclaré.
 - L'absence de point ne dit rien du sous-sol.
-- **CSP** : sans les deux domaines dans `connect-src`, tout échoue et l'outil le dit
+- **CSP** : sans ses trois domaines dans `connect-src`, ce qui en dépend échoue et l'outil le dit (sans `data.geoscience.fr`, la coupe s'ouvre sans couches)
   (`docker/nginx-docker.conf`, `docs/nginx-csp-config.conf`).
 
 ## Ce qui reste
 
 - Essai sur appareil, accueil et mode plan : fluidité après une grosse recherche surtout.
-- **Coupe du terrain** : essai sur appareil (glissé d'un bout, lisibilité au soleil et sous terre).
+- **Coupe du terrain** : essai sur appareil (glissé d'un bout, lisibilité au soleil et sous terre) ; relecture de la table des formations
+  par un géologue ; formations d'autres régions.
 - **Lien vers la fiche d'un forage** : à poser quand le nouvel InfoTerre aura une adresse par ouvrage ; la phrase « site fermé » part avec.
 - **Profondeur d'un plan à un seul niveau** : le Générateur ne la propose pas, elle reste sur l'appareil. Question ouverte : la faire lire par le KMZ, dont
   les objets d'un tel plan n'ont pas tous un niveau.
