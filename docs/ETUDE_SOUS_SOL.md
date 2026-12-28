@@ -95,6 +95,10 @@ des profondeurs jamais saisies (valeurs d'usine) mènent d'abord à la saisie ; 
 profonde que le forage est signalée, pas refusée ; un seul retour en arrière, tant que les profondeurs n'ont pas été refaites à la main.
 Ce qui a été lu reste sur l'appareil, par plan, jamais exporté.
 
+**Plan à un seul niveau** : sa profondeur se saisit dans la fenêtre des niveaux, réduite au sol et à la hauteur (Réglages, bande de la coupe,
+fiche d'un forage). Champ vide au départ, aucune valeur proposée : on y vient souvent pour la hauteur seule, et une profondeur
+inventée serait validée sans être vue. Elle ne sert qu'à cet outil ; itinéraire, profil en long, 3D, Secours et exports ne la lisent pas.
+
 **Lien vers la fiche du BRGM : décidé, pas posé.** InfoTerre est fermé depuis le 21/10/2026 (page de fermeture relue le 28/12/2026) et les fiches
 des ouvrages sont annoncées indisponibles ; une version bêta était prévue fin décembre 2026. Un lien ne mènerait nulle part : la fenêtre
 donne la référence à citer au BRGM.
@@ -146,10 +150,10 @@ Ces licences s'affichent au pied de la carte et dans la fenêtre « En savoir pl
 ## Ce qui reste
 
 - Essai sur appareil, accueil et mode plan : fluidité après une grosse recherche surtout.
-- **Coupe du terrain** : essai sur appareil (glissé d'un bout, lisibilité au soleil et sous terre). Question ouverte : un plan
-  à **un seul niveau** n'a pas de profondeur à saisir dans les Réglages, ses galeries ne sont donc pas dessinées.
+- **Coupe du terrain** : essai sur appareil (glissé d'un bout, lisibilité au soleil et sous terre).
 - **Lien vers la fiche d'un forage** : à poser quand le nouvel InfoTerre aura une adresse par ouvrage ; la phrase « site fermé » part avec.
-- **Caler la profondeur d'un plan à un seul niveau** : il faut d'abord une profondeur à saisir pour lui.
+- **Profondeur d'un plan à un seul niveau** : le Générateur ne la propose pas, elle reste sur l'appareil. Question ouverte : la faire lire par le KMZ, dont
+  les objets d'un tel plan n'ont pas tous un niveau.
 - **Galeries non tracées** : un plan dessiné par ses seules structures (piliers, fronts) n'a pas de galerie à trouver sous un forage.
 - **Carte géologique** du BRGM au 1/50 000 en fond de carte : attend `img-src` de la CSP sur les trois serveurs.
 - Piste non décidée : les points dans les exports du plan.

@@ -1518,7 +1518,10 @@ est l'hôte. Décisions : `docs/ETUDE_SOUS_SOL.md`.
 - **Écriture** (`config.js`) : `calerPlanSurForage` pose sols et `pointSol` et garde l'état d'avant ; `noterForageLu` retient une lecture sans rien
   changer ; `annulerCalageForage` rend l'état d'avant. Pref `calageForage`, propre à l'appareil, jamais exportée. ⚠️ Une saisie faite ensuite
   dans les Réglages gagne : le forage ne « sert » plus et l'annuler disparaît.
-- La coupe ouverte se relit par `KtaSousSolCoupe.profondeursChangees`. Aucune requête. Un plan à un niveau : la fiche le dit, sans bouton.
+- La coupe ouverte se relit par `KtaSousSolCoupe.profondeursChangees`. Aucune requête.
+- **Plan à un niveau** : ses galeries sont le niveau 0 de la table des sols (la clé que `getNiveauVertical(null)` lit déjà) et
+  `KtaGalerie.modele(null)`, tous niveaux confondus ; un autre niveau resté en préférence est ignoré, pas effacé. Textes en `…Mono`,
+  sans numéro de niveau. Saisie : `multilevel-pathfinding.md` § Hauteur et écart par niveau.
 
 🛡️ `check-calage-forage.js` (calcul et préférences exécutés) · `checkup-calage-forage.js`, Chromium et WebKit, réponses fabriquées.
 

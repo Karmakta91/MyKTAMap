@@ -399,6 +399,8 @@ Profondeur **sous la surface**, en mètres, par niveau. **Trois états, et la di
 | **nombre** | profondeur connue (négatif vers le bas) |
 | **`null`** | « sans profondeur » — le niveau existe mais n'a pas d'altitude |
 
+Plan à un niveau : clé `"0"`, en préférence de l'appareil seulement (le Générateur ne l'écrit pas), lue par l'outil Sous-sol seul (`multilevel-pathfinding.md` § Hauteur et écart par niveau).
+
 🩸 Le `null` n'est pas un trou de saisie : c'est le niveau que l'import SIG donne au **topo historique**. Ce n'est pas un étage physique au-dessus, c'est une **convention d'empilement** pour séparer deux relevés du même endroit. Lui donner une altitude fausserait tout profil en long qui le traverse.
 
 ### `plan.niveauxHauteur` — plan-config.json
