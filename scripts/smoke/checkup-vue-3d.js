@@ -28293,9 +28293,9 @@ async function sectionReglagesLegers(nav) {
     verifier(a.pref === "default", nom + "powerPreference = default (carte dédiée non réveillée)", a);
     verifier(a.dpr === 2 && a.densite === 2 && a.cran === 0, nom + "écran ×2 : densité de départ 2", a);
     // ⚠️ Cadre des contrôles de charge : un moteur qui dessine la vue à plus de 10 images par seconde sans charge.
-    // La vue ne compte que les images à moins de 100 ms d'écart (vue3d.js > _mesurerImage, dt < 0,1 s) ; le WebKit
-    // de Playwright sous Windows met ~110 ms par image de la vue, même sans charge (mesuré : ~7 ms de JS, le reste
-    // dans son rendu WebGL ; ~16 ms sur une page vide) : aucune image mesurable, la densité ne peut pas bouger.
+    // Le WebKit de Playwright sous Windows met ~110 ms par image de la vue, même sans charge (mesuré : ~7 ms de JS, le
+    // reste dans son rendu WebGL ; ~16 ms sur une page vide) : la densité y descend d'elle-même et ne remonte jamais.
+    // La règle y est contrôlée plus bas à l'horloge simulée, la même dans les deux moteurs.
     // Cadence mesurée ici, vue en mouvement, plutôt que déduite du moteur : un moteur assez rapide joue ces contrôles.
     await page.keyboard.down("ArrowRight");
     const cadence = await page.evaluate(function () {
@@ -28314,7 +28314,7 @@ async function sectionReglagesLegers(nav) {
     if (horsCadre) {
       console.log("  ⚠️ " + nom + "densité sous charge, plancher, remontée, 30 Hz avec et sans charge " +
         "(5 contrôles) : SAUTÉS, hors cadre — la vue dessine une image toutes les " + cadence + " ms sans charge " +
-        "sous " + nav.browserType().name() + " (≥ 100 ms : aucune image mesurable)");
+        "sous " + nav.browserType().name() + " (≥ 100 ms : trop lent pour simuler une charge)");
     }
     if (!horsCadre) {
       // Charge simulée : chaque image arrive après 60 ms de travail (le rAF est enveloppé), la vue tourne en continu.
@@ -28376,6 +28376,49 @@ async function sectionReglagesLegers(nav) {
       const vides = await page.evaluate(function () { return window.__videsDens; });
       verifier(vides.tailles >= 4 && vides.vides === 0, nom + "aucune image vide quand la densité change", vides);
     }
+    // Horloge simulée : chaque image de la page avance du pas voulu, quelle que soit la vitesse du moteur. La vue se
+    // rouvre (base neuve) et tourne en continu pendant `n` images ; densités relevées à chaque changement.
+    const horloge = async function (pas, n) {
+      await page.evaluate(async function (pas) {
+        window.requestAnimationFrame = window.__rafOrig || window.requestAnimationFrame;
+        window.__rafOrig = window.requestAnimationFrame;
+        await window.KtaVue3D.fermer();
+        const h = window.__h = { t: performance.now(), n: 0, vu: 0, pas: pas };
+        window.requestAnimationFrame = function (cb) {
+          return window.__rafOrig.call(window, function (ts) {
+            if (ts !== h.vu) { h.vu = ts; h.t += h.pas[h.n++ % h.pas.length]; }
+            cb(h.t);
+          });
+        };
+        const W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
+        await window.KtaVue3D.ouvrir({ depart: { x: W / 2, y: H / 2, cap: 90, niveau: window.APP_CONFIG.activeLevel } });
+      }, pas);
+      await page.keyboard.down("ArrowRight");
+      const r = await page.evaluate(function (n) {
+        const h = window.__h, fin = h.n + n, d = [];
+        return new Promise(function (ok) {
+          const f = function () {
+            const s = window.KtaVue3D.etat();
+            if (d[d.length - 1] !== s.densite) d.push(s.densite);
+            if (h.n < fin) requestAnimationFrame(f); else ok({ densites: d, base: s.densiteBaseMs });
+          };
+          f();
+        });
+      }, n);
+      await page.keyboard.up("ArrowRight");
+      return r;
+    };
+    // Appareil à 8 images par seconde : c'est lui qui a le plus besoin d'une densité plus basse.
+    const lent = await horloge([125], 100);
+    verifier(JSON.stringify(lent.densites) === "[2,1.5,1.25]", nom + "8 images par seconde : la densité descend à 1,25", lent);
+    // Appareil rapide, arrêts isolés de 0,4 s et 0,9 s et trou de 3 s (fenêtre ouverte, autre onglet), puis chargement :
+    // dix images lourdes de suite. Rien de tout cela n'est sa cadence.
+    const seize = function (n) { return new Array(n).fill(16); };
+    const pauses = await horloge([].concat(seize(20), 400, seize(20), 900, seize(25), 3000, seize(14)), 170);
+    verifier(JSON.stringify(pauses.densites) === "[2]" && pauses.base < 20,
+      nom + "60 images par seconde avec des arrêts isolés : la densité reste 2", pauses);
+    const charge = await horloge([].concat(seize(40), new Array(10).fill(300), seize(50)), 100);
+    verifier(JSON.stringify(charge.densites) === "[2]", nom + "dix images lourdes de suite (chargement) : elle reste 2", charge);
     // Fenêtre passée sur un autre écran : la densité est relue (plafond 2 : un écran ×3 reste à 2).
     const dpr = await page.evaluate(async function () {
       const r = [];
@@ -28392,6 +28435,7 @@ async function sectionReglagesLegers(nav) {
     });
     verifier(JSON.stringify(dpr) === JSON.stringify([[1, 1], [1.5, 1.5], [3, 2], [2, 2]]),
       nom + "dpr 1 / 1,5 / 3 / 2 : densité relue (1, 1,5, 2, 2)", dpr);
+    await page.evaluate(function () { window.requestAnimationFrame = window.__rafOrig; });
     if (!horsCadre) {
       // Affichage plafonné à 30 Hz (économie d'énergie) : image toutes les 33 ms SANS charge, la densité ne bouge
       // pas ; même base avec 27 ms de travail en plus (intervalle de 60 ms) : elle descend. Vue rouverte : base neuve.

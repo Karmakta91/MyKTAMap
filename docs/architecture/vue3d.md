@@ -81,7 +81,9 @@ Dix-huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'o
   1,5 × la période de base de l'appareil (plus petit p10 des 10 dernières fenêtres, plafonnée à 34 ms) → 1,5, puis 1,25 (jamais moins) ;
   remontée d'un cran après 3 fenêtres sous max(18 ms, 1,15 × base) (6, 12… jusqu'à 96, une minute environ, quand
   la remontée échoue : pas de pompage). 🩸 Le cran change après le rendu, la toile n'est redimensionnée qu'avant l'image
-  suivante (`_redimensionner`) : la redimensionner tout de suite l'efface, et l'écran montre une image noire. Seules les images dessinées sur deux ticks successifs comptent (repos, onglet masqué ignorés). Un
+  suivante (`_redimensionner`) : la redimensionner tout de suite l'efface, et l'écran montre une image noire. Seules les images dessinées sur deux ticks successifs comptent (repos, onglet masqué ignorés), à leur durée vraie
+  (`brut`, pas le `dt` plafonné à 0,1 s) : un appareil à 3 images par seconde descend aussi. Un tick d'une seconde ou plus est un arrêt,
+  il vide la fenêtre ; plus court et isolé, la médiane l'écarte. Un
   affichage plafonné à 30 Hz (économie d'énergie iOS) a une base de 33 ms : il ne descend que sous charge réelle
   (≥ 50 ms). `etat().densite` / `densiteCran` / `densiteBaseMs`. Panneaux de POI
   (`_panneau`) : carte coupée à la largeur du texte (`userData.part`), canvas source vidé (0 x 0) par

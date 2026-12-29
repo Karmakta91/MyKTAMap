@@ -3341,7 +3341,7 @@
     _apresRendu();
     e.images++;
     e.dessinee = true;
-    _mesurerImage(ts, dt);
+    _mesurerImage(ts, brut);
     if (e.compteur) {
       _noterImage(brut);
       // Images qui se suivent seulement : la boucle dort au repos, un trou ne compte pas ; la dernière valeur reste.
@@ -3365,7 +3365,7 @@
   // 🩸 Le cran change ici, la toile avant l'image suivante (_redimensionner) : la redimensionner après le rendu l'efface,
   // et une image noire passe à l'écran. `stablesMax` long : une remontée qui échoue se voit (netteté qui bat).
   const DENSITE = { paliers: [1.5, 1.25], fenetre: 30, seuilMs: 25, seuilBasMs: 18, stables: 3, stablesMax: 96,
-    memoire: 10, facteurHaut: 1.5, facteurBas: 1.15, baseMax: 34 };
+    memoire: 10, facteurHaut: 1.5, facteurBas: 1.15, baseMax: 34, arretMs: 1000 };
 
   // Densité voulue : celle de l'écran (relue : la fenêtre peut changer d'écran), plafonnée, puis le cran adaptatif.
   function _densiteCible() {
@@ -3374,16 +3374,19 @@
     return Math.max(Math.min(base, palier), Math.min(base, 1));
   }
 
-  // Appelée à chaque image dessinée (dt = durée du tick en s). Seules les images dessinées sur deux ticks successifs
-  // comptent : un tick au repos ou un onglet masqué ne dit rien du coût de rendu.
-  function _mesurerImage(ts, dt) {
+  // Appelée à chaque image dessinée (brut = durée du tick en ms, 0 au réveil). Seules les images dessinées sur deux
+  // ticks successifs comptent : un tick au repos ou un onglet masqué ne dit rien du coût de rendu.
+  // 🩸 Durée VRAIE du tick, pas le `dt` des déplacements (plafonné à 0,1 s) : un appareil sous 10 images par seconde
+  // n'aurait aucune image mesurable, lui qui a le plus besoin de descendre. Au-delà de DENSITE.arretMs, c'est un arrêt
+  // (fenêtre, chargement), pas une image ; un arrêt plus court reste sans effet, la médiane l'écarte.
+  function _mesurerImage(ts, brut) {
     const e = _e;
     const d = e.dens || (e.dens = { cran: 0, ms: [], dernierTs: 0, bas: 0, requis: DENSITE.stables, monte: false,
       bases: [] });
-    const suite = d.dernierTs > 0 && ts - d.dernierTs <= dt * 1000 + 1 && dt < 0.1;
+    const suite = d.dernierTs > 0 && brut > 0 && ts - d.dernierTs <= brut + 1 && brut < DENSITE.arretMs;
     d.dernierTs = ts;
     if (!suite || document.hidden) { d.ms.length = 0; return; }
-    d.ms.push(dt * 1000);
+    d.ms.push(brut);
     if (d.ms.length < DENSITE.fenetre) return;
     const tri = d.ms.slice().sort(function (a, b) { return a - b; });
     const med = tri[tri.length >> 1];
