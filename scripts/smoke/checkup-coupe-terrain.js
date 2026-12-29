@@ -13,11 +13,13 @@
 //    n'envoie rien ; couches en panne ; forages, écart, glissé d'un bout (rien d'autre ne se redessine), ligne trop courte ou trop longue, image, liste.
 // C  couches géologiques : colonnes, passe touchée et au clavier, vide, fond supposé jamais croisé, égal au forage, interrupteur, image,
 //    forage écarté, service refusé par le serveur, réponse coupée, abandon.
+// E  carte et coupe ensemble (accueil, plan, plan tourné, debout et couché) : repères sous un vrai doigt, lien dans les deux sens, plein écran,
+//    carte entière et retour, forages posés sans recherche puis retirés, points au sol et leurs filtres, notes, ligne déplacée.
 // R  refus et pannes : case coupée, incognito, hors ligne = zéro requête ; mer, trou dans le relief, service en panne.
 // P  plan : profondeurs absentes ou jamais saisies, point à choisir puis retenu, galeries et épaisseurs recalculées ici,
 //    POI du plan muet pendant la pose, rien dans la session, calage modifié, fermeture.
 // O  plan orienté : bouts sous le doigt, vue toujours tournée. T  320 et 390 px, paysage, tablette, PC, deux thèmes.
-// Usage : node scripts/smoke/checkup-coupe-terrain.js   (SMOKE_PORT ; KTA_MOTEURS=chromium|webkit ; PARTIE=accueil ; CAPTURES=<dossier>)
+// Usage : node scripts/smoke/checkup-coupe-terrain.js   (SMOKE_PORT ; KTA_MOTEURS=chromium|webkit ; PARTIE=accueil ; TAILLE=390px-sombre ; CAPTURES=<dossier>)
 // Doc : docs/architecture/vue-osm.md (Outil Sous-sol, Coupe du terrain)
 "use strict";
 
@@ -40,7 +42,7 @@ const RE_BRGM = /^https:\/\/geoservices\.brgm\.fr\//, RE_IGN = /^https:\/\/data\
 const RE_COUCHES = /^https:\/\/data\.geoscience\.fr\//;
 const RE_TUILE = /^https:\/\/(tile\.openstreetmap\.org|data\.geopf\.fr\/wmts)/;
 const CORS = { "access-control-allow-origin": "*" };
-const ACCUEIL = "#ktaSousSolBande", PLAN = "#kta-soussol-plan", FENETRE = "#kta-soussol-coupe";
+const ACCUEIL = "#ktaSousSolBande", PLAN = "#kta-soussol-plan", FENETRE = ".kta-coupe-racine";
 // Relevé fictif (4000 × 2251 px) calé en pleine mer.
 const W = 4000, H = 2251;
 const A = { lat: 46.5023, lng: -6.0031 }, B = { lat: 46.5023 - H * 2e-6, lng: -6.0031 + W * 2.9e-6 };
@@ -73,6 +75,20 @@ function forages(q) {
       const n = l.length;
       l.push({ type: "Feature", geometry: { type: "Point", coordinates: [cx + j * 0.0012, cy + i * 0.0009] },
         properties: { bss_id: "BSS" + n, lieu_dit: "Point " + n, nature: "FORAGE", prof_atteinte: n % 7 ? String(6 + n % 23) : "", zsol: "101" } });
+    }
+  }
+  return l;
+}
+// Carrières, mouvements de terrain, cavités : une maille fixe chacun, décalée des autres.
+function auSol(q, couche) {
+  const b = q.get("BBOX").split(",").slice(0, 4).map(Number), l = [], rang = ["ms:EXPLOIT_FERMEE_P", "ms:MVT_LOCALISE", "ms:CAVITE_LOCALISEE"].indexOf(couche);
+  const pas = 0.0019, d = rang * 0.0006;
+  for (let i = Math.ceil((b[1] - d) / pas); i * pas + d <= b[3]; i++) {
+    for (let j = Math.ceil((b[0] - d) / pas); j * pas + d <= b[2]; j++) {
+      const id = rang + "_" + i + "_" + j;
+      l.push({ type: "Feature", geometry: { type: "Point", coordinates: [i * pas + d, j * pas + d] }, properties: [
+        { id_exploitation: "E" + id, nom_exploitation: "Carrière " + i }, { id_mvt: "M" + id, lieu_dit: "Mouvement " + i, type_mvt: "1" },
+        { identifiant: "K" + id, nom_cavite: "Cavité " + i, type_cavite: "carrière" }][rang] });
     }
   }
   return l;
@@ -125,7 +141,9 @@ async function repondre(route, etat) {
   if (etat.retard) await new Promise(function (r) { setTimeout(r, etat.retard); });
   if (/elevationLine/.test(u.pathname)) return etat.profil === "panne" ? envoyer("{}", 500) : envoyer(JSON.stringify(profil(q, etat.profil)));
   if (/altimetrie/.test(u.pathname)) return etat.point === "panne" ? envoyer("{}", 500) : envoyer(JSON.stringify({ elevations: [SOL_POINT] }));
-  const l = q.get("TYPENAMES") === "ms:BSS_TOTAL_SANS_LABEL" && !Number(q.get("STARTINDEX")) ? forages(q) : [];
+  const couche = q.get("TYPENAMES");
+  if (etat.panne === couche) return envoyer("{}", 500);
+  const l = Number(q.get("STARTINDEX")) ? [] : couche === "ms:BSS_TOTAL_SANS_LABEL" ? forages(q) : auSol(q, couche);
   return envoyer(JSON.stringify({ type: "FeatureCollection", features: l }));
 }
 
@@ -253,7 +271,7 @@ async function voir(p, bande) {
   await p.waitForTimeout(400);
 }
 const fermerVue = async function (p) {
-  await p.evaluate(function () { const b = document.querySelector("#kta-soussol-coupe .kta-panneau-close"); if (b) b.click(); });
+  await p.evaluate(function () { const b = document.querySelector(".kta-coupe-racine [data-coupe='quitter']"); if (b) b.click(); });
   await p.waitForTimeout(400);
 };
 async function glisser(p, de, dx, dy) {
@@ -445,10 +463,13 @@ async function accueil(navig, fermer) {
     (await p.getAttribute(".kta-coupe-vue", "aria-valuetext")).indexOf(await texte(p, ".kta-coupe-lecture")) === 0);
   const img = await image(p, "a6-image");
   verif("image : PNG, date dans le nom", img.type === "image/png" && /^MyKTAMap_Coupe_\d{4}-\d\d-\d\d\.png$/.test(img.nom) && img.l === 2000 && img.h > 1000, { nom: img.nom, l: img.l, h: img.h });
-  await p.evaluate(function () { document.querySelector("#kta-soussol-coupe .kta-soussol-ligne").click(); });
-  await p.waitForTimeout(900);
-  verif("un forage de la liste s'ouvre sur la carte", !await vu(p, FENETRE) && await vu(p, ".kta-popup-point"));
+  await p.evaluate(function () { document.querySelector(".kta-coupe-racine .kta-coupe-liste .kta-soussol-ligne").click(); });
+  await p.waitForTimeout(500);
+  verif("un forage de la liste : lu dans la coupe, entouré sur la carte ; sa fiche s'ouvre d'un bouton", await vu(p, FENETRE + " .kta-coupe-objet") && await vu(p, ".kta-coupe-anneau") && !await vu(p, ".kta-popup-point"));
+  await geste(p, FENETRE, "fiche");
+  verif("fiche du forage choisi, coupe toujours là", await vu(p, FENETRE) && await vu(p, ".kta-popup-point"));
   await p.evaluate(function () { window.__carte.closePopup(); });
+  await fermerVue(p);
 
   await geste(p, ACCUEIL, "refaire");
   verif("« Refaire » : la ligne part, on repose A", (await coupe(p)).phase === "A" && !await vu(p, ".kta-coupe-poignee"));
@@ -670,6 +691,311 @@ async function geologie(navig, fermer) {
   const apres = s2.etat.couches.length;
   verif("case décochée pendant les couches : abandonné, dit, plus rien ne part", !await vu(p2, FENETRE) && /coupé/.test(await texte(p2, ACCUEIL)) && !(await coupe(p2)).attente && apres <= 3, apres);
   await fermer(s2);
+}
+
+// ── Carte et coupe ensemble ──────────
+// Ce que l'écran montre, relu à part : places de la carte et de la coupe, groupes posés (par la fonction que la carte appelle), anneau et
+// suiveur, objet choisi. `K.grouper` et `tracer` sont comptés au passage.
+const espionner = function (p) {
+  return p.evaluate(function () {
+    const K = window.KtaSousSolCoupe, g = K.grouper, D = window.KtaCoupeDessin, t = D.tracer, m = L.Map.prototype.invalidateSize;
+    window.__n = { dessins: 0, groupes: 0, mesures: 0 };
+    K.grouper = function () { window.__n.groupes++; window.__groupes = g.apply(K, arguments); return window.__groupes; };
+    D.tracer = function () { window.__n.dessins++; return t.apply(D, arguments); };
+    L.Map.prototype.invalidateSize = function () { window.__n.mesures++; return m.apply(this, arguments); };
+  });
+};
+const ensembleVu = function (p, bande) {
+  return p.evaluate(function (b) {
+    const boite = function (e) { const r = e && e.getClientRects().length ? e.getBoundingClientRect() : null; return r && { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }; };
+    const centre = function (e) { const r = boite(e); return r && { x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2 }; };
+    const carte = boite(window.__carte.getContainer()), racine = boite(document.querySelector(".kta-coupe-racine")), cadre = boite(document.querySelector(b));
+    const v = window.KtaCoupeVue.etat(), corps = document.querySelector(".kta-coupe-corps"), touchables = [], caches = [];
+    // Repères des objets de la coupe : ceux qu'un vrai doigt atteint.
+    document.querySelectorAll(".kta-soussol-pt").forEach(function (e) {
+      const c = centre(e);
+      if (!c || c.x < carte.x0 + 55 || c.x > carte.x1 - 55 || c.y < carte.y0 + 55 || c.y > carte.y1) return;
+      const s = document.elementFromPoint(c.x, c.y);
+      if (Array.from(document.querySelectorAll(".kta-coupe-poignee")).some(function (q) { const w = centre(q); return Math.hypot(w.x - c.x, w.y - c.y) < 24; })) return;
+      (s && e.contains(s) ? touchables : caches).push({ x: c.x, y: c.y, seul: !e.querySelector(".kta-soussol-groupe"), titre: e.title, dessus: s && String(s.className.baseVal || s.className || s.tagName).slice(0, 60) });
+    });
+    return { carte: carte, racine: racine, cadre: cadre, forme: window.KtaSousSolCoupe.etat().forme, ouverte: window.KtaSousSolCoupe.etat().ouverte,
+      anneau: centre(document.querySelector(".kta-coupe-anneau")), suiveur: centre(document.querySelector(".kta-coupe-suiveur")),
+      touchables: touchables, caches: caches, objet: v && v.objet ? { c: v.objet.c, id: v.objet.id } : null, passe: v && v.choix && v.choix.i, corps: !!corps && corps.getClientRects().length > 0,
+      haut: corps ? corps.scrollTop : 0, centre: String(window.__carte.getCenter()) + window.__carte.getZoom(), n: Object.assign({}, window.__n) };
+  }, bande);
+};
+// Où la carte doit montrer cet objet, d'après sa position et rien d'autre.
+const surCarte = function (p, bande, o) {
+  return p.evaluate(function (x) {
+    const v = window.KtaCoupeVue.etat(), q = v.D.forages.concat(v.D.points).find(function (f) { return f.o.c === x.o.c && f.o.id === x.o.id; });
+    if (!q) return null;
+    const m = window.__carte, g = window.PLAN_CONFIG && window.PLAN_CONFIG.plan.georef;
+    let ll = [q.o.lat, q.o.lon];
+    if (/plan/.test(x.b)) {
+      const r = window.KmzExport.gpsToPlan(window.KmzExport.buildTransformCalib(g), q.o.lat, q.o.lon);
+      ll = window.convertCoord(r.x, r.y);
+    }
+    // Repère témoin : posé par Leaflet lui-même, il suit la rotation du plan.
+    const t = L.marker(ll, { pane: "ktaCoupe", interactive: false, icon: L.divIcon({ className: "", iconSize: [2, 2] }) }).addTo(m), b = t.getElement().getBoundingClientRect();
+    t.remove();
+    return { x: b.left + 1, y: b.top + 1, d: q.d, k: q.d / v.D.L };
+  }, { b: bande, o: o });
+};
+const groupes = function (p) {
+  return p.evaluate(function () {
+    const l = window.__groupes || [], ids = [];
+    l.forEach(function (g) { g.objets.forEach(function (o) { ids.push(o.c + o.id); }); });
+    return { n: ids.length, doubles: ids.length - new Set(ids).size, dessus: l.filter(function (g) { return g.dessus; }).reduce(function (s, g) { return s + g.objets.length; }, 0), ids: ids };
+  });
+};
+// Objets de la coupe refaits ici : distance à la ligne par l'aire du triangle, sur les réponses fabriquées reçues.
+const attendusAuSol = function (p, ecart) {
+  return p.evaluate(function (m) {
+    const e = window.KtaSousSolCoupe.etat(), res = (window.KtaSousSolPlan.ouvert() ? window.KtaSousSolPlan : window.KtaSousSolCarte).etat().res;
+    if (!res) return null;
+    let a = { lat: e.a.lat, lon: e.a.lng }, b = { lat: e.b.lat, lon: e.b.lng };
+    if (window.KtaSousSolPlan.ouvert()) {
+      const t = window.KmzExport.buildTransformCalib(window.PLAN_CONFIG.plan.georef), f = function (q) { const g = window.KmzExport.planToGps(t, q.lng, window.APP_CONFIG.imageHeight - q.lat); return { lat: g.lat, lon: g.lng }; };
+      a = f(e.a); b = f(e.b);
+    }
+    const kx = 111195 * Math.cos(a.lat * Math.PI / 180), ky = 111195, bx = (b.lon - a.lon) * kx, by = (b.lat - a.lat) * ky, L2 = bx * bx + by * by, r = { carrieres: 0, mouvements: 0, cavites: 0 };
+    res.objets.forEach(function (o) {
+      const x = (o.lon - a.lon) * kx, y = (o.lat - a.lat) * ky, d = x * bx + y * by;
+      if (o.c !== "forages" && d >= 0 && d <= L2 && Math.abs(x * by - y * bx) / Math.sqrt(L2) <= m) r[o.c]++;
+    });
+    return r;
+  }, ecart);
+};
+// Un forage, ou un point au sol, dessiné : où le toucher dans la coupe.
+const cible = function (p, quoi, rang) {
+  return p.evaluate(function (x) {
+    const v = window.KtaCoupeVue.etat(), g = v.geo, r = document.querySelector(".kta-coupe-vue").getBoundingClientRect();
+    if (x.q === "sol") { const q = g.points[x.r]; return q && { x: r.left + g.x(q.d), y: r.top + g.ySol(q.d), o: { c: q.o.c, id: q.o.id } }; }
+    const l = g.dessines.filter(function (f) { return f.passes; }).sort(function (a, b) { return a.d - b.d; }), f = l[x.r < 0 ? l.length + x.r : x.r], i = Math.min(1, f.passes.length - 1);
+    return { x: r.left + g.x(f.d), y: r.top + (g.y(f.z - f.passes[i].a) + Math.min(g.bas, g.y(f.z - f.passes[i].b))) / 2, o: { c: f.o.c, id: f.o.id } };
+  }, { q: quoi, r: rang });
+};
+const memeObjet = function (a, b) { return !!a && !!b && a.c === b.c && a.id === b.id; };
+const tot = function (c) { return c.carrieres + c.mouvements + c.cavites; };
+const CLIC = async function (p, q) { await p.mouse.click(q.x, q.y); await p.waitForTimeout(450); };
+async function ensemble(navig, fermer) {
+  for (const cas of [["accueil", 390, 844], ["accueil", 1024, 1366], ["accueil", 1366, 1024], ["plan", 390, 844], ["plan", 844, 390], ["plan-tourne", 390, 844]]) {
+    const ou = cas[0], bande = ou === "accueil" ? ACCUEIL : PLAN, nom = ou + " " + cas[1] + "×" + cas[2], cote = cas[1] > cas[2];
+    console.log("— E : carte et coupe ensemble, " + nom + " —");
+    const s = await (ou === "accueil" ? surAccueil : surPlan)(navig, { taille: { width: cas[1], height: cas[2] } }), p = s.page;
+    await espionner(p);
+    if (ou !== "accueil") {
+      await p.evaluate(function (t) { if (t) window.MapBearing.setManuel(35); window.KtaSousSolPlan.ouvrir(); }, ou === "plan-tourne");
+      await p.waitForTimeout(500);
+    }
+    await poser(p, bande, [0.05, 0.3], [0.95, 0.65]);
+    await voir(p, bande);
+    await p.waitForTimeout(500);
+    let e = await ensembleVu(p, bande), g = await groupes(p), n = s.n();
+    const aire = cote ? e.racine.x0 - e.carte.x0 : e.cadre.y0 - Math.max(0, e.carte.y0);
+    verif("carte et coupe à l'écran ensemble, sans se couvrir", e.ouverte && e.forme === "deux" && e.corps && aire > (cote ? 380 : 230) && (ou !== "accueil" || (cote ? e.carte.x1 <= e.racine.x0 + 1 : e.carte.y1 <= e.racine.y0 + 1)), e);
+    verif("forages de la coupe posés sur la carte sans recherche, une fois chacun", s.etat.brgm.length === 0 && g.dessus === (await coupe(p)).forages && g.dessus > 3 && !g.doubles, { g: g.dessus, c: (await coupe(p)).forages });
+    // Poignée, position suivie, POI du plan passent devant (décision produit) : pas les repères eux-mêmes.
+    e.caches = e.caches.filter(function (x) { return /kta-soussol/.test(x.dessus); });
+    verif("leurs repères sous un vrai doigt, aucun sous un autre", e.touchables.length > 2 && !e.caches.length, { touchables: e.touchables.length, caches: e.caches });
+    verif("sans recherche : une note le dit, et propose de chercher", /pas encore cherchés ici/.test(await texte(p, FENETRE)) && await vu(p, FENETRE + " [data-coupe='chercher']"));
+    verif("date et crédit du BRGM avec ces forages", /BRGM/.test(await p.evaluate(function (a) {
+      return (a ? document.querySelector(".kta-osm-home-footer") : document.querySelector("#map .leaflet-control-attribution")).textContent;
+    }, ou === "accueil")));
+    await capture(p, "e-" + ou + "-" + cas[1] + "-1");
+
+    // De la coupe vers la carte.
+    let q = await cible(p, "forage", 1);
+    const avant = e.centre;
+    await CLIC(p, q);
+    e = await ensembleVu(p, bande);
+    let la = await surCarte(p, bande, q.o);
+    verif("forage touché dans la coupe : lu, et entouré sur la carte à sa place", memeObjet(e.objet, q.o) && loin(e.anneau, la) < 2 && await vu(p, FENETRE + " .kta-coupe-objet"), { objet: e.objet, voulu: q.o, anneau: e.anneau, la: la });
+    verif("il était visible : la carte n'a pas bougé", e.centre === avant, [avant, e.centre]);
+    // Doigt qui glisse sur la coupe : le suiveur court le long de A-B, rien n'est redessiné ni reposé.
+    const z = await p.evaluate(function () { const r = document.querySelector(".kta-coupe-vue").getBoundingClientRect(); return { x: r.left, y: r.top, l: r.width, h: r.height }; });
+    const n0 = (await ensembleVu(p, bande)).n;
+    await p.evaluate(function () {
+      window.__mut = 0;
+      window.__obs = new MutationObserver(function (l) { window.__mut += l.filter(function (x) { return Array.from(x.addedNodes).concat(Array.from(x.removedNodes)).some(function (k) { return k.className && /kta-soussol-pt/.test(k.className); }); }).length; });
+      window.__obs.observe(window.__carte.getContainer(), { childList: true, subtree: true });
+    });
+    await p.mouse.move(z.x + z.l * 0.2, z.y + z.h * 0.9);
+    await p.mouse.down();
+    const suivis = [];
+    for (let i = 0; i <= 20; i++) {
+      await p.mouse.move(z.x + z.l * (0.2 + 0.03 * i), z.y + z.h * 0.9);
+      if (i % 10 === 0) {
+        const ha = await poignee(p, "A"), hb = await poignee(p, "B"), k = await p.evaluate(function () { const v = window.KtaCoupeVue.etat(); return v.d / v.D.L; }), w = (await ensembleVu(p, bande)).suiveur;
+        suivis.push({ ecart: loin(w, { x: ha.x + (hb.x - ha.x) * k, y: ha.y + (hb.y - ha.y) * k }), k: k });
+      }
+    }
+    e = await ensembleVu(p, bande);
+    verif("un point suit le doigt le long de A-B sur la carte", suivis.every(function (x) { return x.ecart < 2.5; }) && suivis[2].k - suivis[0].k > 0.4, suivis);
+    verif("suivre le doigt : ni dessin refait, ni repères reposés, ni carte remesurée ou déplacée", e.n.dessins === n0.dessins && e.n.groupes === n0.groupes && e.n.mesures === n0.mesures &&
+      e.centre === avant && await p.evaluate(function () { window.__obs.disconnect(); return window.__mut; }) === 0, [n0, e.n]);
+    await p.mouse.up();
+    await p.waitForTimeout(300);
+
+    // De la carte vers la coupe.
+    e = await ensembleVu(p, bande);
+    const isoles = function () { return e.touchables.filter(function (x) { return x.seul && loin(x, e.anneau) > 30; }); };
+    let seuls = isoles();
+    for (let i = 0; i < 2 && !seuls.length; i++) {
+      const cran = await p.evaluate(function () { return window.__carte.getZoom(); });
+      await CLIC(p, e.touchables[Math.floor(e.touchables.length / 2)]);
+      e = await ensembleVu(p, bande);
+      verif("groupe de la coupe touché : la carte se rapproche, la coupe reste", e.ouverte && await p.evaluate(function () { return window.__carte.getZoom(); }) > cran);
+      seuls = isoles();
+    }
+    if (seuls.length) {
+      await CLIC(p, seuls[0]);
+      e = await ensembleVu(p, bande);
+      verif("repère touché sur la carte : choisi dans la coupe, sans fiche par-dessus", e.objet && loin(await surCarte(p, bande, e.objet), seuls[0]) < 2 && loin(e.anneau, seuls[0]) < 2 && !await vu(p, ".leaflet-popup"), [e.objet, seuls[0], e.anneau, e.centre, avant]);
+      await CLIC(p, e.anneau);
+      verif("touché une seconde fois : sa fiche", await vu(p, ".kta-popup-point"));
+      await p.evaluate(function () { window.__carte.closePopup(); });
+      await p.waitForTimeout(300);
+    } else verif("un repère seul à toucher sur la carte", false, e.touchables);
+
+    // Forage hors de vue : la carte vient à lui.
+    await p.evaluate(function () { const c = window.__carte; c.setView(window.KtaSousSolCoupe.etat().b, c.getZoom() + 2, { animate: false }); });
+    await p.waitForTimeout(300);
+    const parti = (await ensembleVu(p, bande)).centre;
+    q = await cible(p, "forage", 0);
+    await CLIC(p, q);
+    e = await ensembleVu(p, bande);
+    verif("forage hors de vue : la carte vient le montrer, hors de la coupe et des barres", e.centre !== parti && loin(e.anneau, await surCarte(p, bande, q.o)) < 2 && e.anneau.x > e.carte.x0 + 20 &&
+      (cote ? e.anneau.x < e.racine.x0 - 20 : e.anneau.y < e.cadre.y0 - 10) && e.anneau.y > 45, e.anneau);
+
+    // Plein écran, carte entière, retour.
+    const mesures = e.n.mesures;
+    await geste(p, FENETRE, "agrandir");
+    let f = await ensembleVu(p, bande);
+    verif("agrandie : la coupe prend l'écran, même forage, la carte n'est pas remesurée", f.forme === "plein" && f.racine.x1 - f.racine.x0 > cas[1] - 2 && f.racine.y1 - f.racine.y0 > cas[2] * (ou === "accueil" ? 0.98 : 0.6) &&
+      memeObjet(f.objet, q.o) && f.passe === e.passe && f.n.mesures === mesures && await vu(p, FENETRE + " [data-coupe='reduire']"), f);
+    await capture(p, "e-" + ou + "-" + cas[1] + "-2plein");
+    await p.evaluate(function () { document.querySelector(".kta-coupe-corps").scrollTop = 40; });
+    const defile = (await ensembleVu(p, bande)).haut;
+    await geste(p, FENETRE, "carte");
+    f = await ensembleVu(p, bande);
+    // Part de l'écran laissée à la carte.
+    const part = function (x) {
+      const c = x.carte, b = x.cadre, l = Math.min(c.x1, cas[1]) - c.x0, h = Math.min(c.y1, cas[2]) - Math.max(0, c.y0);
+      return (l * h - (ou === "accueil" ? 0 : (b.x1 - b.x0) * (b.y1 - b.y0))) / (cas[1] * cas[2]);
+    };
+    verif("« Voir sur la carte » : la carte entière, le forage entouré en vue, le retour bien visible", f.forme === "carte" && !f.corps && part(f) > part(e) * 1.25 && loin(f.anneau, await surCarte(p, bande, q.o)) < 2 &&
+      f.anneau.y < f.cadre.y0 && f.anneau.y > f.carte.y0 && await p.evaluate(function (x) {
+        const r = document.querySelector(x + " [data-coupe='retour']").getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return r.height >= 43.5 && r.width > 100 && !!t.closest("[data-coupe='retour']");
+      }, FENETRE), { forme: f.forme, parts: [part(e), part(f)], anneau: f.anneau, cadre: f.cadre });
+    await capture(p, "e-" + ou + "-" + cas[1] + "-3carte");
+    await geste(p, FENETRE, "retour");
+    f = await ensembleVu(p, bande);
+    verif("retour : la coupe telle qu'on l'a laissée (plein écran, forage, couche, défilement)", f.forme === "plein" && f.corps && memeObjet(f.objet, q.o) && f.passe === e.passe && Math.abs(f.haut - defile) < 2, [f.forme, f.objet, f.passe, f.haut, defile]);
+    await p.keyboard.press("Escape");
+    await p.waitForTimeout(250);
+    f = await ensembleVu(p, bande);
+    verif("Échap : du plein écran à côté de la carte, sans quitter la coupe ni la carte", f.forme === "deux" && f.ouverte && memeObjet(f.objet, q.o));
+    verif("aucune requête depuis l'ouverture : toucher, agrandir, carte, retour", s.n() === n, s.n() - n);
+
+    // Recherche autour de la ligne : carrières, cavités, mouvements sur la ligne du sol.
+    await p.click(FENETRE + " [data-coupe='chercher']");
+    await chercheFinie(p, ou === "accueil" ? "KtaSousSolCarte" : "KtaSousSolPlan");
+    n = s.n();
+    f = await ensembleVu(p, bande);
+    const voulus = await attendusAuSol(p, 100);
+    const lus = function () {
+      return p.evaluate(function () {
+        const v = window.KtaCoupeVue.etat(), r = { carrieres: 0, mouvements: 0, cavites: 0, dessines: v.geo.points.length, forages: v.D.forages.length, bas: 0 };
+        v.D.points.forEach(function (x) { r[x.o.c]++; });
+        // Posé sur la ligne du sol : l'encre du repère juste au-dessus d'elle, rien d'eux dessous.
+        v.geo.points.forEach(function (x) { r.bas = Math.max(r.bas, Math.abs(v.geo.ySol(x.d) + 9 - v.geo.y(window.KtaCoupeCalcul.altitudeA(v.D.profil, x.d)))); });
+        return r;
+      });
+    };
+    let c = await lus();
+    verif("recherche depuis la coupe : elle reste ouverte, carrières, mouvements et cavités de la bande y entrent, au sol", f.ouverte && s.etat.brgm.length >= 4 && voulus && tot(voulus) > 0 &&
+      ["carrieres", "mouvements", "cavites"].every(function (k) { return c[k] === voulus[k]; }) && c.dessines > 0 && c.bas < 0.01, { c: c, voulus: voulus });
+    let t = await texte(p, FENETRE);
+    verif("légende : place au sol seulement, profondeur non connue ; plus de note", /place au sol seulement, profondeur non connue/.test(t) && !/pas encore cherchés/.test(t) && /mouvements de terrain : BRGM, reçus le/.test(t), t);
+    g = await groupes(p);
+    verif("recherche et coupe : aucun repère en double sur la carte", !g.doubles && g.dessus === (await coupe(p)).forages + tot(c), g.doubles);
+    await p.evaluate(function () { document.querySelector(".kta-coupe-corps").scrollTop = 0; });
+    q = await cible(p, "sol", 0);
+    await CLIC(p, q);
+    f = await ensembleVu(p, bande);
+    verif("point au sol touché : lu, sans profondeur, entouré sur la carte", memeObjet(f.objet, q.o) && /sa profondeur n'est pas connue/.test(await texte(p, FENETRE + " .kta-coupe-passe")) && loin(f.anneau, await surCarte(p, bande, q.o)) < 2, [f.objet, q.o]);
+    await capture(p, "e-" + ou + "-" + cas[1] + "-4sol");
+    const image1 = await image(p, "e-" + ou + "-" + cas[1] + "-5image");
+    const puce = function (k) { return p.evaluate(function (x) { document.querySelector(x).click(); }, FENETRE + " .kta-soussol-puce[data-c='" + k + "']").then(function () { return p.waitForTimeout(400); }); };
+    const type = q.o.c;
+    await puce(type);
+    c = await lus(); g = await groupes(p);
+    verif("puce décochée : ce calque quitte la coupe et la carte, son choix aussi", c[type] === 0 && tot(c) === tot(voulus) - voulus[type] && !g.ids.some(function (x) { return x.indexOf(type) === 0; }) && !await vu(p, ".kta-coupe-anneau"), c);
+    await puce("forages");
+    c = await lus(); g = await groupes(p);
+    verif("puce des forages : dans la coupe comme sur la carte", c.forages === 0 && !g.ids.some(function (x) { return x.indexOf("forages") === 0; }), c);
+    await puce("forages");
+    for (const k of ["carrieres", "mouvements", "cavites"]) if (k !== type) await puce(k);
+    const image2 = await image(p, "e-" + ou + "-" + cas[1] + "-6image-sans");
+    verif("image : les points au sol et leur légende y sont", image1.h > image2.h, [image1.h, image2.h]);
+    for (const k of ["carrieres", "mouvements", "cavites"]) await puce(k);
+    verif("filtrer, toucher, enregistrer : aucune requête", s.n() === n, s.n() - n);
+
+    // Bout déplacé : la coupe affichée n'est plus la sienne.
+    const prise = function () {
+      const r = Array.from(document.querySelectorAll(".kta-coupe-poignee")).find(function (x) { return x.textContent === "B"; }).getBoundingClientRect(), s = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return !!s && !!s.closest(".kta-coupe-poignee");
+    };
+    for (let i = 0; i < 6 && (i === 0 || !await p.evaluate(prise)); i++) {
+      await p.evaluate(function () { const e = window.KtaSousSolCoupe.etat(); window.KtaSousSolCoupe.centrer([(e.a.lat + e.b.lat) / 2, (e.a.lng + e.b.lng) / 2], window.__carte.getZoom() - 1); });
+      await p.waitForTimeout(400);
+    }
+    const h = await poignee(p, "B");
+    await glisser(p, h, cote ? -60 : -45, -25);
+    const perime = await vu(p, FENETRE + " .kta-coupe-perimee");
+    await p.mouse.up();
+    await p.waitForTimeout(500);
+    g = await groupes(p);
+    verif("bout déplacé : dite périmée pendant le geste, fermée après, dit pourquoi ; ses forages s'en vont, la recherche reste, rien ne part", perime && !await vu(p, FENETRE) && /Ligne déplacée/.test(await texte(p, bande)) &&
+      g.dessus === 0 && g.n > 0 && s.n() === n, { perime: perime, g: g.dessus, n: g.n, t: await texte(p, bande) });
+    await voir(p, bande);
+    await geste(p, FENETRE, "quitter");
+    g = await groupes(p);
+    verif("coupe quittée : la bande de la ligne revient, prête à la revoir", !await vu(p, FENETRE) && await vu(p, bande + " [data-coupe='voir']") && g.dessus > 0);
+    await geste(p, bande, "fermer");
+    g = await groupes(p);
+    verif("outil Coupe fermé : il ne reste que les points de la recherche, et rien de la coupe", g.dessus === 0 && g.n > 0 && !await vu(p, ".kta-coupe-suiveur") && await p.evaluate(function () {
+      return !document.querySelector(".kta-coupe-en-deux, .kta-coupe-en-plein, .kta-coupe-en-carte, .kta-coupe-anneau");
+    }), g.dessus);
+    await fermer(s);
+  }
+  // Sans recherche, tout part avec la coupe ; une couche en panne se dit.
+  console.log("— E : panne d'une couche, coupe quittée sans recherche —");
+  const s = await surAccueil(navig), p = s.page;
+  await espionner(p);
+  await poser(p, ACCUEIL, [0.05, 0.6], [0.95, 0.35]);
+  await voir(p, ACCUEIL);
+  verif("forages de la coupe sur la carte", await vu(p, ".kta-soussol-pt"));
+  await geste(p, FENETRE, "refaire");
+  verif("ligne refaite : ses forages quittent la carte, la coupe se ferme", !await vu(p, ".kta-soussol-pt") && !await vu(p, FENETRE) && (await coupe(p)).phase === "A");
+  await poser(p, ACCUEIL, [0.05, 0.6], [0.95, 0.35]);
+  s.etat.reponse.panne = "ms:MVT_LOCALISE";
+  await voir(p, ACCUEIL);
+  await p.click(FENETRE + " [data-coupe='chercher']");
+  await chercheFinie(p, "KtaSousSolCarte");
+  const t = await texte(p, FENETRE + " .kta-coupe-manques");
+  verif("une couche en panne : nommée, et de quoi redemander", /n'a pas répondu pour : Mouvements de terrain/.test(t) && await vu(p, FENETRE + " [data-coupe='chercher']"), t);
+  // Ligne à cheval sur la zone cherchée.
+  await geste(p, FENETRE, "refaire");
+  await p.evaluate(function () { const c = window.__carte, z = c.getCenter(); c.setView([z.lat, z.lng + 0.022], 15, { animate: false }); });
+  await p.waitForTimeout(300);
+  await poser(p, ACCUEIL, [0.05, 0.6], [0.95, 0.35]);
+  await voir(p, ACCUEIL);
+  verif("ligne hors de la zone cherchée : dit, et propose d'y chercher", /sort de la zone cherchée/.test(await texte(p, FENETRE + " .kta-coupe-manques")) && await vu(p, FENETRE + " [data-coupe='chercher']"), await texte(p, FENETRE + " .kta-coupe-manques"));
+  await fermer(s);
 }
 
 async function refus(navig, fermer) {
@@ -914,9 +1240,11 @@ async function oriente(navig, fermer) {
 }
 
 async function ecrans(navig, fermer) {
-  const TAILLES = [["390px", 390, 844, "dark"], ["390px", 390, 844, "light"], ["320px", 320, 640, "dark"], ["paysage", 844, 390, "dark"],
-    ["tablette", 1024, 1366, "light"], ["pc", 1366, 768, "dark"]];
+  const TAILLES = [["390px", 390, 844, "dark"], ["390px", 390, 844, "light"], ["320px", 320, 640, "dark"], ["320px", 320, 568, "light"], ["paysage", 844, 390, "dark"], ["paysage", 844, 390, "light"],
+    ["tablette", 1024, 1366, "light"], ["tablette", 1024, 1366, "dark"], ["tablette-couchee", 1366, 1024, "dark"], ["tablette-couchee", 1366, 1024, "light"],
+    ["pc", 1366, 768, "dark"], ["pc", 1366, 768, "light"]];
   for (const t of TAILLES) {
+    if (process.env.TAILLE && process.env.TAILLE.split(",").indexOf(t[0] + "-" + (t[3] === "light" ? "clair" : "sombre")) < 0) continue;
     for (const ou of ["plan", "accueil"]) {
       const nom = t[0] + "-" + (t[3] === "light" ? "clair" : "sombre") + "-" + ou, bande = ou === "plan" ? PLAN : ACCUEIL;
       console.log("— T : " + nom + " —");
@@ -968,7 +1296,7 @@ async function ecrans(navig, fermer) {
 async function jouer(navig) {
   const erreurs = [];
   const fermer = async function (s) { erreurs.push.apply(erreurs, s.etat.erreurs.concat(s.etat.autres)); await s.ctx.close(); };
-  for (const partie of [accueil, geologie, refus, plan, oriente, ecrans]) {
+  for (const partie of [accueil, geologie, ensemble, refus, plan, oriente, ecrans]) {
     if (process.env.PARTIE && process.env.PARTIE.split(",").indexOf(partie.name) < 0) continue;
     try { await partie(navig, fermer); } catch (e) { verif(partie.name + " interrompu : " + (e && e.stack || e), false); }
   }
