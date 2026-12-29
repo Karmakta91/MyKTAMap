@@ -274,7 +274,7 @@ t("jamais un nom de roche en guise de couleur : la formation vient du code seul"
   t("sur un plan, la ligne demande la zone arrondie", /S\.couloir\(g\.a, g\.b, !!_h\.plan\)/.test(cc));
   t("fond pâle, limites en tireté ; interrupteur branché ; réserve et légende changent avec lui", /const PALE = 0\.\d+;/.test(d) && /globalAlpha = PALE/.test(d) && /setLineDash\(\[4, 3\]\)/.test(d) &&
     /name === "kta-coupe-fond"\) _changerFond/.test(vv) && /querySelector\("\.kta-coupe-reserve"\)\.textContent = _reserve/.test(vv));
-  t("l'image montre le fond de l'écran, avec sa réserve", /\{ fond: fond \}/.test(vv) && /concat\(_reserve\(v\.D\)\)/.test(vv));
+  t("l'image montre le fond de l'écran, avec sa réserve", /\{ fond: fond \}/.test(vv) && /concat\(v\.o\.auSol, _reserve\(v\.D\)\)/.test(vv));
   t("texte du forage échappé avant l'écran", /esc\(p\.texte \? _t\("passe\.texte", \{ texte: p\.texte \}\)/.test(vv));
   t("chaque formation porte son numéro, à la légende comme sur le fond : la couleur n'est jamais seule", /texte: r \+ 1 \+ "\. " \+ nomFormation\(r\)/.test(vv) && /ecrire\(String\(k \+ 1\)/.test(d));
   // Clés choisies par une variable : check-i18n.js ne les suit pas.

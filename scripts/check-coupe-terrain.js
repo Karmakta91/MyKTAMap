@@ -57,6 +57,9 @@ t("distance d'un forage à la ligne, sans signe", pres(f100[0].e, 90, 0.01) && p
 t("pâle au-delà de la moitié de l'écart", f100.map(function (f) { return f.pale; }).join() === "true,false,true", f100);
 t("profondeur inconnue : rendue inconnue, pas zéro", f100[0].prof === null && f100[1].prof === 12);
 t("écart de 250 m : le forage à 100,5 m entre ; de 50 m : un seul", C.forages(objets, A, EST, 250).length === 4 && C.forages(objets, A, EST, 50).length === 1);
+const pSol = C.auSol(objets.concat(F(100, 60, null, "carrieres"), F(900, -100.5, null, "mouvements"), F(-3, 0, null, "carrieres")), A, EST, 100);
+t("carrières, cavités, mouvements : même bande que les forages, sans les forages, pâles au-delà de la moitié", pSol.map(function (f) { return f.o.c + ":" + f.o.id + ":" + f.pale; }).join() ===
+  "carrieres:100/60:true,cavites:400/10:false", pSol);
 t("trois écarts proposés, bornes de longueur", C.ECARTS.join() === "50,100,250" && C.LONG_MIN === 50 && C.LONG_MAX === 10000);
 
 // ── 3. Relief ──────────
@@ -155,20 +158,25 @@ const reponse = function (z) {
   t("relief et altitude demandés par « Voir la coupe » seulement", (c.match(/S\.profil\(/g) || []).length === 1 && (c.match(/S\.altitude\(/g) || []).length === 1 &&
     /async function _voir\(\) \{[\s\S]*?S\.profil\([\s\S]*?S\.altitude\([\s\S]*?\n {2}\}/.test(c) && (c.match(/_voir\(\)/g) || []).length === 2 && /quoi === "voir"\) _voir\(\);/.test(c) &&
     !/S\.(profil|altitude|chercher)\(/.test(v + d));
+  // Un objet du sol n'a pas de profondeur connue : son dessin ne lit que l'altitude du terrain.
+  const formeSol = (d.match(/function _formeSol\([\s\S]*?\n {2}\}/) || [""])[0];
+  t("carrières, cavités, mouvements : dessinés au sol, jamais à une profondeur", formeSol.length > 0 && !/\.prof|passes/.test(formeSol) && /ySol/.test(d), formeSol);
   t("altitude du point choisi demandée arrondie", /S\.altitude\(p\.lat, p\.lon, ctrl\.signal, 4\)/.test(c));
   t("aucun dégradé ni motif dans le terrain : rien ne passe pour une couche", !/createLinearGradient|createRadialGradient|createPattern/.test(d));
-  t("réserve montrée à l'écran et portée par l'image", /esc\(_reserve\(c\)\)/.test(v) && /notes: v\.T\.notes\.concat\(_reserve\(v\.D\)\)/.test(v));
+  t("réserve montrée à l'écran et portée par l'image", /esc\(_reserve\(c\)\)/.test(v) && /notes: v\.T\.notes\.concat\(v\.o\.auSol, _reserve\(v\.D\)\)/.test(v));
   t("grossissement écrit sous le dessin, valeur calculée", /T\.axe\(ech\.grossissement\)/.test(d));
   t("rien du plan dans la fenêtre ni dans l'image : ni son nom, ni son id, ni une position", !/PLAN_CONFIG|_currentLoadedPlanId|formatGpsCoords|\.lat\b|\.lon\b/.test(v + d));
   t("image enregistrée par la fonction commune", /window\.ktaEnregistrerFichier\(blob, "MyKTAMap_Coupe_" \+ v\.o\.dateIgn\.slice\(0, 10\) \+ "\.png"/.test(v));
   t("le point choisi reste sur l'appareil", /PLAN_PREFS_APPAREIL = \[[^\]]*"pointSol"/.test(lire("js/profileExportImport.js")));
   // Textes : les clés composées échappent à check-i18n.js, et la réserve ne doit pas se perdre à la traduction.
-  const cles = ["poserA", "poserB", "poserpoint", "envoi", "envoiPoint", "envoiFait", "sansRecherche", "horsZone"].concat(
+  const cles = ["poserA", "poserB", "poserpoint", "envoi", "envoiPoint", "envoiFait", "sansRecherche", "horsZone", "liste.titre", "liste.titreTous", "leg.auSol", "choix.auSol", "choix.forage", "choix.forageSans",
+    "carte", "fiche", "carteEntiere", "agrandir", "reduire", "retour", "perimee", "deplacee", "sol.sansRecherche", "sol.horsZone", "sol.panne", "sol.tronque"].concat(
     Array.from((COUPE + VUE + CALCUL).matchAll(/_t\("([\w.]+)"[,)]/g), function (x) { return x[1]; }));
   ["fr", "en", "es"].forEach(function (lg) {
     const dico = JSON.parse(lire("lang/" + lg + ".json")), x = function (k) { return dico["coupeterrain." + k] || ""; };
     const manque = cles.filter(function (k) { return !x(k); });
     t(lg + " : tous les textes de la coupe existent", !manque.length, manque);
+    t(lg + " : la légende dit que la profondeur d'une carrière n'est pas donnée", /profondeur|depth|profundidad/.test(x("leg.auSol")), x("leg.auSol"));
     t(lg + " : ce qui part à l'IGN est dit arrondi, domaine cité ; sans couches, la réserve dit qu'on ne les connaît pas, et pas de solidité", [x("envoi"), x("envoiPoint")].every(function (s) {
       return /\{ign\}/.test(s) && /arrondis|rounded|redondeados/.test(s);
     }) && /on ne les connaît pas|are not known|no se conocen/.test(x("reserve")) && /solidité|solid|solidez/.test(x("reserve")), [x("envoi"), x("reserve")]);

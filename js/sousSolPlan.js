@@ -72,6 +72,12 @@
     const lat = c.map(function (p) { return p.lat; }), lon = c.map(function (p) { return p.lon; });
     return { sud: Math.min.apply(null, lat), nord: Math.max.apply(null, lat), ouest: Math.min.apply(null, lon), est: Math.max.apply(null, lon) };
   }
+  // Ce que la bande cache de la carte, en pixels : tout son bas, ou son côté droit quand la coupe est posée à côté.
+  function _cache() {
+    const r = _bande && _bande.getBoundingClientRect(), c = _map.getContainer().getBoundingClientRect();
+    if (!r || !r.height) return { bas: 0, droite: 0 };
+    return K.ouverte() && r.left > c.left + 60 ? { bas: 0, droite: Math.max(0, c.right - r.left) } : { bas: Math.max(0, c.bottom - r.top), droite: 0 };
+  }
   function _image() { return L.latLngBounds([[0, 0], [_hauteur(), Number(window.APP_CONFIG.imageWidth)]]); }
   // Tout ce que la carte peut montrer (image, calques image, marge : map.js > _ktaLimitesCarte), outil fermé.
   // 🔒 Jamais les limites abaissées ci-dessous : la zone demandée au BRGM en grandirait.
@@ -80,20 +86,19 @@
     if (m !== _abaissees) _origine = m;     // reposées entre-temps (map.js > ktaRecalculerLimitesCarte)
     return _origine ? L.latLngBounds(_origine) : _image();
   }
-  // La bande cache le bas de la carte : la limite descend d'autant, sinon le bas du plan resterait dessous. Compté en
+  // La bande cache un bord de la carte : la limite recule d'autant, sinon ce bord du plan resterait dessous. Compté en
   // pixels d'écran, donc refait au zoom, au changement de taille et par la veille.
   // ⚠️ Écrit options.maxBounds sans setMaxBounds : Leaflet et mapBearing.js le relisent à chaque geste, et la carte
   // garde son écouteur. Vue tournée : le bas de l'écran peut être n'importe quel côté du plan, tous reculent.
   function _abaisser() {
     if (!_map || !_bande) return;
-    const l = _limites(), r = _bande.getBoundingClientRect();
+    const l = _limites(), cache = _cache();
     if (!_origine) return;
     const tournee = !!window.MapBearing && Math.abs(window.MapBearing.getBearing()) > 0.01;
-    const cache = r.height ? Math.max(0, _map.getContainer().getBoundingClientRect().bottom - r.top) : 0;
-    const px = cache / _map.options.crs.scale(_map.getZoom());
-    const cote = tournee ? px : 0;
+    const px = function (v) { return v / _map.options.crs.scale(_map.getZoom()); }, bas = px(cache.bas), droite = px(cache.droite);
+    const cote = tournee ? bas + droite : 0;
     _zLimites = _map.getZoom();
-    const n = L.latLngBounds([[l.getSouth() - px, l.getWest() - cote], [l.getNorth() + cote, l.getEast() + cote]]);
+    const n = L.latLngBounds([[l.getSouth() - (cote || bas), l.getWest() - cote], [l.getNorth() + cote, l.getEast() + (cote || droite)]]);
     if (_abaissees && _map.options.maxBounds === _abaissees && n.equals(_abaissees, 0.01)) return;
     _map.options.maxBounds = _abaissees = n;
   }
@@ -147,7 +152,8 @@
 
   const _vue = {
     get map() { return _map; },
-    get res() { return _res; },
+    get res() { return _res || K.recu(); },
+    prendre: K.prendre,
     versCarte: _versCarte,
     niveaux: _faceAuxNiveaux,
     calage: function (o) { return P.fiche(_pourCalage, o); },
@@ -156,10 +162,8 @@
     get noteAltitude() { return _t("soussol.plan.altiNote"); },
     cote: 50,   // les barres d'outils couvrent les deux bords
     // La bande cache le bas de la carte : la fiche s'ouvre au-dessus d'elle.
-    marges: function () {
-      const haut = _bande ? _bande.getBoundingClientRect().top : window.innerHeight;
-      return Math.max(20, Math.ceil(_map.getContainer().getBoundingClientRect().bottom - haut) + 12);
-    }
+    marges: function () { return Math.max(20, Math.ceil(_cache().bas) + 12); },
+    droite: function () { return _cache().droite; }
   };
   // Carte servie à la coupe du terrain (sousSolCoupe.js), avec les galeries du plan.
   // ⚠️ `pieces` : les galeries comme la vue 3D les bâtit, à leur largeur en mètres ; null sans échelle.
@@ -168,17 +172,22 @@
   const _pourCoupe = {
     get map() { return _map; },
     get bande() { return _bande; },
+    get ecran() { return document.body; },
     versGps: _versGps,
     versCarte: _versCarte,
     res: function () { return _res; },
     garde: function () { return _garde; },
     attente: function () { return !!_attente; },
+    erreur: function () { return _erreur; },
+    coches: function () { return _coches; },
+    surPoints: function () { _redessiner(); _majCredit(); },
+    remesurer: _mesurer,
     refaire: _majBande,
     replie: function () { return _replie; },
     zone: function () { return _zone(); },
     chercher: function () { _lancer(); },
     envoi: function () { return _t("coupeterrain.envoiPlan", { brgm: S.DOMAINES.brgm }); },
-    montrer: _montrer,
+    fiche: function (o) { F.ouvrirFiche(_vue, o); },
     surAltitude: _vue.surAltitude,
     plan: {
       sols: _solsDesNiveaux,
@@ -232,19 +241,20 @@
     _surPlan = l ? _res.objets.filter(function (o) { return l.contains(_versCarte(o)); }) : [];
   }
   function _toucher(g) {
-    if (g.objets.length === 1) { F.ouvrirFiche(_vue, g.objets[0]); return; }
+    if (g.objets.length === 1) { if (!K.prendre(g.objets[0])) F.ouvrirFiche(_vue, g.objets[0]); return; }
     const z = _map.getZoom(), max = _map.getMaxZoom();
     const b = L.latLngBounds(g.objets.map(_versCarte));
     // Encore groupés au zoom le plus fort : la liste, sinon le zoom qui les sépare.
     if (z >= max || _map.project(b.getSouthWest(), max).distanceTo(_map.project(b.getNorthEast(), max)) < 12) { F.ouvrirListe(_vue, g); return; }
-    _map.setView(b.getCenter(), Math.min(max, Math.max(z + 1, _map.getBoundsZoom(b, false, L.point(60, 60)))));
+    const zoom = Math.min(max, Math.max(z + 1, _map.getBoundsZoom(b, false, L.point(60, 60))));
+    if (K.ouverte()) K.centrer(b.getCenter(), zoom); else _map.setView(b.getCenter(), zoom);
   }
   let _dansVue = null;
   function _dessiner() {
     if (!_map || !_couche) return;
     const z = _map.getZoom(), neuf = !_groupes || _groupes.zoom !== z;
     if (neuf) {
-      _groupes = { zoom: z, liste: F.grouper(_surPlan, _coches, function (o) { return _map.project(_versCarte(o), z); },
+      _groupes = { zoom: z, liste: K.grouper(_surPlan, _coches, function (o) { return _map.project(_versCarte(o), z); },
         z >= _map.getMaxZoom() ? 12 : RAYON_GROUPE) };
     }
     // Zone gardée : un cercle, pas l'écran. La vue tourne sans moveend (plan orienté) : ses coins restent dedans.
@@ -297,6 +307,7 @@
     const p = _bande.querySelector('.kta-soussol-puce[data-c="' + c + '"]'), r = _bande.querySelector(".kta-soussol-resume");
     if (p) p.setAttribute("aria-pressed", String(_coches[c]));
     if (r) r.outerHTML = R.resumeHtml(_ctx());
+    if (K.actif()) _majBande();
     _redessiner();
   }
 
@@ -339,8 +350,8 @@
   }
   function _majBande() {
     if (!_bande) return;
-    _bande.classList.toggle("kta-soussol-repliee", _replie);
-    if (K.actif()) { _bande.innerHTML = K.bandeHtml(); return; }
+    _bande.classList.toggle("kta-soussol-repliee", _replie && !K.ouverte());
+    if (K.actif()) { K.remplir(_bande); return; }
     const reussie = _reussie(), coupe = !S.autorise();
     _bande.innerHTML =
       '<div class="kta-soussol-tete"><span class="kta-soussol-titre">' + _ico("m-sous-sol") + " <span>" +
@@ -376,7 +387,7 @@
   }
   // Crédit dans le contrôle d'attribution de la carte du plan, à côté de celui du fond (fondsCarte.js > montrerCredits).
   function _majCredit() {
-    const C = window.KtaFondsCarte, texte = _map && _reussie() ? F.creditHtml(_ignCite) : null;
+    const C = window.KtaFondsCarte, texte = _map && (_reussie() || K.recu()) ? F.creditHtml(_ignCite) : null;
     if (_credit && (_credit.map !== _map || _credit.texte !== texte)) {
       if (_credit.map.attributionControl) _credit.map.attributionControl.removeAttribution(_credit.texte);
       C.montrerCredits(_credit.map, false, "sous-sol");
@@ -469,7 +480,8 @@
     const c = _map.attributionControl ? _map.attributionControl.getContainer() : null, st = document.documentElement.style;
     if (_obs && c && c !== _creditVu) { _creditVu = c; _obs.observe(c); }
     st.setProperty(VAR_CREDIT, (c ? c.getBoundingClientRect().height : 0) + "px");
-    st.setProperty(VAR_HAUTEUR, Math.ceil(_bande.getBoundingClientRect().height) + "px");
+    // À côté de la carte, elle ne prend rien au bas : la boussole et la barre d'outils y restent.
+    st.setProperty(VAR_HAUTEUR, (_cache().droite ? 0 : Math.ceil(_bande.getBoundingClientRect().height)) + "px");
     _suivreBande();
   }
   function ouvrir() {

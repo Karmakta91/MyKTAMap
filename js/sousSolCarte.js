@@ -48,7 +48,8 @@
   const _t = F.t, _ico = F.ico, _nb = F.nb, _poids = F.poids, _jour = F.jour, _toast = F.toast, _texteErreur = F.texteErreur;
   const _vue = {
     get map() { return _map; },
-    get res() { return _res; },
+    get res() { return _res || K.recu(); },
+    prendre: K.prendre,
     versCarte: function (o) { return [o.lat, o.lon]; },
     surAltitude: function () { _ignCite = true; _majCredit(); },
     get noteAltitude() { return _t("soussol.alti.note", { ign: S.DOMAINES.ign }); }
@@ -57,11 +58,16 @@
   const _pourCoupe = {
     get map() { return _map; },
     get bande() { return _hote.bande; },
+    get ecran() { return _hote.bande.parentNode; },
     versGps: function (ll) { return { lat: ll.lat, lon: ll.lng }; },
     versCarte: _vue.versCarte,
     res: function () { return _res; },
     garde: function () { return _garde; },
     attente: function () { return !!_attente; },
+    erreur: function () { return _erreur; },
+    coches: function () { return _coches; },
+    surPoints: function () { _redessiner(); _majCredit(); },
+    remesurer: function () { _map.invalidateSize({ pan: false }); },
     replie: function () { return _replie; },
     refaire: _majBande,
     zone: function (centre, m) {
@@ -69,7 +75,7 @@
     },
     chercher: function (zone) { _lancer(zone); },
     envoi: function (zone) { return _t("coupeterrain.envoiZone", { km: zone.rayonKm, brgm: S.DOMAINES.brgm }); },
-    montrer: _montrer,
+    fiche: function (o) { F.ouvrirFiche(_vue, o); },
     surAltitude: _vue.surAltitude
   };
 
@@ -94,11 +100,12 @@
   // Regroupement sur TOUS les objets cochés et non sur la vue : déplacer la carte ne rebat pas les groupes. Recalculé au
   // changement de zoom ou de calques.
   function _toucher(g) {
-    if (g.objets.length === 1) { F.ouvrirFiche(_vue, g.objets[0]); return; }
+    if (g.objets.length === 1) { if (!K.prendre(g.objets[0])) F.ouvrirFiche(_vue, g.objets[0]); return; }
     const z = _map.getZoom(), max = Math.min(19, _map.getMaxZoom());
     const b = L.latLngBounds(g.objets.map(function (o) { return [o.lat, o.lon]; }));
     if (z >= max || b.getSouthWest().distanceTo(b.getNorthEast()) < 4) { F.ouvrirListe(_vue, g); return; }
-    _map.setView(b.getCenter(), Math.max(z + 1, Math.min(max, _map.getBoundsZoom(b, false, L.point(40, 40)))));
+    const zoom = Math.max(z + 1, Math.min(max, _map.getBoundsZoom(b, false, L.point(40, 40))));
+    if (K.ouverte()) K.centrer(b.getCenter(), zoom); else _map.setView(b.getCenter(), zoom);
   }
   let _boite = null;            // vue élargie de la dernière passe
   function _dansVue(g) { return _boite.contains([g.lat, g.lon]); }
@@ -106,7 +113,7 @@
     if (!_map || !_couche) return;
     const z = _map.getZoom(), neuf = !_groupes || _groupes.zoom !== z;
     if (neuf) {
-      _groupes = { zoom: z, liste: F.grouper(_res ? _res.objets : [], _coches,
+      _groupes = { zoom: z, liste: K.grouper(_res ? _res.objets : [], _coches,
         function (o) { return _map.project([o.lat, o.lon], z); }, z >= ZOOM_DETAIL ? 12 : RAYON_GROUPE) };
     }
     _boite = _hote.zoneVue(0.15);
@@ -145,6 +152,7 @@
     const p = _hote.bande.querySelector('.kta-soussol-puce[data-c="' + c + '"]'), r = _hote.bande.querySelector(".kta-soussol-resume");
     if (p) p.setAttribute("aria-pressed", String(_coches[c]));
     if (r) r.outerHTML = R.resumeHtml(_ctx());
+    if (K.actif()) _majBande();
     _redessiner();
   }
 
@@ -235,8 +243,8 @@
   function _majBande() {
     const b = _hote && _hote.bande;
     if (!b) return;
-    b.className = "kta-soussol-bande" + (_replie ? " kta-soussol-repliee" : "");
-    b.innerHTML = K.actif() ? K.bandeHtml() : _htmlBande();
+    b.className = "kta-soussol-bande" + (_replie && !K.ouverte() ? " kta-soussol-repliee" : "");
+    if (K.actif()) K.remplir(b); else b.innerHTML = _htmlBande();
     _majVise();
     // La bande prend sa hauteur à la carte ; centre gardé : « Chercher ici » le lit. Fin de recherche : la zone entière
     // est recadrée dans la carte restante, sauf si l'utilisateur l'a déplacée entre-temps. Coupe : rien ne bouge sous le
@@ -309,8 +317,9 @@
     _reviser = false; _replie = false;   // l'attente, une panne ou un calque muet doivent se lire
     _redessiner();
     _majBande();
-    _poserCercle(zone, true);
-    _aCadrer = true;
+    const cadrer = !K.ouverte();       // coupe à l'écran : sa ligne reste où elle est
+    _poserCercle(zone, cadrer);
+    _aCadrer = cadrer;
     try {
       const r = await S.chercher(zone, { surCouche: function (id, etat) {
         if (tour === _tour && _attente) { _attente.faites[id] = etat; _majBande(); }
@@ -510,7 +519,7 @@
   // Crédit des données affichées, ajouté au pied de la carte (osmHomePreview.js > _majPied), "" outil fermé.
   // `ignDeja` : le fond affiché cite déjà l'IGN.
   function creditHtml(ignDeja) {
-    if (!_map || !_reussie()) return "";
+    if (!_map || (!_reussie() && !K.recu())) return "";
     return F.creditHtml(_ignCite && !ignDeja);
   }
 
@@ -539,7 +548,7 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", _boot); else _boot();
 
   // Mesurer ou Coordonnées s'arme sur la carte : la coupe, qui prend tous les touchers, lui laisse la place.
-  function arreterCoupe() { if (_map && K.actif()) { K.arreter(); _majBande(); } }
+  function arreterCoupe() { if (_map && K.actif()) { K.arreter(); _majBande(); _redessiner(); _majCredit(); } }
 
   window.KtaSousSolCarte = {
     arreterCoupe: arreterCoupe,

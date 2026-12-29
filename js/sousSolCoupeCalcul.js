@@ -5,12 +5,14 @@
  */
 
 // sousSolCoupeCalcul.js — « Coupe du terrain » (outil Sous-sol) : le calcul, sans carte, sans écran, sans réseau.
-// Expose window.KtaCoupeCalcul : ECARTS, LONG_MIN, LONG_MAX, axe, forages, altitudeA, tete, intervalles, niveaux, echelle, lecture.
+// Expose window.KtaCoupeCalcul : ECARTS, LONG_MIN, LONG_MAX, axe, forages, auSol, altitudeA, tete, intervalles, niveaux, echelle, lecture.
 // Unités : mètres. `d` = distance le long de la ligne depuis A, `e` = écart à la ligne, `z` = altitude.
 //   Profil du sol = [{ d, z }] par `d` croissant, `z` nul là où l'IGN ne sait pas : on n'invente rien dans un trou.
 // ⚠️ contrat : aucune couche de roche ici. Ce qui est supposé entre deux forages vient de sousSolCouches.js, qui ne relie que des
 //   forages qui s'encadrent, et la fenêtre le dit SUPPOSÉ.
 //   Un forage dont les couches sont connues porte `z`, l'altitude de sa tête d'après le BRGM ; les autres partent du relief.
+// ⚠️ contrat : une carrière, une cavité ou un mouvement de terrain n'a qu'une place sur le SOL (auSol) : le BRGM n'en donne pas la
+//   profondeur ici, rien ne la remplace.
 // ⚠️ contrat : un niveau est À PLAT, à l'altitude du sol au point choisi par l'utilisateur moins sa profondeur.
 //   L'épaisseur de terrain va du sol au PLAFOND de la galerie (son sol plus sa hauteur), pas à son sol.
 // Garde-fou : scripts/check-coupe-terrain.js · doc : docs/architecture/vue-osm.md (Outil Sous-sol, Coupe du terrain).
@@ -41,17 +43,20 @@
     };
   }
 
-  // Forages à `ecart` m au plus de la ligne, entre ses deux bouts → [{ o, d, e, prof | null, pale }] par `d` croissant.
-  function forages(objets, a, b, ecart) {
+  // Objets à `ecart` m au plus de la ligne, entre ses deux bouts → [{ o, d, e, prof | null, pale }] par `d` croissant.
+  function _proches(objets, a, b, ecart, garder) {
     const X = axe(a, b), l = [];
     (objets || []).forEach(function (o) {
-      if (o.c !== "forages") return;
+      if (!garder(o)) return;
       const p = X.projeter(o), e = Math.abs(p.e);
       if (p.d < 0 || p.d > X.L || e > ecart) return;
       l.push({ o: o, d: p.d, e: e, prof: o.prof > 0 ? o.prof : null, pale: e > ecart / 2 });
     });
     return l.sort(function (x, y) { return x.d - y.d; });
   }
+  function forages(objets, a, b, ecart) { return _proches(objets, a, b, ecart, function (o) { return o.c === "forages"; }); }
+  // Carrières, cavités, mouvements de terrain.
+  function auSol(objets, a, b, ecart) { return _proches(objets, a, b, ecart, function (o) { return o.c !== "forages"; }); }
 
   // Altitude du sol à `d`, entre deux points connus du profil ; null au bord ou dans un trou.
   function altitudeA(profil, d) {
@@ -171,6 +176,6 @@
 
   window.KtaCoupeCalcul = {
     ECARTS: ECARTS, LONG_MIN: LONG_MIN, LONG_MAX: LONG_MAX,
-    axe: axe, forages: forages, altitudeA: altitudeA, tete: tete, intervalles: intervalles, niveaux: niveaux, echelle: echelle, lecture: lecture
+    axe: axe, forages: forages, auSol: auSol, altitudeA: altitudeA, tete: tete, intervalles: intervalles, niveaux: niveaux, echelle: echelle, lecture: lecture
   };
 })();

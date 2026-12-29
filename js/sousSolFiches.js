@@ -8,7 +8,7 @@
 //   fiches des points, regroupement, repères, puces des calques, messages de panne, crédit.
 // Expose window.KtaSousSolFiches, lu par sousSolCarte.js (carte de l'accueil) et sousSolPlan.js (carte du plan).
 // Une `vue` = { map, versCarte(o) → position Leaflet, res, surAltitude(), decimales?, noteAltitude?, niveaux?(o) → textes,
-//   calage?(o) → { textes, boutons: [{ geste, ico, texte }], agir(geste) } | null (sousSolCalage.js), marges?(), cote? } : la
+//   calage?(o) → { textes, boutons: [{ geste, ico, texte }], agir(geste) } | null (sousSolCalage.js), marges?(), droite?(), cote?, prendre?(o) → pris (coupe ouverte : sousSolCoupe.js) } : la
 //   carte où la fiche s'ouvre, le résultat affiché, la place qu'elle y a (px), et ce qui part pour une altitude.
 //   🔒 `niveaux` et `calage` parlent du plan : montrés à l'écran, jamais dans le texte copié.
 // Aucune requête ici : tout passe par window.KtaSousSol (sousSolDonnees.js), sa porte.
@@ -136,7 +136,7 @@
   function popup(vue, o, html, fiche) {
     const bas = vue.marges ? vue.marges() : 20, cote = vue.cote || 20;
     // Fiche d'un objet : fenêtre au téléphone, comme celle d'un POI (fichePleinEcran.js). Le sol reste une bulle.
-    const opts = Object.assign({ autoPanPaddingTopLeft: L.point(cote, 60), autoPanPaddingBottomRight: L.point(cote, bas) },
+    const opts = Object.assign({ autoPanPaddingTopLeft: L.point(cote, 60), autoPanPaddingBottomRight: L.point(cote + (vue.droite ? vue.droite() : 0), bas) },
       OPTS_POPUP, fiche ? { ktaFiche: true, ktaBorneFenetre: true } : null);
     const p = L.popup(opts).setLatLng(vue.versCarte(o)).setContent(html);
     p.openOn(vue.map);
@@ -190,12 +190,18 @@
         esc(_t("soussol.groupe.reste", { n: _nb(g.objets.length - LISTE_MAX) })) + "</div>" : "") + "</div></div>", true);
     const el = p.getElement && p.getElement();
     if (el) el.querySelectorAll(".kta-soussol-ligne").forEach(function (b) {
-      b.addEventListener("click", function (e) { e.stopPropagation(); ouvrirFiche(vue, l[Number(b.getAttribute("data-i"))]); });
+      b.addEventListener("click", function (e) {
+        e.stopPropagation();
+        const o = l[Number(b.getAttribute("data-i"))];
+        if (vue.prendre && vue.prendre(o)) vue.map.closePopup(); else ouvrirFiche(vue, o);
+      });
     });
   }
 
   // ── Marqueurs ──────────
-  // Regroupement glouton au pixel des objets cochés : `px(o)` → { x, y } au zoom courant, `r` : rayon de groupe (px).
+  // Regroupement glouton au pixel des objets cochés : `px(o)` → { x, y } au zoom courant, `r` : rayon de groupe (px). Un groupe
+  // marqué `dessus` (sousSolCoupe.js) passe devant les autres ; touché, il ne déplace pas la carte (Leaflet le ferait, de travers sur une
+  // vue tournée).
   function grouper(objets, coches, px, r) {
     const cases = new Map(), liste = [];
     objets.forEach(function (o) {
@@ -264,7 +270,7 @@
   // `pane` : pane Leaflet de la carte du plan.
   function _marqueur(vue, g, pane) {
     const nom = g.objets.length === 1 ? nomDe(g.objets[0]) : _t("soussol.groupe.titre", { n: _nb(g.objets.length) });
-    return L.marker(vue.versCarte(g), Object.assign({ icon: _iconeGroupe(g), title: nom, alt: nom }, pane ? { pane: pane } : null));
+    return L.marker(vue.versCarte(g), Object.assign({ icon: _iconeGroupe(g), title: nom, alt: nom, zIndexOffset: g.dessus ? 1000 : 0, autoPanOnFocus: !g.dessus }, pane ? { pane: pane } : null));
   }
 
   // Repères d'une carte : ceux que `visible(g)` retient, posés par lots de LOT_POSE, un par image (un grand écran en
@@ -303,9 +309,9 @@
   }
 
   // ── Bande de résultats ──────────
-  // Puces des calques. etatDe(id) → { n, tronque, erreur }, ou rien tant que la couche n'a pas répondu.
-  function puces(coches, etatDe) {
-    return S.COUCHES.map(function (c) {
+  // Puces des calques, ou de ceux d'`ids`. etatDe(id) → { n, tronque, erreur }, ou rien tant que la couche n'a pas répondu.
+  function puces(coches, etatDe, ids) {
+    return S.COUCHES.filter(function (c) { return !ids || ids.indexOf(c.id) >= 0; }).map(function (c) {
       const e = etatDe(c.id);
       const compte = !e ? _ico("loader-circle") : e.erreur && !e.n ? _ico("circle-x") : _nb(e.n) + (e.tronque || e.erreur ? "+" : "");
       return '<button type="button" class="kta-soussol-puce" data-c="' + c.id + '" aria-pressed="' + coches[c.id] + '" title="' +

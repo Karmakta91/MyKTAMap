@@ -20002,8 +20002,82 @@ body.kta-presentation-mode .kta-soussol-bande-plan { bottom: calc(env(safe-area-
 .kta-coupe-galeries .kta-btn { min-height: 36px; }
 .kta-coupe-actions + .kta-soussol-aide { margin-top: 8px; }
 
-/* Fenêtre « Coupe A → B » */
-.kta-coupe-vue { position: relative; height: clamp(300px, 48vh, 520px); overflow: hidden; border-radius: 6px; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+/* Carte et coupe ensemble (sousSolCoupe.js pose la forme) : « deux » à côté de la carte, « plein » la coupe seule, « carte »
+   la carte entière avec de quoi revenir. Écran debout : la coupe est dessous ; couché : à droite. En « plein », la bande
+   garde sa place sous la coupe : la carte n'est pas remesurée. */
+.kta-coupe-anneau { box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 3px solid var(--kta-accent); border-radius: 50%; background: #0a0d18; box-shadow: 0 0 0 2px #0a0d18; }
+.kta-coupe-anneau .kta-soussol-forme { width: 16px; height: 16px; box-shadow: 0 0 0 1.5px #ffffff; }
+.kta-bearing-on .kta-coupe-anneau .kta-soussol-forme { rotate: calc(-1 * var(--kta-bearing, 0deg)); }
+.kta-coupe-suiveur { box-sizing: border-box; border: 3px solid #0a0d18; border-radius: 50%; background: #ffffff; }
+.kta-coupe-racine { display: flex; flex-direction: column; gap: 6px; box-sizing: border-box; height: 100%; min-height: 0; background: var(--kta-surface); }
+.kta-coupe-racine > * { flex: 0 0 auto; }
+.kta-coupe-racine > .kta-coupe-corps { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.kta-coupe-tete .kta-btn, .kta-coupe-tete .kta-panneau-close { min-width: 44px; min-height: 40px; }
+.kta-coupe-perimee { margin: 0; font-size: 13px; }
+.kta-coupe-perime .kta-coupe-vue canvas { opacity: 0.35; }
+.kta-coupe-retour, .kta-coupe-tete [data-coupe="reduire"] { display: none; }
+.kta-coupe-retour { align-items: center; gap: 10px; }
+.kta-coupe-retour .kta-btn { flex: 0 0 auto; min-height: 44px; }
+.kta-coupe-nom { flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 600; color: var(--kta-texte); overflow-wrap: anywhere; }
+.kta-coupe-en-deux .kta-soussol-bande,
+.kta-coupe-en-plein .kta-soussol-bande {
+  display: block;
+  box-sizing: border-box;
+  height: 53vh;
+  height: 53dvh;
+  max-height: none;
+  padding: 6px 10px;
+  overflow: visible;
+}
+.kta-coupe-en-deux .kta-soussol-bande-plan,
+.kta-coupe-en-plein .kta-soussol-bande-plan { left: 0; width: auto; height: 51vh; height: 51dvh; border-left: none; border-radius: 0; }
+.kta-coupe-en-carte .kta-soussol-bande { display: block; max-height: none; padding: 6px 10px; overflow: visible; }
+.kta-coupe-en-carte .kta-coupe-tete,
+.kta-coupe-en-carte .kta-coupe-corps { display: none; }
+.kta-coupe-en-carte .kta-coupe-retour { display: flex; }
+.kta-coupe-en-plein .kta-coupe-racine {
+  position: fixed;
+  inset: 0;
+  z-index: 10002;
+  height: auto;
+  padding: calc(6px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px));
+}
+.kta-ipad-fenetre .kta-coupe-en-plein .kta-coupe-tete { padding-left: 78px; }
+/* Sur un plan, la barre du haut (urgence), le guidage et la barre d'état restent. */
+body.kta-coupe-en-plein .kta-coupe-racine {
+  inset: var(--kta-guid-sous, calc(44px + env(safe-area-inset-top, 0px))) 0 var(--kta-statusbar-h, 52px) 0;
+  padding: 6px 10px;
+}
+.kta-coupe-en-plein .kta-coupe-tete [data-coupe="reduire"] { display: inline-block; }
+.kta-coupe-en-plein .kta-coupe-tete [data-coupe="agrandir"] { display: none; }
+@media (orientation: landscape) {
+  .kta-osm-home-box.kta-osm-home-fullscreen-active .kta-osm-home-content.kta-coupe-en-deux,
+  .kta-osm-home-box.kta-osm-home-fullscreen-active .kta-osm-home-content.kta-coupe-en-plein {
+    display: grid !important;
+    grid-template: auto auto auto minmax(0, 1fr) auto / minmax(0, 1fr) 46%;
+  }
+  .kta-osm-home-content.kta-coupe-en-deux > *,
+  .kta-osm-home-content.kta-coupe-en-plein > * { grid-column: 1; }
+  .kta-osm-home-content.kta-coupe-en-deux > .kta-osm-home-map,
+  .kta-osm-home-content.kta-coupe-en-plein > .kta-osm-home-map { grid-row: 4; }
+  .kta-osm-home-content.kta-coupe-en-deux > .kta-osm-home-footer,
+  .kta-osm-home-content.kta-coupe-en-plein > .kta-osm-home-footer { grid-row: 5; }
+  .kta-osm-home-content.kta-coupe-en-deux > .kta-soussol-bande,
+  .kta-osm-home-content.kta-coupe-en-plein > .kta-soussol-bande { grid-column: 2; grid-row: 1 / -1; height: auto; min-height: 0; border-top: none; border-left: 1px solid var(--kta-info-bord); }
+  .kta-coupe-en-deux .kta-soussol-bande-plan,
+  .kta-coupe-en-plein .kta-soussol-bande-plan {
+    left: auto;
+    top: var(--kta-guid-sous, calc(44px + env(safe-area-inset-top, 0px)));
+    width: 46vw;
+    height: auto;
+    border-left: 1px solid var(--kta-info-bord);
+  }
+  body.kta-refonte-v1.kta-coupe-en-deux .leaflet-top.leaflet-right { right: 46vw; }
+  body.kta-soussol-ouvert.kta-coupe-en-deux #map.kta-credits-carte .leaflet-control-attribution { min-width: 46vw; }
+}
+
+/* La coupe */
+.kta-coupe-vue { position: relative; height: clamp(180px, 26vh, 380px); overflow: hidden; border-radius: 6px; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; }
 .kta-coupe-vue:focus-visible { outline: 2px solid var(--kta-interaction); outline-offset: 2px; }
 .kta-coupe-vue canvas { display: block; width: 100%; height: 100%; }
 .kta-coupe-curseur { position: absolute; left: -1px; top: 0; width: 0; border-left: 2px solid var(--kta-texte); pointer-events: none; }
@@ -20023,7 +20097,11 @@ body.kta-presentation-mode .kta-soussol-bande-plan { bottom: calc(env(safe-area-
   font-variant-numeric: tabular-nums;
 }
 .kta-coupe-curseur b[hidden] { display: none; }
-/* Deux lignes réservées : le texte change sous le doigt, le reste de la fenêtre ne bouge pas */
+/* Ce qui est choisi : cadre d'une passe, anneau d'un forage ou d'un point au sol */
+.kta-coupe-marque { position: absolute; left: 0; top: 0; box-sizing: border-box; border: 2.5px solid var(--kta-accent); border-radius: 2px; box-shadow: 0 0 0 1.5px var(--kta-surface), inset 0 0 0 1px var(--kta-surface); pointer-events: none; }
+.kta-coupe-marque.kta-coupe-marque-rond { border-radius: 50%; }
+.kta-coupe-marque[hidden] { display: none; }
+/* Deux lignes réservées : le texte change sous le doigt, le reste ne bouge pas */
 .kta-coupe-lecture { margin: 6px 0 0; min-height: 2.8em; font-size: 13px; line-height: 1.4; color: var(--kta-texte); }
 .kta-coupe-legende { list-style: none; margin: 8px 0; padding: 0; font-size: 13px; line-height: 1.45; color: var(--kta-texte); }
 .kta-coupe-legende li { display: flex; align-items: baseline; gap: 8px; }
@@ -20048,8 +20126,20 @@ body.kta-presentation-mode .kta-soussol-bande-plan { bottom: calc(env(safe-area-
 .kta-coupe-sous-titre { margin: 12px 0 0; font-size: 13px; font-weight: 600; color: var(--kta-texte); }
 .kta-coupe-formations { columns: 230px; column-gap: 20px; margin-top: 4px; }
 .kta-coupe-formations li { break-inside: avoid; }
-/* Couche touchée : hauteur réservée, passer d'une couche à l'autre ne fait pas bouger la fenêtre */
-.kta-coupe-passe:has(.kta-coupe-passe-tete) { min-height: 116px; }
+/* Couche touchée : hauteur réservée, passer d'une couche à l'autre ne fait rien bouger dessous */
+.kta-coupe-passe:has(.kta-coupe-passe-tete) { min-height: 172px; }
+.kta-coupe-objet { display: flex; align-items: center; gap: 8px; }
+.kta-coupe-objet > span { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.kta-coupe-objet small { display: block; font-size: 12px; font-weight: 400; }
+.kta-coupe-objet .kta-btn { flex: 0 0 auto; min-width: 44px; min-height: 44px; }
+.kta-coupe-objet + .kta-coupe-passe-tete { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--kta-bordure); }
+.kta-coupe-manques { margin-top: 8px; }
+.kta-coupe-racine .kta-soussol-rayons { margin-top: 8px; }
+.kta-coupe-racine .kta-soussol-puces { flex-wrap: wrap; }
+@media (max-width: 600px) {
+  .kta-coupe-vue { height: clamp(170px, 22vh, 220px); }
+  .kta-coupe-racine > .kta-soussol-avert { min-height: 36px; }
+}
 .kta-coupe-passe {
   margin: 8px 0;
   padding: 8px 10px;
@@ -20084,7 +20174,21 @@ body.kta-presentation-mode .kta-soussol-bande-plan { bottom: calc(env(safe-area-
 .kta-coupe-liste[open] summary::before { content: "▾"; }
 .kta-coupe-liste .kta-soussol-ligne { min-height: 44px; }
 .kta-coupe-liste .kta-soussol-ligne > span:not(.kta-soussol-mesures) { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.kta-coupe-en-plein .kta-coupe-vue { height: clamp(300px, 56vh, 700px); }
+/* À côté de la carte sur un écran haut : la place ne manque pas en hauteur. */
+@media (orientation: landscape) and (min-height: 700px) { .kta-coupe-en-deux .kta-coupe-vue { height: 36vh; } }
+/* Petit téléphone debout : assez de carte pour y voir les deux bouts de la ligne. */
+@media (orientation: portrait) and (max-height: 600px) {
+  .kta-coupe-en-deux .kta-soussol-bande { height: 49vh; height: 49dvh; }
+  .kta-coupe-en-deux .kta-coupe-vue { height: 145px; }
+}
 @media (max-height: 500px) {
-  .kta-coupe-vue { height: 210px; }
-  .kta-coupe-lecture { min-height: 1.4em; }
+  .kta-coupe-vue { height: 128px; }
+  .kta-coupe-en-plein .kta-coupe-vue { height: 186px; }
+  .kta-coupe-lecture { min-height: 1.4em; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kta-coupe-racine { gap: 3px; }
+  .kta-coupe-racine > .kta-soussol-avert { min-height: 36px; }
+  .kta-coupe-en-deux .kta-soussol-bande-plan,
+  .kta-coupe-en-plein .kta-soussol-bande-plan,
+  body.kta-coupe-en-plein .kta-coupe-racine { top: var(--kta-guid-sous, calc(36px + env(safe-area-inset-top, 0px))); }
 }

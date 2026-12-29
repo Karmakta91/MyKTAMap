@@ -7,13 +7,14 @@
 // sousSolCoupeDessin.js — « Coupe du terrain » (outil Sous-sol) : le dessin, sur un canvas. Le même code sert l'écran et
 //   l'image enregistrée : ce qui est montré est ce qui part.
 // Expose window.KtaCoupeDessin : teintes(), tracer(ctx, cadre, D, T, t, vue), image(D, T, vue) → Promise<Blob PNG>.
-//   D = { L, profil, forages, niveaux, fond } : sousSolCoupeCalcul.js, et sousSolCouches.js pour `fond` ([{ d, c }] | null) ; un forage
+//   D = { L, profil, forages, points, niveaux, fond } : sousSolCoupeCalcul.js, et sousSolCouches.js pour `fond` ([{ d, c }] | null) ; un forage
 //   décrit porte `passes`, `rangs` (formation de chaque passe, null = non classée), `vides`, `marques` (la passe dit un vide). T = textes
 //   déjà traduits { axe(grossissement), alti(z), prof(f), ecart(f), niveau(n), titre, legende: [{ forme, jeton (nom d'une teinte ou
 //   rang d'un niveau), texte }], formations: [{ rang, texte }], notes: [texte], sources: [texte] }.
-//   vue = { fond (montrer les couches supposées), choix: { f, i } | null }.
+//   vue = { fond (montrer les couches supposées), dabord : forage ou point à dessiner même si la place manque }.
 // ⚠️ contrat : pleine couleur = vu dans un forage ; pâle à limites en tireté = SUPPOSÉ entre deux forages ; terrain uni = rien
-//   n'est connu. Une formation porte son numéro de légende : la couleur ne dit jamais seule laquelle c'est.
+//   n'est connu. Carrière, cavité, mouvement de terrain : la forme et la teinte de la carte, posée SUR la ligne du sol, jamais dessous.
+//   Une formation porte son numéro de légende : la couleur ne dit jamais seule laquelle c'est.
 // 🔒 L'image ne reçoit que D et T : ni nom de plan, ni coordonnées (l'appelant ne les y met pas, check-coupe-terrain.js).
 // Couleurs : jetons --kta-coupe-* et de la charte, relus à chaque dessin (ils suivent le thème).
 // Doc : docs/architecture/vue-osm.md (Outil Sous-sol, Coupe du terrain).
@@ -34,7 +35,8 @@
   function teintes() {
     const s = getComputedStyle(document.body), lire = function (v) { return s.getPropertyValue(v).trim(); };
     return { fond: lire("--kta-surface"), terre: lire("--kta-coupe-terre"), sol: lire("--kta-ok"), forage: lire("--kta-soussol-forages"),
-      texte: lire("--kta-texte"), texte2: lire("--kta-texte-2"), grille: lire("--kta-bordure-forte"), accent: lire("--kta-accent"),
+      texte: lire("--kta-texte"), texte2: lire("--kta-texte-2"), grille: lire("--kta-bordure-forte"),
+      points: { carrieres: lire("--kta-soussol-carrieres"), mouvements: lire("--kta-soussol-mouvements"), cavites: lire("--kta-soussol-cavites") },
       niveaux: [1, 2, 3, 4].map(function (i) { return lire("--kta-coupe-niv-" + i); }), autre: lire("--kta-texte-3"),
       nonClasse: lire("--kta-couche-sans"), trait: lire("--kta-couche-trait"),
       couches: Array.from({ length: N_COUCHES }, function (_, i) { return lire("--kta-couche-" + (i + 1)); }) };
@@ -129,8 +131,31 @@
     });
     return { haut: yt, bas: yb };
   }
-  // Forages qui ont leur place : les décrits d'abord, du plus proche de la ligne au plus loin, puis les autres dans les trous.
-  function _choisir(D, X, large) {
+  // Repère d'un point posé au sol : carré, goutte ou losange, comme sur la carte (.kta-soussol-forme), cerné du fond.
+  function _formeSol(ctx, t, c, x, y) {
+    const r = 5.5;
+    ctx.save();
+    ctx.translate(x, y);
+    if (c !== "carrieres") ctx.rotate(Math.PI / 4);
+    ctx.beginPath();
+    if (c === "mouvements") { ctx.moveTo(-r, -r); ctx.lineTo(0, -r); ctx.arc(0, 0, r, -Math.PI / 2, Math.PI); ctx.closePath(); }
+    else ctx.rect(-r, -r, 2 * r, 2 * r);
+    ctx.lineWidth = 3; ctx.strokeStyle = t.fond; ctx.lineJoin = "round"; ctx.stroke();
+    ctx.fillStyle = t.points[c]; ctx.fill();
+    ctx.restore();
+  }
+  // Points au sol qui ont leur place, du plus proche de la ligne au plus loin ; `dabord` avant tous.
+  function _choisirSol(D, X, dabord) {
+    const l = [];
+    D.points.filter(function (p) { return C.altitudeA(D.profil, p.d) !== null; })
+      .sort(function (a, b) { return (b === dabord) - (a === dabord) || a.e - b.e; }).forEach(function (p) {
+        if (l.every(function (q) { return Math.abs(X(q.d) - X(p.d)) >= 13; })) l.push(p);
+      });
+    return l;
+  }
+  // Forages qui ont leur place : les décrits d'abord, du plus proche de la ligne au plus loin, puis les autres dans les trous ;
+  // `dabord` avant tous.
+  function _choisir(D, X, large, dabord) {
     const pris = [], l = [];
     const essayer = function (f, demi) {
       const x = X(f.d);
@@ -138,15 +163,18 @@
       pris.push({ x: x, demi: demi });
       l.push(f);
     };
-    const tri = function (decrit) { return D.forages.filter(function (f) { return !!f.passes === decrit; }).sort(function (a, b) { return a.e - b.e; }); };
+    const tri = function (decrit) {
+      return D.forages.filter(function (f) { return f !== dabord && !!f.passes === decrit; }).sort(function (a, b) { return a.e - b.e; });
+    };
+    if (D.forages.indexOf(dabord) >= 0) essayer(dabord, dabord.passes ? large / 2 + 1 : 4);
     tri(true).forEach(function (f) { essayer(f, large / 2 + 1); });
-    const n = l.length;
     // Sans aucune couche connue, tous les forages sont dessinés, quitte à se toucher.
-    if (n) tri(false).forEach(function (f) { essayer(f, 4); }); else return tri(false);
+    if (D.forages.some(function (f) { return f.passes; })) tri(false).forEach(function (f) { essayer(f, 4); }); else return D.forages;
     return l;
   }
 
-  // Dessine la coupe dans `cadre` { x, y, l, h } et rend { x(d), y(z), d(px), haut, bas, ech, dessines, large } pour le repère du doigt.
+  // Dessine la coupe dans `cadre` { x, y, l, h } et rend { x(d), y(z), d(px), ySol(d), haut, bas, ech, dessines, points, large } pour le repère du
+  // doigt ; `ySol` : centre du repère d'un point posé au sol.
   function tracer(ctx, cadre, D, T, t, vue) {
     const x0 = cadre.x + MARGE.gauche, x1 = cadre.x + cadre.l - MARGE.droite, y0 = cadre.y + MARGE.haut, y1 = cadre.y + cadre.h - MARGE.bas;
     const ech = C.echelle(D, x1 - x0, y1 - y0);
@@ -154,7 +182,9 @@
     const Y = function (z) { return y0 + (ech.zHaut - z) / (ech.zHaut - ech.zBas) * (y1 - y0); };
     const police = function (px, gras) { ctx.font = (gras ? "700 " : "") + px + "px " + POLICE; };
 
-    const large = Math.round(Math.max(9, Math.min(16, (x1 - x0) / 45))), dessines = _choisir(D, X, large);
+    const large = Math.round(Math.max(9, Math.min(16, (x1 - x0) / 45))), dabord = vue && vue.dabord;
+    const dessines = _choisir(D, X, large, dabord), points = _choisirSol(D, X, dabord);
+    const ySol = function (d) { return Y(C.altitudeA(D.profil, d)) - 9; };
     ctx.save();
     // Terrain et surface, morceau par morceau : là où l'IGN ne sait pas, rien n'est dessiné.
     const morceaux = [];
@@ -218,11 +248,14 @@
     const prises = [];            // rectangles déjà écrits ou pleins : une étiquette ne les couvre pas
     const etiquettes = [];
     poses.forEach(function (p) { if (p.f.passes) prises.push([p.x - large / 2 - 1, p.haut, p.x + large / 2 + 1, p.y]); });
-    if (vue && vue.choix) {
-      const f = vue.choix.f, p = f.passes[vue.choix.i], a = Math.min(y1, Y(f.z - p.a)), b = Math.min(y1, Y(f.z - p.b)), m = (a + b) / 2, h = Math.max(4, b - a);
-      ctx.strokeStyle = t.fond; ctx.lineWidth = 5; ctx.strokeRect(X(f.d) - large / 2 - 3, m - h / 2 - 1, large + 6, h + 2);
-      ctx.strokeStyle = t.accent; ctx.lineWidth = 2.5; ctx.strokeRect(X(f.d) - large / 2 - 3, m - h / 2 - 1, large + 6, h + 2);
-    }
+    // Posés sur le sol, les plus proches de la ligne par-dessus.
+    points.slice().reverse().forEach(function (p) {
+      const x = X(p.d), y = ySol(p.d);
+      ctx.globalAlpha = p.pale ? 0.45 : 1;
+      _formeSol(ctx, t, p.o.c, x, y);
+      ctx.globalAlpha = 1;
+      prises.push([x - 9, y - 9, x + 9, y + 9]);
+    });
     D.niveaux.forEach(function (n) {
       const c = teinteNiveau(t, n.rang), ya = Y(n.zPlafond), hg = Math.max(5, Y(n.zSol) - ya);
       n.segments.forEach(function (s) {
@@ -283,8 +316,8 @@
     ctx.textAlign = "right"; ctx.fillText("B", x1, y1 + 13);
     police(11); ctx.textAlign = "center"; ctx.fillStyle = t.texte2; ctx.fillText(T.axe(ech.grossissement), (x0 + x1) / 2, y1 + 13);
     ctx.restore();
-    return { x: X, y: Y, d: function (px) { return Math.max(0, Math.min(D.L, (px - x0) / (x1 - x0) * D.L)); }, haut: y0, bas: y1, ech: ech,
-      dessines: dessines, large: large };
+    return { x: X, y: Y, d: function (px) { return Math.max(0, Math.min(D.L, (px - x0) / (x1 - x0) * D.L)); }, ySol: ySol, haut: y0, bas: y1, ech: ech,
+      dessines: dessines, points: points, large: large };
   }
   // Numéro de chaque formation du fond, là où sa bande est la plus épaisse, environ tous les 240 px.
   function _numeros(ctx, bandes, t, x0, x1, y1, libre, ecrire, prises) {
@@ -346,7 +379,7 @@
     ctx.scale(ECHELLE_IMAGE, ECHELLE_IMAGE);
     ctx.fillStyle = t.fond; ctx.fillRect(0, 0, LARGEUR_IMAGE, h + bord);
     ctx.fillStyle = t.texte; ctx.font = "700 20px " + POLICE; ctx.textBaseline = "top"; ctx.fillText(T.titre, bord, bord);
-    tracer(ctx, { x: bord, y: bord + 34, l: utile, h: HAUTEUR_COUPE }, D, T, t, { fond: !!vue && vue.fond, choix: null });
+    tracer(ctx, { x: bord, y: bord + 34, l: utile, h: HAUTEUR_COUPE }, D, T, t, { fond: !!vue && vue.fond });
     ctx.textAlign = "left"; ctx.textBaseline = "top";
     blocs.forEach(function (b) {
       if (b.cle) _cle(ctx, t, b.cle, b.x + 9, b.y + b.haut / 2 - 2);
@@ -357,8 +390,9 @@
       cv.toBlob(function (b) { if (b) resolve(b); else reject(new Error("[Coupe] image refusée par le navigateur")); }, "image/png");
     });
   }
-  // Repère de légende : la forme de ce qu'il désigne, comme dans la page (.kta-coupe-cle).
+  // Repère de légende : la forme de ce qu'il désigne, comme dans la page (.kta-coupe-cle, .kta-soussol-forme).
   function _cle(ctx, t, x, cx, cy) {
+    if (t.points[x.forme]) { _formeSol(ctx, t, x.forme, cx, cy); return; }
     if (x.forme === "couche" || x.forme === "sans" || x.forme === "vide" || x.forme === "uni") {
       const l = 18, h = 13, gx = cx - l / 2, gy = cy - h / 2;
       if (x.forme === "vide") { _boiteVide(ctx, t, gx, gy, l, h); return; }

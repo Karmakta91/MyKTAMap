@@ -58,19 +58,24 @@ ou de l'endroit affiché, **sans avoir de plan calé, ni même de plan**.
 
 ## Coupe du terrain
 
-Décisions des 27 et 28/12/2026 :
+Décisions des 27, 28 et 29/12/2026 :
 
 1. **Ligne droite à deux points**, posés au doigt puis déplaçables ; pas de ligne brisée. Vue de profil, à plat, sans bloc 3D.
 2. **Surface = relief de l'IGN**, le long de la ligne. La ligne part arrondie et l'écran le dit avant l'envoi ; rien ne part
    sans « Voir la coupe ».
 3. **Forages à moins de 100 m de la ligne**, réglable à 50 ou 250 m ; ceux qui en sont loin sont plus pâles, avec leur distance.
-   Ils arrivent avec les couches ; une recherche faite avant ajoute ses fiches. Couches en panne : un bouton propose la recherche.
+   Ils arrivent avec les couches, sans recherche faite avant, et se posent aussi sur la carte tant que la ligne est là.
 4. **Niveaux et galeries** d'un plan calé, avec l'épaisseur de terrain au-dessus. La profondeur est celle des Réglages ; elle est
    vraie sous **un point choisi** une fois par l'utilisateur, préférence de l'appareil. Le réseau est dessiné à plat à cette
    altitude. Table absente ou restée à la proposition d'usine : pas de galeries, et l'écran dit où saisir.
 5. **Couches géologiques** (28/12/2026, remplace « jamais de couches interpolées ») : détail ci-dessous.
 6. **Grossissement des hauteurs** affiché avec sa valeur calculée.
 7. **Image** enregistrable : sources, licence et date, sans nom de plan ni coordonnées.
+8. **Carte et coupe ensemble** (29/12/2026, remplace la fenêtre) : carte en haut et coupe en bas, côte à côte en paysage ; un forage touché
+   d'un côté se retrouve de l'autre. Chacune se voit aussi en grand, pour le téléphone : la coupe seule, ou « Voir sur la carte » avec le
+   forage entouré, puis « Revenir à la coupe » telle qu'on l'a laissée. Aucune requête de plus.
+9. **Carrières, cavités et mouvements de terrain** (29/12/2026) : leur icône sur la ligne du sol, jamais en profondeur puisque le BRGM ne la
+   donne pas, et c'est écrit. Ils viennent d'une recherche ; sans elle, ou si elle ne couvre pas la ligne, une note le dit.
 
 Choix de réalisation : bouts arrondis à 4 décimales partout (~10 m), accueil compris ; ligne de 50 m à 10 km (le diamètre de la plus grande zone), bornée et dite ; un
 forage hors des deux bouts n'est pas montré ; un forage bien plus profond que le reste est coupé par une flèche ; l'épaisseur
@@ -177,7 +182,7 @@ Ces licences s'affichent au pied de la carte et dans la fenêtre « En savoir pl
 ## Ce qui reste
 
 - Essai sur appareil, accueil et mode plan : fluidité après une grosse recherche surtout.
-- **Coupe du terrain** : essai sur appareil (glissé d'un bout, lisibilité au soleil et sous terre) ; relecture de la table des formations
+- **Coupe du terrain** : essai sur appareil (carte et coupe ensemble au téléphone, glissé d'un bout, lisibilité au soleil et sous terre) ; relecture de la table des formations
   par un géologue ; formations d'autres régions.
 - **Lien vers la fiche d'un forage** : à poser quand le nouvel InfoTerre aura une adresse par ouvrage ; la phrase « site fermé » part avec.
 - **Profondeur d'un plan à un seul niveau** : le Générateur ne la propose pas, elle reste sur l'appareil. Question ouverte : la faire lire par le KMZ, dont

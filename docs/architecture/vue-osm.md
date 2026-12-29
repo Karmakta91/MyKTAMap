@@ -1420,8 +1420,8 @@ consultation, sur la carte de l'accueil en plein écran et sur un plan calé. D�
 | `sousSolCarte.js` (`window.KtaSousSolCarte`) | carte de l'accueil ; monté et démonté par `osmHomePreview.js > ouvrirSousSol` / `_quitterSousSol` |
 | `sousSolCoupeCalcul.js` (`window.KtaCoupeCalcul`) | coupe du terrain, calcul pur : projection, forages proches, galeries coupées, épaisseurs, échelle |
 | `sousSolCoupeDessin.js` (`window.KtaCoupeDessin`) | coupe, dessin sur canvas : le même pour l'écran et pour l'image enregistrée |
-| `sousSolCoupeVue.js` (`window.KtaCoupeVue`) | coupe, fenêtre : dessin, repère, légende, réserve, liste, image |
-| `sousSolCoupe.js` (`window.KtaSousSolCoupe`) | coupe, sur les cartes : poser et déplacer la ligne A-B, bande, demande du relief |
+| `sousSolCoupeVue.js` (`window.KtaCoupeVue`) | coupe, contenu à l'écran, le même à côté de la carte et en grand : dessin, repère, objet choisi, légende, réserve, liste, image |
+| `sousSolCoupe.js` (`window.KtaSousSolCoupe`) | coupe, sur les cartes : poser et déplacer la ligne A-B, demande du relief et des couches, trois formes d'écran, forages de la coupe posés sur la carte, objet choisi entouré |
 | `sousSolCalage.js` (`window.KtaSousSolCalage`) | profondeur des niveaux calée sur un forage : galerie sous le point, calcul, fenêtre |
 | `sousSolPlan.js` (`window.KtaSousSolPlan`) | carte du plan ; ouvert par le panneau du fond de carte (`fondOsmPlan.js`) |
 
@@ -1505,7 +1505,26 @@ seulement. Une table égale à `proposerProfondeurs` est tenue pour non saisie, 
 
 Une ligne A-B posée sur l'une ou l'autre carte, vue de profil. `KtaSousSolCoupe.demarrer(hote)` prend la bande de la carte
 appelante ; l'hôte (contrat en tête de `sousSolCoupe.js`) donne ses conversions, ses résultats et, sur un plan, `plan` (niveaux,
-galeries, point choisi). Tant qu'elle est active, `_majBande` rend `K.bandeHtml()` et la fiche du sol se tait.
+galeries, point choisi). Tant qu'elle est active, `_majBande` appelle `K.remplir(bande)` et la fiche du sol se tait.
+
+- **Carte et coupe ensemble** : la coupe se lit **dans la bande**, à côté de la carte, jamais dans une fenêtre par-dessus. Trois formes, une
+  classe sur `hote.ecran` : `kta-coupe-en-deux` (à l'ouverture ; carte en haut et coupe en bas, côte à côte en paysage), `kta-coupe-en-plein`
+  (coupe seule), `kta-coupe-en-carte` (carte entière et un bandeau « Revenir à la coupe »). Un seul contenu, fabriqué une fois par
+  `KtaCoupeVue.montrer` : changer de forme ne touche que la classe et la taille du dessin, d'où le même choix, les mêmes réglages et zéro
+  requête. La carte se remesure à ces changements seulement. Échap recule d'un cran : carte → coupe → bande → outil.
+  Sur un plan, le plein écran s'arrête sous la barre du haut et le guidage : l'alerte d'urgence reste visible et touchable.
+- **Lien dans les deux sens** : toucher un forage ou un point au sol dans la coupe (`surChoix`) l'entoure sur la carte (`_anneau`, avec son
+  icône) ; elle ne bouge que s'il est hors de vue (`_voirChoisi`). Toucher sur la carte un repère présent dans la coupe le choisit
+  (`K.prendre`), une seconde touche ouvre sa fiche. Un point suit le repère du doigt le long de A-B (`_suiveur`, un seul marqueur déplacé).
+- **Forages sur la carte sans recherche** : `K.grouper` ajoute aux groupes de la carte les forages venus des couches, sans doublon avec la
+  recherche (même `id`), tant que la ligne est là ; `K.recu()` donne la source et la date pour le crédit. Ce qui paraît dans la coupe se
+  regroupe à 32 px et passe devant (`dessus`) : un forage de la coupe reste touchable en ville. 🩸 `autoPanOnFocus` est coupé pour eux :
+  Leaflet déplaçait la carte au toucher, de travers sur une vue tournée.
+- **Carrières, cavités, mouvements de terrain** (`KtaCoupeCalcul.auSol`) : ceux de la recherche, dans la même bande que les forages, posés sur la
+  **ligne du sol** avec la forme et la teinte de la carte. ⚠️ Jamais en profondeur, le BRGM ne la donne pas : la légende le dit. Sans recherche,
+  hors de la zone cherchée, couche en panne ou tronquée : une note (`_recherche`), à l'écran et sur l'image. « Chercher autour de la ligne »
+  y lance la recherche ordinaire. Les puces de calque valent pour la carte et pour la coupe.
+- **Ligne déplacée** : pendant le geste la coupe est dite périmée et pâlit ; au lâcher elle se ferme et la bande propose « Voir la coupe ».
 
 - 🔒 **Un geste.** `KtaSousSol.profil(a, b)` puis `.couches(rects)` sont appelés par « Voir la coupe » seul ; les bouts partent toujours à
   4 décimales, sans réglage. La même ligne revue ne redemande rien ; des couches en panne se redemandent sans le relief. Sur un plan, `altitude` du point choisi part avec (arrondie) ;
@@ -1531,7 +1550,7 @@ galeries, point choisi). Tant qu'elle est active, `_majBande` rend `K.bandeHtml(
   trahirait la ligne). ~11 Ko par forage, sans compression ni filtre : 250 par page, 3 à la fois, arrêt à 2 000 forages ou 45 s
   (`tronque`). Une panne garde ce qui est arrivé et la dit (`erreur`). Mémoire de la page par rectangle, `oublierCouches` en quittant un plan.
 - Les couches apportent **tous** les forages du couloir (même base que le WFS) : une recherche faite avant n'est plus nécessaire à la
-  coupe, elle n'ajoute que ses fiches. « Chercher » ne revient dans la bande que si les couches ont échoué.
+  coupe pour les forages. Elle reste la seule source des carrières, cavités et mouvements de terrain.
 - **Une couleur = une formation**, jamais une roche : `FORMATIONS` (Île-de-France, code `GLU` du BRGM → 15 formations dans l'ordre
   stratigraphique), teinte `--kta-couche-<rang + 1>`, la même dans les deux thèmes, toujours doublée de son numéro. Code hors table ou passe
   sans code : hachures grises, texte du forage au toucher. ⚠️ Un code ajouté se vérifie contre le texte et la place des passes voisines.
@@ -1542,7 +1561,8 @@ galeries, point choisi). Tant qu'elle est active, `_majBande` rend `K.bandeHtml(
   impossible, altitude inconnue ou à plus de 12 m du relief, forage à plus de 15 m de trois voisins au moins.
 - **Vides** (`vide`, `vides`) : lus dans le texte des passes ; cotes écrites, sinon la passe entière quand elle est le vide ; « avec vides »
   sans cote = signalé d'un triangle, sans profondeur.
-- **Lecture** : toucher une passe, ou haut / bas au clavier ; sur le fond, la formation supposée. Interrupteur du fond : dessin,
+- **Lecture** : toucher une passe, ou haut / bas au clavier ; sur le fond, la formation supposée. Un point au sol passe avant la couche qu'il
+  touche. Interrupteur du fond : dessin,
   légende, réserve et image changent ensemble (`_changerFond`).
 
 🛡️ `check-coupe-terrain.js`, `check-coupe-couches.js` (calcul et demande exécutés) · `checkup-coupe-terrain.js`, Chromium et WebKit, réponses fabriquées.

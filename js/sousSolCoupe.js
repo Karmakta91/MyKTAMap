@@ -4,22 +4,21 @@
  * Usage commercial interdit sans accord ecrit prealable. Voir LICENSE.
  */
 
-// sousSolCoupe.js — « Coupe du terrain » de l'outil Sous-sol : poser la ligne A-B sur la carte de l'accueil
-//   (sousSolCarte.js) ou d'un plan (sousSolPlan.js), puis demander sa coupe (sousSolCoupeVue.js la montre).
-// Expose window.KtaSousSolCoupe : demarrer(hote), arreter(), actif(), bandeHtml(), bouton(), calageChange(), etat().
-//   hote = { map, bande, versGps(ll), versCarte({ lat, lon }), res(), garde(), attente(), replie(), refaire(), zone(centre, m) → zone
-//   à chercher, chercher(zone), envoi(zone) → texte, montrer(o), surAltitude(), plan? }. `plan` (carte d'un plan calé) = { sols() → [{ niveau,
-//   sol }], multi(), pieces(niveau) → [[[x, y]…]] | null sans échelle, px(ll), point() → LatLng | null, definirPoint(ll) }.
+// sousSolCoupe.js — « Coupe du terrain » de l'outil Sous-sol : la ligne A-B sur la carte de l'accueil (sousSolCarte.js) ou d'un
+//   plan (sousSolPlan.js), la demande de sa coupe, puis la carte et la coupe ensemble à l'écran (sousSolCoupeVue.js la dessine).
+// Expose window.KtaSousSolCoupe : demarrer(hote), arreter(), actif(), ouverte(), remplir(bande), bouton(), grouper(objets, coches, px, r),
+//   prendre(o), centrer(ll, zoom), recu(), calageChange(), profondeursChangees(), etat().
+//   hote = { map, bande, ecran, versGps(ll), versCarte({ lat, lon }), res(), garde(), attente(), erreur(), coches(), replie(), refaire(),
+//   surPoints() (repères et crédit), remesurer(), zone(centre, m) → zone à chercher, chercher(zone), envoi(zone) → texte, fiche(o),
+//   surAltitude(), plan? }. `plan` (carte d'un plan calé) = { sols() → [{ niveau, sol }], multi(), pieces(niveau) → [[[x, y]…]] | null
+//   sans échelle, px(ll), point() → LatLng | null, definirPoint(ll) }.
+// Trois formes, une classe sur `ecran` (CSS) : "deux" (à côté de la carte), "plein" (coupe seule), "carte" (carte entière).
 // Aucune requête ici : KtaSousSol.profil, .altitude et .couches, derrière sa porte. 🔒 Rien ne part avant « Voir la coupe » ;
-//   ce qui part, arrondi, est écrit juste dessous. La même ligne revue ne redemande rien.
-// ⚠️ Les couches apportent TOUS les forages du couloir : une recherche faite avant n'ajoute que leurs fiches. Service des couches
-//   en panne ou refusé par le serveur : la coupe s'ouvre quand même, avec les forages de la recherche, et le dit.
-// 🩸 Le toucher qui pose un point est pris en CAPTURE sur le conteneur : ni la fiche d'un objet ni celle du sol ne
-//   s'ouvre, et la vue tournée le reste (armer un « mode clic carte » la redresserait, mapBearing.js).
-// 🩸 Poignées déplacées à la main (pointeur → mouseEventToLatLng, adapté à la rotation) : le glissé des marqueurs de
-//   Leaflet partirait de travers sur une vue tournée. Pendant le glissé, trois traits bougent, rien d'autre.
-// Garde-fou : scripts/check-coupe-terrain.js · checkup : scripts/smoke/checkup-coupe-terrain.js
-// Doc : docs/architecture/vue-osm.md (Outil Sous-sol, Coupe du terrain).
+//   ce qui part, arrondi, est écrit juste dessous. La même ligne revue, une autre forme, un forage touché ne redemandent rien.
+// ⚠️ Forages de la coupe : posés sur la carte tant que l'outil et la ligne restent, sans recherche faite avant (grouper).
+// 🩸 Le toucher qui pose un point est pris en CAPTURE : ni la fiche d'un objet ni celle du sol ne s'ouvre, la vue tournée le reste.
+// 🩸 Poignées déplacées à la main (mouseEventToLatLng, adapté à la rotation) : pendant le glissé, des traits bougent, rien d'autre.
+// Garde-fou : scripts/check-coupe-terrain.js · doc : docs/architecture/vue-osm.md (Outil Sous-sol, Coupe du terrain).
 
 (function () {
   "use strict";
@@ -41,6 +40,12 @@
   let _ctrl = null;             // demande en cours
   let _message = "";
   let _appui = null;
+  let _ouverte = false;         // coupe à l'écran ; sinon la bande où la ligne se prépare
+  let _forme = "deux";          // "deux" | "plein" | "carte"
+  let _avantCarte = "deux";     // forme où revient « Revenir à la coupe »
+  let _anneau = null, _suiveur = null;   // sur la carte : l'objet choisi, le repère du doigt
+  let _calc = null;             // ce que la ligne montre, gardé tant que rien n'a changé (_calcul)
+  let _taille = 0;              // attente de la fin d'un changement de taille d'écran
 
   const esc = function (s) { return window.ktaEsc(s); };
   const _t = function (cle, p) { return F.t("coupeterrain." + cle, p); };
@@ -59,9 +64,31 @@
     const vus = new Set(l.map(function (o) { return o.id; }));
     return l.concat(c.forages.filter(function (o) { return !vus.has(o.id); }));
   }
-  function _forages() {
-    const g = _gps();
-    return g ? C.forages(_tousForages(), g.a, g.b, _ecart) : [];
+  // Une recherche porte aussi les carrières, les cavités et les mouvements de terrain, que rien d'autre n'apporte.
+  function _proches() {
+    const g = _gps(), l = _tousForages();
+    return { forages: C.forages(l, g.a, g.b, _ecart), points: C.auSol(l, g.a, g.b, _ecart) };
+  }
+  // Le relief de cette ligne est là : c'est elle que la coupe montre.
+  function _lue() { return !!_profil && !!_b && _profil.cle === _cle(_gps()); }
+  // La coupe de la ligne, sans les niveaux du plan → { L, profil, forages, points, K }.
+  function _calcul() {
+    const cle = [_a, _b, _ecart, _h.res(), _couchesIci(), _profil];
+    if (_calc && _calc.cle.every(function (x, i) { return x === cle[i]; })) return _calc;
+    const g = _gps(), L0 = _longueur(), profil = _profil.l.map(function (p) { return { d: p.t * L0, z: p.z }; }), q = _proches(), c = _couchesIci();
+    _calc = { cle: cle, L: L0, profil: profil, forages: q.forages, points: q.points,
+      K: c ? _couchesDeLaCoupe(g, profil, q.forages, c.forages) : { fond: null, exclus: {}, decrits: 0 } };
+    return _calc;
+  }
+  function _id(o) { return o.c + "|" + (o.id || o.lat + "," + o.lon); }
+  const COTE_GROUPE = 32;       // px : deux objets de la coupe plus proches que cela partagent un repère
+  // Groupes à poser sur la carte. Ceux de la coupe passent devant et se groupent moins : chacun doit pouvoir se toucher.
+  function grouper(objets, coches, px, r) {
+    const x = _h && _lue() ? _calcul() : null, l = x ? x.forages.concat(x.points).map(function (f) { return f.o; }) : [];
+    if (!l.length) return F.grouper(objets, coches, px, r);
+    const vus = new Set(l.map(_id)), devant = F.grouper(l, coches, px, Math.min(r, COTE_GROUPE));
+    devant.forEach(function (g) { g.dessus = true; });
+    return F.grouper(objets.filter(function (o) { return !vus.has(_id(o)); }), coches, px, r).concat(devant);
   }
   // 🩸 Une ligne au diamètre de sa zone a ses quatre coins dehors de quelques mètres : tolérés, à la précision des bouts
   // envoyés. Sans cela, la plus longue ligne permise ne serait jamais couverte, même par la plus grande zone.
@@ -114,7 +141,7 @@
   function _direBornee(oui) { _message = oui ? _t("tropLongue", { m: _m(C.LONG_MAX) }) : ""; }
 
   function _poignee(nom) {
-    const m = L.marker(nom === "A" ? _a : _b, { pane: PANE, keyboard: false, interactive: false,
+    const m = L.marker(nom === "A" ? _a : _b, { pane: PANE, keyboard: false, interactive: false, zIndexOffset: 20000,
       icon: L.divIcon({ className: "kta-coupe-poignee", iconSize: [44, 44], html: "<b>" + nom + "</b>" }) }).addTo(_groupe);
     const el = m.getElement(), map = _h.map;
     let doigt = null, dx = 0, dy = 0, dernier = null, image = 0, bornee = false;
@@ -132,6 +159,7 @@
       _tracerLigne();
       const n = _h.bande.querySelector(".kta-coupe-longueur");
       if (n) n.textContent = _t("ligne", { m: _m(_longueur()) });
+      if (_ouverte) { V.perimer(true); _surRepere(V.etat().d); }
     };
     el.addEventListener("pointerdown", function (e) {
       e.stopPropagation();
@@ -158,7 +186,11 @@
       if (!dernier || !_h) return;
       dernier = null;
       _direBornee(bornee);
-      _h.refaire();
+      if (_ouverte && !_lue()) {
+        if (!bornee) _message = _t("deplacee");
+        _fermerVue();
+      }
+      _toutRefaire();
     };
     ["pointerup", "pointercancel"].forEach(function (n) { el.addEventListener(n, fin); });
     _poignees[nom] = m;
@@ -195,38 +227,130 @@
       _poignee("B");
       _phase = "pret";
       _tracerLigne();
-      requestAnimationFrame(function () { requestAnimationFrame(function () { _montrerLigne(x.bornee); }); });   // bande dessinée, carte remesurée
+      _apresBande(function () { _montrerLigne(x.bornee); });
     } else { _h.plan.definirPoint(ll); _majRepere(); _phase = "pret"; }
     _majCurseur();
-    _h.refaire();
+    _toutRefaire();
+  }
+  // Bande dessinée, carte remesurée.
+  function _apresBande(f) { requestAnimationFrame(function () { requestAnimationFrame(function () { if (_h) { _h.remesurer(); f(); } }); }); }
+  // Place de la carte que ni la bande ni les barres d'outils ne cachent, en pixels de la fenêtre ; null si rien n'en reste.
+  function _libre() {
+    const c = _h.map.getContainer().getBoundingClientRect(), b = _h.bande.getBoundingClientRect(), haut = Math.min(c.bottom, b.top);
+    // Bande en coin ou à côté (écran large) : la plus grande des deux places libres, au-dessus d'elle ou à sa gauche.
+    const cote = b.left > c.left + c.width * 0.3 && (b.left - c.left) * c.height > c.width * (haut - c.top);
+    const R = { x0: c.left + 50, y0: c.top + 50, x1: (cote ? Math.min(b.left, c.right) : c.right) - 50, y1: (cote ? c.bottom : haut) - 18 };
+    return R.x1 - R.x0 < 40 || R.y1 - R.y0 < 30 ? null : R;
+  }
+  // `ll` au milieu de cette place. Lu à l'écran : la vue peut être tournée.
+  function centrer(ll, zoom) {
+    const map = _h.map, R = _libre();
+    if (zoom !== undefined && zoom !== map.getZoom()) map.setView(ll, zoom, { animate: false });
+    if (!R) { map.setView(ll, map.getZoom(), { animate: false }); return; }
+    const vu = map.mouseEventToLatLng({ clientX: (R.x0 + R.x1) / 2, clientY: (R.y0 + R.y1) / 2 }), o = map.getCenter(), x = L.latLng(ll);
+    map.setView([o.lat + x.lat - vu.lat, o.lng + x.lng - vu.lng], map.getZoom(), { animate: false });
   }
   // La bande vient de grandir : un bout passé dessous ne se reprendrait plus. `approcher` : carte trop large pour la ligne
   // permise, ses deux bouts se confondraient. Tout se lit à l'écran : la vue peut être tournée.
   function _montrerLigne(approcher) {
     if (!_h || _phase !== "pret") return;
-    const map = _h.map, c = map.getContainer().getBoundingClientRect(), b = _h.bande.getBoundingClientRect();
-    const haut = Math.min(c.bottom, b.top), x0 = c.left + 50, y0 = c.top + 50;
-    // Bande en coin (écran large) : la plus grande des deux places libres, au-dessus d'elle ou à sa gauche.
-    const cote = b.left > c.left + c.width * 0.3 && (b.left - c.left) * c.height > c.width * (haut - c.top);
-    const x1 = (cote ? b.left : c.right) - 50, y1 = (cote ? c.bottom : haut) - 18;
-    if (x1 - x0 < 40 || y1 - y0 < 30) return;
+    const map = _h.map, R = _libre();
+    if (!R) return;
+    const x0 = R.x0, y0 = R.y0, x1 = R.x1, y1 = R.y1;
     const p = ["A", "B"].map(function (n) { const r = _poignees[n].getElement().getBoundingClientRect(); return { x: r.left + 22, y: r.top + 22 }; });
     const k = Math.max(Math.abs(p[0].x - p[1].x) / (x1 - x0), Math.abs(p[0].y - p[1].y) / (y1 - y0)), pres = approcher && k < 0.4;
     if (!pres && p.every(function (q) { return q.x >= x0 - 15 && q.x <= x1 + 15 && q.y >= y0 - 15 && q.y <= y1 + 4; })) return;
-    if (k > 1 || pres) {
-      const cran = map.options.zoomSnap || 1;
-      map.setZoom(Math.floor((map.getZoom() - Math.log2(k)) / cran) * cran, { animate: false });
-    }
-    const vu = map.mouseEventToLatLng({ clientX: (x0 + x1) / 2, clientY: (y0 + y1) / 2 }), o = map.getCenter();
-    map.setView([o.lat + (_a.lat + _b.lat) / 2 - vu.lat, o.lng + (_a.lng + _b.lng) / 2 - vu.lng], map.getZoom(), { animate: false });
+    const cran = map.options.zoomSnap || 1, milieu = L.latLng((_a.lat + _b.lat) / 2, (_a.lng + _b.lng) / 2);
+    centrer(milieu, k > 1 || pres ? Math.min(map.getMaxZoom(), Math.floor((map.getZoom() - Math.log2(k)) / cran) * cran) : undefined);
+  }
+
+  // ── Carte et coupe ensemble ──────────
+  const FORMES = { deux: "kta-coupe-en-deux", plein: "kta-coupe-en-plein", carte: "kta-coupe-en-carte" };
+  function _poserForme() {
+    Object.keys(FORMES).forEach(function (f) { _h.ecran.classList.toggle(FORMES[f], _ouverte && _forme === f); });
+  }
+  // La carte n'est remesurée qu'en entrant dans la carte entière ou en en sortant : la coupe agrandie passe par-dessus.
+  function _former(f, geste) {
+    if (f === _forme) return;
+    const taille = f === "carte" || _forme === "carte";
+    if (f === "carte") _avantCarte = _forme;
+    _forme = f;
+    V.forme(_poserForme, geste);
+    if (taille) _h.remesurer();
+    if (f !== "plein" && !_voirChoisi()) _montrerLigne(false);
+  }
+  function _reduire() {
+    if (_forme === "carte") _former(_avantCarte, "carte");
+    else if (_forme === "plein") _former("deux", "agrandir");
+    else _quitterVue();
+  }
+  function _fermerVue() {
+    if (!_ouverte) return;
+    _ouverte = false;
+    _forme = "deux";
+    V.fermer();
+    [_anneau, _suiveur].forEach(function (m) { if (m) _groupe.removeLayer(m); });
+    _anneau = _suiveur = null;
+    _poserForme();
+  }
+  // Retour à la bande : la ligne et ses forages restent sur la carte, la revoir ne redemande rien.
+  function _quitterVue() {
+    _fermerVue();
+    _toutRefaire();
+    const b = _h.bande.querySelector('[data-coupe="voir"]');
+    if (b) b.focus({ preventScroll: true });
+  }
+  function _toutRefaire() { _h.refaire(); _h.surPoints(); }
+  // 🩸 En capture : l'accueil quitterait son plein écran sous la coupe. Une fenêtre posée au-dessus garde son Échap.
+  function _surTouche(e) {
+    if (e.key !== "Escape" || !_ouverte || window.ktaFenetre.overlayDessus()) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    _reduire();
+  }
+  // Écran tourné ou redimensionné : l'objet choisi reste en vue.
+  function _surTaille() {
+    clearTimeout(_taille);
+    _taille = setTimeout(function () { if (_ouverte && _forme !== "plein") _voirChoisi(); }, 250);
+  }
+  function _signe(ll, classe, cote, dessus) {
+    return L.marker(ll, { pane: PANE, interactive: false, keyboard: false, zIndexOffset: dessus,
+      icon: L.divIcon({ className: classe, iconSize: [cote, cote], html: "<i></i>" }) }).addTo(_groupe);
+  }
+  function _surRepere(d) {
+    const ll = _h.versCarte(_axe().point(d, 0));
+    if (_suiveur) _suiveur.setLatLng(ll); else _suiveur = _signe(ll, "kta-coupe-suiveur", 14, 0);
+  }
+  function _surChoix(o, poser) {
+    if (!o) { if (_anneau) { _groupe.removeLayer(_anneau); _anneau = null; } return; }
+    const ll = _h.versCarte(o);
+    if (_anneau) _anneau.setLatLng(ll); else _anneau = _signe(ll, "kta-coupe-anneau", 40, 10000);
+    // Son repère redessiné dans l'anneau : groupé avec d'autres, il n'a pas le sien sur la carte.
+    const i = _anneau.getElement().firstElementChild;
+    i.className = "kta-soussol-forme";
+    i.setAttribute("data-c", o.c);
+    if (poser && _forme !== "plein") _voirChoisi();
+  }
+  // La carte ne vient à l'objet choisi que s'il est hors de vue. → faux sans objet choisi
+  function _voirChoisi() {
+    if (!_anneau) return false;
+    const r = _anneau.getElement().getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, R = _libre();
+    if (!R || x < R.x0 + 10 || x > R.x1 - 10 || y < R.y0 + 15 || y > R.y1 - 4) centrer(_anneau.getLatLng());
+    return true;
+  }
+  // Objet touché sur la carte : choisi dans la coupe s'il y est. Touché une seconde fois, il ouvre sa fiche. → pris ou non
+  function prendre(o) {
+    if (!_ouverte || V.etat().objet === o) return false;
+    return V.choisir(o);
   }
   function _majCurseur() { _h.map.getContainer().classList.toggle("kta-coupe-poser", _phase !== "pret"); }
   function _refaire() {
     _annuler();
+    _fermerVue();
     Object.keys(_poignees).forEach(function (n) { _groupe.removeLayer(_poignees[n]); });
     _poignees = {}; _a = _b = null; _phase = "A"; _message = "";
     _tracerLigne(); _majCurseur();
-    _h.refaire();
+    _toutRefaire();
   }
 
   // ── Bande ──────────
@@ -257,16 +381,32 @@
     return F.ligneMessage(F.texteErreur(bloque)) +
       (bloque === "coupe" ? V.btn("rallumer", esc(F.t("soussol.btn.rallumer")), "kta-btn-primary kta-btn-small") : "");
   }
-  // Couches non reçues et pas de recherche sous la ligne : la coupe serait vide sans le dire.
-  function _rechercheHtml(res) {
-    const c = _couchesIci();
-    if (_h.attente()) return F.ligneMessage(F.t("soussol.etat.attente"), "kta-tx-muted");
-    if (!c || !c.erreur) return "";
-    if (_couverte(res)) return (res.couches.forages || {}).erreur ? F.ligneMessage(_t("note.incomplet")) : "";
+  // Ce que seule une recherche apporte (carrières, cavités, mouvements ; les forages aussi si leurs couches manquent) et ce qui en
+  // manque → { textes, html : le même, avec de quoi chercher }.
+  function _recherche() {
+    const res = _h.res(), c = _couchesIci(), l = [], erreur = _h.erreur();
+    if (_h.attente()) return { textes: [], html: F.ligneMessage(F.t("soussol.etat.attente"), "kta-tx-muted") };
+    const forages = !c || !!c.erreur, noms = function (cle) {
+      return S.COUCHES.filter(function (x) { return (forages || x.id !== "forages") && (res.couches[x.id] || {})[cle]; }).map(function (x) { return F.t("soussol.couche." + x.id); }).join(", ");
+    };
+    const couverte = _couverte(res), pannes = res ? noms("erreur") : "", coupees = res ? noms("tronque") : "";
+    if (erreur) l.push(F.texteErreur(erreur));
+    if (!res) l.push(_t("sol.sansRecherche")); else if (!couverte) l.push(_t("sol.horsZone"));
+    if (forages && c && !couverte) l.push(_t(res ? "horsZone" : "sansRecherche"));
+    if (pannes) l.push(_t("sol.panne", { couches: pannes }));
+    if (coupees) l.push(_t("sol.tronque", { couches: coupees }));
+    if (res && F.cavitesMuettes(res)) l.push(F.cavitesMuettes(res));
     // Déjà cherché, et la même recherche ne couvrirait pas mieux (ligne en marge d'un plan) : la refaire ne sert à rien.
-    const z = _zoneLigne(), ferme = !!S.raison() || (!!res && !_couverte({ zone: z }));
-    return '<div class="kta-coupe-galeries"><span>' + esc(_t(res ? "horsZone" : "sansRecherche") + (ferme ? "" : " " + _h.envoi(z))) + "</span>" +
-      (ferme ? "" : V.btn("chercher", F.ico("search") + " " + esc(_t("chercher")), "kta-btn-ghost kta-btn-small")) + "</div>";
+    const z = _zoneLigne(), utile = !S.raison() && (!res || (couverte ? !!pannes : _couverte({ zone: z })));
+    return { textes: l, html: !l.length ? "" : '<div class="kta-coupe-galeries kta-coupe-manques"><span>' + l.map(function (x) { return esc(x); }).join("<br>") +
+      (utile ? '<br><span class="kta-tx-muted">' + esc(_h.envoi(z)) + "</span>" : "") + "</span>" +
+      (utile ? V.btn("chercher", F.ico("search") + " " + esc(_t("chercher")), "kta-btn-ghost kta-btn-small") : "") + "</div>" };
+  }
+  function _ecartHtml() {
+    return '<div class="kta-soussol-rayons" role="radiogroup" aria-label="' + esc(_t("ecart")) + '"><span>' + esc(_t("ecart")) + "</span>" +
+      C.ECARTS.map(function (e) {
+        return '<label><input type="radio" name="kta-coupe-ecart" value="' + e + '"' + (e === _ecart ? " checked" : "") + "><span>" + _m(e) + "</span></label>";
+      }).join("") + "</div>";
   }
   function _attente() { return _t("attente") + (_recus ? " " + _t("attenteRecus", { n: F.nb(_recus) }) : ""); }
   function _corpsPret() {
@@ -275,51 +415,57 @@
     const c = _couchesIci(), dejaVue = !!_profil && _profil.cle === _cle(_gps()) && !!c && !c.erreur && (!g || !g.ok || (!!_sol && !_sol.erreur && _sol.cle === _cleSol()));
     const bloque = dejaVue ? null : S.raison();
     return '<div><b class="kta-coupe-longueur">' + esc(_t("ligne", { m: _m(long) })) + "</b>" +
-        (res || c ? " · " + esc(_t("compte", { n: F.nb(_forages().length), m: _m(_ecart) })) : "") + "</div>" +
+        (res || c ? " · " + esc(_t("compte", { n: F.nb(_proches().forages.length), m: _m(_ecart) })) : "") + "</div>" +
       (court ? F.ligneMessage(_t("tropCourte", { m: _m(C.LONG_MIN) })) : "") +
       (_ctrl ? F.ligneMessage(_attente(), "kta-tx-muted kta-coupe-attente") : "") +
       '<div class="kta-coupe-actions">' + V.btn("voir", F.ico("m-sol-relief") + " " + esc(_t("voir")), "kta-btn-primary", court || !!bloque || !!_ctrl) +
         V.btn("refaire", esc(_t("refaire")), "kta-btn-ghost") + "</div>" +
       _envoiHtml(bloque, dejaVue, g) +
-      '<div class="kta-soussol-rayons" role="radiogroup" aria-label="' + esc(_t("ecart")) + '"><span>' + esc(_t("ecart")) + "</span>" +
-        C.ECARTS.map(function (e) {
-          return '<label><input type="radio" name="kta-coupe-ecart" value="' + e + '"' + (e === _ecart ? " checked" : "") + "><span>" + _m(e) + "</span></label>";
-        }).join("") + "</div>" +
-      _galeriesHtml(g) + _rechercheHtml(res);
+      _ecartHtml() + _galeriesHtml(g) + (c && c.erreur ? _recherche().html : "");
   }
-  function bandeHtml() {
-    const res = _h.res();
-    return '<div class="kta-soussol-tete"><span class="kta-soussol-titre">' + F.ico("m-sol-relief") + " <span>" + esc(_t("titre")) + "</span></span>" +
+  function _avertHtml() { const res = _h.res(); return F.ligneAvertissement(F.reussie(res) ? res : null, !!_h.garde(), false); }
+  // Remplit la bande de la carte : la coupe si elle est ouverte, sinon la ligne à préparer.
+  function remplir(bande) {
+    _poserForme();
+    if (_ouverte) { _montrer(bande); return; }
+    bande.innerHTML = '<div class="kta-soussol-tete"><span class="kta-soussol-titre">' + F.ico("m-sol-relief") + " <span>" + esc(_t("titre")) + "</span></span>" +
       F.boutonReplier(_h.replie()) + '<button type="button" class="kta-panneau-close" data-coupe="fermer" aria-label="' + esc(_t("fermer")) + '">✕</button></div>' +
       '<div class="kta-soussol-messages kta-coupe-messages" role="status">' + (_phase === "pret" ? (_message ? F.ligneMessage(_message) : "")
         : '<div class="kta-coupe-consigne">' + esc(_t("poser" + _phase)) + "</div>") + "</div>" +
-      (_phase === "pret" ? _corpsPret() : _phase === "point" ? V.btn("annulerPoint", esc(_t("annuler")), "kta-btn-ghost kta-btn-small") : "") +
-      F.ligneAvertissement(F.reussie(res) ? res : null, !!_h.garde(), false);
+      (_phase === "pret" ? _corpsPret() : _phase === "point" ? V.btn("annulerPoint", esc(_t("annuler")), "kta-btn-ghost kta-btn-small") : "") + _avertHtml();
   }
   function _surBande(e) {
     const b = e.target.closest("[data-coupe]");
     if (b && !b.disabled) _geste(b.getAttribute("data-coupe"));
   }
-  function _changerPhase(p) { _phase = p; _message = ""; _majCurseur(); _h.refaire(); }
+  function _changerPhase(p) { _fermerVue(); _phase = p; _message = ""; _majCurseur(); _h.refaire(); }
   function _geste(quoi) {
-    if (quoi === "fermer") { const h = _h; arreter(); h.refaire(); }
+    if (quoi === "fermer") { const h = _h; arreter(); h.refaire(); h.surPoints(); }
     else if (quoi === "voir") _voir();
     else if (quoi === "refaire") _refaire();
     else if (quoi === "rallumer") S.definirAutorise(true);
     else if (quoi === "chercher") _h.chercher(_zoneLigne());
-    else if (quoi === "point") { _annuler(); V.fermer(); _changerPhase("point"); }
+    else if (quoi === "point") { _annuler(); _changerPhase("point"); }
     else if (quoi === "annulerPoint") _changerPhase("pret");
     else if (quoi === "profondeurs") {
       const h = _h;
-      V.fermer();
-      window.ProfondeurNiveaux.ouvrirSaisie({ apres: function () { if (_h === h) { _majRepere(); h.refaire(); } } });
+      window.ProfondeurNiveaux.ouvrirSaisie({ apres: function () { if (_h === h) profondeursChangees(); } });
+    }
+    else if (quoi === "quitter") _quitterVue();
+    else if (quoi === "agrandir") _former("plein", "reduire");
+    else if (quoi === "reduire" || quoi === "retour") _reduire();
+    else if (quoi === "carte") _former("carte", "retour");
+    else if (quoi === "fiche") {
+      const o = V.etat().objet;
+      if (_forme === "plein") _former("carte", "retour");   // la fiche s'ouvre sur la carte
+      _h.fiche(o);
     }
   }
   function _surEcart(e) {
     if (e.target.name !== "kta-coupe-ecart") return;
     _ecart = Number(e.target.value);
     _tracerLigne();
-    _h.refaire();
+    _toutRefaire();
   }
 
   // ── Demande ──────────
@@ -360,14 +506,17 @@
         _sol = sol;
       }
       _ctrl = null;
-      if (_profil.l.every(function (x) { return x.z === null; })) _message = _t("solInconnu"); else _montrer(g, avecSol, gal);
+      if (_profil.l.every(function (x) { return x.z === null; })) _message = _t("solInconnu");
+      else { _ouverte = true; _forme = "deux"; }
     } catch (x) {
       if (_ctrl !== ctrl) return;
       _ctrl = null;
       _message = F.texteErreur(x.code === "annule" ? S.raison() || "annule" : x.code || "reseau");
       if (!x.code) console.warn("[Coupe] demande :", x);
     }
-    if (_h === h) h.refaire();
+    if (_h !== h) return;
+    _toutRefaire();
+    if (_ouverte) _apresBande(function () { if (_ouverte) _montrerLigne(true); });
   }
   // Passes posées sur les forages montrés, et fond supposé : tous les forages décrits autour de la ligne y servent, montrés ou non.
   // → { fond | null, exclus, decrits }
@@ -396,37 +545,43 @@
     return { fond: fond && fond.some(function (q) { return q.c.some(function (x, k) { return k && x && x.t - x.b > 0.3; }); }) ? fond : null,
       exclus: exclus, decrits: montres.filter(function (f) { return f.passes; }).length };
   }
-  function _montrer(g, avecSol, gal) {
-    const h = _h, long = C.axe(g.a, g.b).L, plan = h.plan, res = h.res();
-    const profil = _profil.l.map(function (p) { return { d: p.t * long, z: p.z }; });
-    let niveaux = [];
-    if (avecSol && _sol.z !== null) {
-      const p0 = plan.px(_a), p1 = plan.px(_b);
-      niveaux = C.niveaux(plan.sols().map(function (n, i) {
-        return { niveau: n.niveau, rang: i, sol: n.sol, hauteur: window.getNiveauVertical(n.niveau).hauteurM,
-          segments: C.intervalles(plan.pieces(n.niveau), p0, p1, long) };
-      }), _sol.z, profil);
-    }
-    const c = _couchesIci(), forages = _forages(), notes = [];
-    const K = c ? _couchesDeLaCoupe(g, profil, forages, c.forages) : { fond: null, exclus: {} };
-    if (!c || c.erreur) {
-      notes.push(!c ? _t("couches.erreur") : c.erreur === "csp" ? _t("couches.csp", S.DOMAINES) : _t("couches.erreur") + " " + F.texteErreur(c.erreur));
-    } else if (c.tronque) notes.push(_t("couches.tronque"));
-    const sansFond = K.decrits ? "couches.nonReliees" : "couches.aucune";
+  // Altitude du sol au point choisi, déjà demandée ?
+  function _solConnu() { return !!_sol && _sol.cle === _cleSol(); }
+  function _niveaux(x) {
+    const plan = _h.plan, p0 = plan.px(_a), p1 = plan.px(_b);
+    return C.niveaux(plan.sols().map(function (n, i) {
+      return { niveau: n.niveau, rang: i, sol: n.sol, hauteur: window.getNiveauVertical(n.niveau).hauteurM,
+        segments: C.intervalles(plan.pieces(n.niveau), p0, p1, x.L) };
+    }), _sol.z, x.profil);
+  }
+  // Ce que la coupe ne montre pas des couches du BRGM, ou en écarte.
+  function _notesCouches(K) {
+    const c = _couchesIci(), notes = [], n = Object.keys(K.exclus).length, sansFond = K.decrits ? "couches.nonReliees" : "couches.aucune";
+    if (!c || c.erreur) notes.push(!c ? _t("couches.erreur") : c.erreur === "csp" ? _t("couches.csp", S.DOMAINES) : _t("couches.erreur") + " " + F.texteErreur(c.erreur));
+    else if (c.tronque) notes.push(_t("couches.tronque"));
     if (c && !K.fond && !c.erreur) notes.push(_t(sansFond));
-    const n = Object.keys(K.exclus).length;
     if (K.fond && n) notes.push(_t("couches.exclus", { n: F.nb(n) }));
-    if (c && !c.erreur) { /* les couches ont apporté tous les forages du couloir */ } else if (!res) notes.push(_t("sansRecherche"));
-    else {
-      const e = res.couches.forages;
-      if (!_couverte(res)) notes.push(_t("horsZone"));
-      if (e && (e.erreur || e.tronque)) notes.push(_t("note.incomplet"));
-    }
-    if (avecSol && _sol.z === null) notes.push(_sol.erreur ? _t("gal.solErreur") + " " + F.texteErreur(_sol.erreur) : _t("gal.solInconnu"));
-    V.ouvrir({ L: long, profil: profil, forages: forages, niveaux: niveaux, fond: K.fond, exclus: K.exclus }, {
-      ecart: _ecart, multi: !!plan && plan.multi(), plan: !!plan, notes: notes, cherche: !!res || (!!c && !c.erreur),
-      galeries: gal && !gal.ok ? _galeriesHtml(gal) : "", dateIgn: _profil.date, dateBrgm: c && c.forages.length ? c.date : res ? res.date : "",
-      montrer: h.montrer, geste: _geste
+    return notes;
+  }
+  // Calques de la coupe : les forages toujours, les autres dès qu'une recherche les a apportés ; comptés autour de la ligne.
+  function _pucesHtml(x) {
+    const res = _h.res(), c = _couchesIci(), attente = _h.attente();
+    return '<div class="kta-soussol-puces">' + F.puces(_h.coches(), function (id) {
+      if (id === "forages") return { n: x.forages.length, tronque: !!c && c.tronque, erreur: c && !c.erreur ? null : c && c.erreur };
+      const e = !attente && res && res.couches[id];
+      return e ? { n: x.points.filter(function (p) { return p.o.c === id; }).length, tronque: e.tronque, erreur: e.erreur } : null;
+    }, res || attente ? null : ["forages"]) + "</div>";
+  }
+  function _montrer(bande) {
+    const x = _calcul(), plan = _h.plan, res = _h.res(), c = _couchesIci(), coches = _h.coches(), gal = _etatGaleries(), r = _recherche();
+    const sol = !!gal && !!gal.ok && _solConnu(), notes = _notesCouches(x.K);
+    if (sol && _sol.z === null) notes.push(_sol.erreur ? _t("gal.solErreur") + " " + F.texteErreur(_sol.erreur) : _t("gal.solInconnu"));
+    V.montrer(bande, { L: x.L, profil: x.profil, forages: coches.forages ? x.forages : [], points: x.points.filter(function (p) { return coches[p.o.c]; }),
+      niveaux: sol && _sol.z !== null ? _niveaux(x) : [], fond: x.K.fond, exclus: x.K.exclus }, {
+      ecart: _ecart, multi: !!plan && plan.multi(), plan: !!plan, notes: notes, auSol: r.textes, cherche: coches.forages && (!!res || (!!c && !c.erreur)),
+      dateIgn: _profil.date, dateBrgm: c && c.forages.length ? c.date : res ? res.date : "", dateSol: res ? res.date : "",
+      reglages: _pucesHtml(x) + r.html + _ecartHtml(), galeries: gal && !gal.ok ? _galeriesHtml(gal) : "", avert: _avertHtml(),
+      surRepere: _surRepere, surChoix: _surChoix
     });
   }
 
@@ -444,15 +599,18 @@
     c.addEventListener("dblclick", _surDouble, true);
     hote.bande.addEventListener("click", _surBande);
     hote.bande.addEventListener("change", _surEcart);
+    window.addEventListener("keydown", _surTouche, true);
+    window.addEventListener("resize", _surTaille);
     hote.map.closePopup();
     _majCurseur();
     hote.refaire();
   }
-  // Ne redessine pas la bande : l'appelant reprend la sienne.
+  // Ne redessine ni la bande ni les repères : l'appelant reprend les siens.
   function arreter() {
     if (!_h) return;
     _annuler();
-    V.fermer();
+    _fermerVue();
+    clearTimeout(_taille);
     const h = _h, c = h.map.getContainer();
     c.classList.remove("kta-coupe-poser");
     c.removeEventListener("pointerdown", _surAppui, true);
@@ -460,35 +618,42 @@
     c.removeEventListener("dblclick", _surDouble, true);
     h.bande.removeEventListener("click", _surBande);
     h.bande.removeEventListener("change", _surEcart);
+    window.removeEventListener("keydown", _surTouche, true);
+    window.removeEventListener("resize", _surTaille);
     _groupe.remove();
     _traits.svg.remove();
-    _h = _phase = _a = _b = _groupe = _traits = _repere = _profil = _sol = _couches = _appui = null;
+    _h = _phase = _a = _b = _groupe = _traits = _repere = _profil = _sol = _couches = _appui = _calc = null;
     _poignees = {}; _message = "";
   }
   // Calage du plan modifié : la ligne garde sa place sur l'image, sa place au sol change.
   function calageChange() {
     if (!_h) return;
     _annuler();
-    V.fermer();
+    _fermerVue();
     _profil = _sol = _couches = null;
     _tracerLigne();
   }
 
-  // Profondeurs ou point changés depuis la fiche d'un forage : repère et bande relus, la ligne reste.
+  // Profondeurs ou point changés : repère et niveaux relus, la ligne reste. Point dont l'altitude n'a pas été demandée : retour à la
+  // bande, qui dit ce qui partirait.
   function profondeursChangees() {
     if (!_h) return;
     _annuler();
     _majRepere();
-    _h.refaire();
+    const g = _etatGaleries();
+    if (_ouverte && g && g.ok && !_solConnu()) _fermerVue();
+    _toutRefaire();
   }
 
   window.KtaSousSolCoupe = {
-    demarrer: demarrer, arreter: arreter, actif: function () { return !!_h; }, bandeHtml: bandeHtml, bouton: bouton, calageChange: calageChange,
-    profondeursChangees: profondeursChangees,
+    demarrer: demarrer, arreter: arreter, actif: function () { return !!_h; }, ouverte: function () { return _ouverte; }, remplir: remplir, bouton: bouton,
+    grouper: grouper, prendre: prendre, centrer: centrer, calageChange: calageChange, profondeursChangees: profondeursChangees,
+    // Reçu pour la ligne en place : ce qu'une fiche et le crédit de la carte en citent → { date } | null.
+    recu: function () { const c = _h && _lue() ? _couchesIci() : null; return c && c.forages.length ? { date: c.date } : null; },
     // Lecture pour le harnais : jamais une voie d'écriture.
     etat: function () {
-      return { phase: _phase, a: _a, b: _b, L: _h ? _longueur() : 0, ecart: _ecart, forages: _h ? _forages().length : 0, attente: !!_ctrl,
-        couches: _h && _couchesIci() ? { n: _couches.forages.length, erreur: _couches.erreur, tronque: _couches.tronque } : null };
+      return { phase: _phase, a: _a, b: _b, L: _h ? _longueur() : 0, ecart: _ecart, forages: _h && _b ? _proches().forages.length : 0, attente: !!_ctrl,
+        ouverte: _ouverte, forme: _forme, couches: _h && _couchesIci() ? { n: _couches.forages.length, erreur: _couches.erreur, tronque: _couches.tronque } : null };
     }
   };
 })();
