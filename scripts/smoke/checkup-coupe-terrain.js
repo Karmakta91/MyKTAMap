@@ -293,6 +293,12 @@ async function capture(page, nom) {
 async function image(p, nom) {
   await p.evaluate(function () {
     window.__sortie = null;
+    // Ce que l'image écrit et remplit, relu au passage.
+    const C2 = CanvasRenderingContext2D.prototype, ecrit = window.__ecrit = { textes: "", formes: 0 }, sol = Object.values(window.KtaCoupeDessin.teintes().points);
+    if (!window.__c2) window.__c2 = { fillText: C2.fillText, fill: C2.fill };
+    const hexa = function (c) { const x = document.createElement("canvas").getContext("2d"); x.fillStyle = c; return x.fillStyle; }, teintes = sol.map(hexa);
+    C2.fillText = function (t) { ecrit.textes += t + " "; return window.__c2.fillText.apply(this, arguments); };
+    C2.fill = function () { if (teintes.indexOf(this.fillStyle) >= 0) ecrit.formes++; return window.__c2.fill.apply(this, arguments); };
     window.ktaEnregistrerFichier = function (blob, n, surOk) {
       const l = new FileReader();
       l.onload = function () {
@@ -305,7 +311,10 @@ async function image(p, nom) {
   });
   await p.click(FENETRE + " [data-coupe='image']");
   await attendre(p, function () { return !!window.__sortie; }, 8000);
-  const x = await p.evaluate(function () { return window.__sortie; });
+  const x = await p.evaluate(function () {
+    Object.assign(CanvasRenderingContext2D.prototype, window.__c2);
+    return Object.assign(window.__sortie, window.__ecrit);
+  });
   if (CAPTURES) fs.writeFileSync(CAPTURES + "/" + moteur + "-" + nom + ".png", Buffer.from(x.url.split(",")[1], "base64"));
   return x;
 }
@@ -793,7 +802,7 @@ async function ensemble(navig, fermer) {
     await voir(p, bande);
     await p.waitForTimeout(500);
     let e = await ensembleVu(p, bande), g = await groupes(p), n = s.n();
-    const aire = cote ? e.racine.x0 - e.carte.x0 : e.cadre.y0 - Math.max(0, e.carte.y0);
+    const aire = cote ? e.racine.x0 - e.carte.x0 : e.racine.y0 - Math.max(0, e.carte.y0);
     verif("carte et coupe à l'écran ensemble, sans se couvrir", e.ouverte && e.forme === "deux" && e.corps && aire > (cote ? 380 : 230) && (ou !== "accueil" || (cote ? e.carte.x1 <= e.racine.x0 + 1 : e.carte.y1 <= e.racine.y0 + 1)), e);
     verif("forages de la coupe posés sur la carte sans recherche, une fois chacun", s.etat.brgm.length === 0 && g.dessus === (await coupe(p)).forages && g.dessus > 3 && !g.doubles, { g: g.dessus, c: (await coupe(p)).forages });
     // Poignée, position suivie, POI du plan passent devant (décision produit) : pas les repères eux-mêmes.
@@ -940,7 +949,10 @@ async function ensemble(navig, fermer) {
     await puce("forages");
     for (const k of ["carrieres", "mouvements", "cavites"]) if (k !== type) await puce(k);
     const image2 = await image(p, "e-" + ou + "-" + cas[1] + "-6image-sans");
-    verif("image : les points au sol et leur légende y sont", image1.h > image2.h, [image1.h, image2.h]);
+    // Un par repère dessiné, un par ligne de légende ; sans eux, plus rien de leur teinte.
+    const dit = function (x) { return /place au sol seulement/.test(x.textes); }, sortes = ["carrieres", "mouvements", "cavites"].filter(function (k) { return voulus[k]; }).length;
+    verif("image : les points au sol et leur légende y sont", image1.h > image2.h && dit(image1) && !dit(image2) && image1.formes > sortes && image2.formes === 0,
+      [image1.h, image2.h, dit(image1), dit(image2), image1.formes, image2.formes]);
     for (const k of ["carrieres", "mouvements", "cavites"]) await puce(k);
     verif("filtrer, toucher, enregistrer : aucune requête", s.n() === n, s.n() - n);
 
@@ -996,6 +1008,24 @@ async function ensemble(navig, fermer) {
   await voir(p, ACCUEIL);
   verif("ligne hors de la zone cherchée : dit, et propose d'y chercher", /sort de la zone cherchée/.test(await texte(p, FENETRE + " .kta-coupe-manques")) && await vu(p, FENETRE + " [data-coupe='chercher']"), await texte(p, FENETRE + " .kta-coupe-manques"));
   await fermer(s);
+  // Urgence déclenchée la coupe agrandie : l'outil se ferme de lui-même, l'écran lui revient tout entier.
+  console.log("— E : urgence pendant la coupe agrandie —");
+  const u = await surPlan(navig), q = u.page;
+  await q.evaluate(function () { window.KtaSousSolPlan.ouvrir(); });
+  await poser(q, PLAN, [0.05, 0.3], [0.95, 0.65]);
+  await voir(q, PLAN);
+  await geste(q, FENETRE, "agrandir");
+  const touchable = await q.evaluate(function () {
+    const b = document.getElementById("kta-refonte-counter-sortie"), r = b.getBoundingClientRect();
+    return { sous: document.querySelector(".kta-coupe-racine").getBoundingClientRect().top, bouton: b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) };
+  });
+  verif("coupe agrandie sur un plan : le bouton d'urgence reste sous le doigt", touchable.bouton && touchable.sous >= 40, touchable);
+  await q.evaluate(function () { window.ItiSurvol.urgenceEnCours = function () { return "secours"; }; });
+  await q.waitForTimeout(1600);
+  verif("urgence : la coupe et l'outil s'effacent, rien ne reste d'eux", !await vu(q, FENETRE) && !await vu(q, PLAN) && !(await coupe(q)).phase && await q.evaluate(function () {
+    return !document.querySelector(".kta-coupe-en-deux, .kta-coupe-en-plein, .kta-coupe-en-carte, .kta-coupe-anneau, .kta-coupe-ligne, .kta-soussol-pt");
+  }));
+  await fermer(u);
 }
 
 async function refus(navig, fermer) {
