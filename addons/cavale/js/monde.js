@@ -723,12 +723,16 @@
       if (o.voit && niv > 0) connaitre(p, pos.x, pos.y);
     }
     const trop = _vivants(p, "policier").length > _policiersVoulus(niv) && !o.voit;
-    if (niv === 0 || o.etat === "depart" || (trop && (o.etat === "disperse" || o.etat === "patrouille"))) {
-      o.etat = "depart";
+    if (niv === 0 || (trop && (o.etat === "depart" || o.etat === "disperse" || o.etat === "patrouille"))) {
+      if (o.etat !== "depart") { o.etat = "depart"; o.vers = null; o.cible = null; o.noeud = null; }
       if (d > Pol.quitteM && !o.voit) { _supprimer(p, o); return; }
-      _seDisperser(p, ctx, o, t, dt, pense, Pol.vitesse, d);
+      // Plus rien à chercher : il s'en va au pas, de carrefour en carrefour ; il ne fuit pas le joueur.
+      if (niv === 0) _patrouiller(p, ctx, o, t, dt, Pol.disperseV, d <= REGLES.regleM);
+      else _seDisperser(p, ctx, o, t, dt, pense, Pol.vitesse, d);
       return;
     }
+    // 🩸 Un départ se reprend : sans cela, un agent parti au cran 0 tournait le dos au joueur recherché de nouveau.
+    if (o.etat === "depart") { o.etat = "disperse"; o.cible = null; o.noeud = null; }
     const vitesse = Math.min(Pol.vitesseMax, Pol.vitesse + Pol.parCranV * niv);
     if (o.voit) {
       r.vu = true;
@@ -878,7 +882,7 @@
     for (let k = 0; k < 2 && _vivants(p, "policier").length < Math.max(2, _plafond(p.niveau)); k++) {
       const a = (v.cap || 0) + (k ? -Math.PI / 2 : Math.PI / 2);
       const pl = R.placeProche(ctx, v.x + Math.cos(a) * 1.2 * sc, v.y + Math.sin(a) * 1.2 * sc, 2);
-      if (pl) _policier(p, ctx, pl.x, pl.y);
+      if (pl) (v.agents = v.agents || []).push(_policier(p, ctx, pl.x, pl.y));
     }
   }
 
@@ -909,7 +913,7 @@
     };
     const pnj = (p.pnj || []).filter(function (o) { return !o.mortT; });
     return { police: pnj.some(function (o) { return o.type === "policier" && voit(o, REGLES.policiers.vueM); }) ||
-        (p.voitures || []).some(function (v) { return v.police && voit(v, _V().REGLES.voitM); }),
+        (p.voitures || []).some(function (v) { return _V().guette(v) && voit(v, _V().REGLES.voitM); }),
       passant: pnj.some(function (o) { return o.type === "passant" && voit(o, REGLES.passants.vueM); }) };
   }
 
