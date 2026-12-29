@@ -3301,6 +3301,26 @@
     }
   }
 
+  // App installée ouverte dans une fenêtre d'iPadOS (pas en plein écran) : les pastilles du système couvrent alors le
+  // coin haut gauche de la page.
+  // 🩸 Aucune API ne le dit : env(safe-area-inset-*) reste à 0, titlebar-area-* n'existe pas sous WebKit. On le déduit
+  //   d'une fenêtre plus petite que l'écran ; 60 px de marge pour la barre d'état.
+  // 🩸 iPadOS se présente comme un Mac (seul l'écran tactile le trahit) et rend screen.width / height sans suivre la
+  //   rotation : comparer grand côté à grand côté.
+  function _ipadEnFenetre() {
+    const n = window.navigator;
+    if (!(/iPad/.test(n.userAgent) || (n.platform === "MacIntel" && n.maxTouchPoints > 1))) return false;
+    const mq = function(m) { return !!(window.matchMedia && window.matchMedia("(display-mode: " + m + ")").matches); };
+    if (!(mq("fullscreen") || mq("standalone") || n.standalone === true)) return false;
+    const e = window.screen, w = window.innerWidth, h = window.innerHeight;
+    return Math.max(w, h) < Math.max(e.width, e.height) - 60 || Math.min(w, h) < Math.min(e.width, e.height) - 60;
+  }
+  function _placerTitre() {
+    const box = document.getElementById("ktaOsmHomeBox");
+    if (box) box.classList.toggle("kta-ipad-fenetre", _isFullscreen && _ipadEnFenetre());
+  }
+  window.addEventListener("resize", _placerTitre);
+
   function openFullScreen() {
     _isFullscreen = !_isFullscreen;
     const box = document.getElementById("ktaOsmHomeBox");
@@ -3325,6 +3345,7 @@
         _fsEscapeHandler = null;
       }
     }
+    _placerTitre();
     // icône du bouton (⛶ ↔ ✕)
     const btn = document.getElementById("ktaOsmHomeFullBtn");
     if (btn) {

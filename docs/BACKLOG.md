@@ -127,9 +127,9 @@
 
 ## Entrant
 
-- **Carte de l'accueil en grand sur iPad, app en fenêtre** — ✅ vu sur une capture (26/12/2026) : les trois pastilles de
-  fenêtre d'iPadOS cachent le titre « Vue carte », et des lignes sombres suivent les bords des tuiles du fond.
-  🔬 zoom fractionnaire pour les lignes, comme le liseré déjà traité sous le plan (fondOsmPlan.js > _poserTuile).
+- **App en fenêtre sur iPad : pastilles du système** — la carte de l'accueil en grand réserve 88 px à gauche de son
+  titre (place estimée, aucune API ne la donne) et les lignes entre les tuiles ne se voient plus sous WebKit de bureau.
+  🔬 à voir sur un vrai iPad ; les autres écrans à en-tête (plan ouvert, fenêtres) ne réservent rien.
   `id: carte-accueil-ipad-fenetre`
 
 - **Réglages de niveaux propres à chaque appareil** — ✅ vérifié (26/12/2026) : sols, hauteurs et planchers saisis ne

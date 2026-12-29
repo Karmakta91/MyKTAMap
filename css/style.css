@@ -5198,6 +5198,29 @@ html.kta-theme-light .kta-osm-home-loading {
   background: rgba(255, 255, 255, 0.08);
   color: var(--kta-texte);
 }
+/* Tuiles du fond (OSM, IGN) : un léger recouvrement cache le fond sombre de la carte, qui se voit en lignes entre deux
+   tuiles posées sur une fraction de pixel (carte à une hauteur non entière, zoom en cours ; vue tournée : bords lissés,
+   il faut un pixel entier).
+   ⚠️ `mix-blend-mode` de Leaflet (plus-lighter) additionnerait les deux tuiles là où elles se recouvrent.
+   Écran à 1 point par pixel, vue droite : tuiles déjà jointes, rien ne change (elles y seraient un peu floues). */
+@media (-webkit-min-device-pixel-ratio: 1.5), (min-resolution: 1.5dppx) {
+  .kta-fond-carte img.leaflet-tile {
+    width: 256.5px !important;
+    height: 256.5px !important;
+    mix-blend-mode: normal;
+  }
+}
+.kta-bearing-on .kta-fond-carte img.leaflet-tile {
+  width: 257px !important;
+  height: 257px !important;
+  mix-blend-mode: normal;
+}
+
+/* App installée en fenêtre sur iPad (osmHomePreview.js > _ipadEnFenetre) : le système pose ses pastilles sur le coin haut
+   gauche, sans le dire à la page (safe-area et titlebar-area restent à 0). La largeur réservée est une estimation. */
+.kta-osm-home-box.kta-osm-home-fullscreen-active.kta-ipad-fenetre .loader-section-head {
+  padding-left: 88px !important;
+}
 /* sinon la molette de Leaflet fait défiler la page derrière */
 body.kta-osm-home-fs-lock { overflow: hidden; }
 

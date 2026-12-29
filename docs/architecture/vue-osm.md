@@ -72,6 +72,12 @@ attribution. Aucune autre URL de tuile n'est écrite dans `osmView.js`, `fondOsm
   liste `[data-fond-osm='fond']` dans le panneau du bouton carte du plan (`htmlOptions()`, sa propre mise en page).
   ⚠️ Un sélecteur marqué `data-kta-fond-choix` suit seul un changement venu d'ailleurs (`fondsCarte.js`, écouteur
   de `kta:fondCarteChange`). Le Mode Secours **suit** le dernier choix, sans réglage propre (décision produit).
+- **Tuiles jointes** (classe `kta-fond-carte`, posée par `creerCouche`, `style.css`) : posées sur une fraction de pixel
+  (carte à une hauteur non entière, vue tournée, zoom en cours), deux tuiles laissent voir le fond sombre de la carte
+  en lignes. Elles se recouvrent d'un demi-pixel (écran à 1,5 point par pixel et plus) ou d'un pixel (vue tournée),
+  sans le `plus-lighter` de Leaflet qui éclaircirait le recouvrement. Écran simple, vue droite : rien ne change.
+  Capture du briefing (Secours) : sans recouvrement, elle est dessinée à l'échelle 1. Le zoom **au repos** est toujours
+  entier (`zoomSnap`) : il n'est pas la cause. Garde-fou : `checkup-accueil-structures.js` (partie E).
 - **Zooms** : le GetCapabilities de `data.geopf.fr` annonce les deux couches IGN sur la grille `PM_0_19` (zooms 0 à 19) ;
   `PM` est servi aussi. Au-delà, la tuile 19 est agrandie (`maxNativeZoom`, ou le plafond du fond sous le plan).
 - **Hors couverture** : l'IGN répond 404 hors de ses données (mesuré une fois, à la main, en pleine mer). Une seule
@@ -601,6 +607,13 @@ Helpers `_toggleTiles`, `_togglePoi`, `_toggleRoads`, `_toggleZones`, `_toggleSt
 `openFullScreen()` toggle classe `.kta-osm-home-fullscreen-active` sur `#ktaOsmHomeBox` → `position: fixed; inset: 0; z-index: 9999`. Bind/unbind keydown Escape. `setTimeout(map.invalidateSize, 100)` après transition pour que Leaflet recalcule.
 
 **Pas de bascule en map mode** (v1.40.0-1 essayaient ça via sessionStorage + simulation clic → cassé car sélecteurs HTML faux). Choix v1.40.2 : juste agrandir le widget en overlay, l'user reste sur HOME.
+
+**App installée en fenêtre sur iPad** (`_ipadEnFenetre`, classe `kta-ipad-fenetre`, relue à chaque `resize`) : iPadOS pose
+ses trois pastilles sur le coin haut gauche, le titre commence donc à 88 px du bord. Plein écran, ordinateur, Android,
+onglet Safari : titre à sa place. ⚠️ Aucune API ne signale ces pastilles : `env(safe-area-inset-*)` reste à 0 et Window
+Controls Overlay (`titlebar-area-*`) n'existe pas sous WebKit. La fenêtre est **déduite** (iPad, app installée, surface
+plus petite que l'écran) et la place réservée **estimée** (64 à 76 px relevés par d'autres développeurs sur des
+captures d'iPadOS 26) : à vérifier sur l'appareil. Les autres écrans ne réservent rien.
 
 ### 3.9 Cache RAM
 

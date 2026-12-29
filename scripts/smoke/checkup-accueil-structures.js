@@ -13,8 +13,12 @@
 //   hachurée · B3 un POI passe devant les objets de son plan, tout en haut de la carte et après un déplacement ;
 //   C1 plan du dessous touchable à travers la toile du dessus · C2 ordre de pile sur les panes, opacité sur les tuiles
 //   seules · C3 plan hors de la vue ou tout coupé : toile de 0 px, redessinée au retour · C4 surface des toiles bornée ;
-//   D1 vue tournée : la toile suit et couvre les coins.
+//   D1 vue tournée : la toile suit et couvre les coins ;
+//   E1 aucune ligne sombre entre deux tuiles du fond, au repos et vue tournée, écran à 2 points et à 1 point par pixel ·
+//   E2 app installée en fenêtre d'iPadOS : le titre laisse la place des pastilles du système, et ne bouge pas en plein
+//   écran ni sur un ordinateur (⚠️ iPad imité : la place réelle des pastilles n'est vérifiable que sur l'appareil).
 // Chromium puis WebKit (KTA_MOTEURS), format iPad. Captures dans $ACCST_SHOTS si fourni.
+// ACCST_SEUL=1 : la partie E seule.
 // Usage : node scripts/smoke/checkup-accueil-structures.js   (SMOKE_PORT pour une copie de travail)
 "use strict";
 
@@ -22,6 +26,7 @@ const path = require("path");
 const { moteurs, lancerMoteur } = require("./navigateur.js");
 const attendre = require("./attendre.js");   // pas de waitForFunction : refusé par la CSP de l'app
 const server = require("./server.js");
+const { pngUni } = require("./planV2Fictif.js");
 
 const BASE = "http://127.0.0.1:" + (parseInt(process.env.SMOKE_PORT, 10) || 8123);
 const SHOTS = process.env.ACCST_SHOTS || null;
@@ -352,6 +357,110 @@ async function suite(nav) {
   await ctx.close();
 }
 
+const TUILE = pngUni(256, 235, 235, 235);
+// Page au format iPad 13 pouces, carte en grand ouverte. `o` : fenetre, ecran, densite, ipad (faux iPad, app installée).
+async function ouvrirGrand(nav, o) {
+  const ctx = await nav.newContext({ viewport: o.fenetre, screen: o.ecran, deviceScaleFactor: o.densite || 2, hasTouch: true,
+    serviceWorkers: "block" });
+  await routes(ctx);
+  // Tuile à sa vraie taille : agrandie depuis 1 × 1, ses bords seraient fondus par le navigateur, pas par la carte.
+  await ctx.route(function (u) { return u.hostname !== "127.0.0.1"; }, function (route) {
+    return route.fulfill({ status: 200, contentType: "image/png", headers: { "access-control-allow-origin": "*" }, body: TUILE });
+  });
+  const page = await ctx.newPage();
+  await page.addInitScript(instrumenter, LS);
+  if (o.ipad) {
+    await page.addInitScript(function (e) {
+      const poser = function (q, k, v) { Object.defineProperty(q, k, { configurable: true, get: function () { return v; } }); };
+      poser(navigator, "platform", "MacIntel"); poser(navigator, "maxTouchPoints", 5); poser(navigator, "standalone", true);
+      poser(screen, "width", e.width); poser(screen, "height", e.height);
+    }, o.ecran);
+  }
+  await page.goto(BASE + "/index.html", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("#splashOverlay", { state: "detached", timeout: 60000 }).catch(function () {});
+  await attendre(page, function () { return !!window.__acc && !!window.PlanRegistry && window.PlanRegistry.getAll().length >= 2; }, 30000);
+  await page.evaluate(function () {
+    const b = document.getElementById("kta-alert-ok");
+    if (b) b.click();
+    window.OsmHomePreview.openFullScreen();
+  });
+  await page.waitForTimeout(1200);
+  return { ctx: ctx, page: page };
+}
+// Pixels sombres du fond seul (tuiles grises unies, tout le reste masqué).
+async function lignesSombres(page) {
+  const c = await page.evaluate(function () {
+    const r = window.__acc.getContainer().getBoundingClientRect();
+    return { x: Math.ceil(r.x) + 1, y: Math.ceil(r.y) + 1, width: Math.floor(r.width) - 3, height: Math.floor(r.height) - 3 };
+  });
+  const png = await page.screenshot({ clip: c });
+  return page.evaluate(async function (b64) {
+    const im = new Image();
+    im.src = "data:image/png;base64," + b64;
+    await im.decode();
+    const t = document.createElement("canvas");
+    t.width = im.width; t.height = im.height;
+    const g = t.getContext("2d");
+    g.drawImage(im, 0, 0);
+    const d = g.getImageData(0, 0, t.width, t.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] < 232) n++;
+    return n;
+  }, png.toString("base64"));
+}
+function titre(page) {
+  return page.evaluate(function () {
+    const t = document.querySelector("#ktaOsmHomeBox .loader-section-titre").getBoundingClientRect();
+    const c = document.getElementById("ktaOsmHomeFullBtn").getBoundingClientRect();
+    return { gauche: Math.round(t.left), droite: Math.round(t.right), croix: Math.round(c.left) };
+  });
+}
+async function suiteFenetre(nav) {
+  console.log("— E : fond de carte et fenêtre d'iPad —");
+  const ecran = { width: 1032, height: 1376 };   // iPadOS rend toujours les dimensions en portrait
+  for (const densite of [2, 1]) {
+    const { ctx, page } = await ouvrirGrand(nav, { fenetre: { width: 1376, height: 1032 }, ecran: ecran, densite: densite });
+    await page.addStyleTag({ content: "#ktaOsmHomeMap .leaflet-control-container, #ktaOsmHomeMap .leaflet-rotate-pane " +
+      ".leaflet-overlay-pane, #ktaOsmHomeMap .leaflet-overlay-pane, #ktaOsmHomeMap .leaflet-marker-pane, " +
+      "#ktaOsmHomeMap [class*='ktaOsmPlan'], .kta-toast { visibility: hidden !important; }" });
+    await cadrer(page, W / 2, H / 2, 16);
+    await page.waitForTimeout(1000);
+    const repos = await lignesSombres(page);
+    if (SHOTS && densite === 2) await page.screenshot({ path: path.join(SHOTS, moteurCourant + "-ipad13-tuiles.png") });
+    verif("E1 écran ×" + densite + ", au repos : aucune ligne sombre entre les tuiles", repos === 0, repos);
+    await page.evaluate(function () { window.OsmHomePreview.getRotation().setManuel(17); });
+    await page.waitForTimeout(1500);
+    const tournee = await lignesSombres(page);
+    if (SHOTS && densite === 2) await page.screenshot({ path: path.join(SHOTS, moteurCourant + "-ipad13-tuiles-tournee.png") });
+    verif("E1 écran ×" + densite + ", vue tournée : aucune ligne sombre entre les tuiles", tournee === 0, tournee);
+    await ctx.close();
+  }
+  const PASTILLES = 76;   // largeur relevée sur des captures d'iPadOS 26, voir docs/architecture/vue-osm.md
+  const ipad = await ouvrirGrand(nav, { fenetre: { width: 1376, height: 1032 }, ecran: ecran, ipad: true });
+  const plein = await titre(ipad.page);
+  if (SHOTS) await ipad.page.screenshot({ path: path.join(SHOTS, moteurCourant + "-ipad13-plein.png") });
+  await ipad.page.setViewportSize({ width: 1000, height: 760 });
+  await ipad.page.waitForTimeout(500);
+  const fen = await titre(ipad.page);
+  if (SHOTS) await ipad.page.screenshot({ path: path.join(SHOTS, moteurCourant + "-ipad13-fenetre.png") });
+  await ipad.page.setViewportSize({ width: 390, height: 760 });
+  await ipad.page.waitForTimeout(500);
+  const etroite = await titre(ipad.page);
+  if (SHOTS) await ipad.page.screenshot({ path: path.join(SHOTS, moteurCourant + "-ipad13-fenetre-390.png") });
+  await ipad.page.setViewportSize({ width: 1032, height: 1376 });
+  await ipad.page.waitForTimeout(500);
+  const portrait = await titre(ipad.page);
+  await ipad.ctx.close();
+  const pc = await ouvrirGrand(nav, { fenetre: { width: 1000, height: 760 }, ecran: { width: 1920, height: 1080 } });
+  const ordi = await titre(pc.page);
+  await pc.ctx.close();
+  const m = { plein: plein, fenetre: fen, etroite: etroite, portrait: portrait, ordinateur: ordi };
+  verif("E2 fenêtre d'iPad : titre hors des pastilles, sans toucher la croix (1000 et 390 px)", fen.gauche >= PASTILLES &&
+    etroite.gauche >= PASTILLES && etroite.droite <= etroite.croix, m);
+  verif("E2 plein écran (paysage, portrait) et ordinateur : titre à sa place", plein.gauche < 40 && portrait.gauche < 40 &&
+    ordi.gauche < 40, m);
+}
+
 (async function main() {
   try {
     for (const nom of moteurs()) {
@@ -359,7 +468,7 @@ async function suite(nav) {
       console.log("\n══ Moteur : " + nom + " ══");
       const nav = await lancerMoteur(nom);
       if (!nav) { verif("moteur absent : rien n'a été vérifié", false); continue; }
-      try { await suite(nav); }
+      try { if (!process.env.ACCST_SEUL) await suite(nav); await suiteFenetre(nav); }
       catch (err) { verif("exception du harnais", false, String(err && err.message)); }
       finally { await nav.close(); }
     }

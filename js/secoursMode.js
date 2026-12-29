@@ -5765,8 +5765,10 @@
       // fond change ici : la palette du Secours reste la sienne.
       // 🔒 Sans la case Vue OSM ou en incognito : aucune couche, donc aucune requête de tuile (_idFondBriefing).
       // ⚠️ crossOrigin : html2canvas (useCORS, allowTaint: false) ne garde que des tuiles servies en CORS.
+      // Capture à l'échelle 1, tuiles à leur taille : pas de recouvrement (classe retirée), il les flouterait.
       const idFond = _idFondBriefing();
-      const tileLayer = idFond ? window.KtaFondsCarte.creerCouche(idFond, { crossOrigin: "anonymous" }) : null;
+      const tileLayer = idFond
+        ? window.KtaFondsCarte.creerCouche(idFond, { crossOrigin: "anonymous", className: "" }) : null;
       if (tileLayer) tileLayer.addTo(map);
 
       // Rectangle du plan (jaune charte semi-transparent).
