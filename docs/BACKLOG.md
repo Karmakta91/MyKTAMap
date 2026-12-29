@@ -40,10 +40,17 @@
   `qui: KARMA · action: marcher une minute en Élevé, compteur allumé, dire si ça scintille ou saccade encore, puis envoyer le rapport de « Mesurer la 3D »
   · fini: Élevé validé ou réglages demandés · depuis: 26/12/2026 · taille: S · id: vue3d-rendu-enrichi`
 
-- **Outil « Sous-sol » (données publiques BRGM, altitude IGN)** — ouvert à tous, liste, fichiers et forages face aux niveaux
-  codés pour la v2.43.0 ; jamais essayé sur appareil (fluidité après une grosse recherche surtout) : `docs/ETUDE_SOUS_SOL.md`.
-  `qui: KARMA · action: sur iPad et iPhone, chercher à 5 km dans une grande ville puis glisser et zoomer, à l'accueil et
-  sur un plan calé · fini: validé sur appareil ou défauts listés · depuis: 26/12/2026 · taille: S · lot: sous-sol-ouvert · id: sous-sol-brgm`
+- **Outil « Sous-sol » (données publiques BRGM, altitude IGN)** — livré en v2.43.0 ; sur dev depuis : coupe du terrain avec
+  ses couches (Île-de-France), profondeur d'un niveau calée sur un forage, bandeau réductible, « Nouvelle recherche ».
+  Jamais essayé sur appareil : fluidité, et attente d'une coupe en 4G (~5,5 Mo pour 1,6 km) : `docs/ETUDE_SOUS_SOL.md`.
+  `qui: KARMA · action: sur iPad et iPhone, chercher à 5 km dans une grande ville, tracer une coupe en Île-de-France, puis
+  caler un niveau sur un plan calé · fini: validé sur appareil ou défauts listés · depuis: 26/12/2026 · taille: S
+  · id: sous-sol-brgm`
+
+- **Couches géologiques : relecture par un géologue** — noms, ordre et couleurs des formations viennent de codes traduits
+  par nous ; une couche mal nommée ne se voit dans aucun test. À faire avant la prod.
+  `qui: KARMA · action: montrer deux ou trois coupes et la table des formations à un géologue, rapporter ses remarques
+  · fini: table validée ou corrigée · depuis: 29/12/2026 · taille: S · id: sous-sol-relecture-geologue`
 
 - **Tests sur dev en attente de KARMA** — échelle et colimaçon au bord du trou, remonter en Mixte (dos au trou) ;
   « Plafond sur l eau » (3 crans) ; exports sur iPhone ; eau entièrement dans un sol abaissé, à revoir sur l iPad après
@@ -159,3 +166,21 @@
   clair (1,0, le plus gênant), croix du menu Tracker survolée en clair (1,05), CAP du Mode Urgence en clair (3,5),
   équipe sans parcours (3,4), aides des lignes grisées de l'export de profil (2,3), « (P0) » de l'itinéraire (4,4).
   `id: contrastes-restants`
+
+- **Coupe du terrain : couches gardées hors ligne** — aujourd'hui en ligne seulement. Réduites à ce que la coupe lit,
+  ~2 Ko par forage, mais 10 à 30 Mo à recevoir pour une zone. À trancher après l'essai sur iPad : `docs/ETUDE_SOUS_SOL.md`.
+  `id: sous-sol-couches-hors-ligne`
+
+- **Coupe du terrain : autres régions** — noms et couleurs des formations pour l'Île-de-France seule ; ailleurs, il faut une
+  table de codes par région, puis une relecture par un géologue.
+  `id: sous-sol-autres-regions`
+
+- **checkup-guidage en panne** — ✅ vu (29/12/2026), Chromium et WebKit : « aucune paire de points nommés à 60–250 m », le
+  relevé fictif n'a plus les points attendus. Le checkup doit semer les siens, comme checkup-calques-groupe.js son calque ;
+  le bandeau reste couvert par checkup-guidage-bandeau.js (58 contrôles verts).
+  `id: checkup-guidage-points`
+
+- **Fichiers CSV : cellules qui commencent par =, +, - ou @** — ✅ vérifié (29/12/2026) : `sousSolResultats.js > _cellule`
+  recopie tel quel un texte reçu du BRGM ; un tableur peut le lire comme une formule. Neutraliser les textes, pas les
+  nombres négatifs ; regarder aussi `statsGlobales.js`.
+  `id: csv-cellules-formule`
