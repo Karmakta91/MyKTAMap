@@ -41,10 +41,10 @@
   · fini: Élevé validé ou réglages demandés · depuis: 26/12/2026 · taille: S · id: vue3d-rendu-enrichi`
 
 - **Outil « Sous-sol » (données publiques BRGM, altitude IGN)** — livré en v2.43.0 ; sur dev depuis : coupe du terrain avec
-  ses couches (Île-de-France), profondeur d'un niveau calée sur un forage, bandeau réductible, « Nouvelle recherche ».
-  Jamais essayé sur appareil : fluidité, et attente d'une coupe en 4G (~5,5 Mo pour 1,6 km) : `docs/ETUDE_SOUS_SOL.md`.
-  `qui: KARMA · action: sur iPad et iPhone, chercher à 5 km dans une grande ville, tracer une coupe en Île-de-France, puis
-  caler un niveau sur un plan calé · fini: validé sur appareil ou défauts listés · depuis: 26/12/2026 · taille: S
+  ses couches (Île-de-France), à côté de la carte ou en plein écran, profondeur d'un niveau calée sur un forage. Jamais
+  essayé sur appareil : fluidité, et attente d'une coupe en 4G (~5,5 Mo pour 1,6 km) : `docs/ETUDE_SOUS_SOL.md`.
+  `qui: KARMA · action: sur iPad et iPhone, chercher à 5 km dans une grande ville, tracer une coupe en Île-de-France et y
+  toucher un forage, puis caler un niveau sur un plan calé · fini: validé sur appareil ou défauts listés · depuis: 26/12/2026 · taille: S
   · id: sous-sol-brgm`
 
 - **Couches géologiques : relecture par un géologue** — noms, ordre et couleurs des formations viennent de codes traduits

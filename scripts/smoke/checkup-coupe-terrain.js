@@ -936,6 +936,8 @@ async function ensemble(navig, fermer) {
     await CLIC(p, q);
     f = await ensembleVu(p, bande);
     verif("point au sol touché : lu, sans profondeur, entouré sur la carte", memeObjet(f.objet, q.o) && /sa profondeur n'est pas connue/.test(await texte(p, FENETRE + " .kta-coupe-passe")) && loin(f.anneau, await surCarte(p, bande, q.o)) < 2, [f.objet, q.o]);
+    const dite = await texte(p, ".kta-coupe-lecture");
+    verif("point au sol choisi : la phrase du repère ne nomme pas un forage voisin", /sol à/.test(dite) && !/forage/.test(dite), dite);
     await capture(p, "e-" + ou + "-" + cas[1] + "-4sol");
     const image1 = await image(p, "e-" + ou + "-" + cas[1] + "-5image");
     const puce = function (k) { return p.evaluate(function (x) { document.querySelector(x).click(); }, FENETRE + " .kta-soussol-puce[data-c='" + k + "']").then(function () { return p.waitForTimeout(400); }); };

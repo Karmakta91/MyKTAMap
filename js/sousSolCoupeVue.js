@@ -349,14 +349,15 @@
     const e = v.racine.querySelector(".kta-coupe-dessines"), n = v.geo.dessines.length, tous = v.D.forages.length, ns = v.geo.points.length, tousSol = v.D.points.length;
     if (e) e.textContent = (n < tous ? _t("dessines", { n: F.nb(n), tous: F.nb(tous) }) + " " : "") + (ns < tousSol ? _t("dessinesSol", { n: F.nb(ns), tous: F.nb(tousSol) }) : "");
   }
-  function _lire(v, R) {
+  // Repère sur le point au sol choisi : son nom est juste dessous, celui d'un forage voisin se lirait comme le sien.
+  function _lire(v, R, tol) {
     const l = [_t("lu.place", { m: _m(v.d) }), R.z === null ? _t("lu.solInconnu") : _t("lu.sol", { z: F.nb(Math.round(R.z)) + " m" })];
     R.niveaux.forEach(function (n) {
       const nom = _nomNiveau(v.o, n.niveau);
       if (n.ep !== null) l.push(n.ep > 0 ? _t("niv.une", { niveau: nom, m: _m(n.ep) }) : _t("niv.dehors", { niveau: nom }));
     });
-    const f = R.forage;
-    if (f) {
+    const f = R.forage, p = v.choix && v.choix.p;
+    if (f && !(p && Math.abs(p.d - v.d) <= tol)) {
       const x = { nom: F.nomDe(f.o), m: f.prof ? _m(f.prof) : "", e: _m(f.e) };
       l.push(f.prof ? _t("lu.forage", x) : _t("lu.forageSans", x));
     }
@@ -379,7 +380,7 @@
     if (!v.geo) return;
     _placerMarque(v);
     const zone = v.racine.querySelector(".kta-coupe-vue"), i = zone.querySelector("i"), b = i.querySelector("b"), l = zone.clientWidth;
-    const R = C.lecture(v.D, v.d, v.D.L / l * TOUCHER), x = v.geo.x(v.d), haut = R.z === null ? v.geo.haut : v.geo.y(R.z);
+    const tol = v.D.L / l * TOUCHER, R = C.lecture(v.D, v.d, tol), x = v.geo.x(v.d), haut = R.z === null ? v.geo.haut : v.geo.y(R.z);
     // Du sol au plafond de la première galerie dessous, son épaisseur écrite dessus ; sans galerie, toute la hauteur.
     const dessous = R.niveaux.filter(function (n) { return n.ep !== null && n.ep > 0; }).sort(function (p, q) { return p.ep - q.ep; })[0];
     i.style.transform = "translate(" + x + "px," + haut + "px)";
@@ -390,7 +391,7 @@
       const demi = b.offsetWidth / 2 + 2;
       b.style.marginLeft = Math.max(0, demi - x) - Math.max(0, x + demi - l) + "px";     // l'étiquette ne sort pas du dessin
     }
-    const texte = _lire(v, R), x1 = v.choix && v.choix.i !== undefined ? v.choix : null;
+    const texte = _lire(v, R, tol), x1 = v.choix && v.choix.i !== undefined ? v.choix : null;
     v.racine.querySelector(".kta-coupe-lecture").textContent = texte;
     zone.setAttribute("aria-valuenow", String(Math.round(v.d)));
     zone.setAttribute("aria-valuetext", texte + (x1 ? " · " + (x1.f.rangs[x1.i] === null ? _t("passe.sansFormation") : nomFormation(x1.f.rangs[x1.i])) + ", " +
