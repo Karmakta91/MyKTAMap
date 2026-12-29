@@ -2800,8 +2800,6 @@
           (window.KtaFondsCarte
             ? '<div class="kta-osm-filters-fond">' + window.KtaFondsCarte.htmlSelecteur("ktaOsmFiltersFond") + '</div>'
             : '') +
-          '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small" id="ktaOsmFiltersSousSol" data-kta-sous-sol="1" hidden>' +
-            window.ktaIcone("m-sous-sol") + ' ' + _escapeHtml(window.I18n.t("soussol.btn.ouvrir")) + '</button>' +
           '<p class="kta-osm-filters-hint">' + _escapeHtml(window.I18n.t("osm_mode.filters.hint")) + '</p>' +
           '<div class="kta-osm-filters-sect">' + _escapeHtml(window.I18n.t("osm_mode.filters.global")) + '</div>' +
           '<div class="kta-osm-multi-cats kta-osm-filters-globaux" id="ktaOsmFiltersGlobaux"></div>' +
@@ -2828,12 +2826,6 @@
     if (window.KtaFondsCarte) window.KtaFondsCarte.brancherSelecteur(overlay.querySelector("#ktaOsmFiltersFond"));
     overlay.addEventListener("click", function(e) { if (e.target === overlay) _fermerModalFiltresOsm(); });
     document.addEventListener("keydown", _escFiltresOsm, true);
-
-    overlay.querySelector("#ktaOsmFiltersSousSol").addEventListener("click", function() {
-      _fermerModalFiltresOsm();
-      ouvrirSousSol();
-    });
-    if (window.KtaSousSolCarte) window.KtaSousSolCarte.majVisibilite();
 
     const multiAdd = overlay.querySelector("#ktaOsmMultiAdd");
     if (multiAdd) {
