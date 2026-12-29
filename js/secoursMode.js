@@ -11098,7 +11098,7 @@
           '<div class="kta-secours-pick-or">' + t("secours.pick.ou") + '</div>' +
           '<button class="kta-btn kta-btn-primary kta-secours-pick-clic" data-action="clic-carte">' +
             window.ktaIcone("mouse-pointer-click") + " " + t("secours.pick.cliquerCarte") + '<br>' +
-            '<small style="opacity:0.85; font-weight:normal;">' + t("secours.pick.snapHint") + '</small>' +
+            '<small style="font-weight:normal;">' + t("secours.pick.snapHint") + '</small>' +
           '</button>' +
         '</div>' +
       '</div>';

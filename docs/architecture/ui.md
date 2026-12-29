@@ -809,6 +809,9 @@ l'interface : leurs `style=` d'interface comptent comme les autres. Diagnostic :
   tourner. Le splash a sa règle (`js/ktaSplash.js`).
 - **Jamais d'opacité pour griser du texte** : compteur vide, tuile indisponible ou bouton désactivé passent par
   `--kta-texte-3` (et `filter: grayscale(1)` pour l'icône). L'opacité faisait tomber le texte à 2–3:1.
+  Sous-texte d'un bouton bleu : la couleur du bouton, plus petit ou en italique, jamais pâli (3,5:1 au survol sinon).
+  Liste inactive : `--kta-texte-3`, contour en tirets, `opacity: 1` (le navigateur en pose une). Garde-fou, mesuré sur
+  les pixels : `scripts/smoke/checkup-accueil-select.js`.
 - **Classes `.kta-tx-*`** (dicos, alertes) : une règle par classe, sur le jeton. Le second sélecteur
   (`:root .kta-readme-modal-overlay .kta-readme-modal-corps .kta-tx-…`) bat le filet clair des fenêtres.
 - **Restent en dur, sans jeton** : le splash, la visionneuse photo et le mode urgence (palette et thème locaux),

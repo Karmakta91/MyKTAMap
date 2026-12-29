@@ -15603,7 +15603,7 @@ html.kta-theme-light .kta-debug-log-line.kta-debug-log-crash {
 }
 .kta-profile-details-footer-hint {
   font-size: 11px;
-  color: var(--kta-light-text-muted, #6e7787);
+  color: var(--kta-texte-3);
   font-style: italic;
   margin: 0;
   line-height: 1.5;

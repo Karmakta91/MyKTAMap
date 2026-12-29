@@ -1420,8 +1420,10 @@ html.kta-theme-light .kta-secours-pick-hint {
   color: var(--kta-texte);
   font-size: 13px;
 }
-.kta-secours-lancer-equipe-select:disabled {
-  opacity: 0.4;
+:root .kta-readme-modal-overlay .kta-secours-lancer-equipe-select:disabled {
+  opacity: 1;   /* le navigateur en pose une à lui sur une liste inactive */
+  color: var(--kta-texte-3) !important;   /* bat le filet clair des champs de fenêtre */
+  border: 1px dashed var(--kta-bordure-forte) !important;
   cursor: not-allowed;
 }
 
@@ -2309,8 +2311,7 @@ html.kta-theme-light .kta-secours-lancer-bandeau-archived .kta-secours-lancer-ba
 .kta-secours-rapport-fmt-sub {
   display: block;
   font-size: 11px;
-  opacity: 0.75;
-  font-weight: 400;
+  font-weight: 400;   /* couleur du bouton telle quelle : pâlie, elle passe sous 4,5:1 sur le bleu */
   font-style: italic;
   line-height: 1.35;
 }

@@ -161,7 +161,7 @@
   peuvent avoir le même fond blanc sous le WebKit de Playwright. 🔬 à voir sur un vrai iPhone avant d'étendre la règle.
   `id: select-webkit-autres`
 
-- **Textes sous 4,5:1 encore présents** — ✅ mesuré (lot theme-clair-teintes, 25/12/2026), déjà là avant : liste d'équipes
-  désactivée de « Lancer le plan » (3,0 en sombre, 2,3 en clair), aide en bas de « Mon profil » en sombre (3,3), deux
-  sous-textes de boutons bleus au survol en clair (3,6 et 4,2).
+- **Autres textes sous 4,5:1** — ✅ mesuré (29/12/2026, 1280 px, 149 écrans) : liens du pied de l'accueil survolés en
+  clair (1,0, le plus gênant), croix du menu Tracker survolée en clair (1,05), CAP du Mode Urgence en clair (3,5),
+  équipe sans parcours (3,4), aides des lignes grisées de l'export de profil (2,3), « (P0) » de l'itinéraire (4,4).
   `id: contrastes-restants`
