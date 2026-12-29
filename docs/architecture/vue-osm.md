@@ -1433,7 +1433,7 @@ c'est que **seul un geste de recherche ou d'altitude envoie**, et que la ligne q
 ce geste. Ouvrir l'outil, bouger la carte, changer le rayon, ouvrir une fiche : zéro requête.
 
 **Entrées.** Tuile des Outils de l'accueil, icône du bandeau de la carte (téléphone compris ; sans plan calé ou hors
-ligne, elle passe sous le message : `osmHomePreview.js > _ajouterSousSol`), ligne de la fenêtre ≡, ligne du panneau
+ligne, elle passe sous le message : `osmHomePreview.js > _ajouterSousSol`), ligne du panneau
 « Fond de carte » du plan. Outil ouvert au téléphone, la recherche et les boutons du bandeau s'effacent (classe
 `kta-osm-soussol-ouvert` sur `#ktaOsmHomeBox`). Toutes portent `data-kta-sous-sol` et `hidden` :
 `KtaSousSolCarte.majVisibilite` les montre selon `enService()`.

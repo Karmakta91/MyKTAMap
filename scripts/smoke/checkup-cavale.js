@@ -30,7 +30,8 @@
 // (KTA_CAVALE_MARCHE_S : durée de la marche, 60 s ; KTA_CAVALE_PLAN=petit : la petite grille, sans les mesures) ;
 // KTA_CAVALE_SEUL=police : § 32 (KTA_CAVALE_PRESSION_S, _N, _V, _DETAIL) ; KTA_CAVALE_SEUL=interface : captures du
 // § 12 seules (avec KTA_CAVALE_CAPTURES) ; KTA_CAVALE_SEUL=sang : § 33 ; KTA_CAVALE_SEUL=corps : § 34
-// (KTA_CAVALE_PRESSION_S, 20 s par mesure) ; KTA_CAVALE_SEUL=tactile : § 35 (KTA_MOTEURS=chromium pour un seul moteur).
+// (KTA_CAVALE_PRESSION_S, 20 s par mesure) ; KTA_CAVALE_SEUL=tactile : § 35 (KTA_MOTEURS=chromium pour un seul moteur) ;
+// KTA_CAVALE_SEUL=mkmg : § 36, le bouton Quitter de l'autre jeu (mkmg) au doigt.
 // Doc : docs/architecture/addons.md (§ Add-on cavale)
 // =====================================================================
 "use strict";
@@ -660,6 +661,36 @@ async function sectionsConduite(t) {
     "pistolet sur un policier à 10 m : touché (2 points), il clignote et recule de " + tir.un.recul +
     " m, repère « touché » au centre", tir.un);
   verifier(tir.deux.mort && tir.degats === 2, "deuxième balle : le policier (3 points) tombe", tir.deux);
+
+  // ── 22 bis. Prendre une voiture de police, ses agents abattus ───────────────────────────────────────
+  const vp = await E(pg, async function () {
+    const C = window.__cv, S = C.S, K = C.K;
+    await C.descendre();
+    S.viderTout(); S.seul(true); S.figer(false); S.pietonsFiges(true); S.precisionPolice(0); S.niveau(2);
+    const v = C.P(-52, 0), pj = C.P(-52, 1.8);
+    K.placer(pj.x, pj.y, 90); await C.w(100);
+    S.poserA("voiturePolice", v.x, v.y, { cap: 0, etat: "approche" });
+    await C.w(500);
+    const lire = function () { return C.et().monde.vehicules.find(function (x) { return x.etat === "garee" || x.etat === "joueur" || x.etat === "abandonnee"; }); };
+    const agents = function () { return C.et().monde.liste.filter(function (o) { return o.type === "policier" && !o.mort; }); };
+    const garde = { agents: agents().length, etat: (lire() || {}).etat, prenable: C.et().prenable };
+    S.abattreTous("policier"); await C.w(300);
+    S.connue(C.P(45, 20).x, C.P(45, 20).y);
+    await C.w(5500);
+    const libre = { agents: agents().length, voiture: lire(), prenable: C.et().prenable };
+    S.voiture(); await C.w(300);
+    const dedans = { auVolant: C.et().conduite.auVolant, voiture: lire(), gyrophare: C.et().monde.gyrophare };
+    S.voiture(); await C.w(300);
+    const dehors = lire();
+    S.viderTout(); S.pietonsFiges(false); S.seul(false); S.precisionPolice(null); S.niveau(0);
+    return { garde: garde, libre: libre, dedans: dedans, dehors: dehors };
+  });
+  verifier(vp.garde.agents === 2 && vp.garde.etat === "garee" && !vp.garde.prenable, "voiture de police gardée par ses " +
+    "deux agents : pas prenable", vp.garde);
+  verifier(vp.libre.agents === 0 && vp.libre.voiture && vp.libre.prenable === vp.libre.voiture.id, "agents abattus : elle " +
+    "reste là (même si la police cherche ailleurs) et devient prenable", vp.libre);
+  verifier(vp.dedans.auVolant && vp.dedans.voiture && !vp.dedans.voiture.police && !vp.dedans.gyrophare && vp.dehors &&
+    vp.dehors.etat === "abandonnee", "au volant de la voiture de police, gyrophare éteint ; laissée, elle reste là", vp);
 
   // ── 23. Se faire oublier : la police va à la dernière place vue, fouille, se disperse ────────────
   console.log("Cavale — 23. la police ne connaît que la dernière place vue");
@@ -2184,6 +2215,54 @@ async function sectionTactile(nav) {
   }
 }
 
+// § 36. L'autre jeu (add-on mkmg) au doigt : mini-carte montrée, son panneau est à gauche, dans la zone du joystick.
+async function sectionMkmg(nav) {
+  for (const moteur of lancerNavigateur.moteurs()) {
+    const nv = moteur === "chromium" ? nav : await lancerNavigateur.lancerMoteur("webkit");
+    if (!nv) { console.log("  ⚠️ " + moteur + " absent : sauté"); continue; }
+    try {
+      for (const o of VUES_TACTILES.slice(0, 4)) {
+        const nom = moteur + " " + o.nom + " (mkmg)";
+        console.log("Cavale — 36. l'autre jeu au doigt : " + nom);
+        const t = await page(nv, { viewport: o.vp, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+        const pg = t.page;
+        try {
+          await planVoitures(pg, false);
+          await ouvrir3D(pg, o.commandes);
+          await E(pg, async function () {
+            await window.KtaRegistreAddons.charger({ nom: "mkmg", entree: "js/coeur.js" });
+            window.KtaAddons.mkmg.lancer();
+          });
+          await attendre(pg, function () { return !!document.getElementById("kta-confirm-oui"); }, 15000);
+          await pg.waitForTimeout(300);
+          await toucher(pg, "#kta-confirm-oui");
+          await attendre(pg, function () { return !!document.querySelector(".mkmg-panneau .mkmg-bouton"); }, 10000);
+          await pg.waitForTimeout(900);
+          const r = await E(pg, function () {
+            const lui = function (s) {
+              const el = document.querySelector(s), b = el.getBoundingClientRect();
+              const x = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+              return x === el || el.contains(x) ? "lui" : String(x && x.className);
+            };
+            const z = document.querySelector(".kta-v3d-stick-zone").getBoundingClientRect();
+            const j = document.querySelector(".mkmg-jauges").getBoundingClientRect();
+            const sous = document.elementFromPoint(j.left + j.width / 2, j.top + j.height / 2);
+            return { gauche: !!document.querySelector(".mkmg-colonne .mkmg-panneau"), quitter: lui(".mkmg-panneau .mkmg-bouton"),
+              plier: lui(".mkmg-plier"), dansZone: j.left < z.right, jauges: String(sous && sous.className) };
+          });
+          if (CAPTURES) await pg.screenshot({ path: path.join(CAPTURES, "mkmg-doigt-" + moteur + "-" + o.nom + ".png") });
+          verifier(r.gauche && r.dansZone && r.quitter === "lui" && r.plier === "lui", nom + " : panneau à gauche, Quitter " +
+            "et le pli sous le doigt (pas le joystick)", r);
+          await toucher(pg, ".mkmg-panneau .mkmg-bouton");
+          await pg.waitForTimeout(400);
+          verifier(await E(pg, function () { return !document.querySelector(".mkmg-panneau") && !window.KtaVue3D.etat().greffe; }),
+            nom + " : Quitter au doigt ferme la partie");
+        } finally { await t.ctx.close(); }
+      }
+    } finally { if (nv !== nav) await nv.close(); }
+  }
+}
+
 // À la souris, sans écran touché (PC, 1280 × 800) : pas de bouton Accélérer au volant, Quitter au clic ferme la partie.
 async function sectionSouris(nav) {
   console.log("Cavale — 35. souris sans écran touché");
@@ -2230,6 +2309,7 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
     if (process.env.KTA_CAVALE_SEUL === "interface" && CAPTURES) { await capturesInterface(nav); throw FIN_SEULE; }
     if (SEUL_VOITURE) { await sectionsVoiture(nav); await sectionsSuite(nav); throw FIN_SEULE; }
     if (process.env.KTA_CAVALE_SEUL === "tactile") { await sectionTactile(nav); await sectionSouris(nav); throw FIN_SEULE; }
+    if (process.env.KTA_CAVALE_SEUL === "mkmg") { await sectionMkmg(nav); throw FIN_SEULE; }
     console.log("Cavale — 1. comme un add-on livré : ConfAdmin, Configuration");
     const ca1 = await lireConfAdmin(nav);
     verifier(ca1 === "mkmg,cavale", "ConfAdmin : une case pour Cavale, après mkmg (la bibliothèque commune absente)",
@@ -2286,11 +2366,15 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
       const out = {};
       S.poser("passant", 0, 1.1); S.arme("poing"); S.tirer(); await w(50);
       out.poing = { niveau: et().niveau, morts: et().monde.morts, arme: et().arme };
-      S.vider(); await w(50);
-      S.poser("passant", 0, 6); S.arme("pistolet"); S.tirer(); await w(50);
+      S.vider(); S.niveau(0); await w(50);
+      S.arme("pistolet"); S.tirer(); await w(50);
+      out.seul = { niveau: et().niveau, connue: et().monde.connue };
+      S.vider(); S.niveau(0); S.munitions("pistolet", 12, 12); await w(300);
+      S.poser("passant", 5, 3);
+      S.poser("passant", 0, 6); S.tirer(); await w(50);
       out.pistolet = { niveau: et().niveau, morts: et().monde.morts, munitions: et().munitions.pistolet };
       S.vider(); await w(50);
-      S.munitions("fusil", 5, 0); S.arme("fusil");
+      S.niveau(0); S.niveau(2); S.munitions("fusil", 5, 0); S.arme("fusil");
       S.poser("policier", 0, 4); S.tirer(); await w(50);
       out.fusil = { niveau: et().niveau, morts: et().monde.morts, munitions: et().munitions.fusil, arme: et().arme };
       await w(2800);
@@ -2303,8 +2387,9 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
     });
     verifier(tirs.poing.niveau === 1 && tirs.poing.morts === 1, "poing sur un passant : il tombe, recherche au cran 1 " +
       "(frapper)", tirs.poing);
+    verifier(tirs.seul.niveau === 0, "coup de feu sans personne autour : aucune étoile", tirs.seul);
     verifier(tirs.pistolet.niveau === 2 && tirs.pistolet.morts === 1 && tirs.pistolet.munitions.chargeur === 11,
-      "pistolet : passant à 6 m touché, recherche au cran 2 (tirer), chargeur 12 → 11", tirs.pistolet);
+      "pistolet : passant à 6 m touché devant un autre, recherche au cran 2 (tirer), chargeur 12 → 11", tirs.pistolet);
     verifier(tirs.fusil.niveau === 3 && tirs.fusil.morts === 1 && tirs.fusil.munitions.chargeur === 4,
       "fusil à pompe : policier à 4 m abattu d'un coup (3 points), + 1 cran (agent touché)", tirs.fusil);
     verifier(tirs.disparu.morts === 1 && tirs.disparu.policiers === 0, "touché à mort : tombe et reste couché (corps, " +
@@ -2329,6 +2414,29 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
     verifier(temoin.avant.niveau === 2 && temoin.avant.temoin && temoin.avant.fuite && temoin.apres === 2 &&
       temoin.prevenu && !!temoin.connue, "témoin : un tir à côté d'un passant le fait fuir, il prévient la police " +
       "3 s plus tard (elle connaît la place) sans monter le cran (reste 2)", temoin);
+
+    // Un agent présent quand la recherche tombe à 0 s'en va au pas ; recherché de nouveau sous ses yeux, il revient.
+    const depart = await E(pg, async function () {
+      const S = window.KtaAddons.cavale.essai, K = window.KtaVue3D, sc = window.APP_CONFIG.scale;
+      const w = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+      const lire = function () {
+        const o = window.KtaAddons.cavale.etat().monde.liste.find(function (x) { return x.type === "policier"; });
+        const j = K.etat().pos;
+        return o ? { etat: o.etat, d: +(Math.hypot(o.x - j.x, o.y - j.y) / sc).toFixed(2), x: o.x, y: o.y } : null;
+      };
+      S.vider(); S.seul(true); S.figer(false); S.niveau(0); S.precisionPolice(0);
+      S.poser("policier", 0, 9); await w(300);
+      const a = lire(); await w(1000);
+      const b = lire();
+      S.niveau(2); await w(1200);
+      const c = lire();
+      S.vider(); S.niveau(0); S.precisionPolice(null); S.seul(false); S.figer(true);
+      return { a: a, b: b, c: c, pas: a && b ? +(Math.hypot(b.x - a.x, b.y - a.y) / sc).toFixed(2) : null };
+    });
+    verifier(depart.a && depart.a.etat === "depart" && depart.pas < 1.5, "recherche à 0 : l'agent s'en va au pas (" +
+      depart.pas + " m en 1 s)", depart);
+    verifier(depart.c && depart.c.etat === "poursuite", "recherché de nouveau sous ses yeux : l'agent qui partait " +
+      "poursuit le joueur", depart);
 
     // ── 6. Tir des policiers, vie qui baisse puis remonte ───────────────────────────────────────────
     console.log("Cavale — 6. tir des policiers et vie");
@@ -2545,6 +2653,7 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
     // ── 35. Au doigt (Chromium et WebKit), place des boutons de tir sur tablette ─────────────────────
     await sectionTactile(nav);
     await sectionSouris(nav);
+    await sectionMkmg(nav);
   } catch (err) {
     if (err !== FIN_SEULE) {
       problemes.push("exception du harnais : " + (err && err.stack));

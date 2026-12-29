@@ -144,8 +144,9 @@
     // police n'apparaît que reactionS[cran] s après le passage au cran (cran 3 et plus : tout de suite).
     recherche: { max: 5, retombeS: 20, parCranS: 10, temoinS: 3, clignoteMs: 3000, agentS: 5,
       reactionS: [0, 10, 5, 0, 0, 0] },
-    // Délits (décision produit) : frapper un passant = cran 1 au moins, tirer = cran 2 au moins, toucher un agent = +1,
-    // voler une voiture = cran 1 au moins, renverser un passant = le tuer à pied (cran 1 au moins ; un agent : + 1).
+    // Délits (décision produit) : frapper un passant = cran 1 au moins, tirer en étant vu = cran 2 au moins, toucher
+    // un agent = +1, voler une voiture = cran 1 au moins, renverser un passant = le tuer à pied
+    // (cran 1 au moins ; un agent : + 1).
     // Accident (décision prise dans le lot) : contre une voiture de police = toucher un agent ; contre une civile,
     // compté seulement par un témoin qui le voit. Ramasser l'arme d'un agent (décision produit) : délit seulement si
     // on est vu — par la police, cran `ramasser` au moins tout de suite ; par un passant, il prévient (+ 1).
@@ -498,6 +499,15 @@
     _monde().temoins(p, p.ctx, lieu, "d" + p.delitId, REGLES.recherche.temoinS, vueSeule);
   }
 
+  // Coup de feu (décision produit) : un délit seulement si la police ou un passant encore debout voit le tireur ; qui
+  // l'entend seulement fuit, sans prévenir.
+  function _coupDeFeu(p, ctx, lieu) {
+    const vu = _monde().vu(p, ctx, lieu);
+    if (vu.police || vu.passant) { _delit(p, "tirer", lieu); return; }
+    p.delitId++;
+    _monde().temoins(p, ctx, lieu, "d" + p.delitId, REGLES.recherche.temoinS);
+  }
+
   function _retombee(p, t) {
     if (p.niveau <= 0) return;
     const R = REGLES.recherche, delai = (R.retombeS + R.parCranS * p.niveau) * 1000;
@@ -572,7 +582,7 @@
       if (c.cible.type === "policier") _delit(p, "agent", lieu);
       if (r.tombe) _jouer("chute", 0.8);
     }
-    if (p.arme !== "poing") _delit(p, "tirer", lieu);
+    if (p.arme !== "poing") _coupDeFeu(p, ctx, lieu);
     else if (c && c.cible.type === "passant") _delit(p, "frapper", lieu);
     if (m && m.chargeur === 0 && m.reserve > 0) _recharger(p);
     _vue().maj(p, _t);
@@ -1017,6 +1027,14 @@
       const r = _monde().toucher(p, p.ctx, o, 99, Number.isFinite(cap) ? { cap: cap } : { de: p.ctx.pos });
       if (r.tombe) _victime(p, o);
       return o.id;
+    },
+    // Tue sur place les personnages debout de ce type (agents déposés par une voiture).
+    abattreTous: function (type) {
+      const p = _p;
+      if (!p || !p.ctx) return;
+      _monde().cibles(p).filter(function (o) { return o.type === type; }).forEach(function (o) {
+        if (_monde().toucher(p, p.ctx, o, 99, { de: p.ctx.pos }).tombe) _victime(p, o);
+      });
     },
     pareBrise: function () { if (_p && _p.ctx) window.KtaAddons.cavaleSang.pareBrise(_p, _p.ctx); },
     connue: function (x, y) {

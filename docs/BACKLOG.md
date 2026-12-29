@@ -184,3 +184,13 @@
   `statsGlobales.js > _csvEscape` recopie tel quel un nom de plan, qu'un tableur peut lire comme une formule. Reprendre la
   règle de `sousSolResultats.js > _cellule`, déjà protégé et testé (une seule fonction commune).
   `id: csv-cellules-formule`
+
+- **Vue 3D : scintillement au pied de la pente d'un sol relevé** — vu par KARMA (29/12/2026) : tout en bas de la pente
+  douce, là où elle rejoint le sol de la carrière, les deux textures clignotent. 🔬 cause probable, à reproduire : les deux
+  surfaces y sont à la même hauteur (`vue3dTextures.js > SOL_RECULE` ne suffit plus). Vérifier aussi le sol abaissé.
+  `id: vue3d-pied-pente-scintille`
+
+- **Vue 3D : fiches des POI visibles de trop loin** — vu par KARMA (29/12/2026). ✅ code lu : une fiche s'affiche dans toute
+  la portée de la vue et à travers les murs (`vue3dObjets.js > _majPanneaux`), sans limite à elle. Option pour borner leur
+  distance ; QCM avant : distance d'usine, cachées ou non par les murs, place du réglage, secours et repères jamais bornés.
+  `id: vue3d-fiches-poi-distance`

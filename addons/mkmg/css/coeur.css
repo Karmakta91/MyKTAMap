@@ -35,9 +35,11 @@
   display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px;
   border-radius: 50%; background: var(--kta-fond); color: var(--kta-accent-texte); font-size: 20px; font-weight: 700;
 }
-/* Jauges en haut à gauche, hors du panneau (toujours visibles) ; le joystick, posé au-dessus, reste touchable. */
+/* Jauges en haut à gauche, hors du panneau (toujours visibles) ; elles laissent passer le doigt vers le joystick.
+   🩸 z-index : la zone du joystick (moitié gauche, posée après le calque de la greffe) couvrirait le panneau venu ici
+   avec la mini-carte ; un toucher sur Quitter partait au joystick. La fin et les messages restent au-dessus. */
 .mkmg-colonne {
-  position: absolute; top: 8px; left: 10px; width: min(220px, 44vw);
+  position: absolute; z-index: 1; top: 8px; left: 10px; width: min(220px, 44vw);
   display: flex; flex-direction: column; gap: 6px;
 }
 .mkmg-colonne .mkmg-panneau { position: static; width: auto; }
@@ -96,7 +98,7 @@
 .mkmg-coup.mkmg-eclair-actif { box-shadow: inset 0 0 90px 10px var(--kta-accent); transition: none; }
 /* Fin de partie : carte au centre, touchable. */
 .mkmg-fin {
-  position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); width: min(320px, 86vw);
+  position: absolute; z-index: 2; left: 50%; top: 40%; transform: translate(-50%, -50%); width: min(320px, 86vw);
   box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 14px;
   border: 2px solid var(--kta-erreur); background: var(--kta-surface); color: var(--kta-texte);
   pointer-events: auto; text-align: center;
@@ -114,7 +116,7 @@
   .mkmg-coup { transition: none; }
 }
 .mkmg-message {
-  position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); max-width: 80vw;
+  position: absolute; z-index: 2; left: 50%; top: 38%; transform: translate(-50%, -50%); max-width: 80vw;
   padding: 10px 20px; border-radius: 999px; border: 2px solid var(--kta-accent);
   background: var(--kta-surface); color: var(--kta-texte); font-size: 18px; font-weight: 700; text-align: center;
 }

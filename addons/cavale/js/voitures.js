@@ -9,8 +9,8 @@
 // Véhicule (masqués par la prise, redessinés ici), voiture abandonnée par le joueur ; évitement et accidents ; barrages
 // de police aux crans 4-5 ; garages où l'on repeint sa voiture.
 // Expose window.KtaAddons.cavaleVoitures = { REGLES, routes, peupler, population, animer, obstacles, prenable,
-// interditPour, cercles, distanceA, dessiner, maillage, supprimer, disperser, sireneLaPlusProche, liberer, etat,
-// poserEssai, barrage, garages, garageA, repeindre }.
+// interditPour, cercles, distanceA, dessiner, maillage, eteindre, supprimer, guette, disperser,
+// sireneLaPlusProche, liberer, etat, poserEssai, barrage, garages, garageA, repeindre }.
 // ⚠️ contrat : une voiture ne roule que sur les tronçons ROULABLES du niveau (routes : règles de l'itinéraire de l'app,
 // Pathfinder.passagesDesSegments — ni chatière, ni passage sous REGLES.basM, ni eau profonde, ni jonction entre
 // niveaux) ; plan sans tronçon roulable = aucune voiture (ni civile, ni police, ni POI repris). Elle freine devant le
@@ -47,7 +47,8 @@
     demiL: 1.6, cercleDx: 0.85, cercleR: 0.72,
     // Chocs (m/s de choc) : sous `chocLeger` rien ; au-delà de `chocGros` un palier d'état (vitesse max × etatV).
     chocLeger: 1.5, chocGros: 5, chocArretS: 1.5, chocRepousseM: 0.35, etatV: [1, 0.8, 0.6, 0.42, 0.28],
-    monterM: 2, jonctionM: 1.3, jonctionBoutM: 2,
+    // Voiture de police arrêtée : prenable s'il n'y a plus d'agent debout à moins de `gardeeM` m d'elle.
+    monterM: 2, gardeeM: 6, jonctionM: 1.3, jonctionBoutM: 2,
     couleurs: ["#7a3b2e", "#3e5a3a", "#8c8a7e", "#5b4a6a", "#6b5a3a"], police: "#1d2c52",
     // Barrages (crans `desCran` et plus, joueur au volant) : carrefour roulable (3 tronçons roulables ou plus) à
     // [distM] m du joueur par les tracés, devant lui (± angleDeg, pas plus de × detour la ligne droite), hors de sa
@@ -171,13 +172,30 @@
   function prenable(p, ctx) {
     let best = null, bd = Infinity;
     (p.voitures || []).forEach(function (v) {
-      if (v.police || v.etat === "joueur" || v.etat === "garee") return;
-      if (!(v.etat === "poi" || v.etat === "abandonnee" || _arret(v))) return;
+      if (v.etat === "joueur") return;
+      if (v.police) {
+        if ((v.etat !== "garee" && v.etat !== "barrage") || _gardee(p, ctx, v)) return;
+      } else if (!(v.etat === "poi" || v.etat === "abandonnee" || _arret(v))) return;
       const d = distanceA(v, ctx.pos.x, ctx.pos.y, ctx.sc);
       if (d <= REGLES.monterM && d < bd) { bd = d; best = v; }
     });
     return best;
   }
+
+  function _gardee(p, ctx, v) {
+    return (p.pnj || []).some(function (o) {
+      return o.type === "policier" && !o.mortT && _d(o, v, ctx.sc) <= REGLES.gardeeM;
+    });
+  }
+
+  // Voiture de police arrêtée dont tous les agents déposés sont morts : personne pour la conduire, elle reste là.
+  function _sansAgent(v) {
+    return (v.etat === "garee" || v.etat === "barrage") && !!v.agents && v.agents.length > 0 &&
+      v.agents.every(function (o) { return !!o.mortT; });
+  }
+
+  // Quelqu'un y est encore pour voir : garée, ses agents sont dehors et voient eux-mêmes.
+  function guette(v) { return !!v.police && v.etat !== "garee" && !_sansAgent(v); }
 
   // ── Dessin ──────────────────────────────────────────────────────────────────────────────────────────
 
@@ -221,7 +239,7 @@
     if (!geo) return;
     const grp = new T.Group();
     grp.add(new T.Mesh(geo, G.m.corps));
-    if (v.police) {
+    if (v.police || v.exPolice) {
       const h = 1.3, socle = new T.Mesh(G.socle, G.m.socle);
       socle.position.set(-0.2, h + 0.04, 0);
       socle.rotation.y = Math.PI / 2;
@@ -231,10 +249,15 @@
       feux.w.position.set(-0.2, h + 0.16, 0); feux.w.scale.set(2, 1.4, 2);
       grp.add(socle, feux.b, feux.r, feux.w);
       v.feux = feux;
+      if (!v.police) eteindre(v);
     }
     v.mesh = grp;
     placer(ctx, v);
     ctx.groupe.add(grp);
+  }
+
+  function eteindre(v) {
+    if (v.feux) v.feux.b.visible = v.feux.r.visible = v.feux.w.visible = false;
   }
 
   function dessiner(p, ctx, neuf) {
@@ -323,7 +346,7 @@
         couleur: V.couleurs[Math.floor(Math.random() * V.couleurs.length)] });
     }
     const police = p.voitures.filter(function (v) {
-      return v.police && v.etat !== "depart" && v.etat !== "barrage" && v.etat !== "patrouille";
+      return v.police && v.etat !== "depart" && v.etat !== "barrage" && v.etat !== "patrouille" && !_sansAgent(v);
     }).length, patrouilles = p.voitures.filter(function (v) { return v.police && v.etat === "patrouille"; }).length;
     const reagit = t >= (p.reactionFin || 0);
     if (reagit && police < (V.policeParCran[niv] || 0)) {
@@ -335,7 +358,7 @@
     }
     const B = V.barrage;
     if (niv >= B.desCran && p.conduite && !(p.essai && p.essai.sansBarrage) && t - (p.barrageT || -1e9) >
-      B.pauseS * 1000 && !p.voitures.some(function (v) { return v.etat === "barrage"; })) {
+      B.pauseS * 1000 && !p.voitures.some(function (v) { return v.etat === "barrage" && !_sansAgent(v); })) {
       // Pas de carrefour qui convienne : nouvel essai dans 3 s.
       p.barrageT = barrage(p, ctx) ? t : t - (B.pauseS - 3) * 1000;
     }
@@ -446,6 +469,7 @@
   function repeindre(p, ctx, v) {
     const l = REGLES.couleurs.filter(function (c) { return c !== v.couleur; });
     v.couleur = l[Math.floor(Math.random() * l.length)];
+    v.exPolice = false;
     _retirer(v);
     maillage(p, ctx, v);
     return v.couleur;
@@ -565,9 +589,15 @@
 
   function _rouler(p, ctx, v, t, dt, pense, obs, r) {
     const V = REGLES, sc = ctx.sc, pos = ctx.pos, d = _d(v, pos, sc);
-    if (v.feux) {
+    if (v.feux && v.police) {
       const G = V.gyrophare, s = G.suite[Math.floor(t / G.pasMs) % G.suite.length];
       v.feux.b.visible = s === "b"; v.feux.r.visible = s === "r"; v.feux.w.visible = s === "w";
+    }
+    if (v.police && _sansAgent(v)) {
+      // Barrage levé : simple voiture garée. Avant cela, elle se force encore (poussée au gros choc).
+      if (v.etat === "barrage" && (p.niveau || 0) < V.barrage.desCran) v.etat = "garee";
+      if (pense && d > V.quitteM && ctx.ligneBloquee(pos.x, pos.y, v.x, v.y)) supprimer(p, v);
+      return;
     }
     if (v.police && (p.niveau || 0) === 0 && v.etat !== "depart") { v.etat = "depart"; v.noeud = null; }
     if (v.etat === "barrage") {
@@ -587,7 +617,7 @@
       const k = p.connue;
       if (d > V.quitteM && ctx.ligneBloquee(pos.x, pos.y, v.x, v.y)) { supprimer(p, v); return; }
       if (k && v.connueN !== p.connueN && t - v.gareeT > V.repartS * 1000 && _d(v, k, sc) > 2 * V.deposerM) {
-        v.etat = "approche"; v.noeud = null; v.depose = false;
+        v.etat = "approche"; v.noeud = null; v.depose = false; v.agents = null;
       }
     }
     if (v.police && v.etat === "patrouille" && pense) {
@@ -811,7 +841,7 @@
   window.KtaAddons = window.KtaAddons || {};
   window.KtaAddons.cavaleVoitures = { REGLES: REGLES, routes: routes, peupler: peupler, population: population,
     animer: animer, obstacles: obstacles, prenable: prenable, interditPour: interditPour, cercles: cercles,
-    distanceA: distanceA, dessiner: dessiner, maillage: maillage, placer: placer, supprimer: supprimer,
-    disperser: disperser, sireneLaPlusProche: sireneLaPlusProche, liberer: liberer, etat: etat,
+    distanceA: distanceA, dessiner: dessiner, maillage: maillage, eteindre: eteindre, placer: placer,
+    supprimer: supprimer, guette: guette, disperser: disperser, sireneLaPlusProche: sireneLaPlusProche, liberer: liberer, etat: etat,
     poserEssai: poserEssai, barrage: barrage, garages: garages, garageA: garageA, repeindre: repeindre };
 })();
