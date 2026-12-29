@@ -180,7 +180,7 @@
   le bandeau reste couvert par checkup-guidage-bandeau.js (58 contrôles verts).
   `id: checkup-guidage-points`
 
-- **Fichiers CSV : cellules qui commencent par =, +, - ou @** — ✅ vérifié (29/12/2026) : `sousSolResultats.js > _cellule`
-  recopie tel quel un texte reçu du BRGM ; un tableur peut le lire comme une formule. Neutraliser les textes, pas les
-  nombres négatifs ; regarder aussi `statsGlobales.js`.
+- **CSV des statistiques globales : cellules qui commencent par =, +, - ou @** — ✅ vérifié (29/12/2026) :
+  `statsGlobales.js > _csvEscape` recopie tel quel un nom de plan, qu'un tableur peut lire comme une formule. Reprendre la
+  règle de `sousSolResultats.js > _cellule`, déjà protégé et testé (une seule fonction commune).
   `id: csv-cellules-formule`

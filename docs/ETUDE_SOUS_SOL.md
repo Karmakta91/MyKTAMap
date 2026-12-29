@@ -37,7 +37,7 @@ ou de l'endroit affiché, **sans avoir de plan calé, ni même de plan**.
 8. **Altitude du sol** : celle du BRGM s'affiche dans la fiche. Quand il ne la donne pas, un bouton la demande à l'IGN ;
    jamais de requête à l'ouverture d'une fiche.
 9. **Après une recherche** (QCM du 27/12/2026) : un résumé (le plus proche, le plus profond, le total) et une liste
-   triée ; une fiche se copie et se partage ; les points s'enregistrent en CSV ou en GeoJSON, calques cochés seulement.
+   triée ; une fiche se copie (bouton Partager retiré le 29/12/2026 : seul de l'app, même texte que Copier) ; les points s'enregistrent en CSV ou en GeoJSON, calques cochés seulement.
    Écartés : ajouter un point au plan comme POI, montrer d'office les zones gardées.
 10. **Profondeur face aux niveaux** (même QCM) : sur un plan, la fiche d'un forage dit entre quels niveaux il s'arrête,
     ordre de grandeur annoncé. Seulement si la profondeur des niveaux a été saisie : les valeurs que le Générateur

@@ -352,7 +352,7 @@ Il marche sans plan calé, et même sans plan.
 - **Aux deux, comme pour toute requête** : ton adresse IP, l'en-tête standard du navigateur et l'adresse du site
   (`https://myktamap.fr`, en-tête `Origin`). Les cookies sont omis, et la réponse ne peut pas en déposer.
 - **Ce qui ne part jamais** : tes plans, tes relevés, ta session. L'outil ne lit pas ta position GPS.
-- **Copier, partager, enregistrer** : la liste, la fiche copiée ou partagée et le fichier (CSV, GeoJSON) sont fabriqués
+- **Copier, enregistrer** : la liste, la fiche copiée et le fichier (CSV, GeoJSON) sont fabriqués
   sur l'appareil, sans aucune requête. Le fichier contient la zone cherchée : à qui tu l'envoies, c'est toi qui décides.
   Depuis un plan, il contient tous les points du secteur, sans le nom du plan, ses bords ni aucune distance.
 - ⚠️ **Sur l'accueil, « Chercher ici » envoie le cercle montré par la carte.** Si elle est centrée sur un

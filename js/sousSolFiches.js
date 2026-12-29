@@ -10,7 +10,7 @@
 // Une `vue` = { map, versCarte(o) → position Leaflet, res, surAltitude(), decimales?, noteAltitude?, niveaux?(o) → textes,
 //   calage?(o) → { textes, boutons: [{ geste, ico, texte }], agir(geste) } | null (sousSolCalage.js), marges?(), cote? } : la
 //   carte où la fiche s'ouvre, le résultat affiché, la place qu'elle y a (px), et ce qui part pour une altitude.
-//   🔒 `niveaux` et `calage` parlent du plan : montrés à l'écran, jamais dans le texte copié ou partagé.
+//   🔒 `niveaux` et `calage` parlent du plan : montrés à l'écran, jamais dans le texte copié.
 // Aucune requête ici : tout passe par window.KtaSousSol (sousSolDonnees.js), sa porte.
 // 🔒 Tout texte venu du réseau passe par ktaEsc avant d'entrer dans le HTML.
 // 🩸 La fiche est une popup de la CARTE, pas du marqueur : l'autoPan déplace la vue, qui retire et repose les
@@ -109,7 +109,7 @@
       (o.doublon ? '<div class="kta-popup-desc">' + esc(_t("soussol.fiche.doublon", { ref: o.doublon })) + "</div>" : "") +
       _blocNiveaux(vue.niveaux ? vue.niveaux(o) : []) + _blocNiveaux(calage ? calage.textes : []);
   }
-  // Fiche en texte, à copier ou à partager : la donnée publique, sa position, sa source, sa licence et sa date.
+  // Fiche en texte, à copier (décision produit : pas de bouton Partager, nulle part dans l'app) : la donnée publique, sa position, sa source, sa licence et sa date.
   function texteFiche(o, res) {
     return [nomDe(o), _t("soussol.un." + o.c) + (o.id ? " · " + o.id : "")].concat(_lignes(o).map(function (x) {
       return _t("soussol.fiche." + x[0]) + " " + x[1];
@@ -120,9 +120,7 @@
   // Séparateur décimal de la langue affichée.
   function virgule() { return (1.5).toLocaleString(_locale()).charAt(1); }
   function _boutonsTexte() {
-    return '<button class="kta-popup-btn" type="button" data-soussol-copier="1">' + _ico("copy") + " " + esc(_t("soussol.fiche.copier")) + "</button>" +
-      (typeof navigator.share === "function" ? '<button class="kta-popup-btn" type="button" data-soussol-partager="1">' + _ico("share-2") + " " +
-        esc(_t("soussol.fiche.partager")) + "</button>" : "");
+    return '<button class="kta-popup-btn" type="button" data-soussol-copier="1">' + _ico("copy") + " " + esc(_t("soussol.fiche.copier")) + "</button>";
   }
   function _brancherTexte(vue, p, o) {
     const el = p.getElement && p.getElement();
@@ -132,12 +130,6 @@
     };
     sur("[data-soussol-copier]", function (txt) {
       window.ktaCopierTexte(txt).then(function (ok) { _toast(_t(ok ? "soussol.fiche.copiee" : "soussol.fiche.copieRefusee"), ok ? "success" : "warn"); });
-    });
-    // Feuille de partage fermée sans choix : AbortError, rien à dire.
-    sur("[data-soussol-partager]", function (txt) {
-      navigator.share({ text: txt }).catch(function (x) {
-        if (!x || x.name !== "AbortError") _toast(_t("soussol.fiche.partageRefuse"), "warn");
-      });
     });
   }
   const OPTS_POPUP = { closeButton: true, autoClose: true, autoPan: true, minWidth: 200, maxWidth: 270, className: "kta-osm-popup" };

@@ -644,7 +644,7 @@ async function resultats(navig, fermer) {
   console.log("— S14 : résumé, liste, copie, fichiers —");
   let s = await ouvrir(navig, { taille: { width: 390, height: 844 }, tactile: true }), p = s.page;
   await espionner(p);
-  await p.evaluate(function () { navigator.share = function (o) { window.__sorties.push({ nom: "partage", texte: o.text }); return Promise.resolve(); }; });
+  await p.evaluate(function () { navigator.share = function () { return Promise.resolve(); }; });   // appareil qui sait partager
   // Nom qu'un tableur prendrait pour une formule, altitude négative : l'un est neutralisé, l'autre reste un nombre.
   s.etat.reponse = { props: { CAVITE_LOCALISEE: { nom_cavite: "=HYPERLINK(\"http://x\";\"y\")" }, BSS_TOTAL_SANS_LABEL: { zsol: "-2.5" } } };
   await parTuile(p);
@@ -662,9 +662,10 @@ async function resultats(navig, fermer) {
   let x = await sortie(p);
   verif("copier : texte, position, source, licence avec son lien, date, avertissement", /Profondeur atteinte : 44 m/.test(x.texte) && /Position : 46[.,]\d+/.test(x.texte) &&
     /BRGM, Licence Ouverte 2\.0 \(https:\/\/\S*etalab\S*\).*\d{4}/.test(x.texte) && /aucun danger/.test(x.texte), x.texte);
-  await p.evaluate(function () { document.querySelector("[data-soussol-partager]").click(); });
-  const y = await sortie(p);
-  verif("partager : le même texte, aucune requête", y.nom === "partage" && y.texte === x.texte && s.n() === n);
+  const boutons = await p.evaluate(function () {
+    return Array.from(document.querySelectorAll(".kta-popup-point button")).map(function (b) { return b.textContent.trim(); });
+  });
+  verif("copier sans requête ; aucun bouton Partager, même si l'appareil le permet", s.n() === n && !boutons.some(function (b) { return /partag/i.test(b); }), boutons);
   await capture(p, "s14-fiche");
   await p.evaluate(function () { const f = document.querySelector(".kta-popup-fermer, .kta-osm-popup .leaflet-popup-close-button"); if (f) f.click(); });
   await p.waitForTimeout(400);

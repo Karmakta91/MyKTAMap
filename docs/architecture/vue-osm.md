@@ -1490,8 +1490,8 @@ l'autoPan retire et repose les marqueurs.
 ### Résultats
 
 Le résumé (le plus proche, le plus profond, la liste) suit les calques cochés ; sa dernière tuile ouvre la coupe du terrain. La liste montre cent lignes à la fois,
-triées par distance ou par profondeur ; une ligne mène au point et ouvre sa fiche. Copier et partager
-donnent position, source, licence et date. Fichiers : CSV (`;`, BOM, une cellule qui commencerait par `=`, `+`, `-` ou
+triées par distance ou par profondeur ; une ligne mène au point et ouvre sa fiche. Copier donne
+position, source, licence et date (pas de bouton Partager : l'app n'en a nulle part). Fichiers : CSV (`;`, BOM, une cellule qui commencerait par `=`, `+`, `-` ou
 `@` est neutralisée) et GeoJSON, par `ktaEnregistrerFichier`. 🔒 Depuis un plan, le fichier contient **tout le secteur
 reçu**, sans distance ni nom : les seuls points du plan en dessineraient l'emprise.
 
