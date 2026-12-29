@@ -12,8 +12,11 @@
 //       revenu ; aucun toast « mémoire pleine »
 //   (b) localStorage rempli jusqu'au QuotaExceededError : croix → bandeau caché et toujours caché 2 s après une
 //       position, réglage « Jamais » gardé pour la page ; tuile → rallumé, re-tuile → coupé (même mémoire) ; un seul
-//       toast warn « mémoire pleine », texte du dictionnaire ; notifications, épaisseur des traits, add-on gardés pour
-//       la page
+//       toast warn « mémoire pleine », texte du dictionnaire ; notifications, épaisseur des traits, add-on, pause,
+//       allure et évitements de l'itinéraire, multi-saut, plans du site, mémoriser, aide contextuelle, langue de la
+//       doc, calage d'un calque, secteur du volume, Carnet gardés pour la page
+//   (d) 🔒 fonds de carte et outil Sous-sol refusés, stockage plein : refusés dans la page, puis encore après un
+//       rechargement où le stockage est toujours plein (aucune requête de tuile) ; un accord donné ensuite vaut
 //   (c) place libérée : l'écriture suivante arrive au stockage et la mémoire de la page s'efface
 //   zéro erreur console / pageerror / clé i18n manquante. PSP_SHOTS=<dossier> : captures.
 // Usage : node scripts/smoke/checkup-prefs-stockage-plein.js (SMOKE_PORT, KTA_MOTEURS au choix)
@@ -210,6 +213,54 @@ function remplir(page) {
   });
 }
 
+// Préférences posées par leurs vraies commandes (cases, fonctions des fenêtres), clés absentes au départ : le stockage
+// plein les refuse toutes. Rend [nom, relu tout de suite comme posé, encore absent du stockage].
+function poserPrefs(page) {
+  return page.evaluate(function () {
+    const absent = function (k) { return localStorage.getItem(k) === null; };
+    const caser = function (id, v) {
+      const c = document.getElementById(id);
+      c.checked = v; c.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    const pid = window._currentLoadedPlanId, r = [];
+    window.setItiPauseEnabled(false);
+    r.push(["pause", window.getItiPauseEnabled() === false, absent("myktamap_iti_pause_enabled")]);
+    window.setItiPauseMinutes(45);
+    r.push(["minutes de pause", window.getItiPauseMinutes() === 45, absent("myktamap_iti_pause_minutes")]);
+    window._setItiSpeedPreset("rapide");
+    r.push(["allure", window._getItiSpeedPreset() === "rapide", absent("myktamap_iti_walking_preset")]);
+    const ev = window.itineraireGetAvoidPrefs(); ev.tags = ["danger"]; ev.eviterBas = true;
+    window.itineraireSetAvoidPrefs(ev);
+    const lu = window.itineraireGetAvoidPrefs();
+    r.push(["évitements", lu.tags[0] === "danger" && lu.eviterBas === true, true]);
+    window.InterPlanRoute.setMultiHopEnabled(true);
+    r.push(["multi-saut", window.InterPlanRoute.isMultiHopEnabled() === true, absent("myktamap_ipr_multihop_v1")]);
+    caser("loaderSkipServerPlansCb", true);
+    r.push(["ne pas charger les plans du site", window._loaderSkipServerPlans() === true, absent("myktamap_skip_server_plans_v1")]);
+    caser("loaderSkipServerPlansCb", false);
+    caser("loaderMemoriserCb", false);
+    r.push(["mémoriser le plan", window.ktaMemoriserPlanActif() === false, absent("myktamap_memoriser_plan")]);
+    caser("loaderAideCtxCb", false);
+    r.push(["aide contextuelle", window.ktaAideContextuelleActive() === false, absent("myktamap_aide_contextuelle")]);
+    window._setReadmeLang("es");
+    r.push(["langue de la doc", window._getReadmeLang() === "es", absent("myktamap_readme_lang")]);
+    window.ImageLayerCalibration.setSessionCalibration("calque-checkup", { sourceA: { sx: 1, sy: 2 }, fictif: 1 });
+    r.push(["calage d'un calque", (window.ImageLayerCalibration.getCalibration("calque-checkup") || {}).fictif === 1, true]);
+    window.KtaVolumeExploite.secteurs.poser(pid, null, [{ x: 1, y: 1 }, { x: 90, y: 1 }, { x: 90, y: 90 }]);
+    const s1 = window.KtaVolumeExploite.secteurs.lire(pid).niveaux.tout;
+    r.push(["secteur du volume", !!s1 && s1[1].x === 90, absent("myktamap_volume_secteur_v1_" + pid)]);
+    r.push(["Carnet coupé", window.Journal.setEnabled(false) === false, true]);
+    window.Journal.setEnabled(true);
+    return r;
+  });
+}
+function consentements(page) {
+  return page.evaluate(function () {
+    return { osm: window.OsmView.isOptedIn(), sousSol: window.KtaSousSol.autorise(),
+      cles: [localStorage.getItem("myktamap_osm_view_opt_in"), localStorage.getItem("myktamap_sous_sol_opt_in_v1")] };
+  });
+}
+
 async function capture(page, nom) {
   if (!process.env.PSP_SHOTS) return;
   await page.screenshot({ path: path.join(process.env.PSP_SHOTS, MOTEUR + "-" + nom + ".png") });
@@ -264,6 +315,12 @@ async function sectionPleine(page) {
     autres.stockeNotifs !== "silent", "(b) stockage plein : notifications, épaisseur des traits, add-on gardés pour la page",
   autres);
   await page.evaluate(function () { window.KtaRegistreAddons.regler("addon-checkup-fictif", true); });
+  const prefs = await poserPrefs(page);
+  prefs.forEach(function (x) {
+    verifier(x[1] && x[2], "(b) stockage plein : « " + x[0] + " » gardé pour la page", x);
+  });
+  const p2 = await page.evaluate(function () { return window.__psp.pleins(); });
+  verifier(p2.n === 1, "(b) toujours un seul toast « mémoire pleine »", p2);
   // Place libérée : la préférence suivante arrive au stockage, la mémoire de la page s'efface.
   const libre = await page.evaluate(function () {
     window.__remplissage.forEach(function (k) { localStorage.removeItem(k); });
@@ -279,6 +336,33 @@ async function sectionPleine(page) {
     "(c) place libérée : écriture au stockage, plus de valeur de page qui masque le stockage", libre);
 }
 
+// 🔒 Refus de contacter un tiers, stockage plein, clés absentes : jamais plus permissif que le choix.
+async function sectionConsentements(page) {
+  await page.evaluate(function () {
+    ["myktamap_osm_view_opt_in", "myktamap_sous_sol_opt_in_v1"].forEach(function (k) { localStorage.removeItem(k); });
+  });
+  const plein = await remplir(page);
+  verifier(plein.refuse, "(d) localStorage plein", plein);
+  await page.evaluate(function () {
+    window.OsmView.setOptedIn(false);
+    window.KtaSousSol.definirAutorise(false);
+  });
+  const a = await consentements(page);
+  verifier(!a.osm && !a.sousSol && a.cles[0] === null && a.cles[1] === null,
+    "(d) 🔒 fonds de carte et Sous-sol refusés, stockage plein : refusés dans la page", a);
+  const tiers = [];
+  page.on("request", function (q) { if (/^https?:\/\/(?!127\.0\.0\.1)/.test(q.url())) tiers.push(q.url().slice(0, 60)); });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await attendre(page, function () { return !!window.OsmView && !!window.KtaSousSol && !!window.ktaStockageLocal; }, 20000);
+  await page.waitForTimeout(3000);
+  const b = await consentements(page);
+  verifier(!b.osm && !b.sousSol, "(d) 🔒 page rechargée, stockage encore plein : toujours refusés", b);
+  verifier(tiers.length === 0, "(d) 🔒 aucune requête vers un tiers après le rechargement", tiers.slice(0, 3));
+  await page.evaluate(function () { window.OsmView.setOptedIn(true); });
+  const c = await consentements(page);
+  verifier(c.osm === true, "(d) accord donné ensuite : il vaut pour la page", c);
+}
+
 (async function main() {
   for (const m of moteurs()) {
     let nav = null;
@@ -290,6 +374,7 @@ async function sectionPleine(page) {
       const page = await ouvrirPage(nav);
       await sectionLibre(page);
       await sectionPleine(page);
+      await sectionConsentements(page);
       await page.context().close();
     } catch (e) {
       problemes.push(m + " : exception : " + (e && e.stack || e));

@@ -4377,6 +4377,11 @@ window.ktaCopierTexte = function (txt) {
 //     événement `mktm:stockage-plein`, une fois par page). Réussie → la valeur de la page s'efface.
 //   lire(cle) → string | null : la valeur gardée pour la page si son écriture a été refusée, sinon le stockage.
 //   retirer(cle) : efface la clé et sa valeur de page.
+//   consentement(cle) → bool : accès réseau actif par défaut, "0" = refusé (fonds de carte, outil Sous-sol).
+//   ecrireConsentement(cle, oui) : l'écrit. 🔒 Contrat : jamais plus permissif que le choix de l'utilisateur. Un refus
+//     que le stockage n'a pas pris vaut pour la page et se réécrit quand la page passe en arrière-plan (de la place
+//     a pu se libérer : purge des anciennes copies de session) ; à une ouverture où le stockage refuse encore
+//     d'écrire, une clé absente vaut refus (un refus perdu y ressemble trait pour trait), pas le défaut.
 // 🩸 Une préférence qui écrit puis se relit au stockage revenait à l'ancienne valeur dès le repeint quand le
 // stockage est plein (croix du guidage : bandeau rouvert aussitôt). Une valeur plus courte passe encore, une plus
 // longue ou une clé nouvelle non. ⚠️ contrat : une préférence d'interface s'écrit ET se relit par ici.
@@ -4450,6 +4455,24 @@ window.ktaCopierTexte = function (txt) {
     try { localStorage.removeItem(cle); } catch (e) { /* stockage inaccessible : rien à effacer */ }
   }
 
+  function consentement(cle) {
+    const v = lire(cle);
+    return v === null ? !window.ktaStockageIndispo : v !== "0";
+  }
+  const _refusARetenir = new Set();
+  function ecrireConsentement(cle, oui) {
+    const ecrit = ecrire(cle, oui ? "1" : "0");
+    if (oui || ecrit) _refusARetenir.delete(cle); else _refusARetenir.add(cle);
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState !== "hidden") return;
+    _refusARetenir.forEach(function (cle) {
+      // Stockage vide : l'utilisateur vient de tout réinitialiser, rien à y remettre.
+      try { if (localStorage.length && _page[cle] === "0" && ecrire(cle, "0")) _refusARetenir.delete(cle); }
+      catch (e) { /* stockage inaccessible */ }
+    });
+  });
+
   // « 3,8 Mo » / « 1,2 Go » en Mio / Gio, comme la limite (5 Mio = « 5,0 Mo ») et la jauge de l'Inspecteur.
   function mo(octets) {
     const loc = window.ktaLocale ? window.ktaLocale() : "fr-FR";
@@ -4459,6 +4482,7 @@ window.ktaCopierTexte = function (txt) {
   }
 
   // LIMITE lue à l'appel : charger ce fichier seul (garde-fous qui l'évaluent hors de la page) ne casse rien.
-  window.ktaStockageLocal = { mesurer: mesurer, ecrire: ecrire, lire: lire, retirer: retirer, mo: mo, SEUIL_ALERTE: 0.8,
+  window.ktaStockageLocal = { mesurer: mesurer, ecrire: ecrire, lire: lire, retirer: retirer,
+    consentement: consentement, ecrireConsentement: ecrireConsentement, mo: mo, SEUIL_ALERTE: 0.8,
     get LIMITE() { return window.ktaCompteLocalStorage.LIMITE; } };
 })();

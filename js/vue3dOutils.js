@@ -334,7 +334,7 @@
 
   const LS_OUTILS_PLIE = "myktamap_v3d_outils_plie_v1";
   function _lireOutilsPlie() {
-    try { return localStorage.getItem(LS_OUTILS_PLIE) === "1"; } catch (err) { return false; }
+    return window.ktaStockageLocal.lire(LS_OUTILS_PLIE) === "1";
   }
 
   // Colonne repliée : seul ▾ / ◂ reste ; un panneau de groupe ouvert se ferme (il se rouvrirait au dépliage).
@@ -348,9 +348,7 @@
     d.boutonPlier.setAttribute("aria-label", titre);
     d.boutonPlier.setAttribute("aria-pressed", plie ? "true" : "false");
     if (plie && typeof window.ktaOutilsOuverts === "function" && window.ktaOutilsOuverts()) window.ktaFermerOutils();
-    if (retenir) {
-      try { localStorage.setItem(LS_OUTILS_PLIE, plie ? "1" : "0"); } catch (err) { /* stockage refusé : non retenu */ }
-    }
+    if (retenir) window.ktaStockageLocal.ecrire(LS_OUTILS_PLIE, plie ? "1" : "0");
   }
 
   // 🧭 Le menu Tracker de la carte, par son bouton de la barre 2D. Une tuile qui agit sur la carte (`data-carte`,

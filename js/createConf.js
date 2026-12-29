@@ -179,15 +179,11 @@ function _lireTagsChamp(idChamp) {
 const PLANNER_MODE_LS_KEY = "myktamap_planner_mode";
 
 function _lirePlannerMode() {
-  try {
-    const v = localStorage.getItem(PLANNER_MODE_LS_KEY);
-    if (v === "avance" || v === "simple") return v;
-  } catch(e) {}
-  return "simple";  // default au tout premier launch
+  return window.ktaStockageLocal.lire(PLANNER_MODE_LS_KEY) === "avance" ? "avance" : "simple";
 }
 
 function _ecrirePlannerMode(mode) {
-  try { localStorage.setItem(PLANNER_MODE_LS_KEY, mode); } catch(e) {}
+  window.ktaStockageLocal.ecrire(PLANNER_MODE_LS_KEY, mode);
 }
 
 // Pas de boutons « Importer KMZ / GPX » : la zone de dépôt ZIP route déjà ces extensions

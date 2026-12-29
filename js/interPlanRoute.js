@@ -41,10 +41,10 @@
   const MULTIHOP_LS_KEY      = "myktamap_ipr_multihop_v1";
 
   function _multiHopEnabled() {
-    try { return localStorage.getItem(MULTIHOP_LS_KEY) === "1"; } catch(e) { return false; }
+    return window.ktaStockageLocal.lire(MULTIHOP_LS_KEY) === "1";
   }
   function _setMultiHopEnabled(on) {
-    try { localStorage.setItem(MULTIHOP_LS_KEY, on ? "1" : "0"); } catch(e) {}
+    window.ktaStockageLocal.ecrire(MULTIHOP_LS_KEY, on ? "1" : "0");
     console.log("[InterPlanRoute] Multi-hop " + (on ? "activé" : "désactivé"));
   }
 

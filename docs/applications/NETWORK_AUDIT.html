@@ -122,7 +122,9 @@ map mode → Géoréférencement). Sans georef, le bouton 🌍 du mode plan est
 grisé et le fond OSM ne peut pas s&#39;allumer.</li><li><strong>L&#39;utilisateur n&#39;a pas décoché « Fonds de carte »</strong> dans ⚙️ Configuration
 home. <strong>Active par défaut</strong> (un bandeau le signale au premier usage),
 persisté en <code>localStorage</code> sous la clé <code>myktamap_osm_view_opt_in</code> :
-un refus (« 0 ») est mémorisé et n&#39;est jamais réécrasé.</li><li><strong>L&#39;utilisateur charge effectivement la Vue carte</strong>. Deux contextes
+un refus (« 0 ») est mémorisé et n&#39;est jamais réécrasé. Si la mémoire du
+navigateur est pleine ou interdite, un refus vaut quand même pour la page,
+et sans choix lisible à l&#39;ouverture suivante les fonds restent <strong>éteints</strong>.</li><li><strong>L&#39;utilisateur charge effectivement la Vue carte</strong>. Deux contextes
 possibles :
 <ul><li><strong>Fond OSM sous le plan</strong> (mode carte, <code>js/fondOsmPlan.js</code>) : bouton
 🌍 de la barre du haut, puis l&#39;interrupteur « Fond OSM sous le plan »
@@ -248,7 +250,8 @@ Depuis un plan, il contient tous les points du secteur, sans le nom du plan, ses
 de tes plans, ou sur toi après « Ma position », c&#39;est ce lieu que le BRGM reçoit. Un nom de ville envoie moins.</li><li><strong>Ce qui reste sur l&#39;appareil</strong> : rien d&#39;automatique. Le bouton d&#39;enregistrement garde une zone (lieu, date, points
 reçus ; depuis un plan, le rectangle élargi, sans nom ni identifiant du plan) dans la base locale <code>myktamap_sous_sol</code> ; la fenêtre de l&#39;outil montre la liste, le poids et un bouton pour
 supprimer chaque zone. « 💥 Tout réinitialiser » efface la base entière. L&#39;état de la case est dans
-<code>localStorage</code>, clé <code>myktamap_sous_sol_opt_in_v1</code>.</li><li><strong>Le service worker n&#39;y touche pas</strong> : ces réponses ne sont jamais rangées dans le cache de l&#39;app.</li><li><strong>Vérifier</strong> : 📋 le journal réseau montre ces requêtes (ce sont des <code>fetch</code>), F12 → Réseau aussi. Une recherche par
+<code>localStorage</code>, clé <code>myktamap_sous_sol_opt_in_v1</code> ; mémoire du navigateur pleine ou interdite et aucun choix
+lisible : l&#39;outil reste <strong>éteint</strong>.</li><li><strong>Le service worker n&#39;y touche pas</strong> : ces réponses ne sont jamais rangées dans le cache de l&#39;app.</li><li><strong>Vérifier</strong> : 📋 le journal réseau montre ces requêtes (ce sont des <code>fetch</code>), F12 → Réseau aussi. Une recherche par
 ville donne une ligne <code>data.geopf.fr</code> puis au moins quatre lignes <code>geoservices.brgm.fr</code> ; une coupe, une ligne <code>data.geopf.fr</code> puis
 des lignes <code>data.geoscience.fr</code> ; case décochée, aucune.</li><li><strong>Ce que valent ces données</strong> : indicatives, incomplètes, positions approximatives, parfois anciennes. L&#39;absence de
 point ne veut dire ni absence de cavité, ni absence de danger ; elles ne donnent aucun droit d&#39;accès et ne servent

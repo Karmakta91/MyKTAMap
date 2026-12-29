@@ -157,9 +157,9 @@
   e3d9c8de (20/12/2026) ; vert sous WebKit. 🔬 à mesurer sur un poste au calme avant de réduire les tranches.
   `id: iti-alternative-longue-tache`
 
-- **Stockage plein : préférences restantes relues au stockage** — ✅ vérifié (23/12/2026) : écrites puis relues en
-  direct, elles reviennent à l'ancienne valeur, localStorage plein (pause, allure, évitements, multi-saut, plans serveur
-  avec exception non rattrapée, OSM…). Liste et méthode : perf-memory.md § localStorage plein (ktaStockageLocal).
+- **Stockage plein : le thème n'est pas retenu** — ✅ vérifié (29/12/2026) : le thème s'écrit puis l'app se recharge, la
+  mémoire de la page n'y survit pas ; mémoire du navigateur pleine, le bouton ne fait rien de visible. Reste aussi en
+  direct : réglages du fond d'écran de l'accueil (perf-memory.md § localStorage plein).
   `id: prefs-stockage-plein-reste`
 
 - **Autres listes déroulantes sous WebKit** — le sélecteur de l'accueil est corrigé (26/12/2026) ; les autres `<select>`

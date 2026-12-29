@@ -8,6 +8,7 @@
 // Invariants :
 //   1. 🩸 un refus explicite ne se réécrase JAMAIS : clé tri-état "1" accepté / "0" REFUSÉ /
 //      absent ; seul l'absent bascule (un `=== "1"` inversé rallumerait OSM chez qui l'a coupé) ;
+//      🔒 stockage plein ou refusé : un refus qui n'a pas pu s'écrire reste un refus (page et ouverture suivante) ;
 //   2. les deux lecteurs (osmView.js > isOptedIn, osmHomePreview.js > _isOptedIn) disent pareil ;
 //   3. le défaut s'annonce : bandeau tant que la clé est absente, le valider écrit "1".
 // On EXÉCUTE les fonctions extraites des vrais fichiers : un grep ne voit pas un test inversé.
@@ -24,7 +25,7 @@ const VUE  = fs.readFileSync("js/osmView.js", "utf8");
 const HOME = fs.readFileSync("js/osmHomePreview.js", "utf8");
 const IDX  = fs.readFileSync("index.html", "utf8");
 
-// ── 1. Les deux lecteurs, exécutés sur les 4 états ───────────────────────
+// ── 1. Les deux lecteurs, exécutés sur tous les états ───────────────────────
 // 🩸 Extraction du VRAI fichier (une copie testerait le garde-fou), fonction AVEC ou sans paramètres :
 // un motif `function <nom>() {` rendrait `null` en silence et désactiverait le contrôle.
 function extraire(src, nom) {
@@ -38,6 +39,32 @@ function extraire(src, nom) {
   return null;
 }
 
+// Le vrai utils.js > ktaStockageLocal, exécuté avec chaque lecteur : la règle des consentements y vit une seule fois.
+const UTILS = fs.readFileSync("js/utils.js", "utf8"), DEBUT = UTILS.indexOf("// ── window.ktaStockageLocal");
+t("le bloc ktaStockageLocal est extractible de js/utils.js", DEBUT > 0);
+const STOCKAGE = UTILS.slice(DEBUT) + "\n", CLE = "myktamap_osm_view_opt_in";
+// Faux navigateur : `ls` = contenu du stockage, `plein` / `bloque` = écritures refusées, `indispo` = raison relevée à
+// l'ouverture (utils.js > ktaStockageIndispo).
+function bac(o) {
+  const ec = {}, doc = { visibilityState: "visible", addEventListener: function (n, f) { ec[n] = f; } };
+  const sb = {
+    LS_OPT_IN_KEY: CLE, document: doc, CustomEvent: function () {}, console: { warn: function () {} },
+    window: { ktaStockageIndispo: o.indispo || null, dispatchEvent: function () {} },
+    localStorage: {
+      get length() { return Object.keys(o.ls).length; },
+      getItem: function (k) { if (o.bloque) throw new Error("SecurityError"); return k in o.ls ? o.ls[k] : null; },
+      setItem: function (k, v) {
+        if (o.plein || o.bloque) { const e = new Error("refus"); e.name = o.bloque ? "SecurityError" : "QuotaExceededError"; throw e; }
+        o.ls[k] = v;
+      }
+    }
+  };
+  sb.masquer = function () { doc.visibilityState = "hidden"; ec.visibilitychange(); doc.visibilityState = "visible"; };
+  vm.createContext(sb);
+  vm.runInContext(STOCKAGE, sb, { filename: "utils.stockage.js" });
+  return sb;
+}
+
 const LECTEURS = [
   ["js/osmView.js (modale)",         extraire(VUE,  "isOptedIn")],
   ["js/osmHomePreview.js (widget)",  extraire(HOME, "_isOptedIn")]
@@ -47,7 +74,11 @@ const ETATS = [
   ["\"1\" — activé explicitement", "1",  true],
   ["\"0\" — 🩸 REFUSÉ explicitement", "0", false],
   ["absent — jamais touché",      null, true],
-  ["valeur inconnue (donnée corrompue)", "oui", true]
+  ["valeur inconnue (donnée corrompue)", "oui", true],
+  ["🔒 absent, stockage bloqué par le navigateur", null, false, true, "SecurityError"],
+  ["🔒 absent, stockage encore plein à l'ouverture (un refus a pu se perdre)", null, false, false, "QuotaExceededError"],
+  ["\"1\", stockage plein à l'ouverture : accord retrouvé", "1", true, false, "QuotaExceededError"],
+  ["\"0\", stockage plein à l'ouverture : refus retrouvé", "0", false, false, "QuotaExceededError"]
 ];
 
 const resultats = {};
@@ -57,13 +88,10 @@ LECTEURS.forEach(function (l) {
   if (!code) return;
   resultats[nom] = [];
   ETATS.forEach(function (e) {
-    const sb = {
-      LS_OPT_IN_KEY: "myktamap_osm_view_opt_in",
-      localStorage: { getItem: function () { return e[1]; } }
-    };
+    const sb = bac({ ls: e[1] === null ? {} : { [CLE]: e[1] }, bloque: e[3], indispo: e[4] });
     let vu = null, err = null;
     try {
-      vm.runInNewContext(code + "; resultat = " + code.slice(9, code.indexOf("(")) + "();", sb,
+      vm.runInContext(code + "; resultat = " + code.slice(9, code.indexOf("(")) + "();", sb,
                          { filename: "osm.optin.js" });
       vu = sb.resultat;
     } catch (ex) { err = ex.message; }
@@ -76,29 +104,58 @@ LECTEURS.forEach(function (l) {
 // ── 2. Les deux lecteurs ne divergent pas ────────────────────────────────
 {
   const cles = Object.keys(resultats);
-  t("🩸 les deux lecteurs répondent À L'IDENTIQUE sur les 4 états " +
+  t("🩸 les deux lecteurs répondent À L'IDENTIQUE sur tous les états " +
     "(sinon : widget affiché sans bouton dans la modale, ou l'inverse)",
     cles.length === 2 && resultats[cles[0]].join(",") === resultats[cles[1]].join(","));
 }
 
 // ── 3. Un refus reste un refus, et s'écrit ───────────────────────────────
-t("🩸 setOptedIn(false) écrit bien \"0\" — sans quoi un refus s'effacerait à la purge",
-  /localStorage\.setItem\(LS_OPT_IN_KEY, value \? "1" : "0"\)/.test(VUE));
+{
+  const code = extraire(VUE, "isOptedIn") + "\n" + extraire(VUE, "setOptedIn");
+  // o : stockage de départ ; js : gestes joués → { sb, o }
+  const jouer = function (o, js) { const sb = bac(o); vm.runInContext(code + "\n" + js, sb); return sb; };
+  const actif = function (sb) { return vm.runInContext("isOptedIn()", sb); };
+  let o = { ls: {} };
+  jouer(o, "setOptedIn(false)");
+  t("🩸 setOptedIn(false) écrit bien \"0\" — sans quoi un refus s'effacerait à la purge", o.ls[CLE] === "0");
+  jouer(o, "setOptedIn(true)");
+  t("setOptedIn(true) écrit \"1\"", o.ls[CLE] === "1");
+
+  o = { ls: { autre: "x" }, plein: true };
+  let sb = jouer(o, "setOptedIn(false)");
+  t("🔒 stockage plein : le refus n'est pas écrit, mais il vaut pour la page", !(CLE in o.ls) && actif(sb) === false);
+  o.plein = false;
+  sb.masquer();
+  t("🔒 …et il s'écrit quand la page passe en arrière-plan, la place revenue", o.ls[CLE] === "0");
+
+  o = { ls: { autre: "x" }, plein: true };
+  sb = jouer(o, "setOptedIn(false); setOptedIn(true)");
+  o.plein = false;
+  sb.masquer();
+  t("refus puis accord, stockage plein : l'accord vaut, aucun refus écrit après coup", !(CLE in o.ls) && actif(sb) === true);
+
+  o = { ls: { autre: "x" }, plein: true };
+  sb = jouer(o, "setOptedIn(false)");
+  o.plein = false; delete o.ls.autre;
+  sb.masquer();
+  t("réinitialisation complète (stockage vidé) : aucun refus réécrit derrière elle", Object.keys(o.ls).length === 0);
+}
 t("le changement est diffusé aux écrans déjà montés (kta:osmOptInChange)",
   /dispatchEvent\(new CustomEvent\("kta:osmOptInChange"/.test(VUE));
 
 // ── 4. Le défaut s'annonce ───────────────────────────────────────────────
 // 🩸 EXÉCUTÉ, pas grepé : un `return true;` glissé avant le motif `=== null;` le laisserait intact.
 {
-  const code = extraire(HOME, "_estActifParDefaut");
+  const defaut = extraire(HOME, "_estActifParDefaut");
+  const code = defaut && extraire(HOME, "_isOptedIn") + "\n" + defaut;
   t("le détecteur de défaut est extractible", !!code);
   const vus = [];
   if (code) {
     [["1", false], ["0", false], [null, true]].forEach(function (e) {
-      const sb = { LS_OPT_IN_KEY: "k", localStorage: { getItem: function () { return e[0]; } } };
+      const sb = bac({ ls: e[0] === null ? {} : { [CLE]: e[0] } });
       let vu = null;
       try {
-        vm.runInNewContext(code + "; resultat = _estActifParDefaut();", sb, { filename: "osm.defaut.js" });
+        vm.runInContext(code + "; resultat = _estActifParDefaut();", sb, { filename: "osm.defaut.js" });
         vu = sb.resultat;
       } catch (ex) { vu = "EXCEPTION " + ex.message; }
       vus.push(vu === e[1]);

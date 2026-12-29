@@ -187,7 +187,9 @@ un fond IGN**, `data.geopf.fr` (voir « À propos des fonds IGN » plus bas),
 2. **L'utilisateur n'a pas décoché « Fonds de carte »** dans ⚙️ Configuration
    home. **Active par défaut** (un bandeau le signale au premier usage),
    persisté en `localStorage` sous la clé `myktamap_osm_view_opt_in` :
-   un refus (« 0 ») est mémorisé et n'est jamais réécrasé.
+   un refus (« 0 ») est mémorisé et n'est jamais réécrasé. Si la mémoire du
+   navigateur est pleine ou interdite, un refus vaut quand même pour la page,
+   et sans choix lisible à l'ouverture suivante les fonds restent **éteints**.
 3. **L'utilisateur charge effectivement la Vue carte**. Deux contextes
    possibles :
    - **Fond OSM sous le plan** (mode carte, `js/fondOsmPlan.js`) : bouton
@@ -358,7 +360,8 @@ Il marche sans plan calé, et même sans plan.
 - **Ce qui reste sur l'appareil** : rien d'automatique. Le bouton d'enregistrement garde une zone (lieu, date, points
   reçus ; depuis un plan, le rectangle élargi, sans nom ni identifiant du plan) dans la base locale `myktamap_sous_sol` ; la fenêtre de l'outil montre la liste, le poids et un bouton pour
   supprimer chaque zone. « 💥 Tout réinitialiser » efface la base entière. L'état de la case est dans
-  `localStorage`, clé `myktamap_sous_sol_opt_in_v1`.
+  `localStorage`, clé `myktamap_sous_sol_opt_in_v1` ; mémoire du navigateur pleine ou interdite et aucun choix
+  lisible : l'outil reste **éteint**.
 - **Le service worker n'y touche pas** : ces réponses ne sont jamais rangées dans le cache de l'app.
 - **Vérifier** : 📋 le journal réseau montre ces requêtes (ce sont des `fetch`), F12 → Réseau aussi. Une recherche par
   ville donne une ligne `data.geopf.fr` puis au moins quatre lignes `geoservices.brgm.fr` ; une coupe, une ligne `data.geopf.fr` puis

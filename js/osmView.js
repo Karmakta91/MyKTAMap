@@ -127,17 +127,18 @@
 
   // ── Config / opt-in ──────────
   // Défaut ACTIF (décision produit). 🩸 La clé est TRI-ÉTAT : "1" → ON · "0" → REFUSÉ, OFF, et on ne repasse
-  // JAMAIS par-dessus un refus · absente → ON.
+  // JAMAIS par-dessus un refus · absente → ON. Stockage plein ou refusé : utils.js > ktaStockageLocal.consentement
+  // (un refus qui n'a pas pu s'écrire reste un refus).
   // 🔒 Actif par défaut, le widget OSM du HOME contacte tile.openstreetmap.org AU CHARGEMENT, sans clic, dès
   // qu'un plan est géoréférencé. Restent prioritaires : incognito, hors-ligne réel, aucun plan géoréf. Un
   // bandeau ponctuel l'annonce (osmHomePreview.js).
   // 🩸 Ce lecteur et celui d'osmHomePreview.js doivent rester IDENTIQUES (sinon widget sans bouton, ou
   // l'inverse) : scripts/check-osm-defaut.js exécute les deux.
   function isOptedIn() {
-    try { return localStorage.getItem(LS_OPT_IN_KEY) !== "0"; } catch(e) { return false; }
+    return window.ktaStockageLocal.consentement(LS_OPT_IN_KEY);
   }
   function setOptedIn(value) {
-    try { localStorage.setItem(LS_OPT_IN_KEY, value ? "1" : "0"); } catch(e) {}
+    window.ktaStockageLocal.ecrireConsentement(LS_OPT_IN_KEY, value);
     try { window.dispatchEvent(new CustomEvent("kta:osmOptInChange", { detail: { optedIn: !!value } })); } catch(e) {}
   }
 

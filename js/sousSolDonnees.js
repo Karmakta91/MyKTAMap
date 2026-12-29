@@ -67,16 +67,10 @@
   function _incognito() {
     try { return !!(window.IncognitoMode && window.IncognitoMode.isActive()); } catch (e) { return false; }
   }
-  // Refus d'écriture (stockage plein ou bloqué) : le choix vaut pour la page, un refus reste un refus.
-  let _memoire = null;
-  function autorise() {
-    let v = _memoire;
-    if (v === null) { try { v = localStorage.getItem(CLE); } catch (e) { v = null; } }
-    return v !== "0";
-  }
+  // Stockage plein ou bloqué : un refus reste un refus (utils.js > ktaStockageLocal.consentement).
+  function autorise() { return window.ktaStockageLocal.consentement(CLE); }
   function definirAutorise(oui) {
-    _memoire = oui ? "1" : "0";
-    try { localStorage.setItem(CLE, _memoire); } catch (e) { /* vaut pour la page */ }
+    window.ktaStockageLocal.ecrireConsentement(CLE, oui);
     if (!oui) _abandonnerTout();
     window.dispatchEvent(new CustomEvent("kta:sousSolOptInChange", { detail: { autorise: !!oui } }));
   }

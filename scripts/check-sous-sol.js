@@ -48,19 +48,25 @@ const AILLEURS = fs.readdirSync("js").filter(function (f) { return f.endsWith(".
 t("domaine du BRGM écrit dans le moteur seul (et la liste de transparence)", AILLEURS.length === 0, AILLEURS);
 
 // ── Faux navigateur ──────────
-// o : { source, dev, incognito, cle, reponse(url, n) } → { S, urls, ls, etat }
+// Le vrai utils.js > ktaStockageLocal, exécuté avec le moteur : il lit et écrit la case de l'outil.
+const STOCKAGE = lire("js/utils.js").replace(/^[\s\S]*?(?=\/\/ ── window\.ktaStockageLocal)/, "") + "\n";
+// o : { source, dev, incognito, cle, plein (écriture refusée), indispo (stockage refusé dès l'ouverture), reponse(url, n) } → { S, urls, ls, etat }
 function monter(o) {
   const urls = [], ls = {}, ecouteurs = {};
-  const etat = { abandons: 0, dev: !!o.dev, incognito: !!o.incognito };
+  const etat = { abandons: 0, dev: !!o.dev, incognito: !!o.incognito, plein: !!o.plein };
   if (o.cle !== undefined) ls.myktamap_sous_sol_opt_in_v1 = o.cle;
   const win = {
+    ktaStockageIndispo: o.indispo || null,
     DevMode: { isActive: function () { return etat.dev; } },
     IncognitoMode: { isActive: function () { return etat.incognito; } },
     addEventListener: function (n, f) { (ecouteurs[n] = ecouteurs[n] || []).push(f); },
     dispatchEvent: function (e) { (ecouteurs[e.type] || []).forEach(function (f) { f(e); }); }
   };
   const ctx = { window: win, document: { addEventListener: function () {} }, navigator: { onLine: true },
-    localStorage: { getItem: function (k) { return k in ls ? ls[k] : null; }, setItem: function (k, v) { ls[k] = String(v); } },
+    localStorage: { getItem: function (k) { return k in ls ? ls[k] : null; }, setItem: function (k, v) {
+      if (etat.plein) { const e = new Error("quota"); e.name = "QuotaExceededError"; throw e; }
+      ls[k] = String(v);
+    } },
     CustomEvent: function (type, i) { this.type = type; this.detail = i && i.detail; },
     fetch: function (url, opts) {
       urls.push(url);
@@ -77,7 +83,7 @@ function monter(o) {
     AbortController: AbortController, TextDecoder: TextDecoder, TextEncoder: TextEncoder, URL: URL, Blob: Blob,
     setTimeout: setTimeout, clearTimeout: clearTimeout, console: { warn: function () {}, log: function () {} } };
   vm.createContext(ctx);
-  vm.runInContext(o.source || MOTEUR, ctx);
+  vm.runInContext(STOCKAGE + (o.source || MOTEUR), ctx);
   const S = win.KtaSousSol;
   return { S: S, urls: urls, ls: ls, etat: etat, win: win };
 }
@@ -117,6 +123,19 @@ const point = function (i, extra) {
   const codesNeuf = await tout(m);
   t("appareil neuf : allumé d'office, rien d'envoyé au chargement, aucune clé écrite", neuf && codesNeuf.every(function (c) { return c === "ok"; }) &&
     !("myktamap_sous_sol_opt_in_v1" in m.ls), { codes: codesNeuf, ls: m.ls });
+
+  // Stockage plein : un refus que le stockage n'a pas pris reste un refus, dans la page et à l'ouverture suivante.
+  m = monter({ dev: true, plein: true });
+  m.S.definirAutorise(false);
+  const codesPlein = await tout(m);
+  t("refus, stockage plein : zéro requête dans la page", !("myktamap_sous_sol_opt_in_v1" in m.ls) && m.urls.length === 0 &&
+    codesPlein.every(function (c) { return c === "coupe"; }), { codes: codesPlein });
+  m = monter({ dev: true, plein: true, indispo: "QuotaExceededError" });
+  const codesRouvert = await tout(m);
+  t("ouverture suivante, stockage encore plein, aucune clé : zéro requête (un refus a pu se perdre)", m.urls.length === 0 &&
+    codesRouvert.every(function (c) { return c === "coupe"; }), { codes: codesRouvert });
+  m.S.definirAutorise(true);
+  t("…et la case recochée rallume l'outil pour la page", m.S.autorise() === true);
 
   // ── 3. Ouvert à tous ou non ──────────
   t("constante OUVERT_A_TOUS lisible (une seule)", (MOTEUR.match(/const OUVERT_A_TOUS = (true|false);/g) || []).length === 1);

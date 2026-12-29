@@ -1729,7 +1729,7 @@ Le bouton **⚙️** en haut de l'accueil ouvre **⚙️ Configuration** : les r
 - **Add-ons** : les modules livrés avec l'app, lancés depuis la vue 3D. Décoche-en un pour le retirer de la liste sur cet appareil.
 - **🛠️ Système & maintenance** :
   - **🛠️ Mode Développeur** : logs détaillés à copier pour signaler un problème, et outils techniques — voir « 🔭 Pour aller plus loin » ;
-  - **📊 Voir l'état mémoire** : ce que l'app occupe sur ton appareil, dont la jauge du **stockage local** (environ 5 Mo par site selon le navigateur ; plein, les réglages ne sont plus retenus, et la jauge dit quoi libérer), avec **📋 Copier le rapport** pour signaler un problème ;
+  - **📊 Voir l'état mémoire** : ce que l'app occupe sur ton appareil, dont la jauge du **stockage local** (environ 5 Mo par site selon le navigateur ; plein, un réglage changé ne vaut que jusqu'à la fermeture de l'app, un accès à Internet jamais choisi reste coupé, et la jauge dit quoi libérer), avec **📋 Copier le rapport** pour signaler un problème ;
   - **🔧 Dépannage** : une fenêtre qui range, du plus doux au plus radical, **🔄 Forcer la mise à jour**, **🔧 Ouvrir l'outil Kill SW** (SW = *Service Worker*, la partie de l'app qui la garde en mémoire pour le hors-ligne) et **💥 Tout réinitialiser** — voir « 🔧 En cas de problème ».
 
 ### ⚙️ Réglages (en mode carte) — ce plan

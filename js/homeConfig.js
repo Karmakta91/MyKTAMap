@@ -1147,7 +1147,7 @@
         cb.checked = (typeof window.ktaAideContextuelleActive === "function")
           ? window.ktaAideContextuelleActive() : true;
         cb.addEventListener("change", function () {
-          try { localStorage.setItem("myktamap_aide_contextuelle", cb.checked ? "1" : "0"); } catch (e) {}
+          window.ktaStockageLocal.ecrire("myktamap_aide_contextuelle", cb.checked ? "1" : "0");
           if (typeof window.ktaAideContextuelleRefresh === "function") window.ktaAideContextuelleRefresh();
           if (window.OOMGuard && typeof window.OOMGuard.showToast === "function") {
             window.OOMGuard.showToast(window.I18n.t(cb.checked ? "config.aidectx.toastOn" : "config.aidectx.toastOff"), "info");
@@ -1162,7 +1162,7 @@
         if (!cb) return;
         cb.checked = (typeof window.ktaMemoriserPlanActif === "function") ? window.ktaMemoriserPlanActif() : true;
         cb.addEventListener("change", function () {
-          try { localStorage.setItem("myktamap_memoriser_plan", cb.checked ? "1" : "0"); } catch (e) {}
+          window.ktaStockageLocal.ecrire("myktamap_memoriser_plan", cb.checked ? "1" : "0");
           if (window.OOMGuard && typeof window.OOMGuard.showToast === "function") {
             window.OOMGuard.showToast(window.I18n.t(cb.checked ? "config.memoriser.toastOn" : "config.memoriser.toastOff"), "info");
           }

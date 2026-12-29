@@ -429,7 +429,8 @@ window.itineraireAjouterWaypoint = function(x, y, nom) {
 let _itiDistanceCtrl = null;
 
 // ── Presets de vitesse ──────────
-// Persistés en localStorage. Libellés résolus au rendu (_presetLabel/_presetHint), jamais au load.
+// Persistés par utils.js > ktaStockageLocal, comme la pause et les évitements (stockage plein : le choix vaut pour la
+// page ; relu au stockage, il revenait à l'ancienne valeur). Libellés résolus au rendu (_presetLabel/_presetHint), jamais au load.
 // `ico` : icône SVG de l'interface (ktaIcones.js), la même que Je suis perdu (lostMode.js > LOST_MODE_PRESETS).
 const ITI_SPEED_PRESETS = {
   blesse:  { kmh: 2, ico: "bandage" },
@@ -452,25 +453,20 @@ const ITI_PAUSE_ENABLED_STORAGE_KEY     = "myktamap_iti_pause_enabled";
 const ITI_PAUSE_MINUTES_STORAGE_KEY     = "myktamap_iti_pause_minutes";
 
 function _getItiPauseEnabled() {
-  try {
-    const v = localStorage.getItem(ITI_PAUSE_ENABLED_STORAGE_KEY);
-    if (v === null || v === undefined) return true;   // default ON
-    return v === "1" || v === "true";
-  } catch(e) { return true; }
+  const v = window.ktaStockageLocal.lire(ITI_PAUSE_ENABLED_STORAGE_KEY);
+  return v === null || v === "1" || v === "true";   // cochée par défaut
 }
 function _setItiPauseEnabled(enabled) {
-  try { localStorage.setItem(ITI_PAUSE_ENABLED_STORAGE_KEY, enabled ? "1" : "0"); } catch(e) {}
+  window.ktaStockageLocal.ecrire(ITI_PAUSE_ENABLED_STORAGE_KEY, enabled ? "1" : "0");
 }
 function _getItiPauseMinutes() {
-  try {
-    const v = parseFloat(localStorage.getItem(ITI_PAUSE_MINUTES_STORAGE_KEY));
-    if (!isFinite(v) || v < 0) return TEMPS_PAUSE_PAR_POINT_MIN_DEFAULT;
-    return Math.min(120, v);   // cap dur 2h (anti-doigt qui glisse sur l'input)
-  } catch(e) { return TEMPS_PAUSE_PAR_POINT_MIN_DEFAULT; }
+  const v = parseFloat(window.ktaStockageLocal.lire(ITI_PAUSE_MINUTES_STORAGE_KEY));
+  if (!isFinite(v) || v < 0) return TEMPS_PAUSE_PAR_POINT_MIN_DEFAULT;
+  return Math.min(120, v);   // cap dur 2h (anti-doigt qui glisse sur l'input)
 }
 function _setItiPauseMinutes(min) {
   const v = Math.max(0, Math.min(120, parseFloat(min) || 0));
-  try { localStorage.setItem(ITI_PAUSE_MINUTES_STORAGE_KEY, String(v)); } catch(e) {}
+  window.ktaStockageLocal.ecrire(ITI_PAUSE_MINUTES_STORAGE_KEY, String(v));
 }
 // Partagés avec secoursMode.js : la pause réglée ici vaut aussi pour les durées du Mode Secours.
 window.getItiPauseEnabled = _getItiPauseEnabled;
@@ -480,21 +476,18 @@ window.setItiPauseEnabled = _setItiPauseEnabled;
 window.setItiPauseMinutes = _setItiPauseMinutes;
 
 function _getItiSpeedPreset() {
-  try {
-    let stored = localStorage.getItem(ITI_SPEED_STORAGE_KEY);
-    // Ancien preset « bourre » renommé « blesse » : réécrit pour garder le réglage.
-    if (stored === "bourre") {
-      stored = "blesse";
-      try { localStorage.setItem(ITI_SPEED_STORAGE_KEY, stored); } catch(e) {}
-    }
-    if (stored && ITI_SPEED_PRESETS[stored]) return stored;
-  } catch(e) {}
-  return DEFAULT_ITI_SPEED;
+  let stored = window.ktaStockageLocal.lire(ITI_SPEED_STORAGE_KEY);
+  // Ancien preset « bourre » renommé « blesse » : réécrit pour garder le réglage.
+  if (stored === "bourre") {
+    stored = "blesse";
+    window.ktaStockageLocal.ecrire(ITI_SPEED_STORAGE_KEY, stored);
+  }
+  return (stored && ITI_SPEED_PRESETS[stored]) ? stored : DEFAULT_ITI_SPEED;
 }
 
 function _setItiSpeedPreset(preset) {
   if (!ITI_SPEED_PRESETS[preset]) return false;
-  try { localStorage.setItem(ITI_SPEED_STORAGE_KEY, preset); } catch(e) {}
+  window.ktaStockageLocal.ecrire(ITI_SPEED_STORAGE_KEY, preset);
   if (typeof window._majLabelDistanceItineraire === "function") {
     window._majLabelDistanceItineraire();
   }
@@ -1286,7 +1279,7 @@ function _itiAvoidLsKey() {
 
 function _getItiAvoidPrefs() {
   try {
-    const raw = localStorage.getItem(_itiAvoidLsKey());
+    const raw = window.ktaStockageLocal.lire(_itiAvoidLsKey());
     if (!raw) return { points: [], tags: [], zones: [], radius: ITI_AVOID_DEFAULT_RADIUS,
                        respecterInaccessibles: true };
     const obj = JSON.parse(raw);
@@ -1314,9 +1307,7 @@ function _getItiAvoidPrefs() {
 }
 
 function _setItiAvoidPrefs(prefs) {
-  try {
-    localStorage.setItem(_itiAvoidLsKey(), JSON.stringify(prefs));
-  } catch(e) {}
+  window.ktaStockageLocal.ecrire(_itiAvoidLsKey(), JSON.stringify(prefs));
 }
 // ⚠️ contrat : le seul jeu de préférences d'évitement ; itiAlternative.js le lit et l'écrit par ces deux fonctions.
 window.itineraireGetAvoidPrefs = _getItiAvoidPrefs;

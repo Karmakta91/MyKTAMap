@@ -410,13 +410,13 @@
   // ⚠️ MÊME RÈGLE que OsmView.isOptedIn (osmView.js), et elle doit le rester : "0" = refus → OFF ; absent ou
   // "1" → ON (scripts/check-osm-defaut.js exécute les deux).
   function _isOptedIn() {
-    try { return localStorage.getItem(LS_OPT_IN_KEY) !== "0"; } catch(e) { return false; }
+    return window.ktaStockageLocal.consentement(LS_OPT_IN_KEY);
   }
 
   // 🩸 « Actif parce que jamais refusé » n'est PAS « actif parce que choisi » : tant que la clé est absente,
   // on l'annonce (un fond de carte servi par un tiers apparaît sans avoir été demandé).
   function _estActifParDefaut() {
-    try { return localStorage.getItem(LS_OPT_IN_KEY) === null; } catch(e) { return false; }
+    return _isOptedIn() && window.ktaStockageLocal.lire(LS_OPT_IN_KEY) === null;
   }
   // l'opt-in s'écrit via OsmView.setOptedIn (Configuration HOME)
   function _isOnline() {
@@ -429,13 +429,11 @@
     catch(e) { return false; }
   }
   function _getLastSelectedFromLs() {
-    try { return localStorage.getItem(LS_LAST_SEL_KEY) || null; } catch(e) { return null; }
+    return window.ktaStockageLocal.lire(LS_LAST_SEL_KEY) || null;
   }
   function _saveLastSelected(planId) {
-    try {
-      if (planId) localStorage.setItem(LS_LAST_SEL_KEY, planId);
-      else        localStorage.removeItem(LS_LAST_SEL_KEY);
-    } catch(e) {}
+    if (planId) window.ktaStockageLocal.ecrire(LS_LAST_SEL_KEY, planId);
+    else        window.ktaStockageLocal.retirer(LS_LAST_SEL_KEY);
   }
 
   // ── Liste des plans géoréférencés ──────────
@@ -3296,10 +3294,8 @@
   // le seuil « > 3 plans » passe par la même fonction.
   const _WARN_LS_KEY = "myktamap_osm_mode_warn_v1";
   function _avertirPerfModeOsm() {
-    try {
-      if (localStorage.getItem(_WARN_LS_KEY)) return;
-      localStorage.setItem(_WARN_LS_KEY, "1");
-    } catch(e) {}
+    if (window.ktaStockageLocal.lire(_WARN_LS_KEY)) return;
+    window.ktaStockageLocal.ecrire(_WARN_LS_KEY, "1");
     if (window.OOMGuard && typeof window.OOMGuard.showToast === "function") {
       window.OOMGuard.showToast(window.I18n.t("osm_mode.warn.perf"), "warn");
     }

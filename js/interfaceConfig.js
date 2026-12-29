@@ -760,7 +760,7 @@ function _cfgGroupeFin() { return '</div></div>'; }
 function _bindCfgGroupes(modal, cleLs) {
   const LS     = cleLs || _CFG_LS_GROUPES;
   const lire   = function () {
-    try { return JSON.parse(localStorage.getItem(LS) || "{}") || {}; } catch (e) { return {}; }
+    try { return JSON.parse(window.ktaStockageLocal.lire(LS) || "{}") || {}; } catch (e) { return {}; }
   };
   const etat   = lire();
   const etroit = !!(window.matchMedia && window.matchMedia("(max-width: 1023px)").matches);
@@ -782,7 +782,7 @@ function _bindCfgGroupes(modal, cleLs) {
     const basculer = function () {
       replie = !replie; poser();
       const e = lire(); e[cle] = replie;
-      try { localStorage.setItem(LS, JSON.stringify(e)); } catch (err) {}
+      window.ktaStockageLocal.ecrire(LS, JSON.stringify(e));
     };
     titre.addEventListener("click", basculer);
     titre.addEventListener("keydown", function (e) {

@@ -1728,7 +1728,7 @@ El botón **⚙️** arriba en la pantalla de inicio abre **⚙️ Configuració
 - **Complementos**: los módulos incluidos en la app, que se abren desde la vista 3D. Desmarca uno para quitarlo de la lista en este dispositivo.
 - **🛠️ Sistema y mantenimiento**:
   - **🛠️ Modo Desarrollador**: registros detallados para copiar al informar de un problema, y herramientas técnicas — ver «🔭 Para ir más lejos»;
-  - **📊 Ver el estado de memoria**: lo que ocupa la app en tu dispositivo, incluido el indicador del **almacenamiento local** (unos 5 MB por sitio según el navegador; lleno, los ajustes ya no se conservan, y el indicador dice qué liberar), con **📋 Copiar el informe** para señalar un problema;
+  - **📊 Ver el estado de memoria**: lo que ocupa la app en tu dispositivo, incluido el indicador del **almacenamiento local** (unos 5 MB por sitio según el navegador; lleno, un ajuste cambiado solo vale hasta cerrar la app, un acceso a Internet nunca elegido queda apagado, y el indicador dice qué liberar), con **📋 Copiar el informe** para señalar un problema;
   - **🔧 Resolución de problemas**: una ventana que ordena, de lo más suave a lo más radical, **🔄 Forzar la actualización**, **🔧 Abrir la herramienta Kill SW** (SW = *Service Worker*, la parte de la app que la guarda para usarla sin conexión) y **💥 Reiniciar todo** — ver «🔧 En caso de problema».
 
 ### ⚙️ Ajustes (en modo mapa) — este mapa

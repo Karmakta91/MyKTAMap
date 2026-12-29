@@ -65,10 +65,12 @@ t("absence de vide, vide comblé, carrière à ciel ouvert : pas un vide", ["Cal
   .every(function (x) { return K.vide({ a: 10, texte: x }) === "" || x.indexOf("Ancien") === 0; }) && K.vide({ a: 0, texte: "Remblai de carrière" }) === "");
 
 // ── 3 et 5. Demande et lecture ──────────
+// Le vrai utils.js > ktaStockageLocal, exécuté avec le moteur : il lit et écrit la case de l'outil.
+const STOCKAGE = lire("js/utils.js").replace(/^[\s\S]*?(?=\/\/ ── window\.ktaStockageLocal)/, "") + "\n";
 function moteur(o) {
   const urls = [], ls = o.cle === undefined ? {} : { myktamap_sous_sol_opt_in_v1: o.cle };
   const win = { DevMode: { isActive: function () { return false; } }, IncognitoMode: { isActive: function () { return !!o.incognito; } }, addEventListener: function () {}, dispatchEvent: function () {} };
-  vm.runInNewContext(MOTEUR, { window: win, document: { addEventListener: function () {} }, navigator: { onLine: !o.horsLigne },
+  vm.runInNewContext(STOCKAGE + MOTEUR, { window: win, document: { addEventListener: function () {} }, navigator: { onLine: !o.horsLigne },
     localStorage: { getItem: function (k) { return k in ls ? ls[k] : null; }, setItem: function () {} }, CustomEvent: function () {},
     fetch: function (url) {
       urls.push(url);

@@ -96,6 +96,8 @@ const ras = C.echelle({ L: 1000, profil: [{ d: 0, z: 50 }, { d: 1000, z: 50.4 }]
 t("terrain plat : trente mètres montrés au moins, pas une falaise", ras.zHaut - ras.zBas >= 30, ras);
 
 // ── 7. Demande du relief ──────────
+// Le vrai utils.js > ktaStockageLocal, exécuté avec le moteur : il lit et écrit la case de l'outil.
+const STOCKAGE = lire("js/utils.js").replace(/^[\s\S]*?(?=\/\/ ── window\.ktaStockageLocal)/, "") + "\n";
 function moteur(o) {
   const urls = [], ls = o.cle === undefined ? {} : { myktamap_sous_sol_opt_in_v1: o.cle };
   const win = { DevMode: { isActive: function () { return false; } }, IncognitoMode: { isActive: function () { return !!o.incognito; } },
@@ -110,7 +112,7 @@ function moteur(o) {
     },
     AbortController: AbortController, TextDecoder: TextDecoder, TextEncoder: TextEncoder, URL: URL, Blob: Blob, setTimeout: setTimeout, clearTimeout: clearTimeout,
     console: { warn: function () {}, log: function () {} } };
-  vm.runInNewContext(MOTEUR, ctx);
+  vm.runInNewContext(STOCKAGE + MOTEUR, ctx);
   return { S: win.KtaSousSol, urls: urls };
 }
 const PA = { lat: 46.123456, lon: 2.123456 }, PB = { lat: 46.126789, lon: 2.129876 };

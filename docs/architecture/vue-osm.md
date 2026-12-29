@@ -18,7 +18,7 @@
 >
 > 🚨 **`isOptedIn` est DUPLIQUÉ** : `osmView.js` (modale) et `osmHomePreview.js` (widget). Les faire diverger
 > donne un widget affiché sans bouton dans la modale, ou l'inverse. `check-osm-defaut.js` **exécute les deux**
-> sur les 4 états de la clé et refuse qu'ils répondent différemment.
+> sur les états de la clé (stockage plein et interdit compris) et refuse qu'ils répondent différemment.
 >
 > 📣 **Le défaut s'annonce** : tant que la clé est absente, `_afficherBandeauDefaut` pose un bandeau dans le
 > widget ; le valider écrit `"1"` — l'implicite devient explicite. ⚠️ C'est une **notification**, pas un
@@ -670,7 +670,7 @@ Preuve : `scripts/smoke/checkup-accueil-fiche-poi.js` (Chromium et WebKit, 1024 
 
 | Aspect | Comportement |
 |---|---|
-| Opt-in | LS `myktamap_osm_view_opt_in`, tri-état : absent → ON (défaut depuis v1.90.2), `"0"` = refus jamais réécrasé. **Interrupteur des tuiles** (OSM, IGN) ; l'outil Sous-sol a le sien (§ Outil Sous-sol) — il n'existe pas de « mode hors-ligne strict » (retiré) |
+| Opt-in | LS `myktamap_osm_view_opt_in`, tri-état : absent → ON, sauf si le stockage refuse d'écrire (plein ou interdit) → OFF ; `"0"` = refus jamais réécrasé. Lu et écrit par `ktaStockageLocal.consentement / ecrireConsentement` (`perf-memory.md` § localStorage plein). **Interrupteur des tuiles** (OSM, IGN) ; l'outil Sous-sol a le sien (§ Outil Sous-sol) — il n'existe pas de « mode hors-ligne strict » (retiré) |
 | Pas opt-in | Modale : alert pédagogique / Widget HOME : colonne masquée |
 | Incognito | `IncognitoMode.isActive()` — Modale : toast warn / Widget HOME : `_renderIncognito` |
 | Hors-ligne navigator | Both : message "📴 Hors-ligne" |
@@ -1414,7 +1414,7 @@ consultation, sur la carte de l'accueil en plein écran et sur un plan calé. D�
 
 **🔒 Porte unique.** Toute requête part de `_requete`, qui passe `_porte()` : `enService()` (constante
 `OUVERT_A_TOUS`, vraie ; baissée, l'outil revient au Mode Développeur seul), incognito, case, réseau. La case (`myktamap_sous_sol_opt_in_v1`) est
-tri-état comme celle des fonds : absente = allumée, `"1"`, `"0"` = refus jamais réécrasé, zéro requête. La décocher
+tri-état comme celle des fonds, même lecteur (`ktaStockageLocal.consentement`) : absente = allumée (éteinte si le stockage refuse d'écrire), `"1"`, `"0"` = refus jamais réécrasé, zéro requête. La décocher
 abandonne les requêtes en vol (`kta:sousSolOptInChange`). ⚠️ Il n'y a pas de question préalable : ce qui la remplace,
 c'est que **seul un geste de recherche ou d'altitude envoie**, et que la ligne qui dit quoi et à qui est lisible avant
 ce geste. Ouvrir l'outil, bouger la carte, changer le rayon, ouvrir une fiche : zéro requête.

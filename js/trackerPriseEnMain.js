@@ -36,10 +36,10 @@
   let _fenProposition = null;
 
   function _lire() {
-    try { return localStorage.getItem(CLE); } catch (e) { return null; }
+    return window.ktaStockageLocal.lire(CLE);
   }
   function _noter(choix) {
-    try { localStorage.setItem(CLE, choix); } catch (e) { /* stockage refusé : la proposition reviendra */ }
+    window.ktaStockageLocal.ecrire(CLE, choix);   // stockage refusé : la proposition revient à la prochaine ouverture
   }
   function aProposer() { return !_lire(); }
 
