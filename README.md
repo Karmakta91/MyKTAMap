@@ -593,6 +593,7 @@ rejoue tout le pre-commit. Consultatif = appelé sans `|| exit`, il avertit sans
 | `check-calage-projection.js` | Calage A / B (C) faux : plan tangent inexact ou modèle historique modifié, confrontés à une géodésie indépendante | pre-commit |
 | `check-calque-session.js` | Calque rapatrié en session verrouillé sans sa copie, ou copie non défensive | pre-commit |
 | `check-calques-groupe.js` | Calque ajouté à un groupe (`layerEditor`…) retiré par `calque.remove()` : il reste dans le groupe (calques morts, mémoire, fantômes au ≡) | pre-commit |
+| `check-code-mort.js` | Globale, fonction, classe `kta-` ou clé de texte que plus rien n'utilise (nom assemblé compris) ; exceptions avec raison dans le script | pre-commit |
 | `check-commentaires.js` | Commentaire d'historique (version en tête, « ligne N », garde-fou inexistant) au-delà du cliquet | pre-commit |
 | `check-connexion-serveur.js` | Validation de `serverConnection` divergente entre l'app et ConfAdmin, index injoignable pris pour OFF, requête parasite | pre-commit |
 | `check-constantes-orphelines.js` | Constante MAJUSCULE utilisée dans `js/` mais déclarée nulle part | pre-commit |

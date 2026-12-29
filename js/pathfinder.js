@@ -1402,7 +1402,6 @@
   }
 
   // Chaque segment dans toutes les cellules de sa bbox élargie de `marge`.
-  function _grilleSegments(graph, segs, marge) { return _courir(_grilleSegmentsG(graph, segs, marge)); }
   function* _grilleSegmentsG(graph, segs, marge) {
     const g = new Map();
     for (let i = 0; i < segs.length; i++) {

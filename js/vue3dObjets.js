@@ -832,11 +832,6 @@
     return _e.textures === true || !piece ? null : _couleur("traces", piece.type, "color");
   }
 
-  // Paroi verticale (m) du sol au plafond, face vers l'intérieur de la galerie (à gauche du bord) : _paroiY.
-  function _paroi(lot, x0, z0, x1, z1, h) {
-    _paroiY(lot, [x0, z0], [x1, z1], 0, h);
-  }
-
   function _construireTuileGalerie(t) {
     const e = _e, m = e.galerie, sc = e.sc, h = e.hauteur;
     const sol = new Lot(), plafond = new Lot(), parois = new Lot(), opaque = new Lot(), lumineux = new Lot();

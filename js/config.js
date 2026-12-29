@@ -1335,8 +1335,6 @@ function _plancherResolu(niveau, planId) {
   return { m: PLANCHER_NIVEAU_DEFAUT, source: "defaut" };
 }
 
-function getPlancherNiveau(niveau, planId) { return _plancherResolu(niveau, planId).m; }
-
 // Calcul pur (ni prefs ni plan) : partagé par l'accès, la saisie de ⚙️ et le Générateur.
 // `profondeurs` = { "<n>": nombre|null } ; `hauteurDe(clé)` = hauteur du niveau de cette clé.
 function calculerNiveauVertical(niveau, profondeurs, hauteurDe) {
@@ -1573,7 +1571,6 @@ window.setPlanHauteursNiveaux  = setPlanHauteursNiveaux;
 window.effacerReglagesNiveaux  = effacerReglagesNiveaux;
 window.PLANCHER_NIVEAU_DEFAUT   = PLANCHER_NIVEAU_DEFAUT;
 window.DALLE_ENTRE_DEFAUT       = DALLE_ENTRE_DEFAUT;
-window.getPlancherNiveau       = getPlancherNiveau;
 window.getPlancherNiveauDuPlan = getPlancherNiveauDuPlan;
 window.setPlanPlanchersNiveaux = setPlanPlanchersNiveaux;
 window.getNiveauxNoyes         = getNiveauxNoyes;

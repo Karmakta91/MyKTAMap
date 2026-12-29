@@ -3510,7 +3510,7 @@ function ajouterPointsDepuisJSON(url, layer) {
               // 🩸 MÊME CLASSE que les structures de session : sans elle, la largeur reste figée à 10 px sur les plans
               // importés, ceux qui portent des milliers de fronts.
               interactive: false,
-              // règle « mur sous pilier et front » (structures.js > ktaOrdonnerMursCarte), lue à l'ajout
+              // règle « mur sous pilier et front » (structures.js > _ordonnerMursCarte), lue à l'ajout
               ktaStructType:   structure.type,
               ktaStructNiveau: structure.level
             }).addTo(layer);

@@ -24,7 +24,7 @@ murs et clic. Canvas seulement (renderer SVG : trait uni). Largeur au zoom : `kt
 d'un front, **plancher 2 px** (décision produit : à 1 px les rayures disparaissent ; au dézoom l'arc peut paraître
 plus épais que le mur en ligne) ; `majLargeurFronts` reconnaît la couche à `options.ktaRayures`.
 **Arc au-dessus des tracés** (décision produit, posé en travers) : `ktaArcsAuDessus(liste, estArc)` met les arcs en
-queue de la liste du renderer à chaque passe de `ktaOrdonnerMursCarte` (couche rayée et sa zone de clic, marquée
+queue de la liste du renderer à chaque passe de `_ordonnerMursCarte` (couche rayée et sa zone de clic, marquée
 `ktaArcDessus`) ; tant qu'un arc est sur la carte, tout ajout de vecteur sur le canvas commun (tracés redessinés,
 filtre, niveau, routes rendues par ULTRA au glissé) prévoit une passe. Rien d'autre ne bouge. Exports PNG / PDF : la
 même fonction sur leur file (`_arcsDessus`), donc arcs peints après les routes ; mini-carte de la vue 3D
@@ -72,7 +72,7 @@ qu'il est un mur) : il garde sa place. Un mur d'un **autre** niveau n'est pas co
   chaînée (`_drawFirst` … `_drawLast`), où chaque ajout va au bout. Les couches de structure (session :
   `renderStructures` ; calques : `utils.js > ajouterPointsDepuisJSON`) portent `options.ktaStructType` /
   `ktaStructNiveau`, posés **à la création** ; `layeradd` (branché par `brancherLargeurFronts`, drapeau sur la map)
-  prévoit une passe `ktaOrdonnerMursCarte` en micro-tâche (après les ajouts synchrones, avant le prochain dessin), qui
+  prévoit une passe `_ordonnerMursCarte` en micro-tâche (après les ajouts synchrones, avant le prochain dessin), qui
   relie la liste dans le nouvel ordre et repeint tout le canvas. Couvre le 1er rendu, chaque re-rendu de session et la
   bascule d'un calque (ses couches repartent au bout).
 - **Aucun pane créé** : tout reste dans l'`overlayPane`, donc sous le pane de rotation du mode « plan orienté ».

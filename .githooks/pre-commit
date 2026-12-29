@@ -154,6 +154,9 @@ node scripts/check-notifs.js || exit $?
 # Constantes MAJUSCULES utilisees mais jamais declarees (node -c ne les voit pas).
 node scripts/check-constantes-orphelines.js || exit $?
 
+# Globales, fonctions, classes kta- et textes que plus rien n'utilise (exceptions avec raison dans le script).
+node scripts/check-code-mort.js || exit $?
+
 # Garde anti-doublon d'un listener portee par la map (window.map est remplacee a chaque plan).
 node scripts/check-map-listeners.js || exit $?
 

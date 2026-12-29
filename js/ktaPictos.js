@@ -6,7 +6,7 @@
 
 // ktaPictos.js — pictogrammes au trait (SVG 24 × 24, contour seul) partagés par l'écran Bienvenue et la barre de
 // droite de la carte (bouton cube de la vue 3D) : un picto dessiné une fois, jamais recopié d'un module à l'autre.
-// Expose : window.ktaPicto(nom, classe) → chaîne `<svg …>` (vide si le nom est inconnu) ; window.KTA_PICTOS (tracés).
+// Expose : window.ktaPicto(nom, classe) → chaîne `<svg …>` (vide si le nom est inconnu).
 // ⚠️ contrat : le trait suit `currentColor` sauf si la classe passée le redéfinit (bienvenue.css > .kta-bv-picto),
 // remplissage nul, épaisseur 1,8. Chargé en synchrone avant unlockGate.js : l'écran Bienvenue s'en sert avant
 // les scripts différés.
@@ -51,6 +51,5 @@
       'aria-hidden="true" focusable="false">' + PICTOS[nom] + '</svg>';
   }
 
-  window.KTA_PICTOS = PICTOS;
   window.ktaPicto = ktaPicto;
 })();

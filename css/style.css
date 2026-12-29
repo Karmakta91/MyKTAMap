@@ -763,56 +763,9 @@ body.kta-soussol-ouvert #map.kta-credits-carte .leaflet-control-attribution {
 
 
 
-/* ── Panneau ancré aux boutons ── */
-
-.kta-panneau {
-  position: fixed;
-  z-index: 9000;
-  width: 280px;
-  max-height: 85vh;
-  max-height: 85dvh;
-  overflow-y: auto;
-  overflow-x: hidden;
-  background: var(--kta-surface);
-  color: var(--kta-texte);
-  border-radius: 12px;
-  box-shadow: 0 8px 32px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.07);
-  font-family: "KTA Emoji", Arial, sans-serif;
-  font-size: 14px;
-  animation: kta-fadein 0.15s ease;
-}
-
 @keyframes kta-fadein {
   from { opacity: 0; transform: translateX(8px); }
   to   { opacity: 1; transform: translateX(0); }
-}
-
-.kta-panneau-fleche {
-  position: absolute;
-  right: -8px;
-  width: 0;
-  height: 0;
-  border-top: 8px solid transparent;
-  border-bottom: 8px solid transparent;
-  border-left: 8px solid #1a1f2e;
-  transform: translateY(-50%);
-  filter: drop-shadow(2px 0 2px rgba(0,0,0,0.3));
-}
-
-.kta-panneau-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 14px 10px;
-  border-bottom: 1px solid var(--kta-bordure);
-}
-
-.kta-panneau-titre {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--kta-interaction);
 }
 
 .kta-panneau-close {
@@ -861,10 +814,6 @@ body.kta-soussol-ouvert #map.kta-credits-carte .leaflet-control-attribution {
     margin-top: -8px;
     margin-bottom: -8px;
   }
-}
-
-.kta-panneau-corps {
-  padding: 12px 14px 14px;
 }
 
 .kta-aide-grille {
@@ -1732,13 +1681,6 @@ html.kta-theme-light .kta-lost-warn-overflow strong {
   0%, 100% { stroke-opacity: 0.65; fill-opacity: 0.08; }
   50%      { stroke-opacity: 1.00; fill-opacity: 0.16; }
 }
-.kta-lost-refined {
-  animation: kta-lost-pulse-refined 1.2s ease-in-out infinite;
-}
-@keyframes kta-lost-pulse-refined {
-  0%, 100% { stroke-opacity: 0.7; fill-opacity: 0.18; }
-  50%      { stroke-opacity: 1.0; fill-opacity: 0.35; }
-}
 
 .kta-lost-marker-last,
 .kta-lost-marker-last-inner {
@@ -2583,12 +2525,6 @@ html.kta-theme-light .kta-sortie-niveau {
   background: var(--kta-light-bg-deep, var(--kta-fond));
   border: 1px solid var(--kta-light-border, #2a3142);
   border-radius: 6px;
-}
-.kta-histoire-pdf-iframe {
-  width: 100%;
-  height: 100%;
-  border: none;
-  background: #ffffff;
 }
 /* Barre d'actions en surimpression sur l'iframe : si la CSP bloque l'iframe, « Ouvrir dans un onglet »
    marche partout (window.open d'un blob:). */
@@ -3869,27 +3805,9 @@ html.kta-theme-light .kta-popup-photos-arattacher-titre { color: var(--kta-avert
 .kta-aide-p { font-size:13px; color:var(--kta-texte-2); margin:0 0 8px; line-height:1.5; }
 .kta-aide-liste { font-size:13px; color:var(--kta-texte-2); margin:0 0 8px 16px; padding:0; line-height:1.5; }
 .kta-aide-note { font-size:12px; color:var(--kta-texte-3); margin:8px 0 0; line-height:1.5; }
-.kta-aide-sousliste { font-size:12px; color:var(--kta-texte-3); margin:4px 0 0 18px; line-height:1.6; }
 .kta-aide-mini { font-size:10px; color:var(--kta-texte-3); font-weight:400; }
 /* ⚠️ modificateurs de marge APRÈS les blocs (même spécificité : l'ordre tranche) */
-.kta-aide-m0 { margin:0; }
 .kta-aide-mt6 { margin:6px 0 0; }
-.kta-aide-mb8 { margin:0 0 8px; }
-.kta-aide-mt14 { margin:14px 0 0; }
-.kta-aide-mt14b8 { margin:14px 0 8px; }
-/* ⚠️ couleurs en dernier : elles doivent gagner sur la couleur du bloc */
-.kta-aide-c-bleu { color:var(--kta-interaction); }
-.kta-aide-c-lead { color:#a8b3c8; }
-.kta-aide-c-jaune { color:var(--kta-accent-texte); }
-.kta-aide-c-orange { color:#ff8a5c; }
-.kta-aide-c-rouge { color:#ff5555; }
-.kta-aide-c-rouge-fonce { color:#d32f2f; }
-.kta-aide-c-ambre { color:#e9a13b; }
-.kta-aide-c-vert { color:var(--kta-ok); }
-.kta-aide-c-corps { color:var(--kta-texte-2); }
-.kta-aide-c-peche { color:var(--kta-avert); }
-.kta-aide-c-abricot { color:#ffb266; }
-.kta-aide-surligne { background:rgba(255,80,80,0.18); border-radius:4px; }
 
 /* ── Modale Aide IA : prompt prêt à coller ── */
 .kta-aide-ia-prompt-wrap {
@@ -7105,7 +7023,6 @@ html.kta-theme-light .kta-osm-home-box.kta-osm-home-fullscreen-active .loader-se
   .kta-pin-gate-icon { font-size: 36px; }
   .kta-pin-gate-titre { font-size: 18px; }
   .kta-pin-gate-key { font-size: 20px; padding: 13px 0; }
-  .kta-pin-gate-key-bio { font-size: 22px; }
 }
 
 /* ── Mode urgence : overlay plein écran, minimap + cap en gros, coordonnées dans une bulle ── */
@@ -8761,12 +8678,6 @@ html.kta-theme-light .kta-xps-plan-badge { color: #2c5faa; }
   .kta-readme-corps h1 { font-size: 19px; }
   .kta-readme-corps h2 { font-size: 16px; margin-top: 24px; }
   .kta-readme-corps h3 { font-size: 14px; }
-}
-
-@media (max-width: 640px) {
-  .kta-readme-toc ul {
-    columns: 1;
-  }
 }
 
 /* ── Modale OOM : kill mémoire détecté au boot (shell .kta-readme-modal) ── */
@@ -12580,10 +12491,9 @@ body.kta-refonte-v1 .kta-refonte-statusbar-collapsed .kta-refonte-statusbar-togg
 
 /* Labels Leaflet du bas masqués : remplacés par les stats du footer.
    🩸 La classe est .kta-measure-distance (anglais) : écrite « mesure », la
-   règle ne matche rien. #measureLabel et .kta-measure-label-control : même élément, filet. */
+   règle ne matche rien. #measureLabel : filet. */
 body.kta-refonte-v1 .kta-iti-distance,
 body.kta-refonte-v1 .kta-measure-distance,
-body.kta-refonte-v1 .kta-measure-label-control,
 body.kta-refonte-v1 #measureLabel {
   display: none !important;
 }
@@ -15061,10 +14971,6 @@ html.kta-theme-light .kta-debug-log-line.kta-debug-log-crash {
   font-weight: 400;
 }
 
-/* Bouton Détails retiré (toute la box est cliquable) : masqué, gardé pour un éventuel flag dev. */
-.kta-loader-profile-btn-details {
-  display: none !important;
-}
 
 /* Stats du bandeau : cachées sous 380 px, 2 stats (temps + stockage) au-delà. */
 .kta-loader-profile-stats {
@@ -15938,7 +15844,6 @@ html.kta-theme-light .kta-scale-coherence-alert .kta-scale-coherence-delta {
 .kta-btn-danger:focus-visible,
 .kta-readme-modal-close:focus-visible,
 .kta-panneau-close:focus-visible,
-.kta-config-toggle-row:focus-visible,
 .kta-toast-close:focus-visible,
 .kta-cfg-actions-bar button:focus-visible {
   outline: 2px solid var(--kta-focus);
@@ -15994,7 +15899,6 @@ html.kta-incognito body::before {
 }
 
 /* Version du footer en violet : signal discret, sans bandeau. */
-html.kta-incognito .kta-build-version,
 html.kta-incognito #kta-build-version {
   color: #a78bfa !important;
 }
@@ -17996,7 +17900,6 @@ body.kta-theme-light .kta-convert-choix:hover { background: rgba(60, 110, 200, 0
 .kta-prof-mono-sol .kta-prof-niv { display: none; }
 /* Plan à un niveau dans ⚙️ : sol et hauteur, sans numéro de niveau. */
 .kta-prof-mono-sol .kta-prof-ligne { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.kta-prof-unite { font-size: 12px; color: var(--kta-texte-3); }
 .kta-prof-sans {
   justify-self: center; display: flex; align-items: center; gap: 5px;
   font-size: 11.5px; color: var(--kta-texte-3); cursor: pointer; white-space: nowrap;
@@ -19157,8 +19060,7 @@ button.kta-cfg-ligne-action {
   font-size: 15px;
   line-height: 1.55;
 }
-:is(#kta-aide-sub-corps, .kta-aide-fiche-vue) .kta-aide-note,
-:is(#kta-aide-sub-corps, .kta-aide-fiche-vue) .kta-aide-sousliste { font-size: 13px; }
+:is(#kta-aide-sub-corps, .kta-aide-fiche-vue) .kta-aide-note { font-size: 13px; }
 :is(#kta-aide-sub-corps, .kta-aide-fiche-vue) .kta-aide-section > * { max-width: 61ch; }
 /* Fiche dans le hub, sur téléphone (js/interfaceDocs.js > _aideOuvrirFicheDansHub) : le hub est masqué, pas
    détruit ; « ← Retour » prend la place du titre dans l'en-tête, la croix ferme l'Aide. */
@@ -19663,12 +19565,8 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
   color: var(--kta-texte-3) !important;
 }
 
-/* ── Réglages › Détection des pas : aide sous les crans, sous-titre des réglages à l'essai ── */
+/* ── Réglages › Détection des pas : aide sous les crans ── */
 .kta-cfg-aide-ligne { margin: 8px 0 0; font-size: 12px; line-height: 1.45; color: var(--kta-texte-3); }
-.kta-cfg-sous-titre {
-  margin: 14px 0 8px; padding-top: 10px; border-top: 1px solid var(--kta-bordure);
-  font-size: 12px; font-weight: 700; color: var(--kta-texte-2);
-}
 
 /* ── Outil « Sous-sol » (sousSolCarte.js) ──────────
    Une couleur ET une forme par calque : rond, carré, goutte, losange (la couleur seule ne se lit pas la nuit ni par

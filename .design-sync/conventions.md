@@ -37,7 +37,7 @@ reuse these, and put any layout glue in inline styles that read the tokens.
   as is: `kta-readme-modal-overlay` > `kta-readme-modal-boite` (`role="dialog"`) > `kta-readme-modal-header`
   (icon + `kta-readme-modal-titre`, then the close button `kta-panneau-close` "✕", always LAST, top right) +
   `kta-readme-modal-corps` (free content). No normalized footer row. Reference markup: `fenetre-type.html`.
-- Tool panel: `kta-panneau-header` / `kta-panneau-titre` / `kta-panneau-corps`, close `kta-panneau-close`.
+- Close button of any panel: `kta-panneau-close`.
 - Filters window sections: `kta-fp-section` > `kta-fp-section-titre` + `kta-fp-section-body`; checkbox rows
   `kta-fp-row-cb`; lists `kta-fp-list`.
 - Toast: `kta-toast` (+ `kta-toast-info` / `kta-toast-error`) with `kta-toast-icon`, `kta-toast-msg`,
