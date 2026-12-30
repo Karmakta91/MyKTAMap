@@ -122,10 +122,12 @@
   // ⚠️ `ktaReplis` compte tous les remplacements depuis la création (lu par le pied de l'accueil) ; le crédit, lui,
   //   suit `_ktaReplisAffiches`.
   // ⚠️ `L` est lu à l'appel : ce module se charge avant que la page ait besoin d'une carte.
+  // ⚠️ La classe `kta-fond-carte` porte le recouvrement des tuiles (style.css) : il suppose des tuiles de 256 px, donc
+  //   jamais de zoom au-delà de `maxNativeZoom`.
   function creerCouche(id, opts) {
     const f = fond(id);
     const o = Object.assign({ maxZoom: f.zoomMax, maxNativeZoom: f.zoomMax, attribution: f.attribution,
-                              crossOrigin: true }, opts || {});
+                              crossOrigin: true, className: "kta-fond-carte" }, opts || {});
     if (f.id === OSM) return L.tileLayer(f.url, o);
     const Couche = L.TileLayer.extend({
       createTile: function(coords, done) {

@@ -12,7 +12,7 @@
 // bas-gauche montre les deux lignes s'il y a deux mesures ; SessionPersist sauve les deux tableaux et le mode.
 // Expose : initMeasure, calculDistance, calculSurface, resetMesure, resetMesureMode, removeLastMeasurePoint,
 //   get/setMeasurePoints (DISTANCE, format historique de SessionPersist), get/setMeasurePointsSurface,
-//   get/setMeasureMode, afficherDistance, ktaMesureAnnulable.
+//   get/setMeasureMode, ktaMesureAnnulable.
 // ⚠️ Distances : toujours window.formatDistance.
 // ⚠️ contrat (décision produit) : la mesure est annulable (⏪ / ⏩) SEULEMENT tant que l'outil 📐 est armé
 // (ktaMesureAnnulable) : chaque geste (point posé, dernier point retiré, effacement, sommet ajusté) est une entrée
@@ -369,11 +369,6 @@ function _afficherMesureValeur() {
   label.innerHTML = html;
   // Libellé caché sans contenu (pas de bordure Leaflet vide).
   label.style.display = html ? "" : "none";
-}
-
-// Gardé pour d'anciens appelants : rafraîchit simplement l'affichage.
-function afficherDistance(d) {
-  _afficherMesureValeur();
 }
 
 // ── Export global ──

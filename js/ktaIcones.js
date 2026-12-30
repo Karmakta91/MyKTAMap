@@ -160,8 +160,6 @@
       '22h18a1 1 0 0 0 .948-1.316l-2-6a1 1 0 0 0-.949-.684h-3.712"/>',
     "braces": '<path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 ' +
       '2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/>',
-    "share-2": '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>' +
-      '<path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/>',
     "copy": '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 ' +
       '2-2h10c1.1 0 2 .9 2 2"/>',
     "cloud-download": '<path d="M12 13v8l-4-4"/><path d="m12 21 4-4"/><path d="M4.393 15.269A7 7 0 1 1 15.71 ' +
@@ -699,7 +697,7 @@
     { e: "📉", i: "m-niveaux", a: /^(?:Niveaux ?: profondeur|Levels: depth|Niveles: profundidad|Profil en long|Elevation profile|Perfil longitudinal)/ },
     { e: "🎬", i: "presentation", a: /^(?:(?:Activer le )?[Mm]ode présentation|(?:Enable )?[Pp]resentation mode|(?:Activar el )?[Mm]odo presentación)/ },
     { e: "🪧", i: "signpost", a: /^(?:Feuille de route|Route sheet|Hoja de ruta)/ },
-    { e: "📍", i: "map-pin", a: /^(?:Points · |Puntos · |Points à éviter|Points to avoid|Puntos a evitar)/ },
+    { e: "📍", i: "map-pin", a: /^(?:Points · |Puntos · |Points à éviter|Points to avoid|Puntos a evitar|Points jusqu.à|Points up to|Puntos hasta)/ },
     { e: "📊", i: "chart-column",
       a: /^(?:Stats globales|Global stats|Estadísticas globales|Statistiques du plan|Map statistics|Estadísticas del mapa|Voir les statistiques globales|View the map's global statistics|Ver las estadísticas globales)/ },
     // Barre du haut, barre du bas, vue 3D, fiches de point, Mode Secours, Générateur, accueil.

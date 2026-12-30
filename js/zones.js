@@ -764,4 +764,3 @@ window.ktaArmerFinRampe = function(zone, bord) {
     }
   });
 };
-window.ktaRampeArmee = function() { return !!_rampeMode; };

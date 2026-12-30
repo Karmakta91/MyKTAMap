@@ -24,7 +24,7 @@ murs et clic. Canvas seulement (renderer SVG : trait uni). Largeur au zoom : `kt
 d'un front, **plancher 2 px** (décision produit : à 1 px les rayures disparaissent ; au dézoom l'arc peut paraître
 plus épais que le mur en ligne) ; `majLargeurFronts` reconnaît la couche à `options.ktaRayures`.
 **Arc au-dessus des tracés** (décision produit, posé en travers) : `ktaArcsAuDessus(liste, estArc)` met les arcs en
-queue de la liste du renderer à chaque passe de `ktaOrdonnerMursCarte` (couche rayée et sa zone de clic, marquée
+queue de la liste du renderer à chaque passe de `_ordonnerMursCarte` (couche rayée et sa zone de clic, marquée
 `ktaArcDessus`) ; tant qu'un arc est sur la carte, tout ajout de vecteur sur le canvas commun (tracés redessinés,
 filtre, niveau, routes rendues par ULTRA au glissé) prévoit une passe. Rien d'autre ne bouge. Exports PNG / PDF : la
 même fonction sur leur file (`_arcsDessus`), donc arcs peints après les routes ; mini-carte de la vue 3D
@@ -72,7 +72,7 @@ qu'il est un mur) : il garde sa place. Un mur d'un **autre** niveau n'est pas co
   chaînée (`_drawFirst` … `_drawLast`), où chaque ajout va au bout. Les couches de structure (session :
   `renderStructures` ; calques : `utils.js > ajouterPointsDepuisJSON`) portent `options.ktaStructType` /
   `ktaStructNiveau`, posés **à la création** ; `layeradd` (branché par `brancherLargeurFronts`, drapeau sur la map)
-  prévoit une passe `ktaOrdonnerMursCarte` en micro-tâche (après les ajouts synchrones, avant le prochain dessin), qui
+  prévoit une passe `_ordonnerMursCarte` en micro-tâche (après les ajouts synchrones, avant le prochain dessin), qui
   relie la liste dans le nouvel ordre et repeint tout le canvas. Couvre le 1er rendu, chaque re-rendu de session et la
   bascule d'un calque (ses couches repartent au bout).
 - **Aucun pane créé** : tout reste dans l'`overlayPane`, donc sous le pane de rotation du mode « plan orienté ».
@@ -512,8 +512,11 @@ par `map.setMaxBounds` (viscosité 1.0, posée à la création).
 - 🩸 **Plan fermé pendant le chargement de ses calques calés** : `_registerOverlay` compare la carte et le registre
   retenus à l'ouverture avec `window.map` / `window._ktaImageOverlays` ; un calque en retard est ignoré (ni registre, ni
   carte, ni limites du plan suivant).
-- Plan orienté (`mapBearing.js`) relit `map.options.maxBounds` à chaque pas de son pan au doigt : il suit sans code à
-  lui. Le fond OSM sous le plan (même carte) ne touche pas aux limites ; la fenêtre Vue OSM est une autre carte, sans
+- Vue tournée (`mapBearing.js`) : le pan au doigt relit `map.options.maxBounds` à chaque pas. 🩸 Leaflet tient l'écran
+  **droit** dans les limites : tourné, jusqu'à 250 px du plan restaient hors d'atteinte sur un écran large.
+  `_installerPatchLimites` tient à la place (`_limitCenter`, seulement si l'angle n'est pas nul) le plus grand rectangle
+  aux axes du plan contenu dans l'écran tourné (`_ecranUtile`) : chaque bord et chaque coin des limites peut venir à
+  l'écran. La vue redressée revient d'elle-même dans les limites (`_rentrer`). Checkup rotation-manuelle R15. Le fond OSM sous le plan (même carte) ne touche pas aux limites ; la fenêtre Vue OSM est une autre carte, sans
   limites.
 - Molette et pincement zooment autour du point visé : `maxZoom` (2) est fixe et `minZoom` ne borne que le dézoom ;
   hors des limites, c'est le bornage de Leaflet qui ramenait la vue (rebond), rien d'autre (aucun `fitBounds` ni

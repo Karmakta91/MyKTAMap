@@ -504,7 +504,7 @@ async function coupuresEtTransparence(navig, fermer) {
 
   console.log("— S10 : serveur dont la CSP ne connaît pas les domaines —");
   s = await ouvrir(navig, { ls: { [CLE]: "1" }, csp: function (c) {
-    return c.replace(/(connect-src[^;]*) https:\/\/geoservices\.brgm\.fr https:\/\/data\.geopf\.fr/, "$1"); } });
+    return c.replace(/(connect-src[^;]*) https:\/\/geoservices\.brgm\.fr https:\/\/data\.geoscience\.fr https:\/\/data\.geopf\.fr/, "$1"); } });
   p = s.page;
   await parTuile(p);
   await chercher(p, "46.5, 2.5");
@@ -601,7 +601,7 @@ async function icone(navig, fermer) {
       const l = parseFloat(getComputedStyle(t).lineHeight);
       return { carte: c.height / window.innerHeight, lignes: Math.round(t.getBoundingClientRect().height / l), h: a.getBoundingClientRect().height, texte: t.textContent, nom: a.getAttribute("aria-label") };
     }, BANDE);
-    verif(nom + " : résultats, carte à 35 % au moins, zone entière recadrée (« Chercher ici » grisé)", g.carte >= 0.35 && await p.isDisabled(BANDE + " [data-g='ici']") &&
+    verif(nom + " : résultats, carte à 35 % au moins, zone entière recadrée, « Nouvelle recherche »", g.carte >= 0.35 && await vu(p, BANDE + " [data-g='nouvelle']") && !await vu(p, BANDE + " [data-g='ici']") &&
       await p.evaluate(function () {
         const m = document.getElementById("ktaOsmHomeMap").getBoundingClientRect(), c = document.querySelector(".kta-soussol-cercle").getBoundingClientRect();
         return !document.querySelector(".kta-soussol-vise") && c.top >= m.top && c.bottom <= m.bottom && c.left >= m.left && c.right <= m.right;
@@ -609,6 +609,21 @@ async function icone(navig, fermer) {
     verif(nom + " : avertissement court, " + (t[0] === "320" ? "deux lignes au plus" : "une ligne") + ", 44 px, libellé entier", g.lignes <= (t[0] === "320" ? 2 : 1) && g.h >= 44 &&
       /^\d\d\/\d\d \d\d:\d\d · Indicatif, incomplet · En savoir plus$/.test(g.texte) && /aucun point ne veut pas dire aucun danger/.test(g.nom) && /\d{4}/.test(g.nom), g);
     await capture(p, nom + "-resultats");
+    await p.click(BANDE + " [data-g='replier']");
+    await p.waitForTimeout(500);
+    const pli = await p.evaluate(function (b) {
+      const c = document.getElementById("ktaOsmHomeMap").getBoundingClientRect(), x = document.querySelector(b).getBoundingClientRect();
+      return { carte: c.height / window.innerHeight, contigu: Math.abs(c.bottom - x.top) < 1.5 };
+    }, BANDE);
+    verif(nom + " : bande réduite, la carte prend sa place, titre et avertissement restent", pli.carte > g.carte + 0.05 && pli.contigu && !await vu(p, BANDE + " .kta-soussol-puce") &&
+      await vu(p, BANDE + " .kta-soussol-avert") && await vu(p, BANDE + " [data-g='replier']"), { avant: g.carte, apres: pli });
+    await capture(p, nom + "-bande-reduite");
+    const pied = await p.evaluate(function () {
+      const e = document.querySelector(".kta-osm-home-footer");
+      return { h: e.getBoundingClientRect().height, texte: e.textContent.trim() };
+    });
+    verif(nom + " : pied réduit aux crédits, chaque source une fois, une ligne (deux au téléphone)", pied.h > 0 && pied.h <= (/^(320|390)/.test(t[0]) ? 46 : 26) &&
+      pied.texte.split("OpenStreetMap").length === 2 && /BRGM/.test(pied.texte) && !/tile\.|⛶|🔒/.test(pied.texte), pied);
     await fermer(s);
   }
 }
@@ -629,7 +644,7 @@ async function resultats(navig, fermer) {
   console.log("— S14 : résumé, liste, copie, fichiers —");
   let s = await ouvrir(navig, { taille: { width: 390, height: 844 }, tactile: true }), p = s.page;
   await espionner(p);
-  await p.evaluate(function () { navigator.share = function (o) { window.__sorties.push({ nom: "partage", texte: o.text }); return Promise.resolve(); }; });
+  await p.evaluate(function () { navigator.share = function () { return Promise.resolve(); }; });   // appareil qui sait partager
   // Nom qu'un tableur prendrait pour une formule, altitude négative : l'un est neutralisé, l'autre reste un nombre.
   s.etat.reponse = { props: { CAVITE_LOCALISEE: { nom_cavite: "=HYPERLINK(\"http://x\";\"y\")" }, BSS_TOTAL_SANS_LABEL: { zsol: "-2.5" } } };
   await parTuile(p);
@@ -637,7 +652,7 @@ async function resultats(navig, fermer) {
   await fini(p);
   await p.waitForTimeout(700);
   const cases = await p.evaluate(function () { return Array.from(document.querySelectorAll(".kta-soussol-case")).map(function (b) { return b.textContent; }); });
-  verif("résumé : le plus proche, le forage le plus profond, la liste", cases.length === 3 && /proche0 m/.test(cases[0]) && /profond44 m/.test(cases[1]) && /1.309/.test(cases[2]), cases);
+  verif("résumé : le plus proche, le forage le plus profond, la liste, puis la coupe", cases.length === 4 && /proche0 m/.test(cases[0]) && /profond44 m/.test(cases[1]) && /1.309/.test(cases[2]), cases);
   await p.click(".kta-soussol-case[data-g='profond']");
   await p.waitForTimeout(700);
   const fiche = await texte(p, ".kta-popup-point");
@@ -647,9 +662,10 @@ async function resultats(navig, fermer) {
   let x = await sortie(p);
   verif("copier : texte, position, source, licence avec son lien, date, avertissement", /Profondeur atteinte : 44 m/.test(x.texte) && /Position : 46[.,]\d+/.test(x.texte) &&
     /BRGM, Licence Ouverte 2\.0 \(https:\/\/\S*etalab\S*\).*\d{4}/.test(x.texte) && /aucun danger/.test(x.texte), x.texte);
-  await p.evaluate(function () { document.querySelector("[data-soussol-partager]").click(); });
-  const y = await sortie(p);
-  verif("partager : le même texte, aucune requête", y.nom === "partage" && y.texte === x.texte && s.n() === n);
+  const boutons = await p.evaluate(function () {
+    return Array.from(document.querySelectorAll(".kta-popup-point button")).map(function (b) { return b.textContent.trim(); });
+  });
+  verif("copier sans requête ; aucun bouton Partager, même si l'appareil le permet", s.n() === n && !boutons.some(function (b) { return /partag/i.test(b); }), boutons);
   await capture(p, "s14-fiche");
   await p.evaluate(function () { const f = document.querySelector(".kta-popup-fermer, .kta-osm-popup .leaflet-popup-close-button"); if (f) f.click(); });
   await p.waitForTimeout(400);
@@ -791,15 +807,22 @@ async function avecPlanCale(navig, fermer) {
   verif("« Chercher ici » envoie la zone du cercle montré", e.res && e.res.zone.lat === c1.v.lat && e.res.zone.lon === c1.v.lon && e.res.zone.rayonKm === 3 &&
     [c1.v.lat - dLat, c1.v.lon - dLon, c1.v.lat + dLat, c1.v.lon + dLon].every(function (v, i) { return Math.abs(v - env[i]) < 0.002; }), { env: env, c: c1.v });
   await p.waitForTimeout(600);
-  verif("zone affichée : « Chercher ici » grisé, plus de cercle visé", await p.isDisabled(BANDE + " [data-g='ici']") && !await vu(p, ".kta-soussol-vise"));
+  verif("zone affichée : « Nouvelle recherche » à la place de « Chercher ici », plus de cercle visé", await vu(p, BANDE + " [data-g='nouvelle']") && !await vu(p, BANDE + " [data-g='ici']") && !await vu(p, ".kta-soussol-vise"));
   await p.mouse.move(600, 300);
   await p.mouse.down();
   await p.mouse.move(450, 300, { steps: 6 });
   await p.mouse.up();
   await p.waitForTimeout(700);
   const n1 = s.n();
-  verif("carte bougée : « Chercher ici » revient, avec son cercle", !await p.isDisabled(BANDE + " [data-g='ici']") && await vu(p, ".kta-soussol-vise") && s.n() === n1);
+  verif("carte bougée : aucun cercle pointillé, rien ne se prépare", !await vu(p, ".kta-soussol-vise") && !await vu(p, BANDE + " [data-g='ici']"));
+  await capture(p, "s12-bougee-calme");
+  await p.click(BANDE + " [data-g='nouvelle']");
+  await p.waitForTimeout(500);
+  verif("« Nouvelle recherche » : « Chercher ici » revient, avec son cercle, rien d'envoyé", !await p.isDisabled(BANDE + " [data-g='ici']") && await vu(p, ".kta-soussol-vise") && s.n() === n1);
   await capture(p, "s12-bougee");
+  await p.click(BANDE + " [data-g='annulerVise']");
+  await p.waitForTimeout(300);
+  verif("« Annuler » : le cercle repart, les résultats restent", !await vu(p, ".kta-soussol-vise") && !!(await lireEtat(p)).res && s.n() === n1);
   verif("plan toujours sélectionné, aucune session écrite", await vu(p, "#ktaOsmHomePlanSelect") && await p.evaluate(function () {
     return !Object.keys(localStorage).some(function (k) { return /session_v1/.test(k); });
   }));

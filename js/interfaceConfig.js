@@ -760,7 +760,7 @@ function _cfgGroupeFin() { return '</div></div>'; }
 function _bindCfgGroupes(modal, cleLs) {
   const LS     = cleLs || _CFG_LS_GROUPES;
   const lire   = function () {
-    try { return JSON.parse(localStorage.getItem(LS) || "{}") || {}; } catch (e) { return {}; }
+    try { return JSON.parse(window.ktaStockageLocal.lire(LS) || "{}") || {}; } catch (e) { return {}; }
   };
   const etat   = lire();
   const etroit = !!(window.matchMedia && window.matchMedia("(max-width: 1023px)").matches);
@@ -782,7 +782,7 @@ function _bindCfgGroupes(modal, cleLs) {
     const basculer = function () {
       replie = !replie; poser();
       const e = lire(); e[cle] = replie;
-      try { localStorage.setItem(LS, JSON.stringify(e)); } catch (err) {}
+      window.ktaStockageLocal.ecrire(LS, JSON.stringify(e));
     };
     titre.addEventListener("click", basculer);
     titre.addEventListener("keydown", function (e) {
@@ -883,7 +883,7 @@ function _bindCfgGeorefLanceur() {
 
 // Niveaux en hauteur (sol, hauteur de galerie, écart) : un lanceur ici, la table dans sa fenêtre
 // (profondeurNiveaux.js > ouvrirSaisie, la même qu'au bas de la pastille « Niv X »).
-// Plan à un seul niveau : il n'y a que la hauteur des galeries à régler, le libellé le dit.
+// Plan à un seul niveau : la profondeur et la hauteur des galeries, sans parler de niveaux.
 function _renderCfgNiveauxLanceur() {
   const t = window.I18n.t;
   const mono = !(window.APP_CONFIG && window.APP_CONFIG.multiLevel === true);
@@ -908,6 +908,9 @@ function _cfgRafraichirEtatNiveaux() {
   if (multi) {
     const sols = niv.some(function (n) { return n.solM !== null; });
     txt += " · " + t(sols ? "prof.etat.sols" : "prof.etat.sansSols");
+  } else {
+    const z = niv[0].solM;
+    txt += " · " + (z === null ? t("prof.etat.sansSol") : t("prof.etat.sol", { m: (z > 0 ? "+" : "") + window.formatDistance(Math.abs(z), z % 1 ? 1 : 0) }));
   }
   el.textContent = txt;
 }

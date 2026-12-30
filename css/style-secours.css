@@ -1420,8 +1420,10 @@ html.kta-theme-light .kta-secours-pick-hint {
   color: var(--kta-texte);
   font-size: 13px;
 }
-.kta-secours-lancer-equipe-select:disabled {
-  opacity: 0.4;
+:root .kta-readme-modal-overlay .kta-secours-lancer-equipe-select:disabled {
+  opacity: 1;   /* le navigateur en pose une à lui sur une liste inactive */
+  color: var(--kta-texte-3) !important;   /* bat le filet clair des champs de fenêtre */
+  border: 1px dashed var(--kta-bordure-forte) !important;
   cursor: not-allowed;
 }
 
@@ -1570,7 +1572,6 @@ html.kta-theme-light .kta-btn-phase-end-ready {
   align-items: baseline;
 }
 .kta-secours-live-phase-badge-pos {
-  opacity: 0.78;
   font-size: 11px;
   font-family: "KTA Emoji", ui-monospace, "Cascadia Mono", "Source Code Pro", monospace;
 }
@@ -1961,7 +1962,7 @@ html.kta-theme-light .kta-btn-phase-end-ready {
   gap: 6px;
 }
 .kta-secours-op-card-empty {
-  opacity: 0.6;
+  background: transparent;
   font-style: italic;
 }
 .kta-secours-op-card-titre {
@@ -2024,7 +2025,7 @@ html.kta-theme-light .kta-btn-phase-end-ready {
   line-height: 1.4;
   word-break: break-word;
 }
-.kta-secours-op-card-obs-empty { opacity: 0.5; }
+.kta-secours-op-card-obs-empty { color: var(--kta-texte-3); }
 .kta-secours-op-card-meta {
   font-size: 11px;
   color: #a8b2c4;  /* libellé de carte, sombre : contraste ≥ 4,5 (KARMA 10/10/2026) */
@@ -2309,8 +2310,7 @@ html.kta-theme-light .kta-secours-lancer-bandeau-archived .kta-secours-lancer-ba
 .kta-secours-rapport-fmt-sub {
   display: block;
   font-size: 11px;
-  opacity: 0.75;
-  font-weight: 400;
+  font-weight: 400;   /* couleur du bouton telle quelle : pâlie, elle passe sous 4,5:1 sur le bleu */
   font-style: italic;
   line-height: 1.35;
 }

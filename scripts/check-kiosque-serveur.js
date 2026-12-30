@@ -48,9 +48,9 @@ const HPR  = fs.readFileSync("js/homeProfile.js", "utf8");
   const branche = i >= 0 ? MAIN.slice(i, MAIN.indexOf("if (cfg.disableGenerator", i)) : "";
 
   t("🩸 « Afficher les plans serveur » est remis à true (sinon : accueil vide, case cachée)",
-    /setItem\("myktamap_loader_show_server_plans", "true"\)/.test(branche));
+    /ktaStockageLocal\.ecrire\("myktamap_loader_show_server_plans", "true"\)/.test(branche));
   t("🩸 « Ne pas charger les plans serveur » est remis à false (même impasse)",
-    /setItem\("myktamap_skip_server_plans_v1", "false"\)/.test(branche));
+    /ktaStockageLocal\.ecrire\("myktamap_skip_server_plans_v1", "false"\)/.test(branche));
 
   // 🩸 Ordre : la config kiosque (index) se charge AVANT la lecture de la pref, sinon l'accueil reste
   // vide pour ce démarrage.

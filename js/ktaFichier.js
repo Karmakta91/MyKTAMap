@@ -6,7 +6,8 @@
 // ktaFichier.js — enregistrer un fichier fabriqué par l'app : feuille de partage sur iPhone / iPad, sinon
 // téléchargement. Seul endroit de l'app qui pose un lien `download` sur un Blob.
 // Expose : window.ktaEstIos() · window.ktaEnregistrerFichier(blob, nom, surOk) ·
-//   window.ktaEnregistrerFichiers([{ blob, nom }], surOk) (plusieurs fichiers : une seule feuille de partage).
+//   window.ktaEnregistrerFichiers([{ blob, nom }], surOk) (plusieurs fichiers : une seule feuille de partage) ·
+//   window.ktaCelluleCsv(v) (cellule d'un tableau « ; », texte qui commence comme une formule neutralisé).
 // ⚠️ contrat : `surOk` part quand le fichier est parti (partagé, ou lien cliqué), jamais si la feuille de partage est
 //   fermée sans choix. iPhone / iPad : le lien `download` d'un Blob est capricieux (PWA posée sur l'écran d'accueil :
 //   rien, ou un onglet sans retour) ; la feuille de partage donne « Enregistrer dans Fichiers ». Ailleurs : lien
@@ -118,6 +119,15 @@
       console.warn("[Fichier] partage impossible, téléchargement :", err);
       _liens(liste, ok);
     });
+  };
+
+  // 🔒 « = », « + », « - », « @ », tabulation ou retour en tête = formule pour un tableur : une apostrophe la rend au
+  // texte. Un nombre, même négatif, reste un nombre. Cellule entre guillemets si elle porte « ; », guillemet ou retour.
+  window.ktaCelluleCsv = function (v) {
+    if (v === null || v === undefined) return "";
+    let s = String(v);
+    if (typeof v !== "number" && /^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?$/.test(s)) s = "'" + s;
+    return /[;"\n\r]/.test(s) ? '"' + s.replaceAll('"', '""') + '"' : s;
   };
 
   window.ktaEnregistrerFichier = function (blob, nom, surOk) {

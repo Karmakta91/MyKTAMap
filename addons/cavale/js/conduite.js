@@ -77,6 +77,8 @@
     }
     const vol = !v.volee;
     v.volee = true;
+    // Prise à la police : elle n'en est plus une (quotas, circulation), gyrophare éteint jusqu'au garage.
+    if (v.police) { v.police = false; v.exPolice = true; _V().eteindre(v); }
     v.etat = "joueur"; v.vitesse = 0; v.decal = 0;
     v.bx = v.x; v.by = v.y;
     p.conduite = { v: v, vitesse: 0, volant: 0, fov0: ctx.camera.fov, sondeT: 0, barrage: null, chocs: 0,

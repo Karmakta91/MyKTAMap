@@ -202,7 +202,7 @@ pose la géométrie dans un `THREE.Mesh` à lui (matériau `vertexColors`), la p
 | `plongee` | vue d'édition interdite : bouton ✏️ grisé, `basculerVue` et `zoomer` refusés, retour à hauteur d'yeux si l'on y était |
 | `fiches` | un toucher bref sur la scène n'ouvre plus rien (ni fiche de POI, de structure, de zone ou de tracé, ni nom d'un membre) : il est au greffon (un jeu qui tire au doigt) ; une fiche ouverte se ferme. ⚠️ Coupe aussi le **dessin** depuis la vue plongeante : barre ✏️ masquée, outil éteint, aucun sommet posé même si un outil de la carte était armé (`vue3dOutils.js > _dessinPermis`) ; le jeu `mkmg` n'édite donc jamais le plan. Cache aussi **🔍 Rechercher** de la colonne et refuse « y aller » depuis la recherche (`_rechercheDispo`, toast) |
 | `miniCarte` | mini-carte de la vue masquée (médaillon en haut à droite, refermée si elle était agrandie) ; le réglage 🗺️ de l'appareil n'est pas réécrit et revient au retrait (`vue3dOutils.js > _appliquerMiniCarte`) |
-| `reglagesFiges` (`true` pour l'activer, absent = `false`) | réglages ⚙️ Portée et Lampe de l'utilisateur figés : portée par défaut (30 m), intensité 100 %, faisceau de 71° et Plein jour coupé, trois curseurs et ☀️ grisés ; ce qui est retenu (vue et appareil) n'est jamais réécrit et revient au retrait ou avec la clé à `false`. Sans la clé, la greffe garde la portée et la lampe de l'utilisateur, Plein jour compris |
+| `reglagesFiges` (`true` pour l'activer, absent = `false`) | réglages ⚙️ Portée et Lampe de l'utilisateur figés : portée par défaut (30 m), distance des points par défaut (15 m), intensité 100 %, faisceau de 71° et Plein jour coupé, quatre curseurs et ☀️ grisés ; ce qui est retenu (vue et appareil) n'est jamais réécrit et revient au retrait ou avec la clé à `false`. Sans la clé, la greffe garde la portée et la lampe de l'utilisateur, Plein jour compris |
 
 Deux réglages de **scène**, posés hors refus de terrain seulement, appliqués à la scène refaite suivante (l'add-on
 reçoit ensuite `scene(ctx, "refaite")` ; `ctx.rendu` change à ce moment-là) :
@@ -407,7 +407,9 @@ embuscades, nuages de fumigène, un monde par niveau), `js/son.js`
   toucher pendant la partie (`regler({ fiches: false })`) : un tir au doigt ouvrirait celle d'un pilier ou d'un POI.
 - **Interface** : santé, endurance et lampe (pile) en haut à gauche ; panneau en haut à droite réductible (▾ / ▸,
   retenu sous `myktamap_mkmg_panneau_v1`) : vague, chrono et guidage toujours là ; objectif, statistiques (égarés tués, balles
-  tirées, balles au but) et « Quitter » repliés ; cartouches sur le bouton de tir. Fin de partie (santé à 0) :
+  tirées, balles au but) et « Quitter » repliés ; mini-carte montrée, il passe à gauche sous les jauges, au-dessus de
+  la zone du joystick (`z-index` de `.mkmg-colonne` : sans lui, « Quitter » au doigt partait au joystick ; prouvé par
+  `checkup-cavale.js` § 36, `KTA_CAVALE_SEUL=mkmg`) ; cartouches sur le bouton de tir. Fin de partie (santé à 0) :
   vague atteinte et vagues réussies, meilleure vague par difficulté, puis le bilan de la partie — précision (balles
   au but / tirées, « aucun tir » sinon), égarés tués, durée (m:ss) ; « Rejouer » ou « Quitter », joystick et pavé
   retirés le temps de toucher la carte (`regler({ commandes: false })`). ⚠️ contrat : `myktamap_mkmg_v1` ne retient
@@ -495,7 +497,9 @@ code en polygones simples, sons synthétisés (WebAudio, `commun/son.js`).
   sans tomber : le personnage clignote, recule de 0,45 m (règle du pas), son d'impact (coup sourd et claquement, situé,
   distinct de la détonation) et le viseur s'ouvre en croix rouge ¼ s (`vue.js > touche`).
 - **Recherche** (5 crans, **5 étoiles** en haut à gauche, qui clignotent 3 s quand le cran monte). Délits
-  (`REGLES.delits`) : frapper un passant = cran 1 au moins, tirer = cran 2 au moins, toucher un agent = + 1, **voler
+  (`REGLES.delits`) : frapper un passant = cran 1 au moins, **tirer en étant vu** = cran 2 au moins (décision produit :
+  la police ou un passant encore debout voit le tireur ; un coup de feu que personne ne voit ne compte pas, ceux qui
+  l'entendent seulement fuient sans prévenir, `cavale.js > _coupDeFeu`), toucher un agent = + 1, **voler
   une voiture** = cran 1 au moins, **renverser** un passant = le tuer à pied (cran 1 au moins ; un agent : + 1),
   **ramasser l'arme d'un agent** sous les yeux de la police = cran 1 au moins (sous ceux d'un passant : il prévient).
   Toucher un agent ne monte que d'un cran toutes les 5 s au plus (`REGLES.recherche.agentS`). Un passant qui voit le
@@ -538,8 +542,9 @@ code en polygones simples, sons synthétisés (WebAudio, `commun/son.js`).
   lampe : à vue
   sous 18 m, ils s'arrêtent et **tirent** (premier tir 0,8 s après l'avoir vu, cadence 1,5 s − 0,12 s par cran, 0,7 s
   au plus vite ; précision 60 % − 2 % par mètre, 15 % au moins) ; 3 points ; au contact 2 s d'un joueur à pied :
-  **arrêté** (jamais au volant). Cran 0, ou plus nombreux que le cran ne le veut une fois dispersés : ils repartent
-  et disparaissent hors de vue.
+  **arrêté** (jamais au volant). Cran 0 : ils s'en vont au pas, de carrefour en carrefour, et disparaissent hors de
+  vue ; recherché de nouveau sous leurs yeux, ils poursuivent. Plus nombreux que le cran ne le veut une fois dispersés
+  et sans voir le joueur : ils repartent aussi.
 - **Tronçons roulables** (`voitures.js > routes`) : une voiture (civile, police, joueur) ne passe jamais par un tracé
   qui touche une **chatière**, un **passage sous 2 m** (sol relevé), une **eau profonde**, ni par un tracé
   **jonction** (pente, escalier). Mesuré par les règles de l'itinéraire, jamais une copie
@@ -559,7 +564,8 @@ code en polygones simples, sons synthétisés (WebAudio, `commun/son.js`).
   le point connu de la police (7,5 m/s, + 1,5 m/s par cran au-dessus du 2) et déposent deux agents à 14 m de lui ou
   dès qu'elles voient le joueur (22 m) ; à partir du cran 3, une voiture qui voit le joueur **au volant** le suit au
   lieu de s'arrêter. Garée après son dépôt, elle repart vers le point connu quand la police en apprend un autre
-  (4 s au moins après), ou disparaît hors de vue à plus de 40 m (une autre vient) ; une patrouille qui voit le joueur
+  (4 s au moins après), ou disparaît hors de vue à plus de 40 m (une autre vient) ; ses agents déposés tous morts,
+  elle reste où elle est (`_sansAgent`, une voiture de barrage aussi), même au cran 0, et ne compte plus dans le quota ; une patrouille qui voit le joueur
   passe en route vers lui, et disparaît hors de vue à plus de 70 m. Cran 0 : elles repartent. 🩸 Le quota s'appelle
   `policeParCran` : `police` est la couleur, et une clé en double dans `REGLES` prend la dernière valeur.
 - **Barrages** (crans 4-5, joueur au volant ; `voitures.js > REGLES.barrage`) : deux voitures de police posées en
@@ -586,7 +592,9 @@ code en polygones simples, sons synthétisés (WebAudio, `commun/son.js`).
   repeint (autre couleur) ; si ni un agent, ni une voiture de police, ni un passant ne voit la voiture entrer, la
   recherche tombe à 0 et la police oublie tout (point connu, témoins en attente). Vue en entrant : réparée et repeinte
   quand même, la recherche reste (décision prise dans le lot).
-- **Monter / descendre** : à moins de 2 m de la caisse d'une voiture garée, abandonnée ou civile arrêtée, bouton
+- **Monter / descendre** : à moins de 2 m de la caisse d'une voiture garée, abandonnée, civile arrêtée, ou de police
+  arrêtée (garée ou en barrage) sans agent debout à 6 m d'elle (`REGLES.gardeeM` ; prise, elle n'est plus de la police :
+  gyrophare éteint, une peinture au garage le retire), bouton
   **Monter** au-dessus de « Arme » (touche **E** au PC) ; au volant il devient **Descendre**. Monter : le joueur
   saute à la place du conducteur (saut de la prise ; sinon la voiture vient à lui) ; la première prise d'une voiture
   est un **vol** ; le conducteur d'une civile descend à gauche et fuit (témoin). Au volant, la vue n'a plus ses

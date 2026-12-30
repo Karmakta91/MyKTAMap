@@ -12,13 +12,13 @@
 > [@karma_kta](https://www.instagram.com/karma_kta/) ou [contact@myktamap.fr](mailto:contact@myktamap.fr).
 > Présentation : [pro.myktamap.fr/?presentation](https://pro.myktamap.fr/?presentation).
 
-**🗺️ Architecture générale** (gate → home → écran plan, modules JS, clés de stockage — légende : 🟡 hub · ⬛ 100 % offline · 🔵 accès réseau opt-in · 🔴 sécurité/secours) :
+**🗺️ Architecture générale** (de l'entrée à l'écran plan, avec les principaux modules JS) :
 
-<img src="docs/architecture/overview.svg" alt="MyKTAMap — architecture générale" width="680">
+<img src="docs/architecture/overview.svg" alt="MyKTAMap — architecture générale" width="860">
 
-## 📦 Version courante — `v2.43.1` (27/12/2026)
+## 📦 Version courante — `v2.44.0` (30/12/2026)
 
-> 🕳️ **v2.43.1 — Outil Sous-sol ouvert à tous, vue 3D sans à-coups, accueil fluide sur iPad** : par-dessus la v2.43.0 (vue 3D plus réaliste, niveau noyé, prise en main du tracker, plus de carte de surface hors ligne), jamais mise en prod seule. **Sous-sol** : résumé, liste triée, fiche à partager, fichiers CSV et GeoJSON. **Vue 3D** : matières préparées d’avance, murs bâtis pierre par pierre jusqu’à 30 m, échelle rouillée au bon gabarit. **Accueil** : un plan de plusieurs milliers de structures ne fige plus la carte. Crédits complétés.
+> 🕳️ **v2.44.0 — Coupe du terrain, points de la vue 3D à bonne distance, réglages qui tiennent** : par-dessus la v2.43.1. **Sous-sol** : coupe du terrain le long d’une ligne A-B (relief de l’IGN, forages et couches géologiques du BRGM, galeries du plan), carte et coupe côte à côte, profondeur des niveaux calée sur un forage, plan à un seul niveau compris. **Vue 3D** : « Points jusqu’à » (15 m d’usine), plus de clignotement au pied des pentes ni d’ombre en travers des arcs. **Mémoire du navigateur pleine** : thème, réglages et refus réseau tiennent. **Lisibilité** : derniers textes pâles repris.
 
 ---
 
@@ -45,39 +45,44 @@ Conçue pour le terrain : **100 % hors-ligne** par défaut (Service Worker + Ind
 | **Multi-niveau (M-LVL)** : étages, jonctions interniveau (fiche : note, niveaux reliés, suppression), filtre de niveau, niveau d'un objet modifiable, sol / hauteur de galerie / écart par niveau (Générateur, ⚙️ Réglages), niveau **noyé** (obstacle dur de l'itinéraire, vague sur la pastille, eau jusqu'au plafond en vue 3D) | `interface.js`, `config.js`, `convertirObjet.js`, `profondeurNiveaux.js`, `pathfinder.js` |
 | Calques image (légende, surimpressions) + calibration 2 points | `map.js`, `imageLayerCalibration*.js` |
 | Calques de données (`devmap-data` JSON) | `utils.js > ajouterPointsDepuisJSON` |
-| Points d'intérêt : tags, notes, photos IDB (ré-encodées sans EXIF) | `editor.js`, `photos.js`, `photoViewer.js` |
+| Points d'intérêt : tags, notes, photos IDB (ré-encodées sans EXIF), point précis quand l'icône est décalée, date de constat d'un danger, hauteur libre d'une chatière, escaliers et puits reliant des niveaux | `editor.js`, `photos.js`, `photoViewer.js`, `poiPrecis.js`, `poiDanger.js`, `poiChatiere.js`, `poiJonction.js` |
 | Tracés (Principal / Secondaire / Chemin / Jonction / Itinéraire) | `road.js` |
-| Zones polygonales (eau / remblais / effondrement / inaccessible / jonction entre deux niveaux) | `zones.js` |
-| Structures (pilier 1ère / 2e masse, mur, mur en ligne qui coupe l'itinéraire, fronts) | `structures.js` |
-| Mesure distance + surface (polygone shoelace) | `measure.js` |
+| Zones polygonales (eau, comblé, sol relevé / sol abaissé, effondrement, inaccessible, jonction entre deux niveaux), sur un ou plusieurs niveaux | `zones.js`, `masseSol.js`, `galerieEmprise.js` |
+| Structures (pilier 1ère / 2e masse, pilier à bras en un clic, mur, mur en ligne qui coupe l'itinéraire, fronts, arc de soutènement) ; **Additionner** des structures voisines en une seule | `structures.js`, `additionnerStructures.js` |
+| **Détecter sur l'image** : piliers et fronts, galeries transformées en tracés, remplir une forme au clic ; aperçu avant de valider (carte, Éditeur de données, Générateur) | `ktaDetection*.js`, `detectionStructures.js`, `detectionGenerateur.js` |
+| Reprendre un dessin : ajuster les sommets, sélection multiple ou par zone (convertir, supprimer, changer de niveau), calque de données repassé en modification | `ajusterSommets.js`, `selectionMulti.js`, `selectionZone.js`, `calqueSession.js` |
+| Mesure distance + surface, longueur totale des tracés par type, volume exploité d'un secteur | `measure.js`, `interfaceDistanceTotale.js`, `volumeExploite.js` |
 | **Undo / Redo global** (Ctrl+Z / Ctrl+Y, 50 entrées FIFO) | `historyManager.js` |
 | Heatmap densité d'activité | `heatmap.js` |
 | **Légende personnalisable** (rename / hide / types customs dessinables) | `legendCustomization.js` |
 | **Favoris** par plan + export/import JSON | `favoris.js` |
 | Recherche unifiée (Ctrl/Cmd+K, tous calques + session) | `searchPoints.js` |
-| Modale **Filtres unifiée** (tags / types, live update) | `filterPanel.js` |
+| Modale **Filtres unifiée** (tags / types, live update) · ⚙️ Réglages du plan | `filterPanel.js`, `interfaceConfig.js` |
 
 ### 🧭 Tracker et navigation
 
 | Fonctionnalité | Module(s) clé(s) |
 |---|---|
-| Tracker PDR (capteurs mobile, expérimental) + timeline persistée par plan | `tracking.js`, `ktaPodometre.js`, `compass.js` |
+| Tracker PDR (capteurs mobile, expérimental) + timeline persistée par plan ; comptage des pas réglable (taille, sensibilité, allure, calibrage) et diagnostic | `tracking.js`, `ktaPodometre.js`, `compass.js`, `trackerReglages.js`, `podoAssistant.js` |
 | Recalage : clic carte, « 📍 Je suis ici », arrivée de portail | `tracking.js` |
 | Prise en main du tracker en 4 étapes (capteurs, boussole, « Je suis ici », pas), proposée au premier démarrage, relançable | `trackerPriseEnMain.js` |
 | Itinéraire Dijkstra sur le réseau de tracés (waypoints, évitements par tag, pauses estimées) | `pathfinder.js`, `roadGraph.js`, `interfaceItineraire.js` |
 | **Itinéraire vivant** : replanification au recalage + validation d'étapes au passage | `interfaceItineraire.js`, `tracking.js` |
 | **Deuxième trajet comparé** : « Ajouter des évitements » après « Y aller » (deux tracés, écart de distance et de temps, Garder / Prendre) et autre sortie proposée à l'approche d'un carrefour quand elle évite un obstacle (carte et 3D) | `itiAlternative.js`, `itiGuidage.js` |
+| **Survol de l'itinéraire** avant de partir, sur la carte ou en vue 3D (vitesse, pause, ralenti aux étapes) | `itiSurvol.js`, `itiSurvolCarte.js` |
 | Replay session tracker (timeline + slider + export CSV) | `trackerReplay.js` |
 | Boussole / heading + calage par appareil + définition du nord du plan | `compass.js`, `boussoleCalage.js`, `northPicker.js` |
 | ⛑️ **« Je suis perdu »** (isochrone Dijkstra) · 🚨 **Panique** · sortie d'urgence la plus proche | `lostMode.js`, `emergencyMode.js`, `sortieUrgence.js` |
 | 🎤 Commandes vocales (BETA, push-to-talk, ~18 commandes FR) + synthèse vocale | `voiceCommand.js`, `voiceTts.js` |
-| 🧊 **Vue 3D** autour de sa position : plan en relief, déplacement à la règle du pas, tracés jonction marchés en galerie en pente (changement de niveau sans écran noir), 🔍 recherche de la carte qui y emmène en 3D, « Je suis ici ? » à la fermeture, plafond au-dessus de l'eau réglable par plan (Toujours / Noyée seule / Jamais), eau d'un sol abaissé creusée au fond du creux, pentes posées à la main sur une eau (autres bords à pic) | `vue3d*.js` (huit fichiers et three.js dans `lib/three/`, chargés à la demande) |
+| 🧊 **Vue 3D** autour de sa position : plan en relief, déplacement à la règle du pas, tracés jonction marchés en galerie en pente (changement de niveau sans écran noir), 🔍 recherche de la carte qui y emmène en 3D, « Je suis ici ? » à la fermeture, plafond au-dessus de l'eau réglable par plan (Toujours / Noyée seule / Jamais), eau d'un sol abaissé creusée au fond du creux, pentes posées à la main sur une eau (autres bords à pic), panneaux des points bornés par « Points jusqu'à » (15 m d'usine ; dangers et sorties toujours visibles) | `vue3d*.js` (et three.js dans `lib/three/`, chargés à la demande) |
+| 🎮 **Add-ons** greffés à la vue 3D, dont le jeu Cavale (chacun s'éteint dans la Configuration) | `ktaAddons.js`, `addons/` |
 
 ### 🌀 Multi-plans et inter-plan
 
 | Fonctionnalité | Module(s) clé(s) |
 |---|---|
 | **Registre multi-plans** (localStorage + ZIP IndexedDB, auto-discovery serveur `data/index.json`) | `planRegistry.js` |
+| 📥 **Garder hors ligne** un plan du serveur, ou tout un dossier de l'accueil | `planOffline.js`, `dossierHorsLigne.js` |
 | **Liaisons inter-plan « portails »** (bidirectionnelles, snapshots auto-rafraîchis, tag builtin portail) | `interPlanLinks.js` |
 | Gestionnaire « 🌀 Mes liaisons » : liste + **vue graphe SVG** (plans = nœuds, portails = arêtes) | `interPlanLinks.js`, `planNetwork.js` |
 | **Recherche multi-plans** (scan de la bibliothèque sans charger les plans) | `crossPlanSearch.js` |
@@ -88,10 +93,12 @@ Conçue pour le terrain : **100 % hors-ligne** par défaut (Service Worker + Ind
 
 | Fonctionnalité | Module(s) clé(s) |
 |---|---|
-| Session JSON Full / Avancé + conversion session → calque de données | `sessionExporter.js`, `sessionPersist.js` |
+| Session JSON Full / Avancé (aperçu avant import) + conversion session → calque de données | `sessionExporter.js`, `sessionPersist.js`, `sessionStore.js`, `interfaceImportExport.js` |
 | **Export anonymisé** (ids remappés, photos ré-encodées sans EXIF, fail-closed) | `sessionExporter.js` |
 | **Générateur de plan ZIP** (Nouveau / Modifier, mode Simple / Avancé, tuiles V2, canvas vierge ; marges blanches retirées en V2 : un plan modifié garde son repère, un nouveau plan aux calques, calage GPS ou calages d’images saisis demande s’il faut les décaler, tous ensemble) | `createConf.js` |
-| Import unifié ZIP / KMZ / GPX (drop zone home + générateur) | `homeLoader.js`, `kmzImport.js`, `gpxImport.js` |
+| Import unifié ZIP / KMZ / GPX (drop zone home + générateur), plusieurs ZIP à la fois | `homeLoader.js`, `importMasse.js`, `kmzImport.js`, `gpxImport.js` |
+| Import **SIG** : GeoJSON, KML et KMZ vectoriels convertis en plan ; GeoTIFF calé lu par le Générateur (image et calage) | `sigImport.js`, `tiffGeoref.js` |
+| **Mettre à jour le plan** : la session devient une nouvelle version du plan | `majPlan.js` |
 | 🌍 **KMZ géolocalisé** export / import round-trip (Google Earth, OsmAnd, Avenza, Locus) | `kmzExport.js`, `kmzImport.js` |
 | 📤 **GPX 1.1** export / import (TopoDroid, OsmAnd, Strava, Garmin) | `gpxIO.js`, `gpxImport.js` |
 | 🖼️ Export PNG / JPG (Rapide / Avancé + légende dessinée) · 📄 PDF imprimable A0 → A4 | `exporter.js`, `pdfExport.js` |
@@ -107,12 +114,13 @@ Conçue pour le terrain : **100 % hors-ligne** par défaut (Service Worker + Ind
 | 💾 Backups multi-rotations sessions (10 FIFO IDB) | `sessionBackups.js` |
 | 📔 **Le Carnet** : archive automatique des sorties (durée, distance, ajouts, tracé, note) + timeline multi-plans | `journal.js`, `journalUi.js` |
 | 👤 Export / import de **profil utilisateur complet** | `profileExportImport.js` |
+| 🖼️ **Mes photos** : toutes les photos de l'appareil, y compris celles d'un point supprimé | `photosGalerie.js` |
 
 ### 🆘 Mode Secours (coordination de recherche)
 
 | Fonctionnalité | Module(s) clé(s) |
 |---|---|
-| Création de scénario : équipes (palette OTAN), parcours, zones de recherche, itinéraires Pathfinder, niveau M-LVL par équipe | `secoursMode.js` |
+| Création de scénario : équipes (palette OTAN), parcours, zones de recherche, découpage en secteurs et balayage, itinéraires Pathfinder, niveau M-LVL par équipe | `secoursMode.js`, `secoursBalayage.js` |
 | Exécution terrain : 3 rôles live (👤 Opérateur / 🚨 Équipe step-by-step / 🚑 Secouriste libre), 7 statuts d'étape, timer avec pause | `secoursMode.js` |
 | Photos terrain (store IDB dédié) + rapports 3 formats × 3 scopes | `secoursPhotos.js`, `secoursMode.js` |
 | Partage scénario `.mkmsec.json` export / import avec preview | `secoursMode.js` |
@@ -121,21 +129,26 @@ Conçue pour le terrain : **100 % hors-ligne** par défaut (Service Worker + Ind
 
 | Fonctionnalité | Module(s) clé(s) |
 |---|---|
-| 🗝️ **UnlockGate** (barrière communautaire) · 🔐 **PinLock** (PIN 4-6 + biométrie) · verrouillage depuis la home | `unlockGate.js`, `pinLock.js` |
+| 👋 Écran « Bienvenue » · 🗝️ **UnlockGate** (barrière communautaire) · 🔐 **PinLock** (PIN 4-6 + biométrie) · verrouillage depuis la home | `bienvenue.js`, `unlockGate.js`, `pinLock.js` |
 | ⚖️ **Gate CGU au boot** (avant la saisie du code) + séquenceur premier lancement | `legalGate.js`, `firstRunFlow.js` |
 | 🕶️ **Mode incognito** (shim Storage + IDB, zéro trace locale) | `incognitoMode.js` |
 | 🚫 Denylist de ZIP fuités (hash SHA-256, `denylist.json`) | `planDenylist.js` |
 | 📊 Audit réseau exposé in-app + journal réseau du loader | `networkAudit.js`, `loaderNetAudit.js` |
 | 🚨 Alertes publiques (incendie, fermeture, info — `alert.json`) | `alertChecker.js`, `interfaceAlerts.js` |
+| 🔌 **Connexion serveur** facultative (éteinte par défaut) : licence signée, points d'extension neutres, présences affichées sur le plan | `ktaExtensions.js`, `proLicense.js`, `ktaPresences.js` |
 
-### 🌍 Vue OSM (opt-in réseau)
+### 🌍 Fonds de carte et sous-sol (opt-in réseau)
 
 | Fonctionnalité | Module(s) clé(s) |
 |---|---|
 | Modale OSM (ouverte par le Mode Secours) : plan projeté sur fond OpenStreetMap via géoréférencement 2 points | `osmView.js` |
-| Fond OpenStreetMap sous le plan (bouton carte du haut) : interrupteur, transparence du plan, « Ma position » | `fondOsmPlan.js` |
+| Fond de carte sous le plan (bouton carte du haut) : interrupteur, transparence du plan, « Ma position » | `fondOsmPlan.js` |
+| Choix du fond : OpenStreetMap, IGN aérien, IGN plan (un seul accord, partagé par toutes les cartes) | `fondsCarte.js` |
 | Cartes OSM (modale et widget de l'accueil) tournées à la main (deux doigts, Maj + molette, bouton nord), nord en haut à chaque ouverture | `osmView.js`, `osmHomePreview.js`, `mapBearing.js` |
 | Widget aperçu OSM sur la home | `osmHomePreview.js` |
+| Mesurer une distance ou une surface et relever des coordonnées GPS sur la carte | `osmMesure.js`, `osmCoords.js` |
+| ⛏️ **Sous-sol** (données publiques du BRGM, rien ne part sans un geste) : forages, cavités et géologie autour d'un point ou sous un plan calé, résumé, fiches, CSV et GeoJSON ; coupe du terrain avec couches géologiques, profondeur des niveaux calée sur un forage | `sousSol*.js` |
+| **Coupe du terrain** entre deux points, avec les couches géologiques lues dans les forages, et profondeur des niveaux calée sur ce qu'un forage a rencontré | `sousSolCoupe*.js`, `sousSolCouches.js`, `sousSolCalage.js` |
 | Légende du plan en lecture seule depuis les deux cartes OSM (avertissement si plusieurs plans) | `interfaceLegende.js` |
 
 ### 🎨 UI / UX
@@ -145,13 +158,13 @@ Conçue pour le terrain : **100 % hors-ligne** par défaut (Service Worker + Ind
 | 🌍 **Multi-langue FR / EN / ES** (`window.I18n`, dicos `lang/*.json`, FR fallback universel) | `langManager.js` |
 | ☀️ Thème **clair / sombre** global | `themeManager.js` |
 | 🎬 Refonte interface : header bar + sidebars unifiées + status bar | `refonteInterface.js`, `interface.js` |
-| 📱 **PWA installable** + mode hors-connexion (Service Worker précache) | `manifest.json`, `sw.js` |
+| 📱 **PWA installable** + mode hors-connexion (Service Worker précache) | `manifest.json`, `sw.js`, `swRegister.js` |
 | 🔁 UpdateChecker semver + force update sur mismatch de cache | `updateChecker.js`, `loaderSwModals.js` |
-| 🎓 Tutoriel premier lancement (26 cards, FR/EN) | `tutorial.js` |
-| 📖 Aide intégrée FR/EN + documentation in-app + contexte IA | `interfaceDocs.js` |
+| 🎓 Tutoriel premier lancement (FR / EN / ES) | `tutorial.js` |
+| 📖 Aide intégrée et documentation in-app (FR / EN / ES) + contexte IA | `interfaceDocs.js` |
 | ⌨️ Raccourcis clavier globaux + cheatsheet | `shortcuts.js`, `shortcutsCheatsheet.js` |
-| 🎬 Mode présentation · 📜 Mode Histoire (récit de sortie) | `presentationMode.js`, `modeHistoire.js` |
-| 👤 Profil utilisateur : gamification, rangs, hauts faits | `userProfile.js`, `profileGamification.js`, `profileAchievements.js` |
+| 🎬 Mode présentation · 📜 Mode Histoire (note libre et documents PDF du plan, visionneuse intégrée) | `presentationMode.js`, `modeHistoire.js`, `visionneusePdf.js` |
+| 👤 Profil utilisateur : gamification, rangs, hauts faits, fond d'écran de l'accueil · ⚙️ Configuration de l'app | `userProfile.js`, `profileGamification.js`, `profileAchievements.js`, `homeProfile.js`, `homeConfig.js` |
 
 ### ⚡ Performance et robustesse
 
@@ -223,9 +236,9 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ---
 
-## 🟢 L'application : modules JS (197 modules)
+## 🟢 L'application : modules JS (203 modules)
 
-> 137 modules chargés par `index.html` + 3 hors `index.html`. Pas de bundler ni de transpileur : la plupart sont des
+> Chargés par `index.html`, ou à la demande pour quelques-uns. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
 > chargement = l'ordre des `<script src="js/…">` d'`index.html`** (source de vérité) : les groupes ci-dessous le
 > suivent ligne à ligne. Ajouter un module = `index.html` + `sw.js > ASSETS_TO_CACHE` + sa ligne ici, à sa place
@@ -369,7 +382,13 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `fondOsmPlan.js` | Fond de carte (OSM ou IGN) sous le plan, dans la carte du plan, et son petit panneau (bouton carte du haut) |
 | `sousSolDonnees.js` | Outil Sous-sol, moteur sans interface : données publiques du BRGM autour d'un point, ville et altitude IGN, porte unique des requêtes, zones gardées (IDB) |
 | `sousSolFiches.js` | Outil Sous-sol, commun aux deux cartes : avertissement, fiches, altitude, regroupement, repères, crédit |
-| `sousSolResultats.js` | Outil Sous-sol, après une recherche : résumé, liste triée, fiche copiée ou partagée, fichiers CSV et GeoJSON (rien du plan) |
+| `sousSolResultats.js` | Outil Sous-sol, après une recherche : résumé, liste triée, fiche copiée, fichiers CSV et GeoJSON (rien du plan) |
+| `sousSolCouches.js` | Coupe du terrain, couches géologiques, calcul pur : formation de chaque passe (Île-de-France), vides décrits, couches supposées entre les forages, jamais croisées |
+| `sousSolCoupeCalcul.js` | Coupe du terrain (outil Sous-sol), calcul pur : projection sur la ligne, forages et points au sol proches, galeries coupées, épaisseur de terrain, échelle |
+| `sousSolCoupeDessin.js` | Coupe du terrain, dessin sur canvas, le même à l'écran et dans l'image enregistrée ; couche lue en couleur pleine, couche supposée en pâle |
+| `sousSolCoupeVue.js` | Coupe du terrain, à côté de la carte ou en grand : dessin, repère au doigt, objet ou couche touchés, légende par formation, réserve, liste des forages, image |
+| `sousSolCoupe.js` | Coupe du terrain, sur les cartes de l'accueil et du plan : ligne A-B posée et déplacée, bande, relief (IGN) et couches des forages (BRGM) demandés au geste « Voir la coupe », carte et coupe ensemble, objet choisi entouré sur la carte |
+| `sousSolCalage.js` | Outil Sous-sol, sur un plan : galerie sous un forage, profondeur des niveaux calée sur le vide qu'il a rencontré (proposé quand le BRGM le décrit), aperçu avant et après, forages en désaccord |
 | `sousSolCarte.js` | Outil Sous-sol, interface sur la carte de l'accueil : « Chercher ici », recherche par ville ou point, zones gardées |
 | `sousSolPlan.js` | Outil Sous-sol sur un plan calé : points posés par le géoréférencement, zone demandée élargie et arrondie, consultation seule |
 | `osmHomePreview.js` | Widget Vue OSM de l'accueil : plans géoréférencés empilés sur le fond choisi, sans charger de plan |
@@ -574,6 +593,7 @@ rejoue tout le pre-commit. Consultatif = appelé sans `|| exit`, il avertit sans
 | `check-calage-projection.js` | Calage A / B (C) faux : plan tangent inexact ou modèle historique modifié, confrontés à une géodésie indépendante | pre-commit |
 | `check-calque-session.js` | Calque rapatrié en session verrouillé sans sa copie, ou copie non défensive | pre-commit |
 | `check-calques-groupe.js` | Calque ajouté à un groupe (`layerEditor`…) retiré par `calque.remove()` : il reste dans le groupe (calques morts, mémoire, fantômes au ≡) | pre-commit |
+| `check-code-mort.js` | Globale, fonction, classe `kta-` ou clé de texte que plus rien n'utilise (nom assemblé compris) ; exceptions avec raison dans le script | pre-commit |
 | `check-commentaires.js` | Commentaire d'historique (version en tête, « ligne N », garde-fou inexistant) au-delà du cliquet | pre-commit |
 | `check-connexion-serveur.js` | Validation de `serverConnection` divergente entre l'app et ConfAdmin, index injoignable pris pour OFF, requête parasite | pre-commit |
 | `check-constantes-orphelines.js` | Constante MAJUSCULE utilisée dans `js/` mais déclarée nulle part | pre-commit |
@@ -632,6 +652,9 @@ rejoue tout le pre-commit. Consultatif = appelé sans `|| exit`, il avertit sans
 | `check-osm-etiquettes.js` | Ajout par étiquette dans la pile OSM de l'accueil sensible à la casse ou symétrique | pre-commit |
 | `check-osm-outils.js` | Outils mesure / coordonnées de la Vue OSM non exclusifs, différents entre les vues ou non démontés | pre-commit |
 | `check-sous-sol.js` | Outil Sous-sol : requête hors de la porte unique, case décochée, en incognito ou interrupteur `OUVERT_A_TOUS` baissé, texte qui le dirait réservé au Mode Développeur, domaine absent d'un texte de transparence ou d'une CSP | pre-commit |
+| `check-coupe-terrain.js` | Coupe du terrain : calcul exécuté (projection, forages, galeries, épaisseurs, échelle), ligne envoyée non arrondie ou sans geste, réserve ou grossissement perdus, donnée du plan dans l'image | pre-commit |
+| `check-coupe-couches.js` | Couches géologiques de la coupe : code dans deux formations, couleurs proches, couches croisées ou hors de l'ordre sur 600 terrains tirés au hasard, fond hors des forages qui l'encadrent, forage impossible non exclu, zone d'un plan plus fine que la règle, réponse coupée tue, « supposé » absent d'un texte | pre-commit |
+| `check-calage-forage.js` | Profondeur calée sur un forage : calcul exécuté (plan à un ou plusieurs niveaux, tous les niveaux suivent, écarts gardés, refus au-dessus de la surface, galerie sous le point, forages en désaccord, retour en arrière), profondeur atteinte proposée comme celle du vide, textes manquants | pre-commit |
 | `check-osm-pile.js` | Pile de plans du widget OSM : principal mal promu, groupes morts gardés | pre-commit |
 | `check-outils-dessin-sync.js` | Pastille d'outil de dessin qui ment après Ctrl+Z | pre-commit |
 | `check-pdf-texte.js` | Texte de PDF hors police (accents perdus, symboles) ou texte libre non filtré par `ktaTextePdf` | pre-commit |
@@ -684,6 +707,7 @@ rejoue tout le pre-commit. Consultatif = appelé sans `|| exit`, il avertit sans
 | `check-wakelock.js` | Écran allumé non repris (verrou fantôme iOS), vibration active par défaut | pre-commit |
 | `check-xss.js` | Gestionnaire inline dans la fiche d'un point, filtre d'entrée qui laisse passer une charge d'attaque, `ktaConfirm` à balisage sans `opts.html` (cliquet du nombre d'appels `html`) ou avec un échappement en trop, donnée brute dans un `ktaConfirm` html ou une infobulle `bindTooltip` | pre-commit |
 | `check-readme-modules.js` | Tables de ce README (modules `js/`, `css/`, `scripts/`, `docs/architecture/`) désaccordées des fichiers et d'`index.html` | pre-commit |
+| `check-schema-archi.js` | Schéma `overview.svg` (fabriqué depuis sa table `PLAN`, `--ecrire`) et « Fonctionnalités principales » de ce README : tout module de `js/` y a sa place | pre-commit |
 
 **Outils**
 
@@ -748,12 +772,12 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-recaler-niveau.js` | « Dans quel niveau es-tu ? » au recalage sur la carte et au picker « Où es-tu ? » (plan multi-niveau) |
 | `smoke/checkup-home-scroll.js` | Accueil atteignable en petite fenêtre PC |
 | `smoke/checkup-icone-defaut.js` | Icône d'un point sans tag quand le plan-config déclare l'ancien pin par défaut |
-| `smoke/checkup-accueil-structures.js` | Carte de l'accueil, plans fictifs aux milliers de structures : une toile par plan, éléments de page et dessins comptés (glissé, zoom, bascule, épaisseur), rendu lu au pixel, plans superposés, vue tournée (Chromium puis WebKit) |
+| `smoke/checkup-accueil-structures.js` | Carte de l'accueil, plans fictifs aux milliers de structures : une toile par plan, éléments de page et dessins comptés (glissé, zoom, bascule, épaisseur), rendu lu au pixel, plans superposés, vue tournée ; aucune ligne entre les tuiles du fond, titre hors des pastilles d'une fenêtre d'iPad (Chromium puis WebKit) |
 | `smoke/checkup-accueil-icones-poi.js` | Carte de l'accueil, plan serveur fictif sans table `icons` ou aux `icons` partielles : icônes du catalogue, icône du plan gardée, icône rangée sous `icon/` dans le dossier du plan trouvée là (sondée ou déclarée), aucun rond (Chromium puis WebKit) |
 | `smoke/checkup-accueil-fiche-poi.js` | Fiche d'un POI de la carte de l'accueil, plan serveur fictif multi-niveau : description entière, tag et niveau, photos du point, « Ouvrir le plan sur ce point » (plan centré, niveau actif, fiche du plan ouverte), fenêtre au téléphone selon la case (Chromium et WebKit, 1024 et 390 px) |
 | `smoke/checkup-goto-fiche.js` | « Ouvrir le plan sur ce point » sur un plan déjà visité : fiche ouverte tout de suite, session, tracker et vue laissée ne gagnent jamais sur la cible (processeur × 6, calque lent, niveau laissé), ni recentrage ni fiche si l'utilisateur a bougé la carte |
 | `smoke/checkup-tracker-niveau-plan.js` | Niveau du tracker au changement de plan : jamais celui du plan quitté, celui laissé sur le plan retrouvé avec sa trace |
-| `smoke/checkup-accueil-select.js` | Sélecteur de plan de la Vue carte de l'accueil : contraste mesuré sur les pixels (WebKit peint un `<select>` natif sans lire son fond), flèche, 32 px au doigt, sombre et clair |
+| `smoke/checkup-accueil-select.js` | Sélecteur de plan de la Vue carte de l'accueil : contraste mesuré sur les pixels (WebKit peint un `<select>` natif sans lire son fond), flèche, 32 px au doigt ; textes secondaires de « Mon profil » et du Secours, sombre et clair |
 | `smoke/checkup-icones-ui.js` | Icônes SVG de l'interface (accueil, Configuration et ses fenêtres, barre de la carte, Tracker, export, fenêtres d'outils de la carte, barres du haut et du bas, fiche d'un point, Mode Secours, vue 3D, Générateur, Tableur, Mes photos, tutoriel, pied de page, Profil et son export, sélection multiple, recalage, rapport de session, recherche multi-plans, Mes liaisons, calibrage, ConfAdmin) sans emoji ; Documentation et Aide : bonne icône pour 🧭 Tracker / 🧭 Boussole, aucun emoji migré hors « autre sens » |
 | `smoke/checkup-icones-zip.js` | Icônes personnalisées embarquées dans un plan ZIP |
 | `smoke/checkup-import-masse.js` | Copie réelle (lisible) d'un ZIP mémorisé par l'import multiple |
@@ -792,6 +816,8 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-fonds-carte.js` | Fonds de carte (OSM, IGN aérien, IGN plan ; tuiles fabriquées) de la Vue OSM, du widget de l'accueil et du briefing Secours : sélecteur, attribution toujours visible, anciennes tuiles retirées, repli OSM hors couverture, choix partagé, suivi en direct et retenu, capture du briefing lisible avec les tuiles IGN, aucune requête IGN sans la case Vue OSM ni en incognito, sélecteurs à 390 px |
 | `smoke/checkup-sous-sol.js` | Outil Sous-sol (réponses BRGM et IGN fabriquées) : ouvrir, bouger la carte et changer le rayon sans requête, « Chercher ici » = la zone du cercle, case décochée et incognito sans requête, calques, fiches, pannes, CSP, zones gardées hors ligne, transparence, icône au téléphone, résumé, liste, fichiers, volume maximal, 390 px et tablette |
 | `smoke/checkup-sous-sol-plan.js` | Outil Sous-sol sur un relevé fictif calé en mémoire (réponses fabriquées) : zone envoyée élargie et arrondie, points à leur place, altitude au toucher, plan orienté, plan non calé, hors ligne, rien dans la session ni les groupes du plan, forage face aux niveaux, bas du plan au-dessus de la bande par un vrai glissé, 390 px et PC, sombre et clair |
+| `smoke/checkup-coupe-terrain.js` | Coupe du terrain, accueil et relevé fictif calé en mémoire (réponses fabriquées) : rien ne part avant « Voir la coupe », ligne arrondie, case coupée / incognito / hors ligne sans requête, relief absent ou troué, couches des forages (passe touchée et au clavier, vide, fond supposé jamais croisé, interrupteur, service refusé, réponse coupée), galeries et épaisseurs recalculées à part, point retenu, glissé d'un bout sans rien redessiner, plan orienté, image sans rien du plan, carte et coupe ensemble (repères touchables, lien dans les deux sens, plein écran et retour sans requête, forages sans recherche, points au sol, notes), 320 px à PC, sombre et clair |
+| `smoke/checkup-calage-forage.js` | Profondeur calée sur un forage, relevé fictif calé en mémoire (réponses fabriquées) : fiche dedans, à côté, loin, sans profondeur, un seul niveau ; fenêtre sans rien de choisi d'avance, aperçu, refus, Valider, annuler, deux forages en désaccord, vide décrit par le BRGM (demandé au bouton, proposé, jamais écrit sans valider), plan quitté, aucune requête de plus, coupe du terrain qui suit, 320 px à PC, sombre et clair |
 | `smoke/checkup-osm-empilement.js` | Vue OSM : les POI restent au-dessus des tuiles du plan |
 | `smoke/checkup-osm-legende.js` | Légende du plan en lecture seule depuis les deux cartes OSM |
 | `smoke/checkup-home-outils-fermes.js` | Outils de la carte de l'accueil (Mesurer, Coordonnées, « 📍 Moi », plein écran) fermés à l'ouverture d'un plan |
@@ -851,7 +877,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-repositionner.js` | « Repositionner » un POI de session à la souris |
 | `smoke/checkup-retour-accueil.js` | Fermer un plan le vide, « Reprendre » le retrouve |
 | `smoke/checkup-rotation-bloquee.js` | Option « Bloquer la rotation de la carte » : deux doigts et Maj + molette coupés sur la carte du plan et les deux cartes OSM, plan orienté et vue 3D intacts, coût mesuré option active |
-| `smoke/checkup-rotation-manuelle.js` | Rotation manuelle de la carte 2D : seuil des deux doigts, bouton nord, outils armés, fiches et exports sous rotation, barre 2D en paysage bas |
+| `smoke/checkup-rotation-manuelle.js` | Rotation manuelle de la carte 2D : seuil des deux doigts, bouton nord, outils armés, fiches et exports sous rotation, butée de la vue tournée, barre 2D en paysage bas |
 | `smoke/checkup-rotation-memoire.js` | Carte tournée sur un plan lourd : canvas sous son budget, leviers ULTRA forcés puis rendus au nord, POI touchables, choix de l'utilisateur et case « Alléger la carte tournée » respectés |
 | `smoke/checkup-secours-une-intervention.js` | Une seule intervention Secours active à la fois sur un plan |
 | `smoke/checkup-stockage-refuse.js` | Premier lancement avec le stockage du site refusé (écriture ou accès qui lève) : message une fois, conditions une fois, accueil atteint ; cas normal inchangé |
@@ -882,10 +908,12 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/plan-v2-mire.js` | Plan tuilé V2 fictif à détails fins (damiers de 1 px, texte bitmap), tuiles PNG du Générateur fabriquées en Node : netteté de l'export GeoTIFF (`checkup-export-sig.js`) |
 | `smoke/plan-synthetique.js` | Relevé fictif minimal servi par interception (`KTA_PLAN_SYNTH=1`) pour une copie de travail sans `data/test` ; branché au checkup de la visionneuse PDF |
 | `smoke/checkup-cavale.js` | Add-on Cavale sur un plan fictif : comme un add-on livré (ConfAdmin, Configuration, 🎮, cache au premier lancement), porte de contrôle, tirs du joueur et des policiers, délits et témoin, vie, recherche qui monte et retombe (étoiles du bandeau), arrestation, repartir, voitures et gyrophare, mesures, pression policière par cran (§ 32, `KTA_CAVALE_SEUL=police`), sang, corps couchés et victimes (§ 33, `KTA_CAVALE_SEUL=sang` : ancien record lu, case « Sang », plafond de 30 corps, traînée et pare-brise, record de victimes), coût des corps aux crans 4-5 (§ 34, `KTA_CAVALE_SEUL=corps`), au doigt sous Chromium et WebKit, téléphone et tablette (§ 35, `KTA_CAVALE_SEUL=tactile` : vrais touchers sur chaque bouton dont Quitter, boutons de tir à hauteur de pouce sur tablette, Accélérer au volant), retrait et plantage sans trace |
+| `smoke/checkup-pied-pente-3d.js` | Pied d'une pente de masse au sol en 3D (relevé fictif seul, WebKit) : dessus de la masse et sol peints, aucune colonne de l'image où les deux se mélangent, sol relevé et abaissé, à hauteur d'yeux et vu d'en haut ; `KTA_REF=<commit>` rejoue une ancienne version |
+| `smoke/checkup-points-3d.js` | Distance des points en 3D (relevé fictif seul) : 15 m d'usine, fondu, danger / sortie / membre jamais bornés, derrière un pilier lisible, curseur et dernier cran retenus, vue d'en haut et urgence sans borne, partie qui fige, ligne ⚙️ au téléphone en trois langues |
 | `smoke/checkup-vue3d-vue-retenue.js` | Vue d'édition de la 3D retenue par plan, au doigt sur iPad émulé : retour à hauteur d'yeux retenu, stockage du site plein (vue gardée pour la page, autres préférences intactes, un seul toast « mémoire pleine »), Chromium et WebKit |
 | `smoke/checkup-jauge-stockage.js` | Jauge du stockage local de l'Inspecteur, téléphone 390 px, Chromium et WebKit : total = somme recalculée (nom + valeur, compte de WebKit), plus grosses clés dans l'ordre, autres clés groupées sans nom, alerte à 95 %, 100 % au refus réel du navigateur, rappel en tête après une écriture refusée |
 | `smoke/checkup-compte-stockage.js` | Un seul compte du localStorage, IndexedDB coupé, Chromium et WebKit : session avec apostrophe typographique et emoji, même total pour la mesure des sessions, la jauge de l'Inspecteur et le module de stockage (compte de WebKit, 5 Mio), alerte au-delà de son seuil avant le refus réel du navigateur |
-| `smoke/checkup-prefs-stockage-plein.js` | Préférences gardées pour la page quand le localStorage est plein (Chromium et WebKit, iPhone émulé) : croix et tuile 🪧 du guidage, bandeau qui ne revient pas, un seul toast « mémoire pleine », notifications, épaisseur des traits, add-ons ; place libérée → écriture au stockage |
+| `smoke/checkup-prefs-stockage-plein.js` | Préférences gardées pour la page quand le localStorage est plein (Chromium et WebKit, iPhone émulé) : croix et tuile 🪧 du guidage, bandeau qui ne revient pas, un seul toast « mémoire pleine », notifications, épaisseur des traits, add-ons, thème gardé après son rechargement ; place libérée → écriture au stockage ; pas de fausse fenêtre « sessions pleines » au démarrage |
 | `smoke/checkup-purge-anciennes-copies.js` | Anciennes copies de session en localStorage, téléphone 390 px, Chromium et WebKit : garde de 7 jours, date de première copie gardée après un démarrage en repli, purge d'urgence dès 80 % après Backup, réglage refusé → un événement `mktm:stockage-plein` et une purge, session refusée en repli → une seule fenêtre « Mémoire des sessions pleine » |
 | `smoke/checkup-vue-3d.js` | Vue 3D : rien au démarrage, tuile grisée sans échelle, ouverture depuis la tuile, scène, mur sous le pilier, butée, vue plongeante, perte et reprise du contexte WebGL, « Je suis ici ? », WebGL absent, collisions (6 obstacles, 12 angles, pas rapides), pas rapide, inclinaison, boussole, modes galerie et mixte (galerie qui débouche sur une chambre), halo des dangers, ⭐ des favoris, membres d'une extension factice, réglages ⚙️ Portée et Lampe (intensité, faisceau, Plein jour), cavage comblé jusqu'aux structures, zoom de la vue plongeante, scène refaite quand les données changent vue ouverte (session, annulation, calque rapatrié puis restitué, légende, rafale, geste), dessin en vue plongeante avec les outils de la carte (§ 28 : pilier, murs, zone, tracé, mesure, niveau de la 3D, gestes, extinction, greffe, lecture seule, plan au sol), zone reliée à plusieurs niveaux (§ 29 : vue et obstacle sur chacun des siens, scène refaite au décochage), vue d'édition (§ 30 : caméra libre au doigt, ⌖, survol, niveau sans passage, bandeau, segments et angles de la mesure, panneaux lisibles, plan au sol au point visé, parois et sol unis 🧱 coupé, vue retenue par plan, tuile ⚙️ sur la colonne 🛠️) ; mesures sur un plan dense synthétique (portée de 20 à 100 m, plongée dézoomée, scène refaite, `KTA_V3D_PERF=dessin`) |
 
@@ -990,6 +1018,22 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 > Journal complet, du plus récent au plus ancien — l'historique de référence avec les commits Git. À chaque release, la nouvelle entrée s'ajoute **en tête de cette section** (le reste du README reste stable).
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
+
+#### v2.44.0 (30/12/2026) — Coupe du terrain, points de la vue 3D à bonne distance, réglages qui tiennent (branche `Karma_dev`)
+
+> Écart avec la prod v2.43.1.
+
+- ⛰️ **Coupe du terrain** (`js/sousSolCoupe.js`, `sousSolCoupeCalcul.js`, `sousSolCoupeDessin.js`, `sousSolCoupeVue.js`, nouveaux) : ligne A-B jusqu’à 10 km sur la carte de l’accueil ou sur un plan calé ; relief de l’IGN de profil, forages proches à leur profondeur, galeries du plan dessous avec l’épaisseur de terrain ; image à enregistrer. Carte et coupe s’affichent ensemble (dessous en portrait, à droite en paysage), un forage touché d’un côté se retrouve de l’autre. Rien ne part avant « Voir la coupe », la ligne part arrondie.
+- 🪨 **Couches géologiques** (`js/sousSolCouches.js`, nouveau) : une couleur par formation, texte du forage au toucher ; entre deux forages, un fond pâle dit « supposé », qu’on peut éteindre. Domaine nouveau `data.geoscience.fr` (BRGM), à ajouter à la CSP des serveurs ; sans lui, la coupe s’ouvre sans couches.
+- 📉 **Caler la profondeur sur un forage** (`js/sousSolCalage.js`, nouveau) : un forage qui tombe dans une galerie donne le toit ou le sol du vide, tous les niveaux descendent ou remontent d’autant, rien ne change sans Valider ; vide décrit par le BRGM proposé comme départ. **Plan à un seul niveau** : la profondeur de ses galeries se saisit, pour l’outil Sous-sol seulement.
+- 🧭 **Outil Sous-sol** : bande réductible, « Nouvelle recherche », un seul outil à la fois, crédit de la carte immobile ; boutons Partager et doublon de « Plans & filtres de la carte » retirés.
+- 🧊 **Vue 3D** : curseur **Points jusqu’à** (5 à 100 m ou toute la portée, 15 m d’usine ; dangers, sorties, membres et arrivée jamais bornés, aucune borne en urgence ou en Secours) ; plus de clignotement au pied d’une pente de sol relevé ; plus de bande d’ombre en travers des arcs ; un appareil sous 10 images par seconde baisse enfin sa finesse.
+- 🗺️ **Carte** : vue tournée, tout le plan peut venir à l’écran ; accueil en grand sur iPad, plus de lignes entre les tuiles ni de titre caché par les boutons du système.
+- 🧠 **Mémoire du navigateur pleine** (`themeManager.js`, `ktaStockageLocal`, `sessionPersist.js`) : le thème choisi survit au rechargement, une vingtaine de réglages tiennent pour la page, un refus réseau reste un refus, plus de fausse fenêtre « Mémoire des sessions pleine » au démarrage.
+- ☀️ **Lisibilité** : textes sous 4,5:1 repris (Secours, urgence, « Mon profil », filtres, export de profil, survols), dans les deux thèmes.
+- 📊 **Exports en tableau** : un nom qui commence par `=`, `+`, `-` ou `@` n’est plus lu comme une formule (`ktaFichier.js` > `ktaCelluleCsv`).
+- 🎮 **Jeux** : Cavale (coup de feu sans témoin sans étoile, voiture de police à voler), MKMG (Quitter répond au doigt).
+- 🧹 **Code** : garde-fou `check-code-mort.js`, schéma d’architecture fabriqué et contrôlé (`check-schema-archi.js`) ; 7 fonctions, 33 classes et 22 textes par langue retirés.
 
 #### v2.43.1 (27/12/2026) — Outil Sous-sol ouvert à tous, vue 3D sans à-coups, accueil fluide sur iPad (branche `Karma_dev`)
 
@@ -10768,6 +10812,8 @@ Pattern `height: auto !important; max-height: 90vh !important;` appliqué sur 6 
 </details>
 
 ### 🗂️ Résumés des versions précédentes
+
+> 🕳️ **v2.43.1 — Outil Sous-sol ouvert à tous, vue 3D sans à-coups, accueil fluide sur iPad** : par-dessus la v2.43.0 (vue 3D plus réaliste, niveau noyé, prise en main du tracker, plus de carte de surface hors ligne), jamais mise en prod seule. **Sous-sol** : résumé, liste triée, fiche à partager, fichiers CSV et GeoJSON. **Vue 3D** : matières préparées d’avance, murs bâtis pierre par pierre jusqu’à 30 m, échelle rouillée au bon gabarit. **Accueil** : un plan de plusieurs milliers de structures ne fige plus la carte. Crédits complétés.
 
 > 🪨 **v2.43.0 — Vue 3D plus réaliste, niveau noyé, prise en main du tracker, plus de carte de surface hors ligne** : menu **Textures** en quatre crans, le nouveau cran **Élevé** redessine la roche, les murs, les effondrements, le sol, le ciel, le métal, le bois, l’eau et la lampe (Mixte et Structures) ; eau au fond d’un **sol abaissé**, **pentes** de l’eau posées à la main, plafond au-dessus de l’eau réglable par plan ; **niveau noyé** (l’itinéraire n’y entre jamais) ; **prise en main du tracker** en quatre étapes ; exports par la feuille de partage sur **iPhone** ; fiche complète d’un point sur la carte de l’accueil ; thème clair réécrit en jetons. **Fonds de carte** : licence affichée avec chaque crédit, et plus d’enregistrement hors ligne ni de case pour masquer les crédits (règles d’OpenStreetMap). Outil **Sous-sol** : forages, carrières, mouvements de terrain et cavités du BRGM autour d’un lieu, depuis l’accueil ou un plan calé.
 

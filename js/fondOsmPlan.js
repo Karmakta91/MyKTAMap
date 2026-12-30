@@ -630,29 +630,22 @@
   function _lireTransparence() {
     const id = _planCourant();
     if (!id) return TRANSPARENCE_DEFAUT;
-    try {
-      const v = Number.parseInt(localStorage.getItem(CLE_TRANSPARENCE + id), 10);
-      return (v >= 0 && v <= 100) ? v : TRANSPARENCE_DEFAUT;
-    } catch(e) { return TRANSPARENCE_DEFAUT; }
+    const v = Number.parseInt(window.ktaStockageLocal.lire(CLE_TRANSPARENCE + id), 10);
+    return (v >= 0 && v <= 100) ? v : TRANSPARENCE_DEFAUT;
   }
   function _ecrireTransparence(v) {
     const id = _planCourant();
-    if (!id) return;
-    try { localStorage.setItem(CLE_TRANSPARENCE + id, String(v)); } catch(e) { /* stockage plein ou bloqué */ }
+    if (id) window.ktaStockageLocal.ecrire(CLE_TRANSPARENCE + id, String(v));
   }
   function retirer(planId) {
-    if (!planId) return;
-    try { localStorage.removeItem(CLE_TRANSPARENCE + planId); } catch(e) { /* rien */ }
+    if (planId) window.ktaStockageLocal.retirer(CLE_TRANSPARENCE + planId);
   }
   function transferer(ancienId, nouveauId) {
     if (!ancienId || !nouveauId || ancienId === nouveauId) return;
-    try {
-      const v = localStorage.getItem(CLE_TRANSPARENCE + ancienId);
-      if (v != null && localStorage.getItem(CLE_TRANSPARENCE + nouveauId) == null) {
-        localStorage.setItem(CLE_TRANSPARENCE + nouveauId, v);
-      }
-      localStorage.removeItem(CLE_TRANSPARENCE + ancienId);
-    } catch(e) { /* rien */ }
+    const S = window.ktaStockageLocal, v = S.lire(CLE_TRANSPARENCE + ancienId);
+    // Copie refusée : l'original reste au stockage.
+    if (v != null && S.lire(CLE_TRANSPARENCE + nouveauId) == null && !S.ecrire(CLE_TRANSPARENCE + nouveauId, v)) return;
+    S.retirer(CLE_TRANSPARENCE + ancienId);
   }
 
   function etat() {

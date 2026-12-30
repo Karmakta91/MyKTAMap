@@ -8,8 +8,9 @@
 //   fiches des points, regroupement, repères, puces des calques, messages de panne, crédit.
 // Expose window.KtaSousSolFiches, lu par sousSolCarte.js (carte de l'accueil) et sousSolPlan.js (carte du plan).
 // Une `vue` = { map, versCarte(o) → position Leaflet, res, surAltitude(), decimales?, noteAltitude?, niveaux?(o) → textes,
-//   marges?(), cote? } : la carte où la fiche s'ouvre, le résultat affiché, la place qu'elle y a (px), et ce qui part
-//   pour une altitude. 🔒 `niveaux` parle du plan : montré à l'écran, jamais dans le texte copié ou partagé.
+//   calage?(o) → { textes, boutons: [{ geste, ico, texte }], agir(geste) } | null (sousSolCalage.js), marges?(), droite?(), cote?, prendre?(o) → pris (coupe ouverte : sousSolCoupe.js) } : la
+//   carte où la fiche s'ouvre, le résultat affiché, la place qu'elle y a (px), et ce qui part pour une altitude.
+//   🔒 `niveaux` et `calage` parlent du plan : montrés à l'écran, jamais dans le texte copié.
 // Aucune requête ici : tout passe par window.KtaSousSol (sousSolDonnees.js), sa porte.
 // 🔒 Tout texte venu du réseau passe par ktaEsc avant d'entrer dans le HTML.
 // 🩸 La fiche est une popup de la CARTE, pas du marqueur : l'autoPan déplace la vue, qui retire et repose les
@@ -48,7 +49,7 @@
   }
   function _toast(msg, type) { if (window.OOMGuard && window.OOMGuard.showToast) window.OOMGuard.showToast(msg, type || "info"); }
   function _texteErreur(code) {
-    return _t("soussol.err." + code, { brgm: S.DOMAINES.brgm, ign: S.DOMAINES.ign });
+    return _t("soussol.err." + code, S.DOMAINES);
   }
 
   // ── Avertissement ──────────
@@ -97,16 +98,18 @@
     }
     return l.filter(function (x) { return x[1]; });
   }
-  function _corpsFiche(vue, o) {
-    const niveaux = vue.niveaux ? vue.niveaux(o) : [];
+  function _blocNiveaux(textes) {
+    return textes.length ? '<div class="kta-soussol-niveaux">' + textes.map(function (txt, i) {
+      return '<div class="kta-popup-desc' + (i ? " kta-tx-muted" : "") + '">' + esc(txt) + "</div>";
+    }).join("") + "</div>" : "";
+  }
+  function _corpsFiche(vue, o, calage) {
     return '<div class="kta-popup-desc kta-tx-muted">' + _ico(ICONES[o.c]) + " " + esc(_t("soussol.un." + o.c)) +
       (o.id ? " · " + esc(o.id) : "") + "</div>" + _lignes(o).map(function (x) { return _ligne(x[0], x[1]); }).join("") +
       (o.doublon ? '<div class="kta-popup-desc">' + esc(_t("soussol.fiche.doublon", { ref: o.doublon })) + "</div>" : "") +
-      (niveaux.length ? '<div class="kta-soussol-niveaux">' + niveaux.map(function (txt, i) {
-        return '<div class="kta-popup-desc' + (i ? " kta-tx-muted" : "") + '">' + esc(txt) + "</div>";
-      }).join("") + "</div>" : "");
+      _blocNiveaux(vue.niveaux ? vue.niveaux(o) : []) + _blocNiveaux(calage ? calage.textes : []);
   }
-  // Fiche en texte, à copier ou à partager : la donnée publique, sa position, sa source, sa licence et sa date.
+  // Fiche en texte, à copier (décision produit : pas de bouton Partager, nulle part dans l'app) : la donnée publique, sa position, sa source, sa licence et sa date.
   function texteFiche(o, res) {
     return [nomDe(o), _t("soussol.un." + o.c) + (o.id ? " · " + o.id : "")].concat(_lignes(o).map(function (x) {
       return _t("soussol.fiche." + x[0]) + " " + x[1];
@@ -117,9 +120,7 @@
   // Séparateur décimal de la langue affichée.
   function virgule() { return (1.5).toLocaleString(_locale()).charAt(1); }
   function _boutonsTexte() {
-    return '<button class="kta-popup-btn" type="button" data-soussol-copier="1">' + _ico("copy") + " " + esc(_t("soussol.fiche.copier")) + "</button>" +
-      (typeof navigator.share === "function" ? '<button class="kta-popup-btn" type="button" data-soussol-partager="1">' + _ico("share-2") + " " +
-        esc(_t("soussol.fiche.partager")) + "</button>" : "");
+    return '<button class="kta-popup-btn" type="button" data-soussol-copier="1">' + _ico("copy") + " " + esc(_t("soussol.fiche.copier")) + "</button>";
   }
   function _brancherTexte(vue, p, o) {
     const el = p.getElement && p.getElement();
@@ -130,18 +131,12 @@
     sur("[data-soussol-copier]", function (txt) {
       window.ktaCopierTexte(txt).then(function (ok) { _toast(_t(ok ? "soussol.fiche.copiee" : "soussol.fiche.copieRefusee"), ok ? "success" : "warn"); });
     });
-    // Feuille de partage fermée sans choix : AbortError, rien à dire.
-    sur("[data-soussol-partager]", function (txt) {
-      navigator.share({ text: txt }).catch(function (x) {
-        if (!x || x.name !== "AbortError") _toast(_t("soussol.fiche.partageRefuse"), "warn");
-      });
-    });
   }
   const OPTS_POPUP = { closeButton: true, autoClose: true, autoPan: true, minWidth: 200, maxWidth: 270, className: "kta-osm-popup" };
   function popup(vue, o, html, fiche) {
     const bas = vue.marges ? vue.marges() : 20, cote = vue.cote || 20;
     // Fiche d'un objet : fenêtre au téléphone, comme celle d'un POI (fichePleinEcran.js). Le sol reste une bulle.
-    const opts = Object.assign({ autoPanPaddingTopLeft: L.point(cote, 60), autoPanPaddingBottomRight: L.point(cote, bas) },
+    const opts = Object.assign({ autoPanPaddingTopLeft: L.point(cote, 60), autoPanPaddingBottomRight: L.point(cote + (vue.droite ? vue.droite() : 0), bas) },
       OPTS_POPUP, fiche ? { ktaFiche: true, ktaBorneFenetre: true } : null);
     const p = L.popup(opts).setLatLng(vue.versCarte(o)).setContent(html);
     p.openOn(vue.map);
@@ -172,10 +167,16 @@
   }
   // Altitude donnée par le BRGM : sa ligne suffit, pas de bouton. Ouvrir une fiche n'envoie jamais rien.
   function ouvrirFiche(vue, o) {
-    const connue = o.sol !== null && o.sol !== undefined;
+    const connue = o.sol !== null && o.sol !== undefined, calage = vue.calage ? vue.calage(o) : null;
     const p = popup(vue, o, '<div class="kta-popup-point"><b>' + esc(nomDe(o)) + '</b><div data-kta-fiche-corps="1">' +
-      _corpsFiche(vue, o) + '</div><div class="kta-popup-actions kta-soussol-gestes">' + (connue ? "" : boutonAltitude(vue)) +
-      _boutonsTexte() + "</div></div>", true);
+      _corpsFiche(vue, o, calage) + '</div><div class="kta-popup-actions kta-soussol-gestes">' + (connue ? "" : boutonAltitude(vue)) +
+      (calage ? calage.boutons : []).map(function (b) {
+        return '<button class="kta-popup-btn" type="button" data-soussol-calage="' + b.geste + '">' + _ico(b.ico) + " " + esc(b.texte) + "</button>";
+      }).join("") + _boutonsTexte() + "</div></div>", true);
+    const el = calage && p.getElement && p.getElement();
+    if (el) el.querySelectorAll("[data-soussol-calage]").forEach(function (b) {
+      b.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); calage.agir(b.getAttribute("data-soussol-calage")); });
+    });
     brancherAltitude(vue, p, o.lat, o.lon);
     _brancherTexte(vue, p, o);
   }
@@ -189,12 +190,18 @@
         esc(_t("soussol.groupe.reste", { n: _nb(g.objets.length - LISTE_MAX) })) + "</div>" : "") + "</div></div>", true);
     const el = p.getElement && p.getElement();
     if (el) el.querySelectorAll(".kta-soussol-ligne").forEach(function (b) {
-      b.addEventListener("click", function (e) { e.stopPropagation(); ouvrirFiche(vue, l[Number(b.getAttribute("data-i"))]); });
+      b.addEventListener("click", function (e) {
+        e.stopPropagation();
+        const o = l[Number(b.getAttribute("data-i"))];
+        if (vue.prendre && vue.prendre(o)) vue.map.closePopup(); else ouvrirFiche(vue, o);
+      });
     });
   }
 
   // ── Marqueurs ──────────
-  // Regroupement glouton au pixel des objets cochés : `px(o)` → { x, y } au zoom courant, `r` : rayon de groupe (px).
+  // Regroupement glouton au pixel des objets cochés : `px(o)` → { x, y } au zoom courant, `r` : rayon de groupe (px). Un groupe
+  // marqué `dessus` (sousSolCoupe.js) passe devant les autres ; touché, il ne déplace pas la carte (Leaflet le ferait, de travers sur une
+  // vue tournée).
   function grouper(objets, coches, px, r) {
     const cases = new Map(), liste = [];
     objets.forEach(function (o) {
@@ -263,7 +270,7 @@
   // `pane` : pane Leaflet de la carte du plan.
   function _marqueur(vue, g, pane) {
     const nom = g.objets.length === 1 ? nomDe(g.objets[0]) : _t("soussol.groupe.titre", { n: _nb(g.objets.length) });
-    return L.marker(vue.versCarte(g), Object.assign({ icon: _iconeGroupe(g), title: nom, alt: nom }, pane ? { pane: pane } : null));
+    return L.marker(vue.versCarte(g), Object.assign({ icon: _iconeGroupe(g), title: nom, alt: nom, zIndexOffset: g.dessus ? 1000 : 0, autoPanOnFocus: !g.dessus }, pane ? { pane: pane } : null));
   }
 
   // Repères d'une carte : ceux que `visible(g)` retient, posés par lots de LOT_POSE, un par image (un grand écran en
@@ -302,9 +309,9 @@
   }
 
   // ── Bande de résultats ──────────
-  // Puces des calques. etatDe(id) → { n, tronque, erreur }, ou rien tant que la couche n'a pas répondu.
-  function puces(coches, etatDe) {
-    return S.COUCHES.map(function (c) {
+  // Puces des calques, ou de ceux d'`ids`. etatDe(id) → { n, tronque, erreur }, ou rien tant que la couche n'a pas répondu.
+  function puces(coches, etatDe, ids) {
+    return S.COUCHES.filter(function (c) { return !ids || ids.indexOf(c.id) >= 0; }).map(function (c) {
       const e = etatDe(c.id);
       const compte = !e ? _ico("loader-circle") : e.erreur && !e.n ? _ico("circle-x") : _nb(e.n) + (e.tronque || e.erreur ? "+" : "");
       return '<button type="button" class="kta-soussol-puce" data-c="' + c.id + '" aria-pressed="' + coches[c.id] + '" title="' +
@@ -330,6 +337,14 @@
   // Au moins un calque reçu : sans cela, ni date de réception, ni crédit, ni zone à garder.
   function reussie(res) {
     return !!res && S.COUCHES.some(function (c) { const e = res.couches[c.id]; return e && !e.erreur; });
+  }
+  // Un seul outil à la fois sur la carte : ceux qui s'arment au doigt, ou dont le bandeau flotte par-dessus les fenêtres.
+  function desarmerAutres(map) {
+    ["OsmMesure", "OsmCoords"].forEach(function (m) { if (window[m]) window[m].desactiver(map); });
+    if (map === window.map && window._desactiverTousLesModes) window._desactiverTousLesModes();
+  }
+  function boutonReplier(replie) {
+    return bouton("replier", replie ? "chevron-up" : "chevron-down", replie ? "soussol.plan.deplier" : "soussol.plan.replier");
   }
   function bouton(geste, ico, cle, off) {
     return '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small" data-g="' + geste + '" title="' + esc(_t(cle)) +
@@ -363,6 +378,8 @@
   window.KtaSousSolFiches = {
     t: _t, ico: _ico, nb: _nb, poids: _poids, jour: _jour, toast: _toast, texteErreur: _texteErreur,
     ouvrirAvertissement: ouvrirAvertissement,
+    desarmerAutres: desarmerAutres,
+    boutonReplier: boutonReplier,
     nomDe: nomDe,
     texteFiche: texteFiche,
     urlLicence: urlLicence,

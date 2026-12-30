@@ -1206,7 +1206,12 @@ function setPlanProfondeurs(planId, table) {
 }
 
 // Profondeur d'UN niveau, ou null (non renseignée et sans profondeur se traitent pareil).
+// ⚠️ contrat : toujours null sur le plan ouvert s'il n'a qu'UN niveau. Sa profondeur, facultative, ne sert qu'à l'outil
+// Sous-sol (qui lit getPlanProfondeurs) : itinéraire, profil en long, 3D, Secours et exports lisent ici et restent les
+// mêmes, saisie ou non. 🩸 Ses objets portent un niveau 0 ou aucun : un KMZ en enterrerait la moitié.
 function getProfondeurNiveau(niveau, planId) {
+  const ouvert = !planId || !window._currentLoadedPlanId || planId === window._currentLoadedPlanId;
+  if (ouvert && window.APP_CONFIG && window.APP_CONFIG.multiLevel === false) return null;
   const t = getPlanProfondeurs(planId);
   const v = t[String(niveau)];
   return Number.isFinite(v) ? v : null;
@@ -1329,8 +1334,6 @@ function _plancherResolu(niveau, planId) {
   if (_hauteurValide(duPlan)) return { m: duPlan, source: "plan" };
   return { m: PLANCHER_NIVEAU_DEFAUT, source: "defaut" };
 }
-
-function getPlancherNiveau(niveau, planId) { return _plancherResolu(niveau, planId).m; }
 
 // Calcul pur (ni prefs ni plan) : partagé par l'accès, la saisie de ⚙️ et le Générateur.
 // `profondeurs` = { "<n>": nombre|null } ; `hauteurDe(clé)` = hauteur du niveau de cette clé.
@@ -1460,6 +1463,17 @@ function ecartVersProfondeurs(profondeurs, hauteurs, niveau, ecart) {
   return t;
 }
 
+// Sols après calage d'UN niveau sur une profondeur lue (js/sousSolCalage.js) : son sol devient `sol` (négatif vers le bas)
+// et TOUS les niveaux qui ont un sol suivent du même déplacement, au-dessus comme au-dessous : aucun écart ne change.
+// Rend une NOUVELLE table, ou null si ce niveau n'a pas de sol.
+function decalerProfondeurs(profondeurs, niveau, sol) {
+  const t = Object.assign({}, profondeurs || {}), ancien = t[_cleNiveau(niveau)];
+  if (!Number.isFinite(ancien) || !Number.isFinite(sol)) return null;
+  const delta = _arrondiMm(sol - ancien);
+  Object.keys(t).forEach(function (k) { if (Number.isFinite(t[k])) t[k] = _arrondiMm(t[k] + delta); });
+  return t;
+}
+
 // Correction locale d'UNE hauteur (vue 3D, ⛏️ Volume exploité). Refus si ≤ 0.
 function setHauteurNiveau(niveau, value, planId) {
   const pid = planId || window._currentLoadedPlanId || "default";
@@ -1549,6 +1563,7 @@ window.getNiveauVertical       = getNiveauVertical;
 window.getPlanNiveauxVerticaux = getPlanNiveauxVerticaux;
 window.calculerNiveauVertical  = calculerNiveauVertical;
 window.ecartVersProfondeurs    = ecartVersProfondeurs;
+window.decalerProfondeurs      = decalerProfondeurs;
 window.getHauteurNiveau        = getHauteurNiveau;
 window.getHauteurNiveauDuPlan  = getHauteurNiveauDuPlan;
 window.setHauteurNiveau        = setHauteurNiveau;
@@ -1556,7 +1571,6 @@ window.setPlanHauteursNiveaux  = setPlanHauteursNiveaux;
 window.effacerReglagesNiveaux  = effacerReglagesNiveaux;
 window.PLANCHER_NIVEAU_DEFAUT   = PLANCHER_NIVEAU_DEFAUT;
 window.DALLE_ENTRE_DEFAUT       = DALLE_ENTRE_DEFAUT;
-window.getPlancherNiveau       = getPlancherNiveau;
 window.getPlancherNiveauDuPlan = getPlancherNiveauDuPlan;
 window.setPlanPlanchersNiveaux = setPlanPlanchersNiveaux;
 window.getNiveauxNoyes         = getNiveauxNoyes;
@@ -1605,6 +1619,96 @@ function setPlanVerifVus(planId, cles) {
 }
 window.getPlanVerifVus = getPlanVerifVus;
 window.setPlanVerifVus = setPlanVerifVus;
+
+// ── Point du plan où les profondeurs des niveaux sont vraies (« Coupe du terrain », js/sousSolCoupe.js) ─────
+// Par plan, pref `pointSol` = { fx, fy }, en FRACTION de l'image (0 à 1 depuis son coin haut gauche) : une image refaite à
+// une autre résolution le laisse à sa place. Propre à CET appareil, jamais exporté (profileExportImport.js) ; absent → null.
+function _pointSolValide(p) {
+  return !!p && Number.isFinite(p.fx) && Number.isFinite(p.fy) && Math.abs(p.fx) < 10 && Math.abs(p.fy) < 10;
+}
+function getPlanPointSol(planId) {
+  const p = _readPlanPrefs(planId || window._currentLoadedPlanId || "default").pointSol;
+  return _pointSolValide(p) ? { fx: p.fx, fy: p.fy } : null;
+}
+function setPlanPointSol(planId, p) {
+  const pid = planId || window._currentLoadedPlanId || "default";
+  const prefs = _readPlanPrefs(pid);
+  if (_pointSolValide(p)) prefs.pointSol = { fx: p.fx, fy: p.fy };
+  else delete prefs.pointSol;
+  _writePlanPrefs(pid, prefs);
+  return true;
+}
+window.getPlanPointSol = getPlanPointSol;
+window.setPlanPointSol = setPlanPointSol;
+
+// ── Profondeurs calées sur un forage (outil Sous-sol, js/sousSolCalage.js) ─────
+// Par plan, pref `calageForage` = { lus: [{ id, nom, niveau, lu (m sous la surface), toit (vrai : toit du vide, faux : sol) }],
+//   sert (id du forage qui sert, ou null), avant: { sols (table de la pref, ou null : celle du plan), point, sert } (pour
+//   annuler), apres: { sols, point } (ce que le calage a posé) }. Propre à CET appareil, jamais exporté.
+// ⚠️ contrat : `sert` et l'annulation ne valent que tant que les sols sont ceux du calage. Une saisie faite ensuite dans les
+//   Réglages gagne, l'annuler l'effacerait. Se lit par getPlanCalageForage, qui rend { lus, sert, annulable }.
+const FORAGES_LUS_MAX = 50;
+function _memesSols(a, b) {
+  const ka = Object.keys(a || {}), kb = Object.keys(b || {});
+  return ka.length === kb.length && ka.every(function (k) { return a[k] === b[k]; });
+}
+function _memePoint(a, b) { return a && b ? a.fx === b.fx && a.fy === b.fy : !a && !b; }
+function _lusValides(l) {
+  return (Array.isArray(l) ? l : []).filter(function (f) {
+    return f && typeof f.id === "string" && Number.isInteger(f.niveau) && Number.isFinite(f.lu) && f.lu > 0;
+  });
+}
+function getPlanCalageForage(planId) {
+  const prefs = _readPlanPrefs(planId || window._currentLoadedPlanId || "default"), c = prefs.calageForage || {};
+  const enPlace = !!c.sert && !!c.apres && !!prefs.niveauxProfondeur && _memesSols(prefs.niveauxProfondeur, c.apres.sols);
+  return { lus: _lusValides(c.lus), sert: enPlace ? c.sert : null, annulable: enPlace && !!c.avant };
+}
+// Retient ce qu'on a lu dans un forage, sans rien changer aux profondeurs.
+function noterForageLu(planId, lu) {
+  const pid = planId || window._currentLoadedPlanId || "default", prefs = _readPlanPrefs(pid);
+  const c = Object.assign({}, prefs.calageForage);
+  if (!_lusValides([lu]).length) return false;
+  c.lus = _lusValides(c.lus).filter(function (f) { return f.id !== lu.id; })
+    .concat({ id: lu.id, nom: String(lu.nom || ""), niveau: lu.niveau, lu: lu.lu, toit: lu.toit === true }).slice(-FORAGES_LUS_MAX);
+  prefs.calageForage = c;
+  _writePlanPrefs(pid, prefs);
+  return true;
+}
+// Pose la table `sols` (decalerProfondeurs) et le point du forage, et garde l'état d'avant.
+function calerPlanSurForage(planId, sols, point, lu) {
+  const pid = planId || window._currentLoadedPlanId || "default", p0 = _readPlanPrefs(pid);
+  const avant = { sols: p0.niveauxProfondeur || null, point: getPlanPointSol(pid), sert: getPlanCalageForage(pid).sert };
+  if (!_pointSolValide(point) || !noterForageLu(pid, lu) || !setPlanProfondeurs(pid, sols)) return false;
+  setPlanPointSol(pid, point);
+  const prefs = _readPlanPrefs(pid), c = prefs.calageForage;
+  const inchange = avant.sert === lu.id && _memesSols(avant.sols, prefs.niveauxProfondeur) && _memePoint(avant.point, prefs.pointSol);
+  if (!inchange) c.avant = avant;    // revalider la même chose ne doit pas faire oublier l'état d'avant
+  c.sert = lu.id;
+  c.apres = { sols: prefs.niveauxProfondeur, point: prefs.pointSol };
+  _writePlanPrefs(pid, prefs);
+  return true;
+}
+// Un pas en arrière : sols d'avant (pref retirée si le plan donnait les siens) ; le point, seulement s'il est encore celui
+// du calage. Ce qui a été lu reste noté.
+function annulerCalageForage(planId) {
+  const pid = planId || window._currentLoadedPlanId || "default";
+  if (!getPlanCalageForage(pid).annulable) return false;
+  const prefs = _readPlanPrefs(pid), c = prefs.calageForage, avant = c.avant;
+  if (avant.sols) prefs.niveauxProfondeur = avant.sols; else delete prefs.niveauxProfondeur;
+  if (_memePoint(prefs.pointSol, c.apres.point)) {
+    if (avant.point) prefs.pointSol = avant.point; else delete prefs.pointSol;
+  }
+  c.sert = avant.sert;
+  c.apres = { sols: avant.sols, point: avant.point };
+  delete c.avant;
+  _writePlanPrefs(pid, prefs);
+  _signalerNiveauxVerticaux();
+  return true;
+}
+window.getPlanCalageForage = getPlanCalageForage;
+window.noterForageLu       = noterForageLu;
+window.calerPlanSurForage  = calerPlanSurForage;
+window.annulerCalageForage = annulerCalageForage;
 
 // ── Rendu de la vue 3D (js/vue3d.js) : "mixte", "structures" ou "galerie", retenu par plan ──────────────────
 // Par plan, pref `vue3dRendu` (le choix de l'utilisateur) ; absente → null. Autre valeur refusée.
@@ -1873,6 +1977,30 @@ function setVue3DPortee(m) {
 window.V3D_PORTEE = V3D_PORTEE;
 window.getVue3DPortee = getVue3DPortee;
 window.setVue3DPortee = setVue3DPortee;
+
+// ── Distance des points dans la vue 3D (panneaux de POI à hauteur d'yeux), réglage de CET appareil ───────────────
+// localStorage["myktamap_v3d_points_v1"] = mètres entiers, bornés à V3D_POINTS, ou "tout" (toute la portée) ; absente
+// ou illisible → défaut. Réglée par le curseur de la tuile ⚙️ (vue3dDeplacement.js > reglerPoints) ; ce qu'elle ne
+// borne jamais : vue3dObjets.js > _majPanneaux. Le getter rend Infinity pour "tout".
+const V3D_POINTS_CLE = "myktamap_v3d_points_v1";
+const V3D_POINTS = { min: 5, max: 100, pas: 5, defaut: 15 };
+function _bornerPoints(v) {
+  if (v === "tout" || Number(v) > V3D_POINTS.max) return Infinity;
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) && v !== "" ? Math.max(V3D_POINTS.min, n) : V3D_POINTS.defaut;
+}
+function getVue3DPoints() {
+  const v = _lireReglageV3D(V3D_POINTS_CLE);
+  return v === null ? V3D_POINTS.defaut : _bornerPoints(v);
+}
+function setVue3DPoints(m) {
+  const v = _bornerPoints(m);
+  _ecrireReglageV3D(V3D_POINTS_CLE, v === Infinity ? "tout" : String(v));
+  return v;
+}
+window.V3D_POINTS = V3D_POINTS;
+window.getVue3DPoints = getVue3DPoints;
+window.setVue3DPoints = setVue3DPoints;
 
 // ── 🛡️ Portée limitée de la vue 3D (anti-crash mémoire), réglage de CET appareil ───────────────────────────────
 // localStorage["myktamap_v3d_limiter_portee_v1"] = "0" (décochée) | "1" ; absente ou illisible → cochée (portée

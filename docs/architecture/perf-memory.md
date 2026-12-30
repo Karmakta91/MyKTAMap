@@ -110,16 +110,28 @@ refusée garde la valeur pour la page (`lire` la rend avant le stockage, jusqu'�
 rechargement) et passe par `ktaStockagePlein` (le même toast unique, le même événement). ⚠️ contrat : une préférence
 qui se relit après l'avoir écrite s'écrit ET se lit par là ; une écriture puis une relecture directe au stockage la
 fait revenir à l'ancienne valeur dès le repeint (croix du guidage : bandeau rouvert dans la seconde). Passent par
-là : guidage (`itiGuidage.js`, réglage et astuce), notifications (`oomGuard.js`), Mode Développeur, add-ons
-(`ktaAddons.js`), épaisseur des traits (`structures.js`), cases et astuce de la détection, repli des contrôles de la
-Vue OSM. Garde-fou : `scripts/smoke/checkup-prefs-stockage-plein.js`. 🩸 Restent relues au stockage (même symptôme,
-entrée `prefs-stockage-plein-reste` du backlog) : pause, minutes, allure et évitements de l'itinéraire
-(`interfaceItineraire.js`), multi-saut (`interPlanRoute.js`), mode du bouton Retour (`interPlanLinks.js`), plans
-serveur de l'accueil (`homeLoader.js`, la case « ne pas charger » sans try/catch), langue de la doc
-(`interfaceDocs.js`), opt-in OSM (`osmView.js`, lecteur jumeau d'`osmHomePreview.js`), secteurs et estimation
-(`volumeExploite.js`), transparence du fond OSM (`fondOsmPlan.js`) ; aide contextuelle et mémoriser le plan
-(lecteur et écrivain dans deux fichiers) ; calibrage d'un calque (`myktamap_plan_prefs_*`, partagé avec `config.js`) ;
-thème (écrit puis rechargement : la mémoire de la page n'y survit pas).
+là : guidage (`itiGuidage.js`, réglage et astuce), pause, minutes, allure et évitements de l'itinéraire, multi-saut,
+bouton Retour, accueil (mémoriser le plan, plans du site, statistiques), kiosque, aide contextuelle, langue et sommaire
+de la doc, Carnet coupé, avertissements déjà lus, prise en main et avertissement du tracker, notifications
+(`oomGuard.js`), garde batterie, Mode Développeur, add-ons, mode du Générateur, groupes repliés des Réglages, épaisseur
+des traits, secteurs et estimation (`volumeExploite.js`), transparence du fond, cases de la détection, outils repliés de
+la vue 3D et de la Vue OSM, réglages du fond d'écran de l'accueil. Le calage d'un calque (`myktamap_plan_prefs_*`) passe par les lecteurs de `config.js`.
+🔒 **Consentements réseau** (« Fonds de carte », « Outil Sous-sol ») : `ktaStockageLocal.consentement /
+ecrireConsentement`, jamais plus permissifs que le choix fait. Un refus que le stockage n'a pas pris vaut pour la page,
+puis se réécrit quand elle passe en arrière-plan. À une ouverture où le stockage refuse d'écrire (plein ou interdit),
+une clé absente vaut **refus** : un refus perdu y ressemble trait pour trait à « jamais choisi ». Revers assumé : sans
+choix écrit et stockage plein, la carte de l'accueil est masquée jusqu'à ce que la case soit cochée. Limite : app tuée
+sans passer en arrière-plan ET place libérée avant l'ouverture suivante = le défaut revient.
+Garde-fous : `scripts/smoke/checkup-prefs-stockage-plein.js`, `check-osm-defaut.js`, `check-sous-sol.js`. Restent
+écrits en direct des données plutôt que des préférences (calage GPS saisi, mesures de pas, dernier relevé de
+« Vérifier le plan », réglages ULTRA).
+**Thème** (`themeManager.js > _writePersisted`) : son changement recharge l'app, la mémoire de la page n'y survit pas.
+Plein : le journal technique est raccourci de moitié puis l'écriture retentée ; sinon le choix passe par un relais en
+`sessionStorage` (`thème|valeur stockée au refus`, tient jusqu'à la fermeture de l'app, ignoré si le localStorage a
+reçu une autre valeur depuis), réécrit au stockage à chaque ouverture et à chaque passage en arrière-plan. Limite :
+app fermée avant qu'une place se libère = l'ancien thème revient.
+🩸 `mktm:stockage-plein` peut partir au démarrage : qui l'écoute attend `KtaSessionStore.pret` avant de lire `mode()`
+(« attente » n'est pas « ls ») et `I18n.init` avant d'afficher.
 `kta_debug_logs` (300 lignes tournantes, `debug.js > _save`, réécrit à chaque avertissement, et à chaque log en mode
 debug) change de taille sans cesse : il libère ou reprend quelques octets, d'où des écritures qui passent au hasard
 quand le stockage est plein. Garde-fou : `scripts/smoke/checkup-vue3d-vue-retenue.js`.

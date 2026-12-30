@@ -67,7 +67,7 @@
 // KTA_V3D_SEUL=textures) : deux motifs distincts avec relief, sans couture, sol peu contrasté, carré calé sur le monde,
 // noirs une fois coupé, reprise du contexte, temps de dessin.
 // Rendu enrichi (§ 62, KTA_V3D_SEUL=rendu-enrichi) : éteint et galerie identiques, chaque effet, creux bornés, raccords
-// sans jour, collisions inchangées, mémoire rendue. Menu « Textures » (§ 63, KTA_V3D_SEUL=qualite) : reprise
+// sans jour, collisions inchangées, mémoire rendue ; aucune ombre en travers d'un arc (KTA_V3D_SEUL=arc-ombre). Menu « Textures » (§ 63, KTA_V3D_SEUL=qualite) : reprise
 // des trois anciens réglages, bascule à chaud entre crans, mémoire, clavier, doigt, 390 px, tablette et PC, deux thèmes.
 // Eau et roche mouillée (§ 64, KTA_V3D_SEUL=eau-enrichie) : Moyen et Galeries identiques, chaque eau et chaque effet,
 // dessous de la surface, repos, mémoire. Roche redessinée (§ 65, KTA_V3D_SEUL=roche) : répétition mesurée, bancs suivis
@@ -250,7 +250,10 @@ const LS_PREGATES = {
   "app_user_prefs": JSON.stringify({ zoomBoutons: true }),
   // Qualité graphique « Bas » (« Moyen » par défaut au pointeur fin) : les sections mesurent les textures de 256 px et
   // leurs temps de dessin ; § 24 quater, § 62 et § 63 changent de cran elles-mêmes.
-  "myktamap_v3d_qualite_v1": "bas"
+  "myktamap_v3d_qualite_v1": "bas",
+  // Points montrés dans toute la portée (15 m par défaut) : les sections lisent des panneaux lointains à hauteur d'yeux ;
+  // la borne a son checkup, checkup-points-3d.js.
+  "myktamap_v3d_points_v1": "tout"
 };
 // ☀️ Plein jour (vue3d.js > AMBIANCE.jour, SOLEIL.force, jeton --kta-texte-3 du brouillard et du fond).
 const PJ = { ambiance: 0.25, soleil: 1.8, fond: "#98a1b3", brume: 0.4 };
@@ -18079,6 +18082,86 @@ async function sectionRenduEnrichi(nav) {
   } finally { await t.ctx.close(); }
 }
 
+// ── 62 bis. Pas d'ombre au sol en travers d'un arc (vue3dEnrichi.js > _paroisDans ; KTA_V3D_SEUL=arc-ombre) ───────────
+// Relevé FICTIF : un passage de 3,2 m entre deux piliers, un arc en travers. Exigé, occlusion seule contre aucun effet :
+// au milieu du passage, ni le sol ni le ciel ne changent ; au pied des piliers, l'ombre reste.
+const ARC_OMBRE_SCENE = function () {
+  const P = window.__fxP;
+  const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+  window.setStructures([
+    { uid: "st_ao_a", type: "pilier-1", level: 0, points: rect(-16, -6, -8, -1.6) },
+    { uid: "st_ao_b", type: "pilier-1", level: 0, points: rect(-16, 1.6, -8, 6) },
+    { uid: "st_ao_arc", type: "arc", level: 0, points: [P(-12, -1.6), P(-12, 1.6)] }
+  ]);
+  window.setRoads([{ uid: "tr_ao", type: "principal", level: 0, points: [P(-40, 0), P(30, 0)] }]);
+};
+async function sectionArcOmbre(nav) {
+  const moteur = nav.browserType().name(), nom = "§ 62 bis " + (moteur === "webkit" ? "WebKit " : "");
+  console.log("§ 62 bis — pas d'ombre en travers d'un arc (" + moteur + ")");
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-arc-ombre", [0], { "0": -10 }, { "0": 2.5 }, ARC_OMBRE_SCENE,
+    { reducedMotion: "reduce", viewport: { width: 640, height: 440 } });
+  const page = t.page;
+  try {
+    await page.addStyleTag({ content: ".kta-vue3d.kta-essai-nu > *:not(canvas) { visibility: hidden !important; }" });
+    const image = async function (occlusion) {
+      await page.evaluate(async function (o) {
+        const q = {};
+        ["occlusion", "textures", "lampe", "parois", "macon", "eau", "mouille", "roche", "eboulis", "sol", "ciel",
+          "ouvrages", "gravats"].forEach(function (k) { q[k] = o && k === "occlusion"; });
+        window.KtaVue3D.reglerEnrichi(q);
+        document.getElementById("kta-vue3d").classList.add("kta-essai-nu");
+        await window.__fxImages(12);
+      }, occlusion);
+      await page.waitForTimeout(150);
+      const b = (await page.screenshot()).toString("base64");
+      if (process.env.KTA_CAPTURES) {
+        require("fs").writeFileSync(require("path").join(process.env.KTA_CAPTURES,
+          "arc-" + moteur + "-" + rendu + (occlusion ? "-avec" : "-sans") + ".png"), Buffer.from(b, "base64"));
+      }
+      return b;
+    };
+    let rendu = "";
+    for (rendu of ["structures", "mixte"]) {
+      await page.evaluate(async function (r) {
+        await window.__fxOuvrir(-8.5, 0, 270, 0, r);
+        window.KtaVue3D.reglerQualite("eleve");
+        await window.__fxImages(40);
+      }, rendu);
+      const sans = await image(false), avec = await image(true);
+      // Plus grand assombrissement (0 à 255) : milieu du passage, au sol puis au ciel ; toute l'image.
+      // Près de l'horizon, rien n'est mesuré : au loin, la galerie resserrée porte sa propre ombre.
+      const d = await page.evaluate(async function (q) {
+        const lire = function (b) {
+          return new Promise(function (ok) {
+            const img = new Image();
+            img.onload = function () {
+              const c = document.createElement("canvas");
+              c.width = img.width; c.height = img.height;
+              const g = c.getContext("2d");
+              g.drawImage(img, 0, 0);
+              ok({ w: c.width, h: c.height, d: g.getImageData(0, 0, c.width, c.height).data });
+            };
+            img.src = "data:image/png;base64," + b;
+          });
+        };
+        const A = await lire(q[0]), B = await lire(q[1]), r = { sol: 0, ciel: 0, partout: 0 };
+        for (let y = 0; y < A.h; y++) {
+          for (let x = 0; x < A.w; x++) {
+            const i = (y * A.w + x) * 4, e = A.d[i] - B.d[i];
+            r.partout = Math.max(r.partout, e);
+            if (Math.abs(x / A.w - 0.5) > 0.04) continue;
+            if (y > A.h * 0.7) r.sol = Math.max(r.sol, e); else if (y < A.h * 0.4) r.ciel = Math.max(r.ciel, e);
+          }
+        }
+        return r;
+      }, [sans, avec]);
+      verifier(d.sol <= 2 && d.ciel <= 2, nom + rendu + " : ni bande au sol ni au ciel sous l'arc", d);
+      verifier(d.partout >= 10, nom + rendu + " : l'ombre au pied des piliers reste", d);
+    }
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+  } finally { await t.ctx.close(); }
+}
+
 // ── 63. Qualité graphique (menu déroulant de la tuile ⚙️ ; config.js > getVue3DQualite, vue3dOutils.js > reglerQualite ;
 // KTA_V3D_SEUL=qualite, Chromium et WebKit) ──────────────────────────────────────────────────────────────────────────
 // Relevé FICTIF du § 62. Exigé : les 27 combinaisons des trois anciens réglages donnent le bon cran sans rien écrire ;
@@ -28213,9 +28296,9 @@ async function sectionReglagesLegers(nav) {
     verifier(a.pref === "default", nom + "powerPreference = default (carte dédiée non réveillée)", a);
     verifier(a.dpr === 2 && a.densite === 2 && a.cran === 0, nom + "écran ×2 : densité de départ 2", a);
     // ⚠️ Cadre des contrôles de charge : un moteur qui dessine la vue à plus de 10 images par seconde sans charge.
-    // La vue ne compte que les images à moins de 100 ms d'écart (vue3d.js > _mesurerImage, dt < 0,1 s) ; le WebKit
-    // de Playwright sous Windows met ~110 ms par image de la vue, même sans charge (mesuré : ~7 ms de JS, le reste
-    // dans son rendu WebGL ; ~16 ms sur une page vide) : aucune image mesurable, la densité ne peut pas bouger.
+    // Le WebKit de Playwright sous Windows met ~110 ms par image de la vue, même sans charge (mesuré : ~7 ms de JS, le
+    // reste dans son rendu WebGL ; ~16 ms sur une page vide) : la densité y descend d'elle-même et ne remonte jamais.
+    // La règle y est contrôlée plus bas à l'horloge simulée, la même dans les deux moteurs.
     // Cadence mesurée ici, vue en mouvement, plutôt que déduite du moteur : un moteur assez rapide joue ces contrôles.
     await page.keyboard.down("ArrowRight");
     const cadence = await page.evaluate(function () {
@@ -28234,7 +28317,7 @@ async function sectionReglagesLegers(nav) {
     if (horsCadre) {
       console.log("  ⚠️ " + nom + "densité sous charge, plancher, remontée, 30 Hz avec et sans charge " +
         "(5 contrôles) : SAUTÉS, hors cadre — la vue dessine une image toutes les " + cadence + " ms sans charge " +
-        "sous " + nav.browserType().name() + " (≥ 100 ms : aucune image mesurable)");
+        "sous " + nav.browserType().name() + " (≥ 100 ms : trop lent pour simuler une charge)");
     }
     if (!horsCadre) {
       // Charge simulée : chaque image arrive après 60 ms de travail (le rAF est enveloppé), la vue tourne en continu.
@@ -28296,6 +28379,49 @@ async function sectionReglagesLegers(nav) {
       const vides = await page.evaluate(function () { return window.__videsDens; });
       verifier(vides.tailles >= 4 && vides.vides === 0, nom + "aucune image vide quand la densité change", vides);
     }
+    // Horloge simulée : chaque image de la page avance du pas voulu, quelle que soit la vitesse du moteur. La vue se
+    // rouvre (base neuve) et tourne en continu pendant `n` images ; densités relevées à chaque changement.
+    const horloge = async function (pas, n) {
+      await page.evaluate(async function (pas) {
+        window.requestAnimationFrame = window.__rafOrig || window.requestAnimationFrame;
+        window.__rafOrig = window.requestAnimationFrame;
+        await window.KtaVue3D.fermer();
+        const h = window.__h = { t: performance.now(), n: 0, vu: 0, pas: pas };
+        window.requestAnimationFrame = function (cb) {
+          return window.__rafOrig.call(window, function (ts) {
+            if (ts !== h.vu) { h.vu = ts; h.t += h.pas[h.n++ % h.pas.length]; }
+            cb(h.t);
+          });
+        };
+        const W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
+        await window.KtaVue3D.ouvrir({ depart: { x: W / 2, y: H / 2, cap: 90, niveau: window.APP_CONFIG.activeLevel } });
+      }, pas);
+      await page.keyboard.down("ArrowRight");
+      const r = await page.evaluate(function (n) {
+        const h = window.__h, fin = h.n + n, d = [];
+        return new Promise(function (ok) {
+          const f = function () {
+            const s = window.KtaVue3D.etat();
+            if (d[d.length - 1] !== s.densite) d.push(s.densite);
+            if (h.n < fin) requestAnimationFrame(f); else ok({ densites: d, base: s.densiteBaseMs });
+          };
+          f();
+        });
+      }, n);
+      await page.keyboard.up("ArrowRight");
+      return r;
+    };
+    // Appareil à 8 images par seconde : c'est lui qui a le plus besoin d'une densité plus basse.
+    const lent = await horloge([125], 100);
+    verifier(JSON.stringify(lent.densites) === "[2,1.5,1.25]", nom + "8 images par seconde : la densité descend à 1,25", lent);
+    // Appareil rapide, arrêts isolés de 0,4 s et 0,9 s et trou de 3 s (fenêtre ouverte, autre onglet), puis chargement :
+    // dix images lourdes de suite. Rien de tout cela n'est sa cadence.
+    const seize = function (n) { return new Array(n).fill(16); };
+    const pauses = await horloge([].concat(seize(20), 400, seize(20), 900, seize(25), 3000, seize(14)), 170);
+    verifier(JSON.stringify(pauses.densites) === "[2]" && pauses.base < 20,
+      nom + "60 images par seconde avec des arrêts isolés : la densité reste 2", pauses);
+    const charge = await horloge([].concat(seize(40), new Array(10).fill(300), seize(50)), 100);
+    verifier(JSON.stringify(charge.densites) === "[2]", nom + "dix images lourdes de suite (chargement) : elle reste 2", charge);
     // Fenêtre passée sur un autre écran : la densité est relue (plafond 2 : un écran ×3 reste à 2).
     const dpr = await page.evaluate(async function () {
       const r = [];
@@ -28312,6 +28438,7 @@ async function sectionReglagesLegers(nav) {
     });
     verifier(JSON.stringify(dpr) === JSON.stringify([[1, 1], [1.5, 1.5], [3, 2], [2, 2]]),
       nom + "dpr 1 / 1,5 / 3 / 2 : densité relue (1, 1,5, 2, 2)", dpr);
+    await page.evaluate(function () { window.requestAnimationFrame = window.__rafOrig; });
     if (!horsCadre) {
       // Affichage plafonné à 30 Hz (économie d'énergie) : image toutes les 33 ms SANS charge, la densité ne bouge
       // pas ; même base avec 27 ms de travail en plus (intervalle de 60 ms) : elle descend. Vue rouverte : base neuve.
@@ -30405,8 +30532,8 @@ async function sectionCapture(nav) {
       SEUL === "solfiltre" || SEUL === "eau" || SEUL === "eauvoisines" || SEUL === "eaumasse" || SEUL === "eaucouloir" ||
       SEUL === "noyee-entremeles" || SEUL === "echelle-noyee" || SEUL === "siphon-passages" ||
       SEUL === "niveau-noye-3d" || SEUL === "ciel-eau" || SEUL === "eau-sol-abaisse" || SEUL === "eau-pentes" ||
-      SEUL === "eau-creux-bord" || SEUL === "eau-decoupe" || SEUL === "rendu-enrichi" || SEUL === "qualite" ||
-      SEUL === "eau-enrichie" || SEUL === "roche" || SEUL === "macon-irreguliere" || SEUL === "matieres" || SEUL === "ouvrages" ||
+      SEUL === "eau-creux-bord" || SEUL === "eau-decoupe" || SEUL === "rendu-enrichi" || SEUL === "arc-ombre" ||
+      SEUL === "qualite" || SEUL === "eau-enrichie" || SEUL === "roche" || SEUL === "macon-irreguliere" || SEUL === "matieres" || SEUL === "ouvrages" ||
       SEUL === "gravats" || SEUL === "avance" || SEUL === "mesure" ||
       SEUL === "remonter-mixte" || SEUL === "colimacon-trou" || SEUL === "colimacon-saut" || SEUL === "restes-trou" ||
       SEUL === "entremeles" || SEUL === "dalle" || SEUL === "dalle-dessus" || SEUL === "dalle-epaisseur" ||
@@ -37023,10 +37150,11 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "eau-sol-abaisse" || SEUL === "eau-creux-bord") await sectionEauCreuxBord(nav);
     if (!SEUL || SEUL === "eau-decoupe") await sectionEauDecoupe(nav);
     if (!SEUL || SEUL === "eau-pentes") await sectionEauPentes(nav);
-    if (!SEUL || SEUL === "rendu-enrichi" || SEUL === "qualite" || SEUL === "eau-enrichie" ||
-      SEUL === "roche" || SEUL === "macon-irreguliere" || SEUL === "matieres" ||
+    if (!SEUL || SEUL === "rendu-enrichi" || SEUL === "arc-ombre" || SEUL === "qualite" ||
+      SEUL === "eau-enrichie" || SEUL === "roche" || SEUL === "macon-irreguliere" || SEUL === "matieres" ||
       SEUL === "ouvrages" || SEUL === "gravats" || SEUL === "avance" || SEUL === "mesure") {
-      const sectionsEn = [["rendu-enrichi", sectionRenduEnrichi], ["qualite", sectionQualite],
+      const sectionsEn = [["rendu-enrichi", sectionRenduEnrichi], ["arc-ombre", sectionArcOmbre],
+        ["qualite", sectionQualite],
         ["eau-enrichie", sectionEauEnrichie], ["roche", sectionRoche],
         ["macon-irreguliere", sectionMaconIrreguliere], ["matieres", sectionMatieres],
         ["ouvrages", sectionOuvrages], ["gravats", sectionGravats], ["avance", sectionAvance],

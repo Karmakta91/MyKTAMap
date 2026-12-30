@@ -374,7 +374,7 @@
       // Réglage ⚙️ Configuration de l'accueil → « Mémoriser le plan dans l'app au premier chargement »,
       // activé par défaut. Cette fonction est la source de vérité unique (accueil, import multiple, homeConfig).
       window.ktaMemoriserPlanActif = function () {
-        try { return localStorage.getItem("myktamap_memoriser_plan") !== "0"; } catch (e) { return true; }
+        return window.ktaStockageLocal.lire("myktamap_memoriser_plan") !== "0";
       };
 
       // ── Chargement d'un ZIP (bouton Charger ET plans locaux du registre) ──────────
@@ -1189,12 +1189,11 @@ function planRowHTML(plan) {
       // Filtre « Afficher plans serveur » (localStorage).
       const LS_SHOW_SERVER = "myktamap_loader_show_server_plans";
       function _loaderShowServerPlans() {
-        // Vrai par défaut ; faux seulement si l'utilisateur a décoché. 🩸 Stockage refusé par le navigateur
-        // (utils.js > ktaStockageIndispo) : l'accès lève, la liste des plans ne doit pas tomber avec lui.
-        try { return localStorage.getItem(LS_SHOW_SERVER) !== "false"; } catch (e) { return true; }
+        // Vrai par défaut ; faux seulement si l'utilisateur a décoché.
+        return window.ktaStockageLocal.lire(LS_SHOW_SERVER) !== "false";
       }
       function _loaderSetShowServerPlans(value) {
-        try { localStorage.setItem(LS_SHOW_SERVER, value ? "true" : "false"); } catch (e) { /* stockage refusé */ }
+        window.ktaStockageLocal.ecrire(LS_SHOW_SERVER, value ? "true" : "false");
       }
 
       // Pref « ne pas charger les plans serveur » : pas de découverte `data/index.json` au démarrage, toggle
@@ -1204,8 +1203,7 @@ function planRowHTML(plan) {
       // Jamais choisie → défaut de l'instance (`index.json > config.sitePlansHiddenDefault: true`). Sans effet
       // en kiosque `serverPlansOnly` (les plans du site y sont les seuls).
       window._loaderSkipServerPlans = function() {
-        let v = null;
-        try { v = localStorage.getItem(LS_SKIP_SERVER); } catch (e) { v = null; }
+        const v = window.ktaStockageLocal.lire(LS_SKIP_SERVER);
         if (v === null) {
           const cfg = window.KIOSK_CONFIG || {};
           return cfg.sitePlansHiddenDefault === true && cfg.serverPlansOnly !== true;
@@ -1213,7 +1211,7 @@ function planRowHTML(plan) {
         return v === "true";
       };
       function _loaderSetSkipServerPlans(value) {
-        localStorage.setItem(LS_SKIP_SERVER, value ? "true" : "false");
+        window.ktaStockageLocal.ecrire(LS_SKIP_SERVER, value ? "true" : "false");
       }
 
       // ── Modale « nom du ZIP différent » ──────────

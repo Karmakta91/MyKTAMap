@@ -1050,22 +1050,13 @@
   // (Excel FR), colonne `source` = "session" | "embedded". JSZip est chargé par index.html.
 
   // RFC 4180 : `;`, `"` ou fin de ligne → cellule entre guillemets, `"` doublés.
-  function _csvEscape(v) {
-    if (v == null) return "";
-    const s = String(v);
-    if (s.indexOf(";") >= 0 || s.indexOf("\"") >= 0 || s.indexOf("\n") >= 0 || s.indexOf("\r") >= 0) {
-      return "\"" + s.replace(/"/g, "\"\"") + "\"";
-    }
-    return s;
-  }
-
   // BOM en tête : sans lui, Excel FR se trompe d'encodage.
   function _buildCsv(rows, columns) {
     const BOM = "﻿";
     const sep = ";";
     let csv = BOM + columns.join(sep) + "\r\n";
     rows.forEach(function(row) {
-      const line = columns.map(function(col) { return _csvEscape(row[col]); }).join(sep);
+      const line = columns.map(function(col) { return window.ktaCelluleCsv(row[col]); }).join(sep);
       csv += line + "\r\n";
     });
     return csv;

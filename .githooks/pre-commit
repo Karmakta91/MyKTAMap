@@ -154,6 +154,9 @@ node scripts/check-notifs.js || exit $?
 # Constantes MAJUSCULES utilisees mais jamais declarees (node -c ne les voit pas).
 node scripts/check-constantes-orphelines.js || exit $?
 
+# Globales, fonctions, classes kta- et textes que plus rien n'utilise (exceptions avec raison dans le script).
+node scripts/check-code-mort.js || exit $?
+
 # Garde anti-doublon d'un listener portee par la map (window.map est remplacee a chaque plan).
 node scripts/check-map-listeners.js || exit $?
 
@@ -292,6 +295,15 @@ node scripts/check-home-layout.js || exit $?
 # Outil Sous-sol (BRGM, IGN) : une seule porte vers le reseau, zero requete sans accord, domaines dits partout.
 node scripts/check-sous-sol.js || exit $?
 
+# Coupe du terrain (outil Sous-sol) : calcul execute, ligne envoyee arrondie et au geste seul.
+node scripts/check-coupe-terrain.js || exit $?
+
+# Couches geologiques de la coupe : une couleur = une formation, jamais croisees, encadrees par des forages, dites supposees.
+node scripts/check-coupe-couches.js || exit $?
+
+# Profondeur calee sur un forage (outil Sous-sol) : calcul execute, ecarts gardes, profondeur atteinte jamais proposee, retour en arriere.
+node scripts/check-calage-forage.js || exit $?
+
 # Guidage de l'itineraire sur reseaux fictifs (quand annoncer, raccords a vol d'oiseau).
 node scripts/check-guidage.js || exit $?
 
@@ -374,3 +386,4 @@ node scripts/check-addons.js || exit $?
 
 # Architecture du README : modules js/ (ordre d'index.html), css/, scripts/, docs/architecture/ = fichiers reels.
 node scripts/check-readme-modules.js || exit $?
+node scripts/check-schema-archi.js || exit $?

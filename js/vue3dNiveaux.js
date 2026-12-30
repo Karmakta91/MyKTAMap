@@ -1449,6 +1449,9 @@
         e.matsPente[k].stencilFunc = THREE.AlwaysStencilFunc;
         e.matsPente[k].side = THREE.DoubleSide;
       });
+      // 🩸 Dessus d'un remblai : sans le recul du sol qu'il copie (vue3dTextures.js > SOL_RECULE), sinon rien ne départage
+      // les deux au pied d'une rampe.
+      e.matsPente.solMasse.polygonOffset = false;
       // Rendu enrichi : mouillés le long de l'eau, comme le sol du niveau.
       _mouillable(e.matsPente.sol);
       _mouillable(e.matsPente.solMasse);

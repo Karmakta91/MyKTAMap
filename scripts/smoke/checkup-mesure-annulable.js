@@ -402,6 +402,14 @@ async function section3D(page) {
     const images = async function (n) {
       for (let i = 0; i < (n || 3); i++) await new Promise(function (ok) { requestAnimationFrame(ok); });
     };
+    // Le bandeau suit au rythme de la vue, pas à l'image : attendre son texte, 3 s au plus (sinon le contrôle échoue).
+    const bandeau = async function (attendu) {
+      for (let i = 0; i < 60 && lignes().join("|").indexOf(attendu()) < 0; i++) await pause(50);
+      await images(3);
+    };
+    const texteDistance = function () {
+      return window.I18n.t("measure.label.distance", { val: window.formatDistance(window.calculDistance(), 2) });
+    };
     if (!K || typeof K.ouvrir !== "function") return { absent: true };
     const W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
     const ox = W / 2 / sc, oz = H / 2 / sc;
@@ -468,16 +476,16 @@ async function section3D(page) {
       r.n3 = { pts: window.getMeasurePoints().length, lignes: lignes(), etiq: etiquettes(), entrees: mesureEntrees(),
         attendu: window.I18n.t("measure.label.distance", { val: window.formatDistance(window.calculDistance(), 2) }) };
       window.HistoryManager.undo();
-      await images(3);
+      await bandeau(texteDistance);
       r.n2 = { pts: window.getMeasurePoints().length, lignes: lignes(), etiq: etiquettes(),
         attendu: window.I18n.t("measure.label.distance", { val: window.formatDistance(window.calculDistance(), 2) }) };
       window.HistoryManager.undo(); window.HistoryManager.undo();
-      await images(3);
+      await bandeau(function () { return window.I18n.t("measure.hint.distance"); });
       r.n0 = { pts: window.getMeasurePoints().length, lignes: lignes(), etiq: etiquettes(),
         attendu: window.I18n.t("measure.hint.distance") };
       window.HistoryManager.redo();
       window.HistoryManager.redo();
-      await images(3);
+      await bandeau(texteDistance);
       r.redo = { pts: window.getMeasurePoints().length, lignes: lignes(), etiq: etiquettes() };
       r.avantFermer = mesureEntrees();
       await K.fermer();

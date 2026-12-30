@@ -22,7 +22,7 @@
 //   carte : les panes ajoutés au map-pane sont adoptés. Toute contre-rotation se pose sur un ENFANT.
 // Tournent : fond, tuiles, vecteurs, icônes POI (décision produit). Restent droits : contrôles, labels de mesure,
 //   popups (contre-rotation CSS `--kta-bearing`). Clics : seul `mouseEventToContainerPoint` est patché, par carte
-//   (`map._ktaRotation`). Pan : refait à la main sous rotation (le drag Leaflet partirait de travers).
+//   (`map._ktaRotation`) ; butée : `_limitCenter`. Pan : refait à la main (le drag Leaflet partirait de travers).
 // 🩸 Autre carte : une GridLayer (tuiles OSM) ne charge que l'écran droit, coins blancs une fois tourné → zone
 //   élargie au rectangle tourné (_installerPatchGrilles). Div du plan PERSISTANT : écouteurs = fonctions d'instance.
 // Survol de l'itinéraire : `survol(cap | null)` tient le cap du trajet (itiSurvolCarte.js).
@@ -139,6 +139,38 @@
     };
   }
 
+  // ── Butée aux limites de la carte ──
+  // `_limitCenter` (setView, panInsideBounds, fin de geste) tient l'écran DROIT dans maxBounds. Tourné, ce rectangle
+  // n'est plus ce qu'on voit : à 90° sur un écran large, 250 px du plan restaient hors d'atteinte. On tient à sa place
+  // le plus grand rectangle aux axes du plan contenu dans l'écran tourné : tout ce qu'il touche est visible, donc
+  // chaque bord et chaque coin des limites peut venir à l'écran. À angle nul : l'écran lui-même, Leaflet inchangé.
+  function _ecranUtile(t, deg) {
+    const a = deg * Math.PI / 180, s = Math.abs(Math.sin(a)), c = Math.abs(Math.cos(a));
+    const large = t.x >= t.y, long = large ? t.x : t.y, court = large ? t.y : t.x;
+    if (court <= 2 * s * c * long || Math.abs(s - c) < 1e-6) {
+      const m = court / 2;
+      return large ? L.point(m / s, m / c) : L.point(m / c, m / s);
+    }
+    const k = c * c - s * s;
+    return L.point((t.x * c - t.y * s) / k, (t.y * c - t.x * s) / k);
+  }
+  let _patchLimitesPose = false;
+  function _installerPatchLimites() {
+    if (_patchLimitesPose) return;
+    if (typeof L === "undefined" || !L.Map || typeof L.Map.prototype._limitCenter !== "function") return;
+    _patchLimitesPose = true;
+    const proto = L.Map.prototype;
+    const origine = proto._limitCenter;
+    proto._limitCenter = function(center, zoom, bounds) {
+      const deg = this._ktaRotation ? this._ktaRotation.angle() : 0;
+      if (!bounds || Math.abs(deg) <= 0.01) return origine.call(this, center, zoom, bounds);
+      const c = this.project(center, zoom), demi = _ecranUtile(this.getSize(), deg).divideBy(2);
+      const ecart = this._getBoundsOffset(L.bounds(c.subtract(demi), c.add(demi)), bounds, zoom);
+      if (Math.abs(ecart.x) <= 1 && Math.abs(ecart.y) <= 1) return center;
+      return this.unproject(c.add(ecart), zoom);
+    };
+  }
+
   // ── Instance ──
   // cfg.carte() rend la carte servie (relue à chaque appel : la carte du plan change à chaque plan).
   // cfg.plan = true pour la seule carte du plan : cap, préférence, `window._ktaRotatePane`, tuiles V2 du plan,
@@ -233,6 +265,13 @@
     _cullerTuilesThrottle();
     _cullerObjetsThrottle();
   }
+  // La butée dépend de l'angle (_installerPatchLimites) : un angle posé sans déplacement (nord, cap, molette) peut
+  // laisser la vue au-delà, et le geste suivant la ramènerait d'un coup. Un pincement s'en passe : Leaflet borne sa fin.
+  function _rentrer() {
+    const map = _carte();
+    if (!map || !map._loaded || !map.options.maxBounds) return;
+    try { map.panInsideBounds(map.options.maxBounds, { animate: false }); } catch(e) {}
+  }
   // Exposé au même titre que suspend/resume. Idempotent.
   function reappliquer() { _appliquer(); }
 
@@ -247,6 +286,7 @@
     if (Math.abs(ecart) < REPOS) {
       _bearing = _norm(_cible);
       _appliquer();
+      _rentrer();
       _dernierTick = 0;
       return;
     }
@@ -268,6 +308,7 @@
       _stopAnim();
       _bearing = _norm(_cible);
       _appliquer();
+      _rentrer();
       return;
     }
     if (_rafId !== null) return;
@@ -442,6 +483,7 @@
     _bearing = _norm(deg);
     _cible = _bearing;
     _appliquer();
+    if (!_geste) _rentrer();
     _majBoutonNord();
   }
 
@@ -642,6 +684,7 @@
       _bearing = _norm(depart * (1 - lisse));
       _cible = _bearing;
       _appliquer();
+      _rentrer();
       _nordRaf = requestAnimationFrame(pas);
     };
     _nordRaf = requestAnimationFrame(pas);
@@ -858,6 +901,7 @@
       angle: function() { return _carte() === map ? _bearing : 0; }
     };
     _installerPatchGrilles();
+    _installerPatchLimites();
     _installerEcouteurs(map);
     map.on("move zoom moveend zoomend viewreset", function() {
       if (Math.abs(_bearing) > 0.01) _appliquer();
@@ -1036,11 +1080,13 @@
   function reset() {
     _stopAnim();
     if (_nordRaf !== null) { cancelAnimationFrame(_nordRaf); _nordRaf = null; }
+    const tournee = _tournee();
     _bearing = 0; _cible = 0; _capLisse = null;
     _source = null;
     _geste = null;
     _surveiller(false);
     _appliquer();
+    if (tournee) _rentrer();
     _deverrouiller(_carte());
     // Vue droite : la zone visible redevient le rectangle de l'écran.
     _cullerTuilesThrottle();

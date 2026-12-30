@@ -165,23 +165,16 @@
   // ── Acquittement ──────────
   function _getSeenForId(id) {
     if (!id) return null;
-    try {
-      const v = localStorage.getItem(LS_SEEN_PREFIX + id);
-      if (v) return v;
-      // Repli : ancienne clé mono pour les id "legacy-*".
-      if (id.indexOf("legacy-") === 0) {
-        return localStorage.getItem(LS_SEEN_LEGACY);
-      }
-      return null;
-    } catch(e) { return null; }
+    const v = window.ktaStockageLocal.lire(LS_SEEN_PREFIX + id);
+    if (v) return v;
+    // Repli : ancienne clé mono pour les id "legacy-*".
+    return id.indexOf("legacy-") === 0 ? window.ktaStockageLocal.lire(LS_SEEN_LEGACY) : null;
   }
 
   function _setSeenForId(id, ts) {
     if (!id || !ts) return;
-    try { localStorage.setItem(LS_SEEN_PREFIX + id, ts); } catch(e) {}
-    if (id.indexOf("legacy-") === 0) {
-      try { localStorage.setItem(LS_SEEN_LEGACY, ts); } catch(e) {}
-    }
+    window.ktaStockageLocal.ecrire(LS_SEEN_PREFIX + id, ts);
+    if (id.indexOf("legacy-") === 0) window.ktaStockageLocal.ecrire(LS_SEEN_LEGACY, ts);
   }
 
   function dismiss(id, ts) {

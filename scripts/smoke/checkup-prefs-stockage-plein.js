@@ -12,9 +12,15 @@
 //       revenu ; aucun toast « mémoire pleine »
 //   (b) localStorage rempli jusqu'au QuotaExceededError : croix → bandeau caché et toujours caché 2 s après une
 //       position, réglage « Jamais » gardé pour la page ; tuile → rallumé, re-tuile → coupé (même mémoire) ; un seul
-//       toast warn « mémoire pleine », texte du dictionnaire ; notifications, épaisseur des traits, add-on gardés pour
-//       la page
+//       toast warn « mémoire pleine », texte du dictionnaire ; notifications, épaisseur des traits, add-on, pause,
+//       allure et évitements de l'itinéraire, multi-saut, plans du site, mémoriser, aide contextuelle, langue de la
+//       doc, calage d'un calque, secteur du volume, Carnet gardés pour la page
+//   (d) 🔒 fonds de carte et outil Sous-sol refusés, stockage plein : refusés dans la page, puis encore après un
+//       rechargement où le stockage est toujours plein (aucune requête de tuile) ; un accord donné ensuite vaut
 //   (c) place libérée : l'écriture suivante arrive au stockage et la mémoire de la page s'efface
+//   (e) thème (themeManager.js, qui recharge l'app) : stockage plein avec un journal technique → écrit pour de bon ;
+//       sans rien à raccourcir → gardé après le rechargement, mémoire pleine annoncée, puis écrit dès qu'une place se
+//       libère et que l'app passe en arrière-plan ; une autre valeur arrivée au stockage gagne sur le relais
 //   zéro erreur console / pageerror / clé i18n manquante. PSP_SHOTS=<dossier> : captures.
 // Usage : node scripts/smoke/checkup-prefs-stockage-plein.js (SMOKE_PORT, KTA_MOTEURS au choix)
 "use strict";
@@ -210,6 +216,54 @@ function remplir(page) {
   });
 }
 
+// Préférences posées par leurs vraies commandes (cases, fonctions des fenêtres), clés absentes au départ : le stockage
+// plein les refuse toutes. Rend [nom, relu tout de suite comme posé, encore absent du stockage].
+function poserPrefs(page) {
+  return page.evaluate(function () {
+    const absent = function (k) { return localStorage.getItem(k) === null; };
+    const caser = function (id, v) {
+      const c = document.getElementById(id);
+      c.checked = v; c.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    const pid = window._currentLoadedPlanId, r = [];
+    window.setItiPauseEnabled(false);
+    r.push(["pause", window.getItiPauseEnabled() === false, absent("myktamap_iti_pause_enabled")]);
+    window.setItiPauseMinutes(45);
+    r.push(["minutes de pause", window.getItiPauseMinutes() === 45, absent("myktamap_iti_pause_minutes")]);
+    window._setItiSpeedPreset("rapide");
+    r.push(["allure", window._getItiSpeedPreset() === "rapide", absent("myktamap_iti_walking_preset")]);
+    const ev = window.itineraireGetAvoidPrefs(); ev.tags = ["danger"]; ev.eviterBas = true;
+    window.itineraireSetAvoidPrefs(ev);
+    const lu = window.itineraireGetAvoidPrefs();
+    r.push(["évitements", lu.tags[0] === "danger" && lu.eviterBas === true, true]);
+    window.InterPlanRoute.setMultiHopEnabled(true);
+    r.push(["multi-saut", window.InterPlanRoute.isMultiHopEnabled() === true, absent("myktamap_ipr_multihop_v1")]);
+    caser("loaderSkipServerPlansCb", true);
+    r.push(["ne pas charger les plans du site", window._loaderSkipServerPlans() === true, absent("myktamap_skip_server_plans_v1")]);
+    caser("loaderSkipServerPlansCb", false);
+    caser("loaderMemoriserCb", false);
+    r.push(["mémoriser le plan", window.ktaMemoriserPlanActif() === false, absent("myktamap_memoriser_plan")]);
+    caser("loaderAideCtxCb", false);
+    r.push(["aide contextuelle", window.ktaAideContextuelleActive() === false, absent("myktamap_aide_contextuelle")]);
+    window._setReadmeLang("es");
+    r.push(["langue de la doc", window._getReadmeLang() === "es", absent("myktamap_readme_lang")]);
+    window.ImageLayerCalibration.setSessionCalibration("calque-checkup", { sourceA: { sx: 1, sy: 2 }, fictif: 1 });
+    r.push(["calage d'un calque", (window.ImageLayerCalibration.getCalibration("calque-checkup") || {}).fictif === 1, true]);
+    window.KtaVolumeExploite.secteurs.poser(pid, null, [{ x: 1, y: 1 }, { x: 90, y: 1 }, { x: 90, y: 90 }]);
+    const s1 = window.KtaVolumeExploite.secteurs.lire(pid).niveaux.tout;
+    r.push(["secteur du volume", !!s1 && s1[1].x === 90, absent("myktamap_volume_secteur_v1_" + pid)]);
+    r.push(["Carnet coupé", window.Journal.setEnabled(false) === false, true]);
+    window.Journal.setEnabled(true);
+    return r;
+  });
+}
+function consentements(page) {
+  return page.evaluate(function () {
+    return { osm: window.OsmView.isOptedIn(), sousSol: window.KtaSousSol.autorise(),
+      cles: [localStorage.getItem("myktamap_osm_view_opt_in"), localStorage.getItem("myktamap_sous_sol_opt_in_v1")] };
+  });
+}
+
 async function capture(page, nom) {
   if (!process.env.PSP_SHOTS) return;
   await page.screenshot({ path: path.join(process.env.PSP_SHOTS, MOTEUR + "-" + nom + ".png") });
@@ -264,6 +318,12 @@ async function sectionPleine(page) {
     autres.stockeNotifs !== "silent", "(b) stockage plein : notifications, épaisseur des traits, add-on gardés pour la page",
   autres);
   await page.evaluate(function () { window.KtaRegistreAddons.regler("addon-checkup-fictif", true); });
+  const prefs = await poserPrefs(page);
+  prefs.forEach(function (x) {
+    verifier(x[1] && x[2], "(b) stockage plein : « " + x[0] + " » gardé pour la page", x);
+  });
+  const p2 = await page.evaluate(function () { return window.__psp.pleins(); });
+  verifier(p2.n === 1, "(b) toujours un seul toast « mémoire pleine »", p2);
   // Place libérée : la préférence suivante arrive au stockage, la mémoire de la page s'efface.
   const libre = await page.evaluate(function () {
     window.__remplissage.forEach(function (k) { localStorage.removeItem(k); });
@@ -279,6 +339,119 @@ async function sectionPleine(page) {
     "(c) place libérée : écriture au stockage, plus de valeur de page qui masque le stockage", libre);
 }
 
+// 🔒 Refus de contacter un tiers, stockage plein, clés absentes : jamais plus permissif que le choix.
+async function sectionConsentements(page) {
+  await page.evaluate(function () {
+    ["myktamap_osm_view_opt_in", "myktamap_sous_sol_opt_in_v1"].forEach(function (k) { localStorage.removeItem(k); });
+  });
+  const plein = await remplir(page);
+  verifier(plein.refuse, "(d) localStorage plein", plein);
+  await page.evaluate(function () {
+    window.OsmView.setOptedIn(false);
+    window.KtaSousSol.definirAutorise(false);
+  });
+  const a = await consentements(page);
+  verifier(!a.osm && !a.sousSol && a.cles[0] === null && a.cles[1] === null,
+    "(d) 🔒 fonds de carte et Sous-sol refusés, stockage plein : refusés dans la page", a);
+  const tiers = [];
+  page.on("request", function (q) { if (/^https?:\/\/(?!127\.0\.0\.1)/.test(q.url())) tiers.push(q.url().slice(0, 60)); });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await attendre(page, function () { return !!window.OsmView && !!window.KtaSousSol && !!window.ktaStockageLocal; }, 20000);
+  await page.waitForTimeout(3000);
+  const b = await consentements(page);
+  verifier(!b.osm && !b.sousSol, "(d) 🔒 page rechargée, stockage encore plein : toujours refusés", b);
+  verifier(tiers.length === 0, "(d) 🔒 aucune requête vers un tiers après le rechargement", tiers.slice(0, 3));
+  await page.evaluate(function () { window.OsmView.setOptedIn(true); });
+  const c = await consentements(page);
+  verifier(c.osm === true, "(d) accord donné ensuite : il vaut pour la page", c);
+}
+
+// Thème : l'app se recharge après le choix, la mémoire de la page n'y survit pas.
+async function sectionTheme(page) {
+  const CLE = "myktamap_theme_v1";
+  const pret = async function () {
+    await attendre(page, function () { return !!window.ThemeManager && !!window.ktaStockageLocal && !!window.OOMGuard; }, 20000);
+    await page.waitForTimeout(1500);
+  };
+  // `lignes` du journal technique, clé du thème absente (le sombre par défaut), stockage rempli autour.
+  const preparer = async function (lignes) {
+    await page.evaluate(function (ls) {
+      if (window.__ecrireVrai) Storage.prototype.setItem = window.__ecrireVrai;
+      localStorage.clear(); sessionStorage.clear();
+      Object.keys(ls).forEach(function (k) { localStorage.setItem(k, ls[k]); });
+    }, LS_PREGATES);
+    await page.reload({ waitUntil: "domcontentloaded" });   // repartir en sombre : redemander le thème actif ne fait rien
+    await pret();
+    await page.evaluate(function (a) {
+      localStorage.removeItem("kta_debug_logs");
+      const l = [];
+      for (let i = 0; i < a.n; i++) l.push("[LOG] ligne fictive " + i + " " + "y".repeat(60));
+      if (a.n) localStorage.setItem("kta_debug_logs", JSON.stringify(l));
+      window.__remplissage = [];
+    }, { n: lignes });
+    return remplir(page);
+  };
+  const choisir = async function (theme) {
+    await page.evaluate(function (t) {
+      if (window.__ecrireVrai) Storage.prototype.setItem = window.__ecrireVrai;
+      setTimeout(function () { window.ThemeManager.setThemeAndReload(t); }, 50);
+    }, theme);
+    await page.waitForEvent("domcontentloaded");
+    await pret();
+  };
+  const lire = function (p) {
+    return (p || page).evaluate(function (k) {
+      return { theme: window.ThemeManager.getCurrent(), classe: document.body.classList.contains("kta-theme-light"),
+        ls: localStorage.getItem(k), relais: sessionStorage.getItem(k), vu: window.ktaStockagePlein.vu(),
+        journal: (JSON.parse(localStorage.getItem("kta_debug_logs") || "[]")).length };
+    }, CLE);
+  };
+  let plein = await preparer(200);
+  await choisir("light");
+  let r = await lire();
+  verifier(plein.refuse && r.theme === "light" && r.classe && r.ls === "light" && r.relais === null && r.journal >= 100,
+    "(e) thème, stockage plein, journal technique raccourci : écrit pour de bon", [plein.refuse, r]);
+
+  plein = await preparer(0);
+  await choisir("light");
+  r = await lire();
+  verifier(plein.refuse && r.theme === "light" && r.classe && r.ls === null && r.relais === "light|",
+    "(e) thème, rien à raccourcir : gardé après le rechargement", [plein.refuse, r]);
+  verifier(r.vu, "(e) « mémoire pleine » signalé après le rechargement", r);
+  // Plein à l'octet près dès l'ouverture : le message du démarrage (utils.js > ktaStockageIndispo) remplace le toast.
+  const dit = await attendre(page, function () {
+    const t = window.I18n.t("stockage.plein.toast").slice(0, 30), d = window.I18n.t("stockage.refuse.message").slice(0, 30);
+    const texte = document.documentElement.textContent;
+    return texte.indexOf(t) >= 0 || (!!window.ktaStockageIndispo && texte.indexOf(d) >= 0);
+  }, 15000).then(function () { return true; }, function () { return false; });
+  verifier(dit, "(e) mémoire pleine annoncée à l'écran");
+  const fausse = await page.evaluate(function () {
+    const x = document.documentElement.textContent;
+    return window.KtaSessionStore.mode() === "idb" && (x.indexOf("session.memoire.") >= 0 ||
+      x.indexOf(window.I18n.t("session.memoire.pleinTitre").replace(/^\S+ /, "")) >= 0);
+  });
+  verifier(!fausse, "(e) pas de fausse fenêtre « Mémoire des sessions pleine »");
+  await capture(page, "theme-plein");
+  // Place libérée, app en arrière-plan : le choix rejoint le stockage.
+  r = await page.evaluate(function (k) {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const c = localStorage.key(i);
+      if (/^kta_test_remplir_/.test(c)) localStorage.removeItem(c);
+    }
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: function () { return "hidden"; } });
+    document.dispatchEvent(new Event("visibilitychange"));
+    delete document.visibilityState;
+    return { ls: localStorage.getItem(k), relais: sessionStorage.getItem(k) };
+  }, CLE);
+  verifier(r.ls === "light" && r.relais === null, "(e) place libérée, app en arrière-plan : écrit pour de bon", r);
+  // Relais périmé : une autre valeur est arrivée au stockage depuis (import de profil).
+  await page.evaluate(function (k) { sessionStorage.setItem(k, "light|"); localStorage.setItem(k, "dark"); }, CLE);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await pret();
+  r = await lire();
+  verifier(r.theme === "dark" && r.relais === null, "(e) relais périmé : la valeur du stockage gagne", r);
+}
+
 (async function main() {
   for (const m of moteurs()) {
     let nav = null;
@@ -290,6 +463,8 @@ async function sectionPleine(page) {
       const page = await ouvrirPage(nav);
       await sectionLibre(page);
       await sectionPleine(page);
+      await sectionConsentements(page);
+      await sectionTheme(page);
       await page.context().close();
     } catch (e) {
       problemes.push(m + " : exception : " + (e && e.stack || e));

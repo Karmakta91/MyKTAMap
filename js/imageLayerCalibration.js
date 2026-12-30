@@ -11,7 +11,8 @@
 // Similitude 2D (rotation + échelle + translation, sans cisaillement), rendue par le plugin
 // Leaflet.ImageOverlay.Rotated (lib/) en parallélogramme sur 3 coins (le 4e est déduit).
 // Format : { sourceA: { sx, sy } (pixel du calque), targetA: { x, y } (pixel du plan principal), sourceB, targetB }
-// Cascade : 1. pref par plan `myktamap_plan_prefs_<planId>.imageLayerCalibrations[layerId]` (surcharge locale) ;
+// Cascade : 1. pref par plan `myktamap_plan_prefs_<planId>.imageLayerCalibrations[layerId]` (surcharge locale, lue et
+//              écrite par config.js > _readPlanPrefs / _writePlanPrefs : stockage plein, elle vaut pour la page) ;
 //           2. plan-config.json > imageLayers[i].calibration (durable) ; 3. absent → bornes du plan principal.
 // Maths : ds = S2 - S1, dt = T2 - T1 ; θ = angle(dt) - angle(ds), k = |dt| / |ds|, t = T1 - k·R(θ)·S1.
 //   Matrice [a c e ; b d f] avec a = d = k·cos θ, b = k·sin θ, c = -b. Coin C : (a·cx + c·cy + e, b·cx + d·cy + f).
@@ -136,16 +137,8 @@
   // 1. pref par plan (surcharge locale) ; 2. plan-config.json ; 3. null (bornes du plan principal).
   function getCalibration(layerId) {
     if (!layerId) return null;
-    try {
-      const pid = window._currentLoadedPlanId || "default";
-      const raw = localStorage.getItem("myktamap_plan_prefs_" + pid);
-      if (raw) {
-        const prefs = JSON.parse(raw);
-        if (prefs && prefs.imageLayerCalibrations && prefs.imageLayerCalibrations[layerId]) {
-          return prefs.imageLayerCalibrations[layerId];
-        }
-      }
-    } catch(e) { /* swallow */ }
+    const calages = _readPlanPrefs(window._currentLoadedPlanId).imageLayerCalibrations;
+    if (calages && calages[layerId]) return calages[layerId];
     if (window.PLAN_CONFIG && Array.isArray(window.PLAN_CONFIG.imageLayers)) {
       const found = window.PLAN_CONFIG.imageLayers.find(function(l) {
         return l && (l.id === layerId || l.label === layerId);
@@ -158,17 +151,10 @@
   // ── Setter : setSessionCalibration ──────────
   function setSessionCalibration(layerId, calibration) {
     if (!layerId) return;
-    try {
-      const pid = window._currentLoadedPlanId || "default";
-      const key = "myktamap_plan_prefs_" + pid;
-      const raw = localStorage.getItem(key);
-      const prefs = raw ? JSON.parse(raw) : {};
-      if (!prefs.imageLayerCalibrations) prefs.imageLayerCalibrations = {};
-      prefs.imageLayerCalibrations[layerId] = calibration;
-      localStorage.setItem(key, JSON.stringify(prefs));
-    } catch(e) {
-      console.warn("[ImageLayerCalibration] setSessionCalibration failed:", e);
-    }
+    const pid = window._currentLoadedPlanId, prefs = _readPlanPrefs(pid);
+    if (!prefs.imageLayerCalibrations) prefs.imageLayerCalibrations = {};
+    prefs.imageLayerCalibrations[layerId] = calibration;
+    _writePlanPrefs(pid, prefs);
     // Rafraîchissement à chaud.
     try {
       window.dispatchEvent(new CustomEvent("kta:imgLayerCalibChange", {
@@ -179,18 +165,10 @@
 
   function resetSessionCalibration(layerId) {
     if (!layerId) return;
-    try {
-      const pid = window._currentLoadedPlanId || "default";
-      const key = "myktamap_plan_prefs_" + pid;
-      const raw = localStorage.getItem(key);
-      if (!raw) return;
-      const prefs = JSON.parse(raw);
-      if (prefs && prefs.imageLayerCalibrations && (layerId in prefs.imageLayerCalibrations)) {
-        delete prefs.imageLayerCalibrations[layerId];
-        localStorage.setItem(key, JSON.stringify(prefs));
-      }
-    } catch(e) {
-      console.warn("[ImageLayerCalibration] resetSessionCalibration failed:", e);
+    const pid = window._currentLoadedPlanId, prefs = _readPlanPrefs(pid);
+    if (prefs.imageLayerCalibrations && (layerId in prefs.imageLayerCalibrations)) {
+      delete prefs.imageLayerCalibrations[layerId];
+      _writePlanPrefs(pid, prefs);
     }
     try {
       window.dispatchEvent(new CustomEvent("kta:imgLayerCalibChange", {

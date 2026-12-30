@@ -1,8 +1,8 @@
 {
-  "version": "v2.43.1",
-  "released": "2026-12-27",
+  "version": "v2.44.0",
+  "released": "2026-12-30",
   "notes": [
-    "🕳️ Outil Sous-sol : forages, carrières et cavités connus du BRGM autour d’un lieu, sur la carte de l’accueil ou sur un plan calé. 🗺️ La carte de surface ne s’enregistre plus hors ligne (règles d’OpenStreetMap) : les morceaux déjà gardés sont effacés, tes plans restent disponibles sous terre.",
-    "💧 Vue 3D : l’eau se pose aussi au fond d’un sol abaissé, un niveau entier peut être déclaré « Noyé », et le menu « Textures » a un cran Élevé, plus réaliste, pour les appareils rapides. 📱 Le tracker se prend en main en quatre étapes, et sur iPhone les exports passent par la feuille de partage."
+    "🕳️ Outil Sous-sol : trace une ligne et vois le terrain en coupe, avec son relief, les forages et les couches de roche qu’ils traversent, et tes galeries dessous si ton plan est calé. Un forage peut aussi servir à régler la profondeur de tes galeries.",
+    "🧱 Vue 3D : les panneaux des points s’arrêtent à 15 m (réglable), les dangers et les sorties restent toujours visibles. ☀️ Textes plus lisibles, carte de l’accueil plus propre sur iPad, et ton thème comme tes réglages tiennent même quand la mémoire du navigateur est pleine."
   ]
 }

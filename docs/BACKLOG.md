@@ -40,10 +40,17 @@
   `qui: KARMA · action: marcher une minute en Élevé, compteur allumé, dire si ça scintille ou saccade encore, puis envoyer le rapport de « Mesurer la 3D »
   · fini: Élevé validé ou réglages demandés · depuis: 26/12/2026 · taille: S · id: vue3d-rendu-enrichi`
 
-- **Outil « Sous-sol » (données publiques BRGM, altitude IGN)** — ouvert à tous, liste, fichiers et forages face aux niveaux
-  codés pour la v2.43.0 ; jamais essayé sur appareil (fluidité après une grosse recherche surtout) : `docs/ETUDE_SOUS_SOL.md`.
-  `qui: KARMA · action: sur iPad et iPhone, chercher à 5 km dans une grande ville puis glisser et zoomer, à l'accueil et
-  sur un plan calé · fini: validé sur appareil ou défauts listés · depuis: 26/12/2026 · taille: S · lot: sous-sol-ouvert · id: sous-sol-brgm`
+- **Outil « Sous-sol » (données publiques BRGM, altitude IGN)** — livré en v2.43.0 ; sur dev depuis : coupe du terrain avec
+  ses couches (Île-de-France), à côté de la carte ou en plein écran, profondeur d'un niveau calée sur un forage. Jamais
+  essayé sur appareil : fluidité, et attente d'une coupe en 4G (~5,5 Mo pour 1,6 km) : `docs/ETUDE_SOUS_SOL.md`.
+  `qui: KARMA · action: sur iPad et iPhone, chercher à 5 km dans une grande ville, tracer une coupe en Île-de-France et y
+  toucher un forage, puis caler un niveau sur un plan calé · fini: validé sur appareil ou défauts listés · depuis: 26/12/2026 · taille: S
+  · id: sous-sol-brgm`
+
+- **Couches géologiques : relecture par un géologue** — noms, ordre et couleurs des formations viennent de codes traduits
+  par nous ; une couche mal nommée ne se voit dans aucun test. À faire avant la prod.
+  `qui: KARMA · action: montrer deux ou trois coupes et la table des formations à un géologue, rapporter ses remarques
+  · fini: table validée ou corrigée · depuis: 29/12/2026 · taille: S · id: sous-sol-relecture-geologue`
 
 - **Tests sur dev en attente de KARMA** — échelle et colimaçon au bord du trou, remonter en Mixte (dos au trou) ;
   « Plafond sur l eau » (3 crans) ; exports sur iPhone ; eau entièrement dans un sol abaissé, à revoir sur l iPad après
@@ -67,23 +74,22 @@
   · fini: tailles en jetons, plus aucune valeur hors échelle dans css/ · depuis: 20/10/2026 · taille: L
   · id: echelle-typographique`
 
-- **Objet supprimé qui reste affiché** — vu en pro (26/10) : objet de session venant d'un calque copié dans la
-  session, supprimé depuis sa fiche, organisation chiffrée, souvent le PREMIER supprimé ; disparaît au rechargement
-  du plan (donnée supprimée, affichage pas rafraîchi). 🔬 non reproduit.
-  `qui: Claude · action: scénario pro sur la pile (calque copié en session, 1re suppression depuis la fiche, chiffré)
-  · fini: reproduit puis corrigé · depuis: 20/10/2026 · taille: S · id: objet-supprime-affiche`
-
 - **Appliquer le calage A/B/C aux données** — un plan décalqué sur un JPEG faux et calé sur 3 points n'est juste
   qu'une fois reprojeté. Carte de l'Éditeur de données › Transformer : objets déplacés sur place (tous niveaux, calques,
   un Annuler, uid gardés, comme Recaler) pour garder leur position GPS, puis point C retiré ; l'image ne bouge pas.
   `qui: Claude · action: QCM (calques, aperçu, image, message) puis lot · fini: positions GPS
   inchangées à moins de 0,1 m, calage 2 points, checkup vert · depuis: 06/12/2026 · taille: S · id: regenerer-redresse`
 
-- **Outil Sous-sol : coupe du terrain** — décidée le 27/12/2026, à faire après la v2.43.1 : ligne tracée au doigt, relief de
-  l'IGN, forages proches à leur profondeur, niveaux d'un plan calé dessous. Contenu et limites :
-  `docs/ETUDE_SOUS_SOL.md` § Ce qui reste.
-  `qui: Claude · action: présenter une maquette et un QCM avant de coder · fini: coupe livrée ou écartée · depuis: 27/12/2026
-  · taille: L · id: sous-sol-coupe · après: sous-sol-brgm`
+- **Outil Sous-sol : lien vers la fiche BRGM d'un forage** — décidé le 28/12/2026 avec « Caler la profondeur », pas posé : InfoTerre est
+  fermé depuis octobre 2026, sa refonte était annoncée pour fin décembre. La fenêtre donne la référence à citer et dit le site fermé
+  (`calforage.coupe`, 3 langues, et les 3 guides) : à corriger le jour de la réouverture.
+  `qui: Claude · action: regarder infoterre.brgm.fr ; rouvert, relever l'adresse d'une fiche par référence et poser le lien
+  · fini: la fiche du forage s'ouvre depuis la fenêtre, phrase « site fermé » retirée · depuis: 28/12/2026 · taille: XS · id: sous-sol-lien-fiche`
+
+- **Outil Sous-sol : carte géologique en fond de carte** — la carte du BRGM au 1/50 000, décidée le 27/12/2026 après la coupe
+  du terrain. Elle change la CSP (`img-src`) des trois serveurs : rien à coder avant.
+  `qui: KARMA · action: dire quand compléter la CSP des trois serveurs · fini: carte affichée ou écartée · depuis: 28/12/2026
+  · taille: S · id: sous-sol-geologie`
 
 ## Plus tard
 
@@ -122,9 +128,9 @@
 
 ## Entrant
 
-- **Carte de l'accueil en grand sur iPad, app en fenêtre** — ✅ vu sur une capture (26/12/2026) : les trois pastilles de
-  fenêtre d'iPadOS cachent le titre « Vue carte », et des lignes sombres suivent les bords des tuiles du fond.
-  🔬 zoom fractionnaire pour les lignes, comme le liseré déjà traité sous le plan (fondOsmPlan.js > _poserTuile).
+- **App en fenêtre sur iPad : pastilles du système** — la carte de l'accueil en grand réserve 88 px à gauche de son
+  titre (place estimée, aucune API ne la donne) et les lignes entre les tuiles ne se voient plus sous WebKit de bureau.
+  🔬 à voir sur un vrai iPad ; les autres écrans à en-tête (plan ouvert, fenêtres) ne réservent rien.
   `id: carte-accueil-ipad-fenetre`
 
 - **Réglages de niveaux propres à chaque appareil** — ✅ vérifié (26/12/2026) : sols, hauteurs et planchers saisis ne
@@ -142,26 +148,24 @@
   compte). Laissé tel quel (décision KARMA) ; à trier : taire C2 sur un niveau noyé ou garder.
   `id: c2-niveau-noye`
 
-- **Vue 3D : densité adaptative muette sous 10 images par seconde** — 🔬 hypothèse : un appareil qui met plus de 100 ms
-  par image ne baisse jamais sa densité (vue3d.js > _mesurerImage ne compte que dt < 0,1 s), alors qu'il en a le plus
-  besoin. Vu sur le WebKit de Playwright sous Windows (~110 ms par image), jamais mesuré sur un vrai appareil.
-  `id: vue3d-densite-lente`
-
 - **Checkup iti-alternative : longue tâche de 52 ms au carrefour (réseau dense, ×4)** — sous Chromium, « aucune longue
   tâche pendant l'examen » dépasse le seuil de 50 ms (52 ms, et 286 ms une fois sur poste chargé), déjà sur la base
   e3d9c8de (20/12/2026) ; vert sous WebKit. 🔬 à mesurer sur un poste au calme avant de réduire les tranches.
   `id: iti-alternative-longue-tache`
 
-- **Stockage plein : préférences restantes relues au stockage** — ✅ vérifié (23/12/2026) : écrites puis relues en
-  direct, elles reviennent à l'ancienne valeur, localStorage plein (pause, allure, évitements, multi-saut, plans serveur
-  avec exception non rattrapée, OSM…). Liste et méthode : perf-memory.md § localStorage plein (ktaStockageLocal).
-  `id: prefs-stockage-plein-reste`
-
 - **Autres listes déroulantes sous WebKit** — le sélecteur de l'accueil est corrigé (26/12/2026) ; les autres `<select>`
   peuvent avoir le même fond blanc sous le WebKit de Playwright. 🔬 à voir sur un vrai iPhone avant d'étendre la règle.
   `id: select-webkit-autres`
 
-- **Textes sous 4,5:1 encore présents** — ✅ mesuré (lot theme-clair-teintes, 25/12/2026), déjà là avant : liste d'équipes
-  désactivée de « Lancer le plan » (3,0 en sombre, 2,3 en clair), aide en bas de « Mon profil » en sombre (3,3), deux
-  sous-textes de boutons bleus au survol en clair (3,6 et 4,2).
-  `id: contrastes-restants`
+- **Coupe du terrain : couches gardées hors ligne** — aujourd'hui en ligne seulement. Réduites à ce que la coupe lit,
+  ~2 Ko par forage, mais 10 à 30 Mo à recevoir pour une zone. À trancher après l'essai sur iPad : `docs/ETUDE_SOUS_SOL.md`.
+  `id: sous-sol-couches-hors-ligne`
+
+- **Coupe du terrain : autres régions** — noms et couleurs des formations pour l'Île-de-France seule ; ailleurs, il faut une
+  table de codes par région, puis une relecture par un géologue.
+  `id: sous-sol-autres-regions`
+
+- **checkup-guidage en panne** — ✅ vu (29/12/2026), Chromium et WebKit : « aucune paire de points nommés à 60–250 m », le
+  relevé fictif n'a plus les points attendus. Le checkup doit semer les siens, comme checkup-calques-groupe.js son calque ;
+  le bandeau reste couvert par checkup-guidage-bandeau.js (58 contrôles verts).
+  `id: checkup-guidage-points`

@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 /* eslint-disable no-console */
 // =====================================================================
-// checkup-accueil-select.js — sélecteur de plan de la Vue carte de l'accueil : texte lisible, mesuré à l'écran
+// checkup-accueil-select.js — textes lisibles, mesurés à l'écran : sélecteur de plan de l'accueil, textes secondaires
 // =====================================================================
 // Contraste mesuré sur les PIXELS du sélecteur, pas sur le style calculé : 🩸 WebKit peint un <select> d'apparence
 // native avec le fond du système, sans lire `background` (style calculé juste, texte clair sur blanc à l'écran).
 // Plan fictif servi par interception ; Chromium et WebKit, 390 px tactile et 1280 px, thèmes sombre et clair ;
 // ≥ 4,5:1, flèche visible à droite (≥ 3:1), 32 px de haut au doigt.
+// Textes secondaires (1280 px, densité 3 : un petit texte y atteint sa vraie couleur), ≥ 4,5:1 dans les deux thèmes :
+// aide en bas de « Mon profil », liste d'équipes inactive de « Lancer le plan », sous-textes des boutons bleus du
+// rapport Secours et du choix d'un point, au repos et au survol.
 // Usage : node scripts/smoke/checkup-accueil-select.js (SMOKE_PORT, KTA_MOTEURS ; KTA_SEL_CAPTURES=<dossier>)
 "use strict";
 
@@ -95,6 +98,94 @@ async function jouer(nav, moteur, vp, tactile, theme) {
   } finally { await ctx.close(); }
 }
 
+// Contraste d'un élément sur sa capture ; survol : pointeur posé sur `survole`, transition finie.
+async function lire(page, quoi, sel, survole) {
+  const el = page.locator(sel).first();
+  await el.scrollIntoViewIfNeeded();
+  if (survole) await page.locator(survole).first().hover(); else await page.mouse.move(2, 2);
+  await page.waitForTimeout(350);
+  const m = await page.evaluate(contrastes, (await el.screenshot()).toString("base64"));
+  verif(quoi + (survole ? ", survolé" : "") + " à " + m.texte.ratio + ":1 (≥ 4,5)", m.texte.ratio >= 4.5, m.texte);
+}
+async function photo(page, sel, nom) {
+  if (CAPTURES) await page.locator(sel).first().screenshot({ path: path.join(CAPTURES, nom + ".png") });
+}
+async function jouerTextes(nav, moteur, theme) {
+  _prefixe = "[" + moteur + " textes " + theme + "] ";
+  const ctx = await nav.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 3, serviceWorkers: "block" });
+  try {
+    await routes(ctx);
+    const page = await ctx.newPage();
+    await page.addInitScript(function (ls) {
+      for (const k in ls) { try { localStorage.setItem(k, ls[k]); } catch (e) { /* stockage refusé */ } }
+    }, Object.assign({ "myktamap_theme_v1": theme }, LS_PREGATES));
+    await page.goto(BASE + "/index.html", { waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#splashOverlay", { state: "detached", timeout: 25000 }).catch(function () {});
+    await attendre(page, function () { return !!window.PlanRegistry && (window.PlanRegistry.getAll() || []).length >= 1; },
+      30000);
+    const nom = moteur + "-" + theme;
+    await page.evaluate(function () {
+      const b = document.getElementById("kta-alert-ok");
+      if (b) b.click();
+      document.getElementById("kta-loader-profile-bar").click();
+    });
+    await page.waitForTimeout(900);
+    await lire(page, "aide en bas de « Mon profil »", ".kta-profile-details-footer-hint");
+    await photo(page, ".kta-profile-details-footer-hint", nom + "-profil");
+
+    await page.evaluate(function () { return window.chargerPlanDuRegistre(window.PlanRegistry.getAll()[0].id); });
+    await attendre(page, function () { return window.ktaPlanAffiche() && !!window.SecoursMode; }, 30000);
+    await page.waitForTimeout(2500);
+    const agir = async function (action) {
+      await page.evaluate(function (x) { document.querySelector('[data-action="' + x + '"]').click(); }, action);
+      await page.waitForTimeout(700);
+    };
+    await page.evaluate(function () {
+      const m = document.getElementById("kta-session-modal"), S = window.SecoursMode;
+      if (m) m.remove();
+      const s = S.create("Exercice fictif"), g = S.addGroupe(s.id, "Équipe 1", 0);
+      const pt = function (x, l) { return { x: x, y: 600, level: 0, label: l, pointId: l }; };
+      S.updateGroupe(s.id, g.id, { entree: pt(500, "A"), sortie: pt(900, "B") });
+      S.ouvrir(s.id);
+    });
+    await page.waitForTimeout(900);
+    await page.evaluate(function () { const t = document.querySelector("[data-action='toggle-groupe']"); if (t) t.click(); });
+    await page.waitForTimeout(500);
+    await agir("pick-waypoint");
+    const PICK = ".kta-secours-pick-clic";
+    await lire(page, "« Cliquer sur la carte », sous-texte", PICK + " small");
+    await lire(page, "« Cliquer sur la carte », sous-texte", PICK + " small", PICK);
+    await photo(page, PICK, nom + "-choix-survol");
+    await page.evaluate(function () { document.getElementById("kta-secours-pick-modal").remove(); });
+
+    await agir("ouvrir-lancer-modale");
+    const LISTE = "#kta-lancer-equipe-select";
+    const etats = await page.evaluate(function (s) {
+      const e = document.querySelector(s), lire = function () {
+        const c = getComputedStyle(e);
+        return [e.disabled, c.color, c.borderTopStyle];
+      };
+      const inactif = lire();
+      e.disabled = false;
+      const actif = lire();
+      e.disabled = true;
+      return { inactif: inactif, actif: actif };
+    }, LISTE);
+    verif("« Lancer le plan » : liste d'équipes inactive au départ, elle se distingue d'une liste active",
+      etats.inactif[0] && etats.inactif[1] !== etats.actif[1] && etats.inactif[2] !== etats.actif[2], etats);
+    await lire(page, "« Lancer le plan », liste d'équipes inactive", LISTE);
+    await photo(page, ".kta-secours-lancer-roles", nom + "-lancer");
+    await agir("confirm-lancer");
+    await agir("live-rapport");
+    for (const b of ["pdf", "json"]) {
+      const btn = "[data-action='rapport-export-" + b + "']";
+      await lire(page, "rapport " + b + ", sous-texte", btn + " .kta-secours-rapport-fmt-sub");
+      await lire(page, "rapport " + b + ", sous-texte", btn + " .kta-secours-rapport-fmt-sub", btn);
+      if (b === "pdf") await photo(page, ".kta-secours-rapport-formats", nom + "-rapport-survol");
+    }
+  } finally { await ctx.close(); }
+}
+
 (async function main() {
   try {
     for (const m of moteurs()) {
@@ -105,13 +196,14 @@ async function jouer(nav, moteur, vp, tactile, theme) {
         for (const e of [[{ width: 390, height: 844 }, true], [{ width: 1280, height: 800 }, false]]) {
           for (const t of ["dark", "light"]) await jouer(nav, m, e[0], e[1], t);
         }
+        for (const t of ["dark", "light"]) await jouerTextes(nav, m, t);
       } catch (err) { verif("exception : " + (err && err.message), false); }
       finally { await nav.close(); }
     }
   } finally {
     server.close();
     console.log(problemes.length ? "\n❌ CHECKUP ROUGE — " + problemes.length + " problème(s)\n  " + problemes.join("\n  ")
-      : "\n🎉 CHECKUP VERT — sélecteur de plan de l'accueil lisible dans les deux thèmes.");
+      : "\n🎉 CHECKUP VERT — sélecteur de plan de l'accueil et textes secondaires lisibles dans les deux thèmes.");
     process.exit(problemes.length ? 1 : 0);
   }
 })();

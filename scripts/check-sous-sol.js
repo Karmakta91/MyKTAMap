@@ -31,35 +31,42 @@ const lire = function (p) { return fs.readFileSync(p, "utf8"); };
 const code = function (s) { return s.replace(/^[ \t]*\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, ""); };
 
 const MOTEUR = lire("js/sousSolDonnees.js"), CARTE = lire("js/sousSolCarte.js"), FICHES = lire("js/sousSolFiches.js"), PLAN = lire("js/sousSolPlan.js"),
-  RESULTATS = lire("js/sousSolResultats.js");
+  RESULTATS = lire("js/sousSolResultats.js"),
+  COUPE = ["CoupeCalcul", "CoupeDessin", "CoupeVue", "Coupe", "Couches", "Calage"].map(function (x) { return lire("js/sousSol" + x + ".js"); }).join("\n");   // détail : check-coupe-terrain.js
 const CONSTANTE = /const OUVERT_A_TOUS = (true|false);/;
 const OUVERT = MOTEUR.replace(CONSTANTE, "const OUVERT_A_TOUS = true;"), RESERVE = MOTEUR.replace(CONSTANTE, "const OUVERT_A_TOUS = false;");
-const DOMAINES = ["geoservices.brgm.fr", "data.geopf.fr"];
+const DOMAINES = ["geoservices.brgm.fr", "data.geopf.fr", "data.geoscience.fr"];
 
 // ── 1. Une seule porte ──────────
 const RESEAU = /\bfetch\s*\(|XMLHttpRequest|sendBeacon|new\s+WebSocket|new\s+EventSource|\.src\s*=/g;
 t("un seul appel réseau dans le moteur", (code(MOTEUR).match(RESEAU) || []).length === 1, code(MOTEUR).match(RESEAU));
 t("l'appel réseau passe d'abord la porte", /async function _requete\([^)]*\)\s*\{\s*_porte\(\);/.test(MOTEUR));
-t("aucun appel réseau dans les interfaces", !code(CARTE + FICHES + PLAN + RESULTATS).match(RESEAU));
+t("aucun appel réseau dans les interfaces", !code(CARTE + FICHES + PLAN + RESULTATS + COUPE).match(RESEAU));
 const AILLEURS = fs.readdirSync("js").filter(function (f) { return f.endsWith(".js"); }).filter(function (f) {
   return f !== "sousSolDonnees.js" && f !== "networkAudit.js" && code(lire("js/" + f)).indexOf("geoservices.brgm.fr") >= 0;
 });
 t("domaine du BRGM écrit dans le moteur seul (et la liste de transparence)", AILLEURS.length === 0, AILLEURS);
 
 // ── Faux navigateur ──────────
-// o : { source, dev, incognito, cle, reponse(url, n) } → { S, urls, ls, etat }
+// Le vrai utils.js > ktaStockageLocal, exécuté avec le moteur : il lit et écrit la case de l'outil.
+const STOCKAGE = lire("js/utils.js").replace(/^[\s\S]*?(?=\/\/ ── window\.ktaStockageLocal)/, "") + "\n";
+// o : { source, dev, incognito, cle, plein (écriture refusée), indispo (stockage refusé dès l'ouverture), reponse(url, n) } → { S, urls, ls, etat }
 function monter(o) {
   const urls = [], ls = {}, ecouteurs = {};
-  const etat = { abandons: 0, dev: !!o.dev, incognito: !!o.incognito };
+  const etat = { abandons: 0, dev: !!o.dev, incognito: !!o.incognito, plein: !!o.plein };
   if (o.cle !== undefined) ls.myktamap_sous_sol_opt_in_v1 = o.cle;
   const win = {
+    ktaStockageIndispo: o.indispo || null,
     DevMode: { isActive: function () { return etat.dev; } },
     IncognitoMode: { isActive: function () { return etat.incognito; } },
     addEventListener: function (n, f) { (ecouteurs[n] = ecouteurs[n] || []).push(f); },
     dispatchEvent: function (e) { (ecouteurs[e.type] || []).forEach(function (f) { f(e); }); }
   };
   const ctx = { window: win, document: { addEventListener: function () {} }, navigator: { onLine: true },
-    localStorage: { getItem: function (k) { return k in ls ? ls[k] : null; }, setItem: function (k, v) { ls[k] = String(v); } },
+    localStorage: { getItem: function (k) { return k in ls ? ls[k] : null; }, setItem: function (k, v) {
+      if (etat.plein) { const e = new Error("quota"); e.name = "QuotaExceededError"; throw e; }
+      ls[k] = String(v);
+    } },
     CustomEvent: function (type, i) { this.type = type; this.detail = i && i.detail; },
     fetch: function (url, opts) {
       urls.push(url);
@@ -76,7 +83,7 @@ function monter(o) {
     AbortController: AbortController, TextDecoder: TextDecoder, TextEncoder: TextEncoder, URL: URL, Blob: Blob,
     setTimeout: setTimeout, clearTimeout: clearTimeout, console: { warn: function () {}, log: function () {} } };
   vm.createContext(ctx);
-  vm.runInContext(o.source || MOTEUR, ctx);
+  vm.runInContext(STOCKAGE + (o.source || MOTEUR), ctx);
   const S = win.KtaSousSol;
   return { S: S, urls: urls, ls: ls, etat: etat, win: win };
 }
@@ -86,7 +93,8 @@ async function tout(m) {
   const codes = [];
   for (const g of [function () { return m.S.chercher(ZONE); }, function () { return m.S.chercherVille("Orléans"); },
     function () { return m.S.centreVille({ nom: "Orléans", code: "45234", lat: 47.87, lon: 1.91 }); },
-    function () { return m.S.altitude(46.5, 2.5); }]) {
+    function () { return m.S.altitude(46.5, 2.5); }, function () { return m.S.profil(ZONE, { lat: 46.51, lon: 2.5 }).catch(function (e) { if (e.code !== "reponse") throw e; }); },
+    function () { return m.S.couches(m.S.carreau(ZONE)); }]) {
     try { await g(); codes.push("ok"); } catch (e) { codes.push(e.code || String(e)); }
   }
   return codes;
@@ -115,6 +123,19 @@ const point = function (i, extra) {
   const codesNeuf = await tout(m);
   t("appareil neuf : allumé d'office, rien d'envoyé au chargement, aucune clé écrite", neuf && codesNeuf.every(function (c) { return c === "ok"; }) &&
     !("myktamap_sous_sol_opt_in_v1" in m.ls), { codes: codesNeuf, ls: m.ls });
+
+  // Stockage plein : un refus que le stockage n'a pas pris reste un refus, dans la page et à l'ouverture suivante.
+  m = monter({ dev: true, plein: true });
+  m.S.definirAutorise(false);
+  const codesPlein = await tout(m);
+  t("refus, stockage plein : zéro requête dans la page", !("myktamap_sous_sol_opt_in_v1" in m.ls) && m.urls.length === 0 &&
+    codesPlein.every(function (c) { return c === "coupe"; }), { codes: codesPlein });
+  m = monter({ dev: true, plein: true, indispo: "QuotaExceededError" });
+  const codesRouvert = await tout(m);
+  t("ouverture suivante, stockage encore plein, aucune clé : zéro requête (un refus a pu se perdre)", m.urls.length === 0 &&
+    codesRouvert.every(function (c) { return c === "coupe"; }), { codes: codesRouvert });
+  m.S.definirAutorise(true);
+  t("…et la case recochée rallume l'outil pour la page", m.S.autorise() === true);
 
   // ── 3. Ouvert à tous ou non ──────────
   t("constante OUVERT_A_TOUS lisible (une seule)", (MOTEUR.match(/const OUVERT_A_TOUS = (true|false);/g) || []).length === 1);
@@ -236,8 +257,8 @@ const point = function (i, extra) {
   m = monter({ dev: true, cle: "1", reponse: function () { return { elevations: [100] }; } });
   await m.S.altitude(46.123456, 2.123456, undefined, 4);
   t("altitude d'un point du plan : quatre décimales envoyées (~10 m)", /lon=2\.1235&lat=46\.1235&/.test(m.urls[0]), m.urls[0]);
-  t("accueil : une seule recherche, lancée par un geste (« Chercher ici », relancer, fiche du sol, ville ou point)",
-    (code(CARTE).match(/S\.chercher\(/g) || []).length === 1 && (code(CARTE).match(/_lancer\(/g) || []).length === 6);
+  t("accueil : une seule recherche, lancée par un geste (« Chercher ici », relancer, fiche du sol, ville ou point, forages d'une coupe)",
+    (code(CARTE).match(/S\.chercher\(/g) || []).length === 1 && (code(CARTE).match(/_lancer\(/g) || []).length === 7 && !/S\.chercher\(/.test(code(COUPE)));
   t("l'interface du plan ne cherche que la zone élargie, et arrondit l'altitude", (code(PLAN).match(/S\.chercher\(/g) || []).length === 1 &&
     /S\.chercher\(_zone\(\)/.test(PLAN) && /function _zone\(\) \{ return S\.zoneAutour\(/.test(PLAN) && !/S\.altitude\(/.test(code(PLAN)) &&
     /const DECIMALES_ALTI = 4;/.test(PLAN) && /decimales: DECIMALES_ALTI/.test(PLAN));
@@ -252,6 +273,7 @@ const point = function (i, extra) {
   // ── 5 quater. Liste, fichiers, repères ──────────
   const f4 = { window: { KtaSousSol: m.S, KtaSousSolFiches: { t: function (k) { return k; }, ico: String, nb: String, nomDe: function (o) { return o.nom; },
     virgule: function () { return ","; }, urlLicence: function () { return "https://licence"; } } } };
+  vm.runInNewContext(lire("js/ktaFichier.js"), f4);   // ktaCelluleCsv, la vraie
   vm.runInNewContext(RESULTATS, f4);
   const R = f4.window.KtaSousSolResultats, res4 = { date: "2026-01-02T03:04:05.000Z" };
   const o4 = [["loin", 46.51, 12, "x"], ["près", 46.5001, null, "@SUM(A1)"], ["milieu", 46.505, 80, "-1+1"]].map(function (x) {
@@ -273,7 +295,7 @@ const point = function (i, extra) {
   ["fr", "en", "es"].forEach(function (l) {
     const d = JSON.parse(lire("lang/" + l + ".json"));
     const cite = function (txt) { return DOMAINES.every(function (x) { return String(txt).indexOf(x) >= 0; }); };
-    t(l + " : la case et la fenêtre de transparence citent les deux domaines", cite(d["home.privacy.sousSolToggle"]) && cite(d["home.netdoc.verify3"]) &&
+    t(l + " : la case et la fenêtre de transparence citent les trois domaines", cite(d["home.privacy.sousSolToggle"]) && cite(d["home.netdoc.verify3"]) &&
       cite(d["netaudit.whitelist.brgm"] + d["netaudit.whitelist.ignSousSol"]));
     t(l + " : la fenêtre de recherche et la bande du plan les citent avant l'envoi", ["soussol.rech.envoi", "soussol.plan.invite"].every(function (k) {
       return /\{brgm\}/.test(d[k]) && /\{ign\}/.test(d[k]);
@@ -291,16 +313,16 @@ const point = function (i, extra) {
     t(l + " : toutes les clés composées existent", manque.length === 0, manque);
   });
   const audit = lire("docs/applications/NETWORK_AUDIT.md");
-  t("NETWORK_AUDIT.md cite les deux domaines, la base locale et la clé", DOMAINES.concat(["myktamap_sous_sol", "myktamap_sous_sol_opt_in_v1"])
+  t("NETWORK_AUDIT.md cite les trois domaines, la base locale et la clé", DOMAINES.concat(["myktamap_sous_sol", "myktamap_sous_sol_opt_in_v1"])
     .every(function (x) { return audit.indexOf(x) >= 0; }));
   ["docker/nginx-docker.conf", "docs/nginx-csp-config.conf", "docs/nginx-myktamap.conf"].forEach(function (f) {
     const l = (lire(f).match(/connect-src [^;"]+/g) || []).filter(function (x) { return /openstreetmap/.test(x); });
-    t(f + " : connect-src ouvre les deux domaines", l.length > 0 && l.every(function (x) { return DOMAINES.every(function (d) { return x.indexOf("https://" + d) >= 0; }); }), l.length);
+    t(f + " : connect-src ouvre les trois domaines", l.length > 0 && l.every(function (x) { return DOMAINES.every(function (d) { return x.indexOf("https://" + d) >= 0; }); }), l.length);
   });
   const sorties = (lire("sw.js").match(/if \(\/\^https.*?\/i\.test\(reqUrl\)\) return;/g) || []).map(function (l) {
     return vm.runInNewContext(l.slice(4, l.indexOf(".test(")));
   });
-  t("le service worker laisse passer les deux domaines", DOMAINES.every(function (d) {
+  t("le service worker laisse passer les trois domaines", DOMAINES.every(function (d) {
     return sorties.some(function (re) { return re.test("https://" + d + "/x"); });
   }), sorties.map(String));
 

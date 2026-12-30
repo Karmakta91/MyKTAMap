@@ -18,7 +18,7 @@
 >
 > 🚨 **`isOptedIn` est DUPLIQUÉ** : `osmView.js` (modale) et `osmHomePreview.js` (widget). Les faire diverger
 > donne un widget affiché sans bouton dans la modale, ou l'inverse. `check-osm-defaut.js` **exécute les deux**
-> sur les 4 états de la clé et refuse qu'ils répondent différemment.
+> sur les états de la clé (stockage plein et interdit compris) et refuse qu'ils répondent différemment.
 >
 > 📣 **Le défaut s'annonce** : tant que la clé est absente, `_afficherBandeauDefaut` pose un bandeau dans le
 > widget ; le valider écrit `"1"` — l'implicite devient explicite. ⚠️ C'est une **notification**, pas un
@@ -72,6 +72,12 @@ attribution. Aucune autre URL de tuile n'est écrite dans `osmView.js`, `fondOsm
   liste `[data-fond-osm='fond']` dans le panneau du bouton carte du plan (`htmlOptions()`, sa propre mise en page).
   ⚠️ Un sélecteur marqué `data-kta-fond-choix` suit seul un changement venu d'ailleurs (`fondsCarte.js`, écouteur
   de `kta:fondCarteChange`). Le Mode Secours **suit** le dernier choix, sans réglage propre (décision produit).
+- **Tuiles jointes** (classe `kta-fond-carte`, posée par `creerCouche`, `style.css`) : posées sur une fraction de pixel
+  (carte à une hauteur non entière, vue tournée, zoom en cours), deux tuiles laissent voir le fond sombre de la carte
+  en lignes. Elles se recouvrent d'un demi-pixel (écran à 1,5 point par pixel et plus) ou d'un pixel (vue tournée),
+  sans le `plus-lighter` de Leaflet qui éclaircirait le recouvrement. Écran simple, vue droite : rien ne change.
+  Capture du briefing (Secours) : sans recouvrement, elle est dessinée à l'échelle 1. Le zoom **au repos** est toujours
+  entier (`zoomSnap`) : il n'est pas la cause. Garde-fou : `checkup-accueil-structures.js` (partie E).
 - **Zooms** : le GetCapabilities de `data.geopf.fr` annonce les deux couches IGN sur la grille `PM_0_19` (zooms 0 à 19) ;
   `PM` est servi aussi. Au-delà, la tuile 19 est agrandie (`maxNativeZoom`, ou le plafond du fond sous le plan).
 - **Hors couverture** : l'IGN répond 404 hors de ses données (mesuré une fois, à la main, en pleine mer). Une seule
@@ -88,9 +94,9 @@ attribution. Aucune autre URL de tuile n'est écrite dans `osmView.js`, `fondOsm
   porte sa propre CSP hors de ce dépôt : sans la même ligne, le repli ci-dessus s'applique.
 - **Widget de l'accueil** (`osmHomePreview.js > _poserFond`) : `creerCouche(courant().id)`, remplacée à chaque
   `kta:fondCarteChange` sans remonter le widget.
-  Pas de contrôle d'attribution Leaflet : le pied (`_majPied`) écrit le domaine contacté (`osm_home.footer.tiles`,
-  paramètre `{domaine}`) et l'attribution du fond, plus celle d'OSM et son domaine dès le premier remplacement d'une
-  tuile IGN (lu à `tileload`, `ktaReplis`).
+  Pas de contrôle d'attribution Leaflet : le pied (`_majPied`) écrit les seuls crédits exigés par les
+  licences, chaque source une fois : l'attribution du fond, plus celle d'OSM dès le premier remplacement d'une tuile IGN
+  (lu à `tileload`, `ktaReplis`), plus le BRGM. Les domaines contactés se lisent dans Configuration et l'audit réseau.
 - **Mode Secours** : sa carte est la fenêtre Vue carte (bouton 🌍 du scénario, capture du briefing), qui suit le fond.
   Le repli hors écran de la capture (`secoursMode.js > _captureOsmCanvasForBriefing`, Vue carte indisponible) prend
   `_idFondBriefing()` : 🔒 **sans la case Fonds de carte, en incognito ou hors ligne, `null` : aucune couche de tuiles, aucune requête**
@@ -602,6 +608,13 @@ Helpers `_toggleTiles`, `_togglePoi`, `_toggleRoads`, `_toggleZones`, `_toggleSt
 
 **Pas de bascule en map mode** (v1.40.0-1 essayaient ça via sessionStorage + simulation clic → cassé car sélecteurs HTML faux). Choix v1.40.2 : juste agrandir le widget en overlay, l'user reste sur HOME.
 
+**App installée en fenêtre sur iPad** (`_ipadEnFenetre`, classe `kta-ipad-fenetre`, relue à chaque `resize`) : iPadOS pose
+ses trois pastilles sur le coin haut gauche, le titre commence donc à 88 px du bord. Plein écran, ordinateur, Android,
+onglet Safari : titre à sa place. ⚠️ Aucune API ne signale ces pastilles : `env(safe-area-inset-*)` reste à 0 et Window
+Controls Overlay (`titlebar-area-*`) n'existe pas sous WebKit. La fenêtre est **déduite** (iPad, app installée, surface
+plus petite que l'écran) et la place réservée **estimée** (64 à 76 px relevés par d'autres développeurs sur des
+captures d'iPadOS 26) : à vérifier sur l'appareil. Les autres écrans ne réservent rien.
+
 ### 3.9 Cache RAM
 
 Structure `_planDataCache[planId]` :
@@ -670,7 +683,7 @@ Preuve : `scripts/smoke/checkup-accueil-fiche-poi.js` (Chromium et WebKit, 1024 
 
 | Aspect | Comportement |
 |---|---|
-| Opt-in | LS `myktamap_osm_view_opt_in`, tri-état : absent → ON (défaut depuis v1.90.2), `"0"` = refus jamais réécrasé. **Interrupteur des tuiles** (OSM, IGN) ; l'outil Sous-sol a le sien (§ Outil Sous-sol) — il n'existe pas de « mode hors-ligne strict » (retiré) |
+| Opt-in | LS `myktamap_osm_view_opt_in`, tri-état : absent → ON, sauf si le stockage refuse d'écrire (plein ou interdit) → OFF ; `"0"` = refus jamais réécrasé. Lu et écrit par `ktaStockageLocal.consentement / ecrireConsentement` (`perf-memory.md` § localStorage plein). **Interrupteur des tuiles** (OSM, IGN) ; l'outil Sous-sol a le sien (§ Outil Sous-sol) — il n'existe pas de « mode hors-ligne strict » (retiré) |
 | Pas opt-in | Modale : alert pédagogique / Widget HOME : colonne masquée |
 | Incognito | `IncognitoMode.isActive()` — Modale : toast warn / Widget HOME : `_renderIncognito` |
 | Hors-ligne navigator | Both : message "📴 Hors-ligne" |
@@ -1405,17 +1418,22 @@ consultation, sur la carte de l'accueil en plein écran et sur un plan calé. D�
 | `sousSolFiches.js` (`window.KtaSousSolFiches`) | commun aux deux cartes : avertissement, fiches, altitude, regroupement, repères, puces, pannes, crédit |
 | `sousSolResultats.js` (`window.KtaSousSolResultats`) | commun : résumé, liste triée, fichiers CSV et GeoJSON. Reçoit un contexte de la carte appelante, n'en lit aucune |
 | `sousSolCarte.js` (`window.KtaSousSolCarte`) | carte de l'accueil ; monté et démonté par `osmHomePreview.js > ouvrirSousSol` / `_quitterSousSol` |
+| `sousSolCoupeCalcul.js` (`window.KtaCoupeCalcul`) | coupe du terrain, calcul pur : projection, forages proches, galeries coupées, épaisseurs, échelle |
+| `sousSolCoupeDessin.js` (`window.KtaCoupeDessin`) | coupe, dessin sur canvas : le même pour l'écran et pour l'image enregistrée |
+| `sousSolCoupeVue.js` (`window.KtaCoupeVue`) | coupe, contenu à l'écran, le même à côté de la carte et en grand : dessin, repère, objet choisi, légende, réserve, liste, image |
+| `sousSolCoupe.js` (`window.KtaSousSolCoupe`) | coupe, sur les cartes : poser et déplacer la ligne A-B, demande du relief et des couches, trois formes d'écran, forages de la coupe posés sur la carte, objet choisi entouré |
+| `sousSolCalage.js` (`window.KtaSousSolCalage`) | profondeur des niveaux calée sur un forage : galerie sous le point, calcul, fenêtre |
 | `sousSolPlan.js` (`window.KtaSousSolPlan`) | carte du plan ; ouvert par le panneau du fond de carte (`fondOsmPlan.js`) |
 
 **🔒 Porte unique.** Toute requête part de `_requete`, qui passe `_porte()` : `enService()` (constante
 `OUVERT_A_TOUS`, vraie ; baissée, l'outil revient au Mode Développeur seul), incognito, case, réseau. La case (`myktamap_sous_sol_opt_in_v1`) est
-tri-état comme celle des fonds : absente = allumée, `"1"`, `"0"` = refus jamais réécrasé, zéro requête. La décocher
+tri-état comme celle des fonds, même lecteur (`ktaStockageLocal.consentement`) : absente = allumée (éteinte si le stockage refuse d'écrire), `"1"`, `"0"` = refus jamais réécrasé, zéro requête. La décocher
 abandonne les requêtes en vol (`kta:sousSolOptInChange`). ⚠️ Il n'y a pas de question préalable : ce qui la remplace,
 c'est que **seul un geste de recherche ou d'altitude envoie**, et que la ligne qui dit quoi et à qui est lisible avant
 ce geste. Ouvrir l'outil, bouger la carte, changer le rayon, ouvrir une fiche : zéro requête.
 
 **Entrées.** Tuile des Outils de l'accueil, icône du bandeau de la carte (téléphone compris ; sans plan calé ou hors
-ligne, elle passe sous le message : `osmHomePreview.js > _ajouterSousSol`), ligne de la fenêtre ≡, ligne du panneau
+ligne, elle passe sous le message : `osmHomePreview.js > _ajouterSousSol`), ligne du panneau
 « Fond de carte » du plan. Outil ouvert au téléphone, la recherche et les boutons du bandeau s'effacent (classe
 `kta-osm-soussol-ouvert` sur `#ktaOsmHomeBox`). Toutes portent `data-kta-sous-sol` et `hidden` :
 `KtaSousSolCarte.majVisibilite` les montre selon `enService()`.
@@ -1424,11 +1442,17 @@ ligne, elle passe sous le message : `osmHomePreview.js > _ajouterSousSol`), lign
 
 - **Bande prête dès l'ouverture**, carte agrandie. « Chercher ici » demande la zone du cercle pointillé
   (`_zoneVisee` : centre de la carte, rayon 1, 3 ou 5 km), dessiné en direct par `_majVise`. Grisé, raison écrite, tant
-  que la zone est celle déjà affichée (`_dejaLa`) ou que la carte est trop loin (`ZOOM_MIN`). La loupe ouvre la fenêtre :
+  que la zone est celle déjà affichée (`_dejaLa`) ou que la carte est trop loin (`ZOOM_MIN`). Une zone affichée, le cercle et
+  « Chercher ici » s'effacent (`_onVise`) : la carte se déplace librement, « Nouvelle recherche » les ramène. La loupe ouvre la fenêtre :
   ville, point GPS, zones gardées. Hors ligne, la bande le dit et ouvre les zones gardées.
 - **Carte sans plan** : outil ouvert, `mount()` rend le widget même sans plan calé, fonds coupés ou hors ligne ;
   `_renderWidget` accepte alors `sel` nul. 🔒 `_fondPermis()` garde les tuiles : fonds refusés, la carte est nue.
   Réduire le plein écran ferme l'outil ; les résultats restent en mémoire, rouvrir ne redemande rien.
+- **Réduire la bande** (chevron à côté de la croix, accueil, plan et coupe ; `F.boutonReplier`, `.kta-soussol-repliee`) : le titre et
+  l'avertissement restent. Une recherche lancée la rouvre à l'accueil : une panne doit se lire.
+- **Un seul outil à la fois** : ouvrir Sous-sol ou sa coupe ferme Mesurer et Coordonnées et désarme l'outil de la carte du plan
+  (`F.desarmerAutres`) ; Mesurer ou Coordonnées arrête la coupe (`arreterCoupe`). Une fenêtre ouverte cache leurs bandeaux
+  (CSS). Sur un plan, le bandeau d'un geste en cours (`_autreBandeau`) ferme la bande et l'empêche de s'ouvrir.
 - 🩸 Les deux cercles ont leur propre moteur SVG : la carte est en `preferCanvas`, et son canvas prendrait les touchers.
 
 ### Sur un plan calé
@@ -1446,10 +1470,13 @@ ligne, elle passe sous le message : `osmHomePreview.js > _ajouterSousSol`), lign
   une zone gardée reste, sans nom ni identifiant de plan.
 - Un outil armé (`_modeClicCarteActif`) ou un objet du plan touché passent avant la fiche du sol. Une urgence ferme
   l'outil et l'empêche de s'ouvrir.
-- La bande mesure sa hauteur dans `--kta-soussol-bande-h` : crédit, boussole et bouton nord passent au-dessus.
+- **Le crédit ne bouge pas** : il reste sur la barre d'état, la bande se pose dessus (`--kta-soussol-credit-h`, mesuré : sa
+  hauteur suit ses textes). La bande mesure la sienne dans `--kta-soussol-bande-h` ; boussole et bouton nord passent
+  au-dessus des deux.
 - **Limite sud abaissée** (`_abaisser`) : tant que l'outil est ouvert, `map.options.maxBounds` descend de ce que la bande
   cache, converti au zoom courant, sinon le bas du plan resterait dessous. Refait au zoom, au changement de taille de la
-  bande et chaque seconde ; vue tournée, les quatre côtés reculent. 🔒 `_limites()` rend toujours les limites
+  bande et chaque seconde ; vue tournée, les quatre côtés reculent d'autant (la butée tournée elle-même est l'affaire de
+  `mapBearing.js`). 🔒 `_limites()` rend toujours les limites
   **d'origine** (zone demandée au BRGM, points « sur le plan ») ; elles sont rendues à la fermeture, celles que
   `ktaRecalculerLimitesCarte` aurait reposées entre-temps comprises.
 
@@ -1462,9 +1489,9 @@ l'autoPan retire et repose les marqueurs.
 
 ### Résultats
 
-Le résumé (le plus proche, le plus profond, la liste) suit les calques cochés. La liste montre cent lignes à la fois,
-triées par distance ou par profondeur ; une ligne mène au point et ouvre sa fiche. Copier et partager
-donnent position, source, licence et date. Fichiers : CSV (`;`, BOM, une cellule qui commencerait par `=`, `+`, `-` ou
+Le résumé (le plus proche, le plus profond, la liste) suit les calques cochés ; sa dernière tuile ouvre la coupe du terrain. La liste montre cent lignes à la fois,
+triées par distance ou par profondeur ; une ligne mène au point et ouvre sa fiche. Copier donne
+position, source, licence et date (pas de bouton Partager : l'app n'en a nulle part). Fichiers : CSV (`;`, BOM, une cellule qui commencerait par `=`, `+`, `-` ou
 `@` est neutralisée) et GeoJSON, par `ktaEnregistrerFichier`. 🔒 Depuis un plan, le fichier contient **tout le secteur
 reçu**, sans distance ni nom : les seuls points du plan en dessineraient l'emprise.
 
@@ -1473,6 +1500,95 @@ seulement. Une table égale à `proposerProfondeurs` est tenue pour non saisie, 
 
 **Avertissement** (`sousSolFiches.js > ligneAvertissement`) : texte court d'une ligne, libellé accessible entier ;
 `vide` (aucun point trouvé) garde la phrase entière à l'écran.
+
+### Coupe du terrain
+
+Une ligne A-B posée sur l'une ou l'autre carte, vue de profil. `KtaSousSolCoupe.demarrer(hote)` prend la bande de la carte
+appelante ; l'hôte (contrat en tête de `sousSolCoupe.js`) donne ses conversions, ses résultats et, sur un plan, `plan` (niveaux,
+galeries, point choisi). Tant qu'elle est active, `_majBande` appelle `K.remplir(bande)` et la fiche du sol se tait.
+
+- **Carte et coupe ensemble** : la coupe se lit **dans la bande**, à côté de la carte, jamais dans une fenêtre par-dessus. Trois formes, une
+  classe sur `hote.ecran` : `kta-coupe-en-deux` (à l'ouverture ; carte en haut et coupe en bas, côte à côte en paysage), `kta-coupe-en-plein`
+  (coupe seule), `kta-coupe-en-carte` (carte entière et un bandeau « Revenir à la coupe »). Un seul contenu, fabriqué une fois par
+  `KtaCoupeVue.montrer` : changer de forme ne touche que la classe et la taille du dessin, d'où le même choix, les mêmes réglages et zéro
+  requête. La carte se remesure à ces changements seulement. Échap recule d'un cran : carte → coupe → bande → outil.
+  Sur un plan, le plein écran s'arrête sous la barre du haut et le guidage : l'alerte d'urgence reste visible et touchable.
+- **Lien dans les deux sens** : toucher un forage ou un point au sol dans la coupe (`surChoix`) l'entoure sur la carte (`_anneau`, avec son
+  icône) ; elle ne bouge que s'il est hors de vue (`_voirChoisi`). Toucher sur la carte un repère présent dans la coupe le choisit
+  (`K.prendre`), une seconde touche ouvre sa fiche. Un point suit le repère du doigt le long de A-B (`_suiveur`, un seul marqueur déplacé).
+- **Forages sur la carte sans recherche** : `K.grouper` ajoute aux groupes de la carte les forages venus des couches, sans doublon avec la
+  recherche (même `id`), tant que la ligne est là ; `K.recu()` donne la source et la date pour le crédit. Ce qui paraît dans la coupe se
+  regroupe à 32 px et passe devant (`dessus`) : un forage de la coupe reste touchable en ville. 🩸 `autoPanOnFocus` est coupé pour eux :
+  Leaflet déplaçait la carte au toucher, de travers sur une vue tournée.
+- **Carrières, cavités, mouvements de terrain** (`KtaCoupeCalcul.auSol`) : ceux de la recherche, dans la même bande que les forages, posés sur la
+  **ligne du sol** avec la forme et la teinte de la carte. ⚠️ Jamais en profondeur, le BRGM ne la donne pas : la légende le dit. Sans recherche,
+  hors de la zone cherchée, couche en panne ou tronquée : une note (`_recherche`), à l'écran et sur l'image. « Chercher autour de la ligne »
+  y lance la recherche ordinaire. Les puces de calque valent pour la carte et pour la coupe.
+- **Ligne déplacée** : pendant le geste la coupe est dite périmée et pâlit ; au lâcher elle se ferme et la bande propose « Voir la coupe ».
+
+- 🔒 **Un geste.** `KtaSousSol.profil(a, b)` puis `.couches(rects)` sont appelés par « Voir la coupe » seul ; les bouts partent toujours à
+  4 décimales, sans réglage. La même ligne revue ne redemande rien ; des couches en panne se redemandent sans le relief. Sur un plan, `altitude` du point choisi part avec (arrondie) ;
+  en panne, la coupe s'ouvre sans galeries et le dit.
+- **Pose** : le toucher est pris en **capture** sur le conteneur, ni fiche ni outil ne le voit. 🩸 Ne pas armer un « mode clic
+  carte » : `mapBearing.js` redresserait la vue. Poignées de 44 px déplacées à la main (`mouseEventToLatLng` suit la rotation, le
+  glissé des marqueurs de Leaflet non). Pendant le glissé, trois traits SVG bougent, ni la carte ni la bande ne se refont.
+- **Bornes** : 50 m à 10 km (`LONG_MIN`, `LONG_MAX`), le diamètre de la plus grande zone ; relief demandé en 20 à 400 points. Trop longue, le bout touché revient sur la ligne et c'est dit ; trop courte,
+  le bouton est grisé. `_montrerLigne` ramène les deux bouts au-dessus de la bande.
+- **Galeries** : pièces convexes de `KtaGalerie.modele(niveau)` coupées par la ligne en pixels du plan, rapportées à sa longueur.
+  Niveaux de `_solsDesNiveaux` (table d'usine = rien). Altitude = sol de l'IGN au point choisi − profondeur ; épaisseur jusqu'au
+  **plafond** (`getNiveauVertical(n).hauteurM`), min et max sur le relief. Point : pref `pointSol` (`config.js >
+  getPlanPointSol`), en fractions de l'image, jamais exportée.
+- **Relief absent** (mer, étranger : -99999) : rien n'est dessiné ni interpolé dans le trou, et la part est dite.
+- **Dessin** : terrain d'une seule teinte = rien n'est connu ; jamais de dégradé ni de motif. Grossissement = celui de
+  l'échelle calculée. Teintes : jetons `--kta-coupe-*`, relus à chaque dessin. Le repère est un trait HTML par-dessus le canvas :
+  le suivre ne redessine rien.
+
+**Couches géologiques** (`js/sousSolCouches.js`, calcul pur ; décisions et mesure : `docs/ETUDE_SOUS_SOL.md`)
+
+- **Demande** (`sousSolDonnees.js`) : `couloir(a, b, surPlan)` donne les rectangles ; accueil, des tranches le long de la ligne, 400 m de
+  chaque côté, bords sur une grille ; 🔒 plan, `zoneAutour` découpée en carreaux de 0,02° **dans un ordre fixe** (du plus proche au plus loin
+  trahirait la ligne). ~11 Ko par forage, sans compression ni filtre : 250 par page, 3 à la fois, arrêt à 2 000 forages ou 45 s
+  (`tronque`). Une panne garde ce qui est arrivé et la dit (`erreur`). Mémoire de la page par rectangle, `oublierCouches` en quittant un plan.
+- Les couches apportent **tous** les forages du couloir (même base que le WFS) : une recherche faite avant n'est plus nécessaire à la
+  coupe pour les forages. Elle reste la seule source des carrières, cavités et mouvements de terrain.
+- **Une couleur = une formation**, jamais une roche : `FORMATIONS` (Île-de-France, code `GLU` du BRGM → 15 formations dans l'ordre
+  stratigraphique), teinte `--kta-couche-<rang + 1>`, la même dans les deux thèmes, toujours doublée de son numéro. Code hors table ou passe
+  sans code : hachures grises, texte du forage au toucher. ⚠️ Un code ajouté se vérifie contre le texte et la place des passes voisines.
+- **Fond supposé** (`preparer` puis `fond`) : on calcule les LIMITES entre formations, pas les couches (inverse de la distance, 6 plus
+  proches, 800 m), seulement entre deux forages qui les encadrent ; `_ordonner` les remet dans l'ordre à chaque verticale : deux couches ne
+  se croisent jamais. Formation absente sous une plus jeune = épaisseur nulle ; absente au-dessus de la première en place = érodée,
+  on n'en dit rien. Un forage qui commence sous une limite, ou s'arrête avant, ne compte que si le calcul le contredirait. Exclus et dits : ordre
+  impossible, altitude inconnue ou à plus de 12 m du relief, forage à plus de 15 m de trois voisins au moins.
+- **Vides** (`vide`, `vides`) : lus dans le texte des passes ; cotes écrites, sinon la passe entière quand elle est le vide ; « avec vides »
+  sans cote = signalé d'un triangle, sans profondeur.
+- **Lecture** : toucher une passe, ou haut / bas au clavier ; sur le fond, la formation supposée. Un point au sol passe avant la couche qu'il
+  touche. Interrupteur du fond : dessin,
+  légende, réserve et image changent ensemble (`_changerFond`).
+
+🛡️ `check-coupe-terrain.js`, `check-coupe-couches.js` (calcul et demande exécutés) · `checkup-coupe-terrain.js`, Chromium et WebKit, réponses fabriquées.
+
+### Profondeur calée sur un forage
+
+`sousSolFiches.js > ouvrirFiche` demande à la vue `calage(o)` (plan seulement) ses phrases et ses boutons ; `sousSolPlan.js > _pourCalage`
+est l'hôte. Décisions : `docs/ETUDE_SOUS_SOL.md`.
+
+- ⚠️ **La profondeur atteinte n'est jamais celle du vide** : le champ se remplit d'une lecture déjà faite par l'utilisateur, sinon d'un
+  vide que le BRGM décrit (`proposer` : 1 m de haut au moins, celui dont le sol est le plus proche du réglage), source dite. Ce qui
+  est saisi à la main gagne ; rien ne change sans « Valider ».
+- 🔒 **Une demande au bouton** si les couches n'ont pas été reçues : `couches(carreau(o))`, le carreau de 2 km, jamais le forage.
+- **Galerie sous le point** (`galeries`) : mêmes pièces que la coupe (`KtaGalerie.modele`), à `MARGE_M` (10 m) près. Le niveau proposé est le
+  plus haut d'après son sol **réglé**, dedans avant voisin ; l'utilisateur peut en prendre un autre. Sans échelle, la fiche se tait.
+- **Calcul** (`calculer`) : sol = lu, plus la hauteur du niveau si c'est le toit ; `config.js > decalerProfondeurs` déplace tous les niveaux
+  réglés. Ne pas passer par `ecartVersProfondeurs`, qui ne déplace que ceux du dessous. Refus si un plafond sortirait du sol.
+- **Écriture** (`config.js`) : `calerPlanSurForage` pose sols et `pointSol` et garde l'état d'avant ; `noterForageLu` retient une lecture sans rien
+  changer ; `annulerCalageForage` rend l'état d'avant. Pref `calageForage`, propre à l'appareil, jamais exportée. ⚠️ Une saisie faite ensuite
+  dans les Réglages gagne : le forage ne « sert » plus et l'annuler disparaît.
+- La coupe ouverte se relit par `KtaSousSolCoupe.profondeursChangees`.
+- **Plan à un niveau** : ses galeries sont le niveau 0 de la table des sols (la clé que `getNiveauVertical(null)` lit déjà) et
+  `KtaGalerie.modele(null)`, tous niveaux confondus ; un autre niveau resté en préférence est ignoré, pas effacé. Textes en `…Mono`,
+  sans numéro de niveau. Saisie : `multilevel-pathfinding.md` § Hauteur et écart par niveau.
+
+🛡️ `check-calage-forage.js` (calcul et préférences exécutés) · `checkup-calage-forage.js`, Chromium et WebKit, réponses fabriquées.
 
 ### Dessin et états
 
@@ -1484,8 +1600,8 @@ ajouter `zoomend` poserait tout deux fois. Au plus près (zoom 18 à l'accueil,
 zoom maximal sur un plan), seuls les points superposés restent groupés. Une forme par calque en plus de la couleur
 (`--kta-soussol-*`). Une couche en panne n'efface pas les autres ; date, crédit BRGM et enregistrement n'apparaissent
 que si au moins une couche a répondu. Un refus de CSP est reconnu par `securitypolicyviolation` et dit comme tel :
-`connect-src` doit porter `https://geoservices.brgm.fr` et `https://data.geopf.fr` (les tuiles IGN passent, elles, par
-`img-src`). `sw.js` ne touche pas ces domaines. Zones gardées : IDB `myktamap_sous_sol`, magasin `zones`.
+`connect-src` doit porter `https://geoservices.brgm.fr`, `https://data.geoscience.fr` et `https://data.geopf.fr` (les tuiles IGN
+passent, elles, par `img-src`). `sw.js` ne touche pas ces domaines. Zones gardées : IDB `myktamap_sous_sol`, magasin `zones`.
 
 🛡️ `check-sous-sol.js` (moteur exécuté, case absente / refusée, zone d'un plan jamais égale à son emprise, domaines
 cités dans les textes et les CSP) · `checkup-sous-sol.js` (accueil) et `checkup-sous-sol-plan.js` (plan), Chromium et

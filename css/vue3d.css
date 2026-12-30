@@ -239,7 +239,7 @@ span.kta-v3d-btn-icone { display: inline-flex; align-items: center; justify-cont
 /* Portée, intensité et faisceau de la lampe : nom, curseur, valeur (vue3dDeplacement.js > _majCurseur) sur une ligne ; noms
    d'une même largeur, les trois curseurs alignés. */
 .kta-v3d-curseur { display: flex; align-items: center; gap: 8px; min-height: var(--kta-v3d-cible); padding: 0 10px; }
-.kta-v3d-curseur-nom { min-width: 7.5em; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.kta-v3d-curseur-nom { min-width: 8em; font-size: 13px; font-weight: 600; white-space: nowrap; }
 .kta-v3d-curseur-champ {
   flex: 1 1 auto; min-width: 120px; height: 32px; margin: 0; accent-color: var(--kta-interaction);
 }

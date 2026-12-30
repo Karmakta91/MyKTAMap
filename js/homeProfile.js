@@ -558,7 +558,7 @@
       }
       function _getProfileBarStatsKeys() {
         try {
-          const raw = localStorage.getItem(PROFILE_BAR_STATS_LS_KEY);
+          const raw = window.ktaStockageLocal.lire(PROFILE_BAR_STATS_LS_KEY);
           if (raw) {
             const arr = JSON.parse(raw);
             if (Array.isArray(arr) && arr.length > 0) {
@@ -571,7 +571,7 @@
         return ["time", "storage"];
       }
       function _setProfileBarStatsKeys(arr) {
-        try { localStorage.setItem(PROFILE_BAR_STATS_LS_KEY, JSON.stringify(arr)); } catch(e) {}
+        window.ktaStockageLocal.ecrire(PROFILE_BAR_STATS_LS_KEY, JSON.stringify(arr));
       }
 
       function _renderProfileBarStatsSlots(keys) {

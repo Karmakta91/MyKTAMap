@@ -38,6 +38,8 @@
   const t = (k, p) => (window.I18n ? window.I18n.t(k, p) : k);
 
   // Libellé i18n d'un statut TABLEAU_STATUTS (résolu au rendu ; `.label` = repli FR).
+  // Couleur d'un statut écrit en TEXTE : le gris de « En attente » est trop pâle sur les cartes (4,2:1 en sombre).
+  function _couleurTexteStatut(info) { return info.isPending ? "var(--kta-texte-3)" : info.color; }
   function _statutLabel(statutId) {
     const info = _getStatutInfo(statutId);
     return t("secours.statut." + info.id, {}) !== "secours.statut." + info.id
@@ -3959,9 +3961,9 @@
         const impInfo = _getStatutInfo(c.impStatut);
         return '<li>' +
                  '<strong>' + _escHtml(c.label) + '</strong> · ' +
-                 '<span style="color:' + opInfo.color + ';">' + opInfo.emoji + ' ' + _escHtml(_statutLabel(c.opStatut)) + '</span>' +
+                 '<span style="color:' + _couleurTexteStatut(opInfo) + ';">' + opInfo.emoji + ' ' + _escHtml(_statutLabel(c.opStatut)) + '</span>' +
                  ' ' + t("secours.conflit.op") + ' → ' +
-                 '<span style="color:' + impInfo.color + ';">' + impInfo.emoji + ' ' + _escHtml(_statutLabel(c.impStatut)) + '</span>' +
+                 '<span style="color:' + _couleurTexteStatut(impInfo) + ';">' + impInfo.emoji + ' ' + _escHtml(_statutLabel(c.impStatut)) + '</span>' +
                  ' ' + t("secours.conflit.import") +
                '</li>';
       }).join("");
@@ -5765,8 +5767,10 @@
       // fond change ici : la palette du Secours reste la sienne.
       // 🔒 Sans la case Vue OSM ou en incognito : aucune couche, donc aucune requête de tuile (_idFondBriefing).
       // ⚠️ crossOrigin : html2canvas (useCORS, allowTaint: false) ne garde que des tuiles servies en CORS.
+      // Capture à l'échelle 1, tuiles à leur taille : pas de recouvrement (classe retirée), il les flouterait.
       const idFond = _idFondBriefing();
-      const tileLayer = idFond ? window.KtaFondsCarte.creerCouche(idFond, { crossOrigin: "anonymous" }) : null;
+      const tileLayer = idFond
+        ? window.KtaFondsCarte.creerCouche(idFond, { crossOrigin: "anonymous", className: "" }) : null;
       if (tileLayer) tileLayer.addTo(map);
 
       // Rectangle du plan (jaune charte semi-transparent).
@@ -9017,7 +9021,7 @@
               '</div>' +
               '<div class="kta-secours-live-etape-statut" style="border-color:' + statutInfo.color + ';">' +
                 '<span style="font-size:14px;">' + t("secours.live.statutActuel") + '</span> ' +
-                '<strong style="color:' + statutInfo.color + ';">' +
+                '<strong style="color:' + _couleurTexteStatut(statutInfo) + ';">' +
                   statutInfo.emoji + ' ' + _escHtml(_statutLabel(etape.statut)) +
                 '</strong>' +
               '</div>' +
@@ -9314,7 +9318,7 @@
                      t("secours.opCard.etapeProgress", { nom: _nomEtape(etapes[currentIdx], currentIdx), n: (currentIdx + 1), total: nbEtapes, pct: pctDone }) +
                    '</span>' +
                  '</div>' +
-                 '<div class="kta-secours-op-card-statut" style="color:' + highestStatut.color + ';">' +
+                 '<div class="kta-secours-op-card-statut" style="color:' + _couleurTexteStatut(highestStatut) + ';">' +
                    highestStatut.emoji + ' ' + _escHtml(_statutLabel(highestStatut.id)) +
                  '</div>' +
                  (obsSnippet
@@ -9390,7 +9394,7 @@
         const tsStr = new Date(note.ts).toLocaleTimeString(window.ktaLocale ? window.ktaLocale() : "fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
         html += '<div class="kta-secours-live-note" style="border-left:4px solid ' + info.color + ';">' +
                   '<div class="kta-secours-live-note-header">' +
-                    '<span style="color:' + info.color + ';"><strong>' + info.emoji + ' ' + _escHtml(_statutLabel(note.statut)) + '</strong></span>' +
+                    '<span style="color:' + _couleurTexteStatut(info) + ';"><strong>' + info.emoji + ' ' + _escHtml(_statutLabel(note.statut)) + '</strong></span>' +
                     '<span class="kta-secours-live-note-ts">' + window.ktaIcone("timer") + ' ' + _escHtml(tsStr) + '</span>' +
                     '<button class="kta-secours-live-note-del" data-action="sec-del-note" data-note-id="' + _escAttr(note.id) + '" title="' + _escAttr(t("secours.list.supprimerTitle")) + '">✕</button>' +
                   '</div>' +
@@ -10780,7 +10784,7 @@
         }
         etapesHtml += '<li>' +
                         '<div class="kta-secours-op-details-row">' +
-                          '<span style="color:' + info.color + ';">' + info.emoji + ' <strong>' + _escHtml(_statutLabel(et.statut)) + '</strong></span>' +
+                          '<span style="color:' + _couleurTexteStatut(info) + ';">' + info.emoji + ' <strong>' + _escHtml(_statutLabel(et.statut)) + '</strong></span>' +
                           ' · ' + _escHtml(_lblEtape(et.label) || "(?)") +
                           ' · <span class="kta-secours-op-details-ts">' + window.ktaIcone("timer") + ' ' + _escHtml(tsStr) + '</span>' +
                           importedChip +
@@ -11096,7 +11100,7 @@
           '<div class="kta-secours-pick-or">' + t("secours.pick.ou") + '</div>' +
           '<button class="kta-btn kta-btn-primary kta-secours-pick-clic" data-action="clic-carte">' +
             window.ktaIcone("mouse-pointer-click") + " " + t("secours.pick.cliquerCarte") + '<br>' +
-            '<small style="opacity:0.85; font-weight:normal;">' + t("secours.pick.snapHint") + '</small>' +
+            '<small style="font-weight:normal;">' + t("secours.pick.snapHint") + '</small>' +
           '</button>' +
         '</div>' +
       '</div>';

@@ -13,7 +13,7 @@
   "use strict";
 
   const V = window.KtaVue3DInterne;
-  const { BRUIT_CAP, GESTE, PASSAGE, PORTEE, RAFALE, REGLAGE_LAMPE, _allerNiveau, _annoncerNiveau, _auDessus,
+  const { BRUIT_CAP, GESTE, PASSAGE, POINTS, PORTEE, RAFALE, REGLAGE_LAMPE, _allerNiveau, _annoncerNiveau, _auDessus,
     _coince, _estLigne, _fmtNiveau, _gererVolumes, _lampeEnVigueur, _lancerGeste, _libererVolume, _majItiPentes,
     _majCielEau, _majLampe, _majLimiter, _majMarqueursIti, _majNiveauEdition, _majNiveauxVus, _majPassage, _majPortee,
     _memeObjet, _passerEnLibre, _pentesDuNiveau, _pointLibre, _premierTag, _rattacher, _refaireTuiles, _reindexer,
@@ -1381,8 +1381,8 @@
     icF.innerHTML = _ico("info");
     e.boutonFiches.appendChild(icF);
     e.boutonFiches.appendChild(document.createTextNode(_t("vue3d.fichesNom")));
-    // Portée, intensité et faisceau de la lampe : curseurs libres (réglages de cet appareil : reglerPortee,
-    // reglerLampe, reglerFaisceau), valeur écrite à côté ; flèches, Origine et Fin au clavier (le clavier de la vue
+    // Portée, distance des points, intensité et faisceau de la lampe : curseurs libres (réglages de cet appareil :
+    // reglerPortee, reglerPoints, reglerLampe, reglerFaisceau), valeur écrite à côté ; flèches, Origine et Fin au clavier (le clavier de la vue
     // leur laisse leurs touches, _brancher). Grisés pendant une greffe qui fige les réglages (_majCurseur).
     const curseur = function (id, icone, nom, aide, b, pas, valeur) {
       const ligne = document.createElement("div");
@@ -1408,6 +1408,9 @@
     const lv = _lampeEnVigueur();
     let cc = curseur("kta-v3d-portee", "telescope", "vue3d.portee", "vue3d.porteeAide", PORTEE, 1, e.distance);
     e.curseurPortee = cc[0]; e.porteeValeur = cc[1];
+    cc = curseur("kta-v3d-points", "map-pin", "vue3d.points", "vue3d.pointsAide",
+      { min: POINTS.min, max: POINTS.max + POINTS.pas }, POINTS.pas, POINTS.defaut);
+    e.curseurPoints = cc[0]; e.pointsValeur = cc[1];
     cc = curseur("kta-v3d-lampe", "lightbulb", "vue3d.lampe", "vue3d.lampeAide", REGLAGE_LAMPE.intensite, 5, lv.intensite);
     e.curseurLampe = cc[0]; e.lampeValeur = cc[1];
     cc = curseur("kta-v3d-faisceau", "flashlight", "vue3d.faisceau", "vue3d.faisceauAide", REGLAGE_LAMPE.faisceau, 1,

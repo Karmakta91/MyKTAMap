@@ -295,11 +295,9 @@ function _appliquerConfigKiosque() {
     }
     // 🩸 Deux préférences vident un kiosque et leurs cases sont masquées ici : « Ne pas charger les plans serveur »
     // et « Afficher les plans serveur » (décochée). Écran vide sans réglage pour s'en sortir. Elles arrivent par
-    // import de profil ou d'avant le kiosque : on les remet à leur valeur sûre.
-    try {
-      localStorage.setItem("myktamap_loader_show_server_plans", "true");
-      localStorage.setItem("myktamap_skip_server_plans_v1", "false");
-    } catch(e) {}
+    // import de profil ou d'avant le kiosque : on les remet à leur valeur sûre (stockage plein : pour la page).
+    window.ktaStockageLocal.ecrire("myktamap_loader_show_server_plans", "true");
+    window.ktaStockageLocal.ecrire("myktamap_skip_server_plans_v1", "false");
     console.log("[Main] Kiosque : serverPlansOnly actif (import masqué)");
   }
   if (cfg.disableGenerator === true) {

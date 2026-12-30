@@ -84,10 +84,10 @@
   function _now() { return Date.now(); }
 
   function isEnabled() {
-    try { return localStorage.getItem(LS_ENABLED) !== "0"; } catch(e) { return true; }
+    return window.ktaStockageLocal.lire(LS_ENABLED) !== "0";
   }
   function setEnabled(on) {
-    try { localStorage.setItem(LS_ENABLED, on ? "1" : "0"); } catch(e) {}
+    window.ktaStockageLocal.ecrire(LS_ENABLED, on ? "1" : "0");
     if (!on && _cur) { _stopTimer(); _cur = null; _baseline = null; _photoIds = []; }
     return isEnabled();
   }

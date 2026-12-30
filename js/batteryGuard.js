@@ -152,7 +152,7 @@
 
   function _getWarningsSeen() {
     try {
-      const raw = localStorage.getItem(LS_WARNINGS_KEY);
+      const raw = window.ktaStockageLocal.lire(LS_WARNINGS_KEY);
       if (!raw) return { level20: false, level10: false, level5: false };
       const parsed = JSON.parse(raw);
       return {
@@ -166,15 +166,13 @@
   }
 
   function _setWarningSeen(key) {
-    try {
-      const seen = _getWarningsSeen();
-      seen[key] = true;
-      localStorage.setItem(LS_WARNINGS_KEY, JSON.stringify(seen));
-    } catch (e) { /* silent — quota plein, on s'en fout */ }
+    const seen = _getWarningsSeen();
+    seen[key] = true;
+    window.ktaStockageLocal.ecrire(LS_WARNINGS_KEY, JSON.stringify(seen));   // stockage plein : dit une fois par page
   }
 
   function _resetWarningsSeen() {
-    try { localStorage.removeItem(LS_WARNINGS_KEY); } catch (e) {}
+    window.ktaStockageLocal.retirer(LS_WARNINGS_KEY);
   }
 
   // Avertissement du seuil franchi, UNE fois par cycle de charge (idempotent).

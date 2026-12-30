@@ -48,9 +48,9 @@
   // Au-dessus de la fenêtre (99999) : sous-modale.
   const CLE_AVERT_ESSAI = "myktamap_essai_avert_v1";
   function _avertirEssai() {
-    try { if (localStorage.getItem(CLE_AVERT_ESSAI) === "1") return; } catch (e) { return; }
+    if (window.ktaStockageLocal.lire(CLE_AVERT_ESSAI) === "1") return;
     if (typeof window.ktaAlerte !== "function") return;
-    try { localStorage.setItem(CLE_AVERT_ESSAI, "1"); } catch (e) {}
+    window.ktaStockageLocal.ecrire(CLE_AVERT_ESSAI, "1");
     window.ktaAlerte(t("trkregl.essai.avert.texte"), { titre: t("trkregl.essai.avert.titre"), zIndex: 100001 });
   }
 

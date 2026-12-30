@@ -90,16 +90,22 @@ let table = {};
     // serait avalée par son try/catch et un code cassé passerait pour le défaut.
     const CLE = (DOCS.match(/const AIDE_CTX_LS = "([^"]+)"/) || [])[1];
     t("la clé de réglage est nommée dans le code", !!CLE);
+    // Avec le vrai utils.js > ktaStockageLocal : c'est lui qui lit la clé.
+    const utils = lire("js/utils.js");
+    const stockage = utils.slice(utils.indexOf("// ── window.ktaStockageLocal"));
+    const bac = function (lire) {
+      return { AIDE_CTX_LS: CLE, window: {}, document: { addEventListener: function () {} }, localStorage: { getItem: lire }, out: null };
+    };
     const jouer = function (valeur) {
-      const sb = { AIDE_CTX_LS: CLE, localStorage: { getItem: function () { return valeur; } }, out: null };
-      vm.runInNewContext(src + "\nout = ktaAideContextuelleActive();", sb, { filename: "aide.reglage.js" });
+      const sb = bac(function () { return valeur; });
+      vm.runInNewContext(stockage + src + "\nout = ktaAideContextuelleActive();", sb, { filename: "aide.reglage.js" });
       return sb.out;
     };
     t("🩸 DÉFAUT ACTIVÉ : jamais réglé (null) → le ❓ s'affiche", jouer(null) === true);
     t("🩸 seul « 0 » coupe (un « 1 » ou une valeur parasite n'éteint pas l'aide)",
       jouer("0") === false && jouer("1") === true && jouer("") === true);
-    const sbErr = { AIDE_CTX_LS: CLE, localStorage: { getItem: function () { throw new Error("bloqué"); } }, out: null };
-    vm.runInNewContext(src + "\nout = ktaAideContextuelleActive();", sbErr, { filename: "aide.reglage.err.js" });
+    const sbErr = bac(function () { throw new Error("bloqué"); });
+    vm.runInNewContext(stockage + src + "\nout = ktaAideContextuelleActive();", sbErr, { filename: "aide.reglage.err.js" });
     t("stockage inaccessible (navigation privée) → l'aide reste affichée", sbErr.out === true);
   }
 }

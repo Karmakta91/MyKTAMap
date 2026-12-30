@@ -78,13 +78,24 @@ function bac(prefsPlan, planConfig, multi) {
 
 // ── 2. Profondeurs seules (plan d'avant les hauteurs) ──
 {
-  const { w } = bac(null, { niveauxProfondeur: { "1": -20, "0": -25, "-1": -30, "2": null } });
+  const { w } = bac(null, { niveauxProfondeur: { "1": -20, "0": -25, "-1": -30, "2": null } }, true);
   const n0 = w.getNiveauVertical(0), n1 = w.getNiveauVertical(1), m1 = w.getNiveauVertical(-1);
   t("profondeurs seules : sol = profondeur du plan-config", n0.solM === -25 && w.getProfondeurNiveau(0) === -25);
   t("profondeurs seules : plafond = sol + 2 m", n0.plafondM === -23);
   t("profondeurs seules : écart = sol du dessus − plafond (3 m)", n0.ecartM === 3 && m1.ecartM === 3, [n0, m1]);
   t("niveau du dessus « sans profondeur » : écart null", n1.ecartM === null, n1);
   t("niveau sans voisin au-dessus : écart null", w.getNiveauVertical(3).ecartM === null);
+}
+
+// ── 2 bis. Plan à un niveau : sa profondeur se lit par l'outil Sous-sol, jamais par le reste de l'app ──
+{
+  const { w } = bac({ niveauxProfondeur: { "0": -20 } });
+  t("🩸 plan à un niveau, profondeur saisie : getProfondeurNiveau null (itinéraire, profil, 3D, Secours, exports inchangés)",
+    w.getProfondeurNiveau(0) === null && w.getProfondeurNiveau(0, "p1") === null);
+  t("plan à un niveau : la profondeur reste lue par getPlanProfondeurs et getNiveauVertical",
+    w.getPlanProfondeurs()["0"] === -20 && w.getNiveauVertical(0).solM === -20 && w.getNiveauVertical(null).plafondM === -18);
+  w._currentLoadedPlanId = "autre";
+  t("un autre plan que le plan ouvert : sa profondeur répond (rien ne dit qu'il n'a qu'un niveau)", w.getProfondeurNiveau(0, "p1") === -20);
 }
 
 // ── 3. Écart négatif (niveaux entremêlés) et hauteur par niveau ──

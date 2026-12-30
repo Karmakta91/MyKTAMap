@@ -38,14 +38,14 @@
     _libererTuile, _libererVignette, _libererVoisin, _libererVolume, _limitee, _limiterVoulu, _lireNord,
     _majBoutonSuivre, _maniereSol, _masseBloque, _masseDebouche, _modeleVehicule, _monterDom, _monterScene,
     _niveauCourant,
-    _niveauxVusVoulu, _oeil, _pas, _passerEnLibre, _placerCamera, _police, _porteeVoulue, _prisePresence,
+    _niveauxVusVoulu, _oeil, _pas, _passerEnLibre, _placerCamera, _pointsEnVigueur, _pointsVoulus, _police, _porteeVoulue, _prisePresence,
     _qualite, _quitterDessin, _rattacher, _rayonScene, _rayonVue, _rayonsBloques, _recouverte, _reculMax, _redimensionner,
     _reindexer, _rendreBandeau, _repere, _retirerMarqueurSurvol, _solMasse, _surColimacon, _surPente, _survolMontre, _survolRaison,
     _t, _texteIco, _toast, _trackerActif, _versionDonnees, _viderEquipe, _viderGroupe, _viseeCamera,
     _volumeContenant, allerA, allerSurTracker, altitude, basculerRendu, basculerSuivi, changerNiveau, entremeles,
     incliner, lancerSurvol, limiterPortee, niveauEdition, origineItineraire, panner, pauseSurvol, placerSurTracker,
     raccourcis, rayon, reglerEstomper, reglerFaisceau, reglerHauteur, reglerLampe, reglerNiveauxVus, reglerPleinJour,
-    reglerPortee, reglerQualite, surPlace, trackerRecale, viser, vitesseSurvol, zoomer } = V;
+    reglerPoints, reglerPortee, reglerQualite, surPlace, trackerRecale, viser, vitesseSurvol, zoomer } = V;
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _dernierGl = V._dernierGl;
@@ -414,7 +414,7 @@
         distance: o.distanceVue > 0 ? o.distanceVue : _porteeVoulue(), tuilesActives: o.tuiles !== false,
         recul: RECUL.defaut, lampeVoulue: _lampeVoulue(),
         porteeVoulue: o.distanceVue > 0 ? o.distanceVue : _porteeVoulue(),
-        limiter: _limiterVoulu(), diag: 0, niveauxVus: _niveauxVusVoulu(), voisins: [], matsV: null, msVoisins: 0,
+        pointsVoulus: _pointsVoulus(), limiter: _limiterVoulu(), diag: 0, niveauxVus: _niveauxVusVoulu(), voisins: [], matsV: null, msVoisins: 0,
         construitesImage: 0,
         porteeTout: !(o.distanceVue > 0) && typeof window.getVue3DPorteeTout === "function" &&
           window.getVue3DPorteeTout() === true,
@@ -573,7 +573,7 @@
           Object.keys(e.matsV[c]).forEach(function (k) { e.matsV[c][k].dispose(); });
         });
       }
-      if (e.matsPente) { e.matsPente.sol.dispose(); e.matsPente.plafond.dispose(); }
+      if (e.matsPente) Object.keys(e.matsPente).forEach(function (k) { e.matsPente[k].dispose(); });
       if (e.matsTrous) Object.keys(e.matsTrous).forEach(function (k) { e.matsTrous[k].dispose(); });
       if (e.matsEstompes) e.matsEstompes.forEach(function (m) { m.dispose(); });
       if (e.texCiel) e.texCiel.dispose();
@@ -866,6 +866,9 @@
         }),
         jour: e.boutonJour ? { presse: e.boutonJour.getAttribute("aria-pressed"), grise: e.boutonJour.disabled }
           : null },
+      points: { distance: _pointsEnVigueur() === Infinity ? "tout" : _pointsEnVigueur(), leve: !!e.pointsLeves,
+        curseur: e.curseurPoints ? { valeur: Number(e.curseurPoints.value), max: Number(e.curseurPoints.max),
+          grise: e.curseurPoints.disabled, texte: e.pointsValeur.textContent } : null },
       portee: { distance: e.distance, rayon: +_rayonScene().toFixed(2), rayonVue: +_rayonVue().toFixed(2),
         recul: +e.recul.toFixed(3), limitee: _limitee(), tout: !_limitee() && !!e.porteeTout, diag: e.diag,
         reculMax: _reculMax(), near: e.camera ? e.camera.near : null,
@@ -1052,7 +1055,8 @@
           y: +sp.position.y.toFixed(3), haloY: sp.userData.halo ? +sp.userData.halo.position.y.toFixed(3) : null,
           nom: sp.userData.poi.nom, jonction: !!sp.userData.poi.jonction, ecran: _ecran(sp.position),
           dansVolume: !!sp.userData.poi.anneau, depthTest: sp.material.depthTest, ordre: sp.renderOrder,
-          genre: sp.userData.poi.genre, danger: !!sp.userData.poi.danger, favori: !!sp.userData.poi.favori,
+          genre: sp.userData.poi.genre, danger: !!sp.userData.poi.danger, sortie: !!sp.userData.poi.sortie,
+          favori: !!sp.userData.poi.favori,
           bord: sp.userData.poi.bord, halo: !!sp.userData.halo && sp.userData.halo.visible,
           haloXZ: sp.userData.halo ? [sp.userData.halo.position.x, sp.userData.halo.position.z] : null,
           opacite: +sp.material.opacity.toFixed(2), echelle: +sp.scale.x.toFixed(2), fond: sp.userData.fond,
@@ -1494,7 +1498,7 @@
     // Effets du rendu enrichi (cran Élevé, vue3dEnrichi.js) un à un, pour le checkup et les comparaisons.
     reglerEnrichi: function (effets) { return _reglerEnrichi(effets); },
     avancer: avancer, tourner: tourner, suivre: suivre, placer: placer, reglerHauteur: reglerHauteur,
-    reglerPortee: reglerPortee, reglerLampe: reglerLampe, reglerFaisceau: reglerFaisceau,
+    reglerPortee: reglerPortee, reglerPoints: reglerPoints, reglerLampe: reglerLampe, reglerFaisceau: reglerFaisceau,
     reglerPleinJour: reglerPleinJour, limiterPortee: limiterPortee, zoomer: zoomer, reglerNiveauxVus: reglerNiveauxVus,
     reglerCielEau: reglerCielEau,
     reglerEstomper: reglerEstomper, altitude: altitude, entremeles: entremeles, rayon: rayon,

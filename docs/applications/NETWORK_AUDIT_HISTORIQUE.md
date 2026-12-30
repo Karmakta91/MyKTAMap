@@ -8,6 +8,12 @@
 
 ## Notes par version (du plus récent au plus ancien)
 
+### v2.44.0 (coupe du terrain, couches géologiques)
+
+**Un domaine nouveau, `data.geoscience.fr` (BRGM), et un usage de plus de `data.geopf.fr` (IGN), pour l’outil Sous-sol seulement.** Rien ne part sans que tu touches « Voir la coupe » ou « Demander ses couches au BRGM », et la case « Outil Sous-sol » coupe tout. Le BRGM reçoit la zone autour de ta ligne (des rectangles aux bords arrondis, 400 m au moins de chaque côté ; depuis un plan, une zone élargie et arrondie à environ 2 km), ou le carré de 2 km d’un forage. L’IGN reçoit les deux bouts de la ligne, arrondis à une dizaine de mètres, et sur un plan le point que tu as choisi pour tes galeries. Ni les galeries, ni leur profondeur, ni rien d’autre du plan n’y part.
+
+**Un refus reste un refus** : mémoire du navigateur pleine ou interdite, un « non » aux fonds de carte ou à l’outil Sous-sol vaut quand même, et sans choix lisible à l’ouverture les deux restent éteints. La distance d’affichage des points en 3D et le thème restent sur l’appareil.
+
 ### v2.43.1 (outil Sous-sol ouvert à tous, vue 3D sans à-coups)
 
 **Aucun domaine nouveau par rapport à la v2.43.0.** L’outil Sous-sol, réservé jusque-là au Mode Développeur, est ouvert à tous : il interroge les mêmes services (BRGM et IGN), seulement après une recherche ou une altitude demandée, et sa case le coupe toujours. Son résumé, sa liste et ses fichiers CSV et GeoJSON sont fabriqués sur l’appareil et ne partent que si tu les partages toi-même. La préparation des matières de la vue 3D et la mesure « Mesurer la 3D » restent sur l’appareil.

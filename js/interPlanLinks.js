@@ -1158,11 +1158,10 @@
   const BACKBTN_MODE_KEY = "myktamap_backbtn_mode";   // "full" (défaut) | "mini"
 
   function _backBtnMode() {
-    try { return localStorage.getItem(BACKBTN_MODE_KEY) === "mini" ? "mini" : "full"; }
-    catch(e) { return "full"; }
+    return window.ktaStockageLocal.lire(BACKBTN_MODE_KEY) === "mini" ? "mini" : "full";
   }
   function _setBackBtnMode(m) {
-    try { localStorage.setItem(BACKBTN_MODE_KEY, m); } catch(e) {}
+    window.ktaStockageLocal.ecrire(BACKBTN_MODE_KEY, m);
   }
 
   function _faireRetour() {

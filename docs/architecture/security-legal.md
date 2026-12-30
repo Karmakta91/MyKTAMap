@@ -256,7 +256,7 @@ Chaque appel est **loggué** dans un **buffer circulaire de 500 entries** (RAM u
 
 ⚠️ Angle mort assumé : les images posées par Leaflet (`<img>` des tuiles OSM de la Vue OSM) ne passent par aucune de ces API — elles n'apparaissent pas dans le journal, seulement dans F12 → Réseau. La doc utilisateur (NETWORK_AUDIT) le dit.
 
-**Pas de mode de blocage côté client.** Les tiers que l'app peut contacter : les fonds de carte (`tile.openstreetmap.org`, `data.geopf.fr` si un fond IGN est choisi), coupés par la case « Fonds de carte » (`OsmView.isOptedIn`, clé `myktamap_osm_view_opt_in`), et l'outil Sous-sol (`geoservices.brgm.fr`, `data.geopf.fr`), derrière sa propre case « Outil Sous-sol », allumée d'office, et sa porte unique (`js/sousSolDonnees.js > _porte`, clé `myktamap_sous_sol_opt_in_v1`, aucun envoi sans un geste de recherche ou d'altitude, garde-fou `check-sous-sol.js`). Une case par usage : couper les fonds ne coupe pas l'IGN de l'outil Sous-sol. Le mode incognito (`IncognitoMode.isActive()`) coupe tout. Un ancien « mode hors-ligne strict » (interception + rejet des requêtes non same-origin) a été retiré : il ne coupait en pratique que un préchargement de tuiles OSM, lui aussi retiré, ses autres gardes appelaient une fonction jamais définie. Ne pas le réintroduire sans un besoin qu'un `<img>` ne contourne pas.
+**Pas de mode de blocage côté client.** Les tiers que l'app peut contacter : les fonds de carte (`tile.openstreetmap.org`, `data.geopf.fr` si un fond IGN est choisi), coupés par la case « Fonds de carte » (`OsmView.isOptedIn`, clé `myktamap_osm_view_opt_in`), et l'outil Sous-sol (`geoservices.brgm.fr`, `data.geoscience.fr`, `data.geopf.fr`), derrière sa propre case « Outil Sous-sol », allumée d'office, et sa porte unique (`js/sousSolDonnees.js > _porte`, clé `myktamap_sous_sol_opt_in_v1`, aucun envoi sans un geste : recherche, altitude, coupe du terrain, couches d'un forage, garde-fou `check-sous-sol.js`). Une case par usage : couper les fonds ne coupe pas l'IGN de l'outil Sous-sol. Le mode incognito (`IncognitoMode.isActive()`) coupe tout. Un ancien « mode hors-ligne strict » (interception + rejet des requêtes non same-origin) a été retiré : il ne coupait en pratique que un préchargement de tuiles OSM, lui aussi retiré, ses autres gardes appelaient une fonction jamais définie. Ne pas le réintroduire sans un besoin qu'un `<img>` ne contourne pas.
 
 #### 40.2 Origines attendues (visibles côté UI)
 
@@ -338,7 +338,7 @@ Double protection : en plus du module JS, le serveur envoie un en-tête `Content
 Directives clés :
 ```
 connect-src 'self' blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org
-            https://geoservices.brgm.fr https://data.geopf.fr
+            https://geoservices.brgm.fr https://data.geoscience.fr https://data.geopf.fr
                                               ← LA garantie anti-exfiltration (OSM = tuiles en lecture ; BRGM et IGN =
                                                 outil Sous-sol, js/sousSolDonnees.js)
 script-src 'self'                             ← en vigueur depuis la bascule du 10/10/2026 (40.7.1)

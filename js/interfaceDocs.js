@@ -35,10 +35,8 @@ const DOC_AVAILABLE_LANGS = ["fr", "en", "es"];
 // de l'app (I18n.resolveContentLang : langue app si doc dispo, sinon "en", sinon "fr"). Le défaut dérivé
 // n'est PAS persisté : sans clic sur un drapeau, la doc suit l'app (décision produit).
 function _getReadmeLang() {
-  try {
-    const saved = localStorage.getItem(README_LANG_STORAGE_KEY);
-    if (DOC_AVAILABLE_LANGS.indexOf(saved) >= 0) return saved;
-  } catch(e) {}
+  const saved = window.ktaStockageLocal.lire(README_LANG_STORAGE_KEY);
+  if (DOC_AVAILABLE_LANGS.indexOf(saved) >= 0) return saved;
   if (window.I18n && typeof window.I18n.resolveContentLang === "function") {
     return window.I18n.resolveContentLang(DOC_AVAILABLE_LANGS);
   }
@@ -50,7 +48,7 @@ function _getReadmeLang() {
 
 function _setReadmeLang(lang) {
   if (DOC_AVAILABLE_LANGS.indexOf(lang) < 0) return;
-  try { localStorage.setItem(README_LANG_STORAGE_KEY, lang); } catch(e) {}
+  window.ktaStockageLocal.ecrire(README_LANG_STORAGE_KEY, lang);
 }
 
 // Changer la langue GLOBALE efface le choix manuel de la doc et de l'onboarding (clé partagée
@@ -58,7 +56,7 @@ function _setReadmeLang(lang) {
 // globale ne change pas. Enregistré une fois au chargement.
 if (window.I18n && typeof window.I18n.onChange === "function") {
   window.I18n.onChange(function() {
-    try { localStorage.removeItem(README_LANG_STORAGE_KEY); } catch (e) {}
+    window.ktaStockageLocal.retirer(README_LANG_STORAGE_KEY);
   });
 }
 
@@ -632,15 +630,8 @@ function _ouvrirReadmeModal(html, opts) {
   // Sommaire : préférence mémorisée, sinon visible sur écran ≥ 1100 px.
   const layout = modal.querySelector("#kta-readme-layout");
   const toggleBtn = modal.querySelector("#kta-readme-toc-toggle");
-  let tocVisible;
-  try {
-    const saved = localStorage.getItem("kta_readme_toc_visible");
-    tocVisible = (saved !== null)
-      ? (saved === "true")
-      : (window.innerWidth >= 1100);
-  } catch(e) {
-    tocVisible = window.innerWidth >= 1100;
-  }
+  const tocRetenu = window.ktaStockageLocal.lire("kta_readme_toc_visible");
+  const tocVisible = (tocRetenu !== null) ? (tocRetenu === "true") : (window.innerWidth >= 1100);
   if (layout) layout.classList.toggle("toc-hidden", !tocVisible);
   if (toggleBtn) toggleBtn.classList.toggle("active", tocVisible);
 
@@ -650,7 +641,7 @@ function _ouvrirReadmeModal(html, opts) {
       // toc-hidden true = sommaire CACHÉ.
       const isVisibleNow = !nowVisible;
       toggleBtn.classList.toggle("active", isVisibleNow);
-      try { localStorage.setItem("kta_readme_toc_visible", isVisibleNow ? "true" : "false"); } catch(e) {}
+      window.ktaStockageLocal.ecrire("kta_readme_toc_visible", isVisibleNow ? "true" : "false");
     });
   }
 
@@ -744,7 +735,7 @@ const AIDE_PAR_MODALE = {
 };
 
 function ktaAideContextuelleActive() {
-  try { return localStorage.getItem(AIDE_CTX_LS) !== "0"; } catch(e) { return true; }
+  return window.ktaStockageLocal.lire(AIDE_CTX_LS) !== "0";
 }
 
 // Ouvre directement une section ; false si le slug est inconnu (l'appelant sait que le lien est mort).
@@ -1219,7 +1210,7 @@ async function _genererEtatInstallation() {
   try {
     const lang = (window.I18n && window.I18n.getLang) ? window.I18n.getLang() : "?";
     let theme = "sombre";
-    try { if (localStorage.getItem("myktamap_theme_v1") === "light") theme = "clair"; } catch(e) {}
+    if (window.ThemeManager && window.ThemeManager.isLight()) theme = "clair";
     L.push("- Version : " + ((window.__MKM__ && window.__MKM__.build) || "?") +
            " · langue app : " + lang + " · thème : " + theme);
     // 🩸 Manifeste en display: fullscreen : iOS répond (display-mode: fullscreen), pas standalone ; navigator.standalone

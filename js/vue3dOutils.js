@@ -35,7 +35,7 @@
     _trackerAttend,
     _urgence, _voirSurCarte, _voisinsPreparer, basculerRendu, basculerSuivi, changerNiveau, incliner, limiterPortee,
     niveauEdition, reglerEstomper, reglerFaisceau, reglerHauteur, reglerLampe, reglerNiveauxVus, reglerPleinJour,
-    reglerCielEau, reglerPortee, surPlace, zoomer } = V;
+    reglerCielEau, reglerPoints, reglerPortee, surPlace, zoomer } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let _ecran, _fermerSansContexte, _permisGreffe, basculerVue, fermer, ouvrir;
   V.aLier.push(function () { ({ _ecran, _fermerSansContexte, _permisGreffe, basculerVue, fermer, ouvrir } = V); });
@@ -334,7 +334,7 @@
 
   const LS_OUTILS_PLIE = "myktamap_v3d_outils_plie_v1";
   function _lireOutilsPlie() {
-    try { return localStorage.getItem(LS_OUTILS_PLIE) === "1"; } catch (err) { return false; }
+    return window.ktaStockageLocal.lire(LS_OUTILS_PLIE) === "1";
   }
 
   // Colonne repliée : seul ▾ / ◂ reste ; un panneau de groupe ouvert se ferme (il se rouvrirait au dépliage).
@@ -348,9 +348,7 @@
     d.boutonPlier.setAttribute("aria-label", titre);
     d.boutonPlier.setAttribute("aria-pressed", plie ? "true" : "false");
     if (plie && typeof window.ktaOutilsOuverts === "function" && window.ktaOutilsOuverts()) window.ktaFermerOutils();
-    if (retenir) {
-      try { localStorage.setItem(LS_OUTILS_PLIE, plie ? "1" : "0"); } catch (err) { /* stockage refusé : non retenu */ }
-    }
+    if (retenir) window.ktaStockageLocal.ecrire(LS_OUTILS_PLIE, plie ? "1" : "0");
   }
 
   // 🧭 Le menu Tracker de la carte, par son bouton de la barre 2D. Une tuile qui agit sur la carte (`data-carte`,
@@ -3026,6 +3024,7 @@
       e.sigDesencombre = null;
     });
     on(e.curseurPortee, "input", function () { reglerPortee(e.curseurPortee.value); });
+    on(e.curseurPoints, "input", function () { reglerPoints(e.curseurPoints.value); });
     on(e.curseurLampe, "input", function () { reglerLampe(e.curseurLampe.value); });
     on(e.curseurFaisceau, "input", function () { reglerFaisceau(e.curseurFaisceau.value); });
     // Menu « Textures ». Cran choisi à la souris ou au doigt : le focus revient à la vue, sinon ▲ ▼ changerait
@@ -3341,7 +3340,7 @@
       }
       // Curseurs de la tuile au clavier : leurs touches restent les leurs (ni pas, ni inclinaison, ni raccourci de la
       // carte dessous).
-      const champ = ev.target === e.curseurPortee || ev.target === e.curseurLampe || ev.target === e.curseurFaisceau;
+      const champ = [e.curseurPortee, e.curseurPoints, e.curseurLampe, e.curseurFaisceau].indexOf(ev.target) >= 0;
       if (champ && /^(Arrow|Page|Home$|End$)/.test(ev.key)) { ev.stopPropagation(); return; }
       if (e.vue === "plongee" && TOUCHES_ZOOM[ev.key]) {
         ev.stopPropagation(); ev.preventDefault();
@@ -3574,7 +3573,7 @@
     _majQualite, _majRechercheHaut, _majRepere, _majSousHaut, _majSurvol, _monterMiniCarte, _monterOutils,
     _montreDansScene, _noterFin, _objetAuPoint, _objetEnCours, _objetVu, _outilArme, _panneauVise, _placerMenuAjuster,
     _plaqueVisee, _pointVise, _qualite, _quitterDessin, _rayonEcran, _refusDessin, _rendreBandeau, _reprendreTuiles, _retirerMarqueurSurvol,
-    _suivrePermisDessin, _survolMontre, _survolRaison, _traceEnCours, lancerSurvol, pauseSurvol, reglerQualite,
+    _suivrePermisDessin, _survolMontre, _survolRaison, _traceEnCours, _urgenceEnCours, lancerSurvol, pauseSurvol, reglerQualite,
     viser, vitesseSurvol });
   V.partagerEtat("_observateursTaille", _observateursTaille, function (v) { _observateursTaille = v; });
 })();

@@ -1187,7 +1187,7 @@ liste du haut vers le bas. Personne ne relit `niveauxProfondeur` / `niveauxHaute
 
 | Champ | Sens |
 |---|---|
-| `solM` | profondeur du sol (= `getProfondeurNiveau`), `null` si non renseignée ou « sans profondeur » |
+| `solM` | profondeur du sol (= `getProfondeurNiveau`, sauf sur un plan à un niveau : ci-dessous), `null` si non renseignée ou « sans profondeur » |
 | `hauteurM` | toujours un nombre > 0 : pref du niveau → ancienne pref unique `hauteurGalerieM` → plan-config → 2 m |
 | `plafondM` | `solM + hauteurM`, `null` sans sol |
 | `ecartM` | `sol(n + 1) − plafond(n)`, `null` si un des deux sols manque ; **négatif = entremêlé** d'autant |
@@ -1207,14 +1207,23 @@ distances de l'itinéraire à chaque hauteur changée. L'écart est donc une **s
 hauteurs, n, écart)` pose `sol(n) = sol(n + 1) − hauteur(n) − écart` et déplace du même pas les niveaux du dessous
 qui ont un sol (leurs écarts sont gardés). Changer une hauteur garde les sols (l'écart du niveau change). Le niveau
 du dessus est `n + 1` exactement ; sans sol à `n + 1`, l'écart n'a pas d'appui et son champ est grisé.
+`decalerProfondeurs(table, n, sol)` déplace au contraire **tous** les niveaux réglés du même pas (profondeur calée sur un forage,
+`vue-osm.md` § Outil Sous-sol) : écarts, planchers et dalles restent ce qu'ils étaient, seules les profondeurs changent.
 
 **Rétrocompatibilité** : un plan sans `niveauxHauteur` donne 2 m partout, comme avant ; un plan sans sols n'a ni
 plafond ni écart ; l'itinéraire lit toujours `getProfondeurNiveau`, inchangé. Plan à un niveau : le niveau `null`
 des appelants est rangé sous la clé `"0"`.
 
+**⚠️ Plan à un niveau : `getProfondeurNiveau` rend toujours `null`** (plan ouvert, `multiLevel === false`), profondeur saisie ou non.
+Elle ne sert qu'à l'outil Sous-sol, qui lit `getPlanProfondeurs`. Itinéraire, profil en long, guidage, 3D, Secours, GPX et KMZ passent par
+`getProfondeurNiveau` et ne bougent donc pas. 🩸 Les objets d'un tel plan portent un niveau 0 ou aucun : sans cette règle, un KMZ enterrerait
+les uns et laisserait les autres en surface, et un GPX dirait « Niveau 0 » d'un plan qui n'en a pas.
+
 **Saisie** — une seule table (`profondeurNiveaux.js > tableHtml / brancherTable / lireTable`), colonnes Sol /
 Hauteur / Écart / Plancher / Sans / Noyé (en-têtes courts, sans unité, qui passent à la ligne plutôt que d'être coupés ;
-Sans et Noyé masqués sur un plan à un niveau). `lireTable(…).noyes` rend chaque ligne, vrai ou faux ;
+plan à un niveau : Sol et Hauteur seuls dans ⚙️, `opts.sol`, la Hauteur seule au Générateur).
+Un seul niveau : le sol n'est **jamais pré-rempli** (valider pour la hauteur écrirait une profondeur inventée), rien n'est écrit tant
+qu'il est vide, et un sol à zéro ou plus est signalé (`prof.solMono`). `lireTable(…).noyes` rend chaque ligne, vrai ou faux ;
 `setPlanNiveauxNoyes` garde en pref ce qui diffère du plan-config (faux compris) et émet `kta:niveauxVerticauxChange`.
 Sous la table (plan multi-niveau), une **aide visible** explique chaque colonne (`_aideHtml`, clés `prof.aide.*`) :
 les infobulles (`title`) ne se lisent pas au toucher. Le champ Plancher a trois états (`data-etat`) :

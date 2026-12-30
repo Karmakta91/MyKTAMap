@@ -11,7 +11,7 @@
 // Expose : window.KtaVue3D = { ouvrir(opts) → Promise<bool>, fermer(opts) → Promise<bool recalé>, etat(o), parois(),
 //   textures(), mesurer(opts), basculerVue(), basculerSuivi(), basculerRendu(),
 //   reglerQualite("desactive" | "bas" | "moyen" | "eleve"), incliner(deg), zoomer(facteur), panner(dx, dz),
-//   surPlace(), niveauEdition(sens), reglerPortee(m), reglerLampe(%), reglerFaisceau(°),
+//   surPlace(), niveauEdition(sens), reglerPortee(m), reglerPoints(m), reglerLampe(%), reglerFaisceau(°),
 //   reglerPleinJour(bool), reglerNiveauxVus("voisins" | "tous" | "mien"), reglerEstomper(bool),
 //   changerNiveau(sens), avancer(m), tourner(deg), suivre(), placer(x, y, cap), reglerHauteur(m), origineItineraire(),
 //   placerSurTracker(), allerSurTracker(), trackerRecale(), charge(), gesteAnime(bool), greffer(g) (prise neutre
@@ -137,6 +137,7 @@
   // Portée (m) : au-delà, brouillard noir complet et tuiles masquées. Réglage ⚙️ de l'appareil (config.js >
   // getVue3DPortee, curseur : reglerPortee) ; ces bornes ne servent que sans config.js.
   const PORTEE = window.V3D_PORTEE || { min: 15, max: 100, defaut: 30 };
+  const POINTS = window.V3D_POINTS || { min: 5, max: 100, pas: 5, defaut: 15 };   // panneaux de POI (reglerPoints)
   const TUILE = 16;                 // m : côté d'une tuile de géométrie
   // m : en marchant, tuiles, voisins et volumes ne sont revus qu'à ce pas du centre de la scène (_sceneARefaire).
   // 0,5 m = 3 % de la plus courte portée (15 m) ; une tuile entre en portée là où le brouillard est déjà noir complet :
@@ -1051,7 +1052,7 @@
   // Dessus et rampes d'un remblai (masse au sol positive, 🧱) : le sol damé du niveau multiplié par ce facteur —
   // même famille, assez sombre pour distinguer la masse du sol qui l'entoure (_matsPente().solMasse).
   const MASSE_SOL_SOMBRE = 0.6;
-  const MASSE = { pas: window.KtaMasseSol.PAS, triMax: 2000, debout: 1.8, courbe: 1,
+  const MASSE = { pas: window.KtaMasseSol.PAS, triMax: 2000, nul: 1e-3, debout: 1.8, courbe: 1,
     ramper: 0.5, marge: 0.2, transition: 0.3, margeDessous: 0.3, ombre: 5, ombreMin: 0.4,
     lent: 15, lentPlancher: 0.5, marche: 0.2, chute: [0.3, 0.5], amorti: 0.06 };
 
@@ -1705,6 +1706,9 @@
       let cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
       const l = Math.hypot(cx, cy, cz);
       if (l < 1e-9) return;
+      // 🩸 Remblai texturé de hauteur nulle (contour qui déborde du bas d'une rampe) : confondu avec le sol du niveau,
+      // les deux textures s'y mélangeaient en bandes qui clignotent. Rien à dessiner : c'est le sol.
+      if (tex && m.H > 0 && Math.max(a[1], b[1], c[1]) < MASSE.nul) return;
       if (cy < 0) { cx = -cx; cy = -cy; cz = -cz; }
       lot.tri(a, b, c, [cx / l, cy / l, cz / l], ombre(cy / l), uv(a, b, c));
     };
@@ -3341,7 +3345,7 @@
     _apresRendu();
     e.images++;
     e.dessinee = true;
-    _mesurerImage(ts, dt);
+    _mesurerImage(ts, brut);
     if (e.compteur) {
       _noterImage(brut);
       // Images qui se suivent seulement : la boucle dort au repos, un trou ne compte pas ; la dernière valeur reste.
@@ -3365,7 +3369,7 @@
   // 🩸 Le cran change ici, la toile avant l'image suivante (_redimensionner) : la redimensionner après le rendu l'efface,
   // et une image noire passe à l'écran. `stablesMax` long : une remontée qui échoue se voit (netteté qui bat).
   const DENSITE = { paliers: [1.5, 1.25], fenetre: 30, seuilMs: 25, seuilBasMs: 18, stables: 3, stablesMax: 96,
-    memoire: 10, facteurHaut: 1.5, facteurBas: 1.15, baseMax: 34 };
+    memoire: 10, facteurHaut: 1.5, facteurBas: 1.15, baseMax: 34, arretMs: 1000 };
 
   // Densité voulue : celle de l'écran (relue : la fenêtre peut changer d'écran), plafonnée, puis le cran adaptatif.
   function _densiteCible() {
@@ -3374,16 +3378,19 @@
     return Math.max(Math.min(base, palier), Math.min(base, 1));
   }
 
-  // Appelée à chaque image dessinée (dt = durée du tick en s). Seules les images dessinées sur deux ticks successifs
-  // comptent : un tick au repos ou un onglet masqué ne dit rien du coût de rendu.
-  function _mesurerImage(ts, dt) {
+  // Appelée à chaque image dessinée (brut = durée du tick en ms, 0 au réveil). Seules les images dessinées sur deux
+  // ticks successifs comptent : un tick au repos ou un onglet masqué ne dit rien du coût de rendu.
+  // 🩸 Durée VRAIE du tick, pas le `dt` des déplacements (plafonné à 0,1 s) : un appareil sous 10 images par seconde
+  // n'aurait aucune image mesurable, lui qui a le plus besoin de descendre. Au-delà de DENSITE.arretMs, c'est un arrêt
+  // (fenêtre, chargement), pas une image ; un arrêt plus court reste sans effet, la médiane l'écarte.
+  function _mesurerImage(ts, brut) {
     const e = _e;
     const d = e.dens || (e.dens = { cran: 0, ms: [], dernierTs: 0, bas: 0, requis: DENSITE.stables, monte: false,
       bases: [] });
-    const suite = d.dernierTs > 0 && ts - d.dernierTs <= dt * 1000 + 1 && dt < 0.1;
+    const suite = d.dernierTs > 0 && brut > 0 && ts - d.dernierTs <= brut + 1 && brut < DENSITE.arretMs;
     d.dernierTs = ts;
     if (!suite || document.hidden) { d.ms.length = 0; return; }
-    d.ms.push(dt * 1000);
+    d.ms.push(brut);
     if (d.ms.length < DENSITE.fenetre) return;
     const tri = d.ms.slice().sort(function (a, b) { return a - b; });
     const med = tri[tri.length >> 1];
@@ -3425,7 +3432,7 @@
   Object.assign(V, { AMBIANCE, APPUI_LONG, BLANC, BLOCAGE, BRISE, BRUIT_CAP, CHATIERE, CLAVEAU, COULEUR_CALCAIRE,
     DEBOUCHE, COLIMACON, DIM_ACCES, EBOULIS, EPURE, GESTE, HD, INCLINAISON, ITI, LAMPE, LARGEUR_ITI, LARGEUR_TRACE, Lot,
     MASSE, MASSE_SOL_SOMBRE, MOELLON, MOELLONS_MOTIF, MUR_PIERRE, OMBRE_CONTACT, ORDRE_SOL, PANNEAU_REDUIT, PARPAING,
-    PASSAGE, PENOMBRE, PENTE, PIERRE, PLAQUE, POI_GALERIE, PORTAIL, PORTEE, RAFALE, RAILS, RAYON_CORPS, RECUL, REGLAGE_LAMPE,
+    PASSAGE, PENOMBRE, PENTE, PIERRE, PLAQUE, POINTS, POI_GALERIE, PORTAIL, PORTEE, RAFALE, RAILS, RAYON_CORPS, RECUL, REGLAGE_LAMPE,
     REMBLAIS, ROCHE, SOL, SOLEIL, SOL_PAR_RECUL, SURLIGNE, TUILE, VEILLE_MS, VOLUME, DRAPEAUX_REVEIL, _alerte, _anneau,
     _appareils, _appareilsMs, _armerReveil, _boucle,
     _chargerCss, _chargerPolicePlaques, _chargerThree, _colimaconEn, _collecter, _couleur, _croisement, _dansCage,

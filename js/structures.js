@@ -18,7 +18,7 @@
 //   ktaStructuresAuDessus, ktaRendreStructuresRecoupe / ktaPrevoirStructuresRecoupe (structures d'un niveau
 //   entremêlé non affiché, grisées : contrat à leur section),
 //   KtaEpaisseurTraits (réglage d'appareil : facteur d'écran des traits, jamais appliqué aux exports),
-//   ktaMursSousPiliers / ktaOrdonnerMursCarte (un mur sous les piliers et fronts de son niveau, carte et exports).
+//   ktaMursSousPiliers (un mur sous les piliers et fronts de son niveau, carte et exports).
 // ⚠️ Aucune couleur ici : la source est js/styleResolver.js (l'utilisateur choisit dans ≡ Légende).
 // 🩸 Le Pathfinder ne fait aucune arête d'une structure (graphe sur les `roads` seulement) : un relevé tout en
 // structures n'a AUCUN itinéraire → js/convertirObjet.js reclasse un vecteur en tracé. Seul `mur-ligne` y
@@ -500,7 +500,6 @@ function _ordonnerMursCarte() {
   r._redrawBounds = null;
   try { r._redraw(); } catch (e) { console.warn("[Structures] ordre des murs :", e); }
 }
-window.ktaOrdonnerMursCarte = _ordonnerMursCarte;
 
 // ── Règle « arc au-dessus » (décision produit) ──────────────
 // Un arc de soutènement, posé EN TRAVERS de la galerie, se peint au-dessus de tout le canvas des vecteurs (tracés

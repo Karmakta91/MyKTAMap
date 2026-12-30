@@ -290,6 +290,8 @@ function partie2() {
 // ── 3. A → B → A : le vrai journal.js sur un faux IndexedDB, horloge pilotée ──────
 // Pendant une sortie, passer sur un autre plan puis revenir doit reprendre la MÊME sortie.
 function allerRetour(SRC) {
+  // Le vrai utils.js > ktaStockageLocal : il lit le réglage du Carnet.
+  const UTILS = fs.readFileSync("js/utils.js", "utf8"), STOCKAGE = UTILS.slice(UTILS.indexOf("// ── window.ktaStockageLocal"));
   let NOW = Date.parse("2026-09-28T10:00:00Z");
   class FDate extends Date {
     constructor(...a) { if (a.length === 0) super(NOW); else super(...a); }
@@ -339,7 +341,7 @@ function allerRetour(SRC) {
     setTimeout: (fn, ms) => (ms >= 1000 ? 0 : setTimeout(fn, ms)),   // pas de balayage à 4 s
     setInterval: () => 0, clearInterval() {}
   }));
-  vm.runInContext("var window = this;" + SRC, ctx, { filename: "journal.js" });
+  vm.runInContext("var window = this;" + STOCKAGE + SRC, ctx, { filename: "journal.js" });
   const J = ctx.Journal;
   const attendre = () => new Promise((r) => setTimeout(r, 40));
   function charger(p) {

@@ -809,6 +809,9 @@ l'interface : leurs `style=` d'interface comptent comme les autres. Diagnostic :
   tourner. Le splash a sa règle (`js/ktaSplash.js`).
 - **Jamais d'opacité pour griser du texte** : compteur vide, tuile indisponible ou bouton désactivé passent par
   `--kta-texte-3` (et `filter: grayscale(1)` pour l'icône). L'opacité faisait tomber le texte à 2–3:1.
+  Sous-texte d'un bouton bleu : la couleur du bouton, plus petit ou en italique, jamais pâli (3,5:1 au survol sinon).
+  Liste inactive : `--kta-texte-3`, contour en tirets, `opacity: 1` (le navigateur en pose une). Garde-fou, mesuré sur
+  les pixels : `scripts/smoke/checkup-accueil-select.js`.
 - **Classes `.kta-tx-*`** (dicos, alertes) : une règle par classe, sur le jeton. Le second sélecteur
   (`:root .kta-readme-modal-overlay .kta-readme-modal-corps .kta-tx-…`) bat le filet clair des fenêtres.
 - **Restent en dur, sans jeton** : le splash, la visionneuse photo et le mode urgence (palette et thème locaux),
@@ -2600,9 +2603,10 @@ Nouveau dossier / Sélectionner, puces d'étiquette (pilule gardée), boutons de
 les plans du site » (la carte qui l'entoure perd son retrait vertical : elle ne grandit que du manque), sélecteur de
 plan, deux boutons étroits et recherche de la Vue carte, « J'ai compris », ▾ du pied ; dans Filtres, niveau actif,
 Tous / Actif seul / Tout afficher / Tout masquer, lignes à case des calques, boutons et curseur d'opacité. **Pied de
-l'accueil et de la Vue carte** : les lignes qui portent un lien passent à 32 px de haut et chaque lien (et le badge
+l'accueil** : les lignes qui portent un lien passent à 32 px de haut et chaque lien (et le badge
 de version) reçoit un `::after` transparent de 32 px contenu dans sa ligne, soulignement et badge collés au texte ;
-pastille hors ligne et pastille de connexion à 32 px. Rien de coupé à 390 px ni en paysage tablette (1180 × 820,
+pastille hors ligne et pastille de connexion à 32 px. Exception (décision produit) : les crédits sous la carte, mentions
+légales, restent à 20 px par ligne, la place va à la carte. Rien de coupé à 390 px ni en paysage tablette (1180 × 820,
 1366 × 1024 : la grille perd la hauteur prise par le pied, « Charger ce plan » reste visible). 🛡️
 `scripts/smoke/checkup-cibles-accueil.js` (Chromium et WebKit, zone sondée au pixel ; souris : tailles d'avant).
 
@@ -2716,7 +2720,8 @@ icônes.
   changent pas ; `_basculerLignesSol` > `_refaireTuiles` + `_majRonds`, voisins refaits par `_sigVoisins`), 🔭 **Portée** (curseur natif `input type=range` `#kta-v3d-portee`, 15 à 100 m,
   30 m par défaut, `getVue3DPortee`, `myktamap_v3d_portee_v1`, cet appareil ; libellé `<label for>`, valeur écrite à
   droite et dite par `aria-valuetext`, couleur `accent-color: var(--kta-interaction)` (celle des cases de la fenêtre Réglages), contour de focus
-  `--kta-interaction` ; flèches, Origine, Fin au clavier), 💡 **Lampe** (curseur `#kta-v3d-lampe`, 25 à 300 % par
+  `--kta-interaction` ; flèches, Origine, Fin au clavier), 📍 **Points jusqu'à** (curseur `#kta-v3d-points`, 5 à 100 m
+  par pas de 5 puis un cran « Portée », 15 m par défaut, `getVue3DPoints`, `myktamap_v3d_points_v1`, cet appareil), 💡 **Lampe** (curseur `#kta-v3d-lampe`, 25 à 300 % par
   pas de 5, 100 % par défaut, valeur en pourcentage de la langue, `myktamap_v3d_lampe_intensite_v1`), 🔦
   **Faisceau** (curseur `#kta-v3d-faisceau`, 40 à 160°, 71° par défaut, `myktamap_v3d_faisceau_v1`) — même ligne
   que la portée (`.kta-v3d-curseur`, nom, curseur, valeur ; noms d'une même largeur, curseurs alignés, mêmes
@@ -2724,7 +2729,7 @@ icônes.
   `aria-pressed`, `myktamap_v3d_jour_v1`) et 🛡️ **Limiter la portée** (interrupteur `aria-pressed`, coché par défaut,
   `myktamap_v3d_limiter_portee_v1`, libellé complet « … (anti-crash mémoire) » dans le titre ; décoché : question
   `ktaConfirm`, cran « Tout le plan » au bout du curseur de portée ; recoché à chaque ouverture au doigt), tous de cet
-  appareil ; trois curseurs, ☀️ et 🛡️ `disabled` quand une greffe fige les réglages (`reglagesFiges`), titre suffixé
+  appareil ; quatre curseurs, ☀️ et 🛡️ `disabled` quand une greffe fige les réglages (`reglagesFiges`), titre suffixé
   « indisponible pendant une partie » ; effets : `vue3d.md` § Contrats › Lampe et › 🛡️ Limiter la portée), puis
   🏗️ **Niveaux** (plan multi-niveau seulement, `.kta-v3d-niveaux-vus`) : le nom sur sa ligne, dessous trois choix
   exclusifs côte à côte, Voisins / Tous / Le mien (`aria-pressed`, pastille ronde au lieu de la case,

@@ -270,12 +270,21 @@ async function jouer(nom) {
       window.HistoryManager.reset();
     });
     const id = await page.evaluate(function () {
-      const lc = (window.PLAN_CONFIG.dataLayers || []).find(function (d) {
+      const corps = JSON.stringify({ structures: window.__cg.murs(), zones: window.__cg.zones() });
+      let lc = (window.PLAN_CONFIG.dataLayers || []).find(function (d) {
         return d && d.file && d.id !== "editor" && window.dataLayerGroups && window.dataLayerGroups[d.id] &&
           !window.CalqueSession.estRapatrie(d.id);
       });
-      if (!lc) return null;
-      const corps = JSON.stringify({ structures: window.__cg.murs(), zones: window.__cg.zones() });
+      if (!lc) {
+        // Le relevé fictif n'a pas de calque de données : on en fabrique un, chargé comme un calque du plan.
+        const url = URL.createObjectURL(new Blob([corps], { type: "application/json" }));
+        lc = { id: "kta_test_calque_groupe", label: "Calque du checkup", file: url, visible: true };
+        window.PLAN_CONFIG.dataLayers = (window.PLAN_CONFIG.dataLayers || []).concat([lc]);
+        const groupe = L.layerGroup().addTo(window.map);
+        window.dataLayerGroups = window.dataLayerGroups || {};
+        window.dataLayerGroups[lc.id] = groupe;
+        window.ajouterPointsDepuisJSON(url, groupe);
+      }
       const vrai = window.fetch;
       // Réponse du calque remplacée EN MÉMOIRE (objets fictifs) : rien n'est lu ni écrit dans data/.
       window.fetch = function (u) {

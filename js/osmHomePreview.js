@@ -410,13 +410,13 @@
   // ⚠️ MÊME RÈGLE que OsmView.isOptedIn (osmView.js), et elle doit le rester : "0" = refus → OFF ; absent ou
   // "1" → ON (scripts/check-osm-defaut.js exécute les deux).
   function _isOptedIn() {
-    try { return localStorage.getItem(LS_OPT_IN_KEY) !== "0"; } catch(e) { return false; }
+    return window.ktaStockageLocal.consentement(LS_OPT_IN_KEY);
   }
 
   // 🩸 « Actif parce que jamais refusé » n'est PAS « actif parce que choisi » : tant que la clé est absente,
   // on l'annonce (un fond de carte servi par un tiers apparaît sans avoir été demandé).
   function _estActifParDefaut() {
-    try { return localStorage.getItem(LS_OPT_IN_KEY) === null; } catch(e) { return false; }
+    return _isOptedIn() && window.ktaStockageLocal.lire(LS_OPT_IN_KEY) === null;
   }
   // l'opt-in s'écrit via OsmView.setOptedIn (Configuration HOME)
   function _isOnline() {
@@ -429,13 +429,11 @@
     catch(e) { return false; }
   }
   function _getLastSelectedFromLs() {
-    try { return localStorage.getItem(LS_LAST_SEL_KEY) || null; } catch(e) { return null; }
+    return window.ktaStockageLocal.lire(LS_LAST_SEL_KEY) || null;
   }
   function _saveLastSelected(planId) {
-    try {
-      if (planId) localStorage.setItem(LS_LAST_SEL_KEY, planId);
-      else        localStorage.removeItem(LS_LAST_SEL_KEY);
-    } catch(e) {}
+    if (planId) window.ktaStockageLocal.ecrire(LS_LAST_SEL_KEY, planId);
+    else        window.ktaStockageLocal.retirer(LS_LAST_SEL_KEY);
   }
 
   // ── Liste des plans géoréférencés ──────────
@@ -694,7 +692,7 @@
       // opacité par plan, filtres globaux et tags vivent dans la modale « 🎚️ Plans & filtres »
       '<div class="kta-osm-home-map" id="ktaOsmHomeMap"></div>' +
       '<div id="ktaSousSolBande"></div>' +   // bande de l'outil Sous-sol, vide tant qu'il est fermé
-      // pied : domaine contacté et attribution du fond affiché (_majPied)
+      // pied : les seuls crédits exigés par les licences, chaque source une fois (_majPied)
       '<div class="kta-osm-home-footer">' +
         '<span id="ktaOsmHomeTuiles"></span> ' +
         '<span id="ktaOsmHomeAttr" class="kta-osm-home-attr"></span>' +
@@ -733,12 +731,14 @@
     const coordBtn = container.querySelector("#ktaOsmHomeCoordBtn");
     if (coordBtn) {
       coordBtn.addEventListener("click", function () {
+        if (window.KtaSousSolCarte) window.KtaSousSolCarte.arreterCoupe();
         if (window.OsmCoords) window.OsmCoords.activer(_mapInstance);
       });
     }
     const mesureBtn = container.querySelector("#ktaOsmHomeMesureBtn");
     if (mesureBtn) {
       mesureBtn.addEventListener("click", function () {
+        if (window.KtaSousSolCarte) window.KtaSousSolCarte.arreterCoupe();
         if (window.OsmMesure) window.OsmMesure.activer(_mapInstance);
       });
     }
@@ -2800,8 +2800,6 @@
           (window.KtaFondsCarte
             ? '<div class="kta-osm-filters-fond">' + window.KtaFondsCarte.htmlSelecteur("ktaOsmFiltersFond") + '</div>'
             : '') +
-          '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small" id="ktaOsmFiltersSousSol" data-kta-sous-sol="1" hidden>' +
-            window.ktaIcone("m-sous-sol") + ' ' + _escapeHtml(window.I18n.t("soussol.btn.ouvrir")) + '</button>' +
           '<p class="kta-osm-filters-hint">' + _escapeHtml(window.I18n.t("osm_mode.filters.hint")) + '</p>' +
           '<div class="kta-osm-filters-sect">' + _escapeHtml(window.I18n.t("osm_mode.filters.global")) + '</div>' +
           '<div class="kta-osm-multi-cats kta-osm-filters-globaux" id="ktaOsmFiltersGlobaux"></div>' +
@@ -2828,12 +2826,6 @@
     if (window.KtaFondsCarte) window.KtaFondsCarte.brancherSelecteur(overlay.querySelector("#ktaOsmFiltersFond"));
     overlay.addEventListener("click", function(e) { if (e.target === overlay) _fermerModalFiltresOsm(); });
     document.addEventListener("keydown", _escFiltresOsm, true);
-
-    overlay.querySelector("#ktaOsmFiltersSousSol").addEventListener("click", function() {
-      _fermerModalFiltresOsm();
-      ouvrirSousSol();
-    });
-    if (window.KtaSousSolCarte) window.KtaSousSolCarte.majVisibilite();
 
     const multiAdd = overlay.querySelector("#ktaOsmMultiAdd");
     if (multiAdd) {
@@ -3294,14 +3286,32 @@
   // le seuil « > 3 plans » passe par la même fonction.
   const _WARN_LS_KEY = "myktamap_osm_mode_warn_v1";
   function _avertirPerfModeOsm() {
-    try {
-      if (localStorage.getItem(_WARN_LS_KEY)) return;
-      localStorage.setItem(_WARN_LS_KEY, "1");
-    } catch(e) {}
+    if (window.ktaStockageLocal.lire(_WARN_LS_KEY)) return;
+    window.ktaStockageLocal.ecrire(_WARN_LS_KEY, "1");
     if (window.OOMGuard && typeof window.OOMGuard.showToast === "function") {
       window.OOMGuard.showToast(window.I18n.t("osm_mode.warn.perf"), "warn");
     }
   }
+
+  // App installée ouverte dans une fenêtre d'iPadOS (pas en plein écran) : les pastilles du système couvrent alors le
+  // coin haut gauche de la page.
+  // 🩸 Aucune API ne le dit : env(safe-area-inset-*) reste à 0, titlebar-area-* n'existe pas sous WebKit. On le déduit
+  //   d'une fenêtre plus petite que l'écran ; 60 px de marge pour la barre d'état.
+  // 🩸 iPadOS se présente comme un Mac (seul l'écran tactile le trahit) et rend screen.width / height sans suivre la
+  //   rotation : comparer grand côté à grand côté.
+  function _ipadEnFenetre() {
+    const n = window.navigator;
+    if (!(/iPad/.test(n.userAgent) || (n.platform === "MacIntel" && n.maxTouchPoints > 1))) return false;
+    const mq = function(m) { return !!(window.matchMedia && window.matchMedia("(display-mode: " + m + ")").matches); };
+    if (!(mq("fullscreen") || mq("standalone") || n.standalone === true)) return false;
+    const e = window.screen, w = window.innerWidth, h = window.innerHeight;
+    return Math.max(w, h) < Math.max(e.width, e.height) - 60 || Math.min(w, h) < Math.min(e.width, e.height) - 60;
+  }
+  function _placerTitre() {
+    const box = document.getElementById("ktaOsmHomeBox");
+    if (box) box.classList.toggle("kta-ipad-fenetre", _isFullscreen && _ipadEnFenetre());
+  }
+  window.addEventListener("resize", _placerTitre);
 
   function openFullScreen() {
     _isFullscreen = !_isFullscreen;
@@ -3327,6 +3337,7 @@
         _fsEscapeHandler = null;
       }
     }
+    _placerTitre();
     // icône du bouton (⛶ ↔ ✕)
     const btn = document.getElementById("ktaOsmHomeFullBtn");
     if (btn) {
@@ -3570,7 +3581,7 @@
     _majPied();
   }
 
-  // Pied selon le fond : domaine contacté, attribution (plus celle d'OSM après un remplacement).
+  // Pied selon le fond : son attribution (plus celle d'OSM après un remplacement), celle du sous-sol ; fond coupé, dit.
   function _majPied() {
     const F = window.KtaFondsCarte;
     if (!F) return;
@@ -3578,13 +3589,12 @@
     const repli = affiche.id !== F.OSM && !!(_fondLayer && _fondLayer.ktaReplis);
     const tuiles = document.getElementById("ktaOsmHomeTuiles");
     if (tuiles) {
-      tuiles.textContent = _fondPermis() ? window.I18n.t("osm_home.footer.tiles", {
-        domaine: affiche.domaine + (repli ? ", " + F.fond(F.OSM).domaine : "") }) : window.I18n.t("soussol.fondCoupe");
+      tuiles.textContent = _fondPermis() ? "" : window.I18n.t("soussol.fondCoupe");
     }
     const attr = document.getElementById("ktaOsmHomeAttr");
     // innerHTML : attributions de la table (constantes du module, liens compris), rien de l'utilisateur
     if (attr) {
-      const sousSol = window.KtaSousSolCarte ? window.KtaSousSolCarte.creditHtml() : "";
+      const sousSol = window.KtaSousSolCarte ? window.KtaSousSolCarte.creditHtml(_fondPermis() && affiche.id !== F.OSM) : "";
       attr.innerHTML = [_fondPermis() ? affiche.attribution + (repli ? " · " + F.ATTR_OSM : "") : "", sousSol]
         .filter(Boolean).join(" · ");
       attr.setAttribute("data-fond", affiche.id);

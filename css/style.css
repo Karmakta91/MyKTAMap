@@ -34,6 +34,29 @@
   --kta-violet:         #a78bfa;
   --kta-magenta:        #ff4ecb;
   --kta-tuilage-v2:     #bb5fff;   /* 4,84:1 sur la surface (texte du libellé V2) */
+  --kta-coupe-terre:    #3a3126;   /* coupe du terrain ; un niveau garde sa teinte partout */
+  --kta-coupe-niv-1:    #f4c542;
+  --kta-coupe-niv-2:    #e0693a;
+  --kta-coupe-niv-3:    #ff4ecb;
+  --kta-coupe-niv-4:    #b39bff;
+  /* Couches géologiques, de la plus jeune à la plus vieille (sousSolCouches.js) : les mêmes dans les deux thèmes */
+  --kta-couche-1:       #a7a590;
+  --kta-couche-2:       #f3f7a8;
+  --kta-couche-3:       #dc7a9e;
+  --kta-couche-4:       #299053;
+  --kta-couche-5:       #9fde8b;
+  --kta-couche-6:       #dc9877;
+  --kta-couche-7:       #88851a;
+  --kta-couche-8:       #3a9fd0;
+  --kta-couche-9:       #fbd09a;
+  --kta-couche-10:      #f6b0dc;
+  --kta-couche-11:      #b04a5e;
+  --kta-couche-12:      #77dde0;
+  --kta-couche-13:      #80501f;
+  --kta-couche-14:      #4c6c9e;
+  --kta-couche-15:      #eeeaff;
+  --kta-couche-sans:    #a9adb8;   /* hachure d'une passe sans formation */
+  --kta-couche-trait:   #e8eaf0;
   --kta-info-fond:      rgba(140, 180, 255, 0.06);
   --kta-info-bord:      rgba(140, 180, 255, 0.18);
   --kta-info-bord-fort: rgba(140, 180, 255, 0.40);
@@ -675,8 +698,18 @@ html, body {
 #map.kta-credits-carte .leaflet-control-attribution {
   position: fixed;
   right: 0;
-  /* Au-dessus de la bande de l'outil Sous-sol quand elle est ouverte (sousSolPlan.js). */
-  bottom: calc(var(--kta-statusbar-h, 52px) + var(--kta-soussol-bande-h, 0px));
+  bottom: var(--kta-statusbar-h, 52px);
+}
+body.kta-presentation-mode #map.kta-credits-carte .leaflet-control-attribution { bottom: env(safe-area-inset-bottom, 0px); }
+/* Bande de l'outil Sous-sol ouverte : posée sur le crédit, qui reste à sa place et en prend la largeur (aucun jour). */
+body.kta-soussol-ouvert #map.kta-credits-carte .leaflet-control-attribution {
+  box-sizing: border-box;
+  min-width: min(100vw, 460px);
+  border-radius: 0;
+  text-align: right;
+}
+@media (max-width: 699px) {
+  body.kta-soussol-ouvert #map.kta-credits-carte .leaflet-control-attribution { min-width: 100vw; }
 }
 .kta-credits-carte .leaflet-control-attribution a {
   font-size: inherit;
@@ -730,56 +763,9 @@ html, body {
 
 
 
-/* ── Panneau ancré aux boutons ── */
-
-.kta-panneau {
-  position: fixed;
-  z-index: 9000;
-  width: 280px;
-  max-height: 85vh;
-  max-height: 85dvh;
-  overflow-y: auto;
-  overflow-x: hidden;
-  background: var(--kta-surface);
-  color: var(--kta-texte);
-  border-radius: 12px;
-  box-shadow: 0 8px 32px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.07);
-  font-family: "KTA Emoji", Arial, sans-serif;
-  font-size: 14px;
-  animation: kta-fadein 0.15s ease;
-}
-
 @keyframes kta-fadein {
   from { opacity: 0; transform: translateX(8px); }
   to   { opacity: 1; transform: translateX(0); }
-}
-
-.kta-panneau-fleche {
-  position: absolute;
-  right: -8px;
-  width: 0;
-  height: 0;
-  border-top: 8px solid transparent;
-  border-bottom: 8px solid transparent;
-  border-left: 8px solid #1a1f2e;
-  transform: translateY(-50%);
-  filter: drop-shadow(2px 0 2px rgba(0,0,0,0.3));
-}
-
-.kta-panneau-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 14px 10px;
-  border-bottom: 1px solid var(--kta-bordure);
-}
-
-.kta-panneau-titre {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--kta-interaction);
 }
 
 .kta-panneau-close {
@@ -828,10 +814,6 @@ html, body {
     margin-top: -8px;
     margin-bottom: -8px;
   }
-}
-
-.kta-panneau-corps {
-  padding: 12px 14px 14px;
 }
 
 .kta-aide-grille {
@@ -1042,8 +1024,8 @@ button.kta-group-flyout-btn.kta-sous-action-urgence .kta-group-flyout-btn-icon {
   cursor: pointer;
 }
 .kta-tracker-modal-close:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
+  background: var(--kta-light-bg-deep, rgba(255, 255, 255, 0.12));
+  color: var(--kta-texte);
 }
 .kta-tracker-modal-status {
   display: flex;
@@ -1698,13 +1680,6 @@ html.kta-theme-light .kta-lost-warn-overflow strong {
 @keyframes kta-lost-pulse-zone {
   0%, 100% { stroke-opacity: 0.65; fill-opacity: 0.08; }
   50%      { stroke-opacity: 1.00; fill-opacity: 0.16; }
-}
-.kta-lost-refined {
-  animation: kta-lost-pulse-refined 1.2s ease-in-out infinite;
-}
-@keyframes kta-lost-pulse-refined {
-  0%, 100% { stroke-opacity: 0.7; fill-opacity: 0.18; }
-  50%      { stroke-opacity: 1.0; fill-opacity: 0.35; }
 }
 
 .kta-lost-marker-last,
@@ -2550,12 +2525,6 @@ html.kta-theme-light .kta-sortie-niveau {
   background: var(--kta-light-bg-deep, var(--kta-fond));
   border: 1px solid var(--kta-light-border, #2a3142);
   border-radius: 6px;
-}
-.kta-histoire-pdf-iframe {
-  width: 100%;
-  height: 100%;
-  border: none;
-  background: #ffffff;
 }
 /* Barre d'actions en surimpression sur l'iframe : si la CSP bloque l'iframe, « Ouvrir dans un onglet »
    marche partout (window.open d'un blob:). */
@@ -3836,27 +3805,9 @@ html.kta-theme-light .kta-popup-photos-arattacher-titre { color: var(--kta-avert
 .kta-aide-p { font-size:13px; color:var(--kta-texte-2); margin:0 0 8px; line-height:1.5; }
 .kta-aide-liste { font-size:13px; color:var(--kta-texte-2); margin:0 0 8px 16px; padding:0; line-height:1.5; }
 .kta-aide-note { font-size:12px; color:var(--kta-texte-3); margin:8px 0 0; line-height:1.5; }
-.kta-aide-sousliste { font-size:12px; color:var(--kta-texte-3); margin:4px 0 0 18px; line-height:1.6; }
 .kta-aide-mini { font-size:10px; color:var(--kta-texte-3); font-weight:400; }
 /* ⚠️ modificateurs de marge APRÈS les blocs (même spécificité : l'ordre tranche) */
-.kta-aide-m0 { margin:0; }
 .kta-aide-mt6 { margin:6px 0 0; }
-.kta-aide-mb8 { margin:0 0 8px; }
-.kta-aide-mt14 { margin:14px 0 0; }
-.kta-aide-mt14b8 { margin:14px 0 8px; }
-/* ⚠️ couleurs en dernier : elles doivent gagner sur la couleur du bloc */
-.kta-aide-c-bleu { color:var(--kta-interaction); }
-.kta-aide-c-lead { color:#a8b3c8; }
-.kta-aide-c-jaune { color:var(--kta-accent-texte); }
-.kta-aide-c-orange { color:#ff8a5c; }
-.kta-aide-c-rouge { color:#ff5555; }
-.kta-aide-c-rouge-fonce { color:#d32f2f; }
-.kta-aide-c-ambre { color:#e9a13b; }
-.kta-aide-c-vert { color:var(--kta-ok); }
-.kta-aide-c-corps { color:var(--kta-texte-2); }
-.kta-aide-c-peche { color:var(--kta-avert); }
-.kta-aide-c-abricot { color:#ffb266; }
-.kta-aide-surligne { background:rgba(255,80,80,0.18); border-radius:4px; }
 
 /* ── Modale Aide IA : prompt prêt à coller ── */
 .kta-aide-ia-prompt-wrap {
@@ -5017,8 +4968,9 @@ body.kta-instance-pro #splashLicense .kta-licence-pro { display: inline-block; }
   .kta-osm-home-map { min-height: clamp(220px, 32vh, 480px); }
 }
 .kta-osm-home-footer {
-  padding: 4px 10px;
+  padding: 2px 8px;
   font-size: 10.5px;
+  line-height: 1.35;
   color: var(--kta-texte-3);
   border-top: 1px solid var(--kta-bordure);
   text-align: center;
@@ -5163,6 +5115,29 @@ html.kta-theme-light .kta-osm-home-loading {
 .kta-osm-home-box.kta-osm-home-fullscreen-active #ktaOsmHomeFullBtn:hover {
   background: rgba(255, 255, 255, 0.08);
   color: var(--kta-texte);
+}
+/* Tuiles du fond (OSM, IGN) : un léger recouvrement cache le fond sombre de la carte, qui se voit en lignes entre deux
+   tuiles posées sur une fraction de pixel (carte à une hauteur non entière, zoom en cours ; vue tournée : bords lissés,
+   il faut un pixel entier).
+   ⚠️ `mix-blend-mode` de Leaflet (plus-lighter) additionnerait les deux tuiles là où elles se recouvrent.
+   Écran à 1 point par pixel, vue droite : tuiles déjà jointes, rien ne change (elles y seraient un peu floues). */
+@media (-webkit-min-device-pixel-ratio: 1.5), (min-resolution: 1.5dppx) {
+  .kta-fond-carte img.leaflet-tile {
+    width: 256.5px !important;
+    height: 256.5px !important;
+    mix-blend-mode: normal;
+  }
+}
+.kta-bearing-on .kta-fond-carte img.leaflet-tile {
+  width: 257px !important;
+  height: 257px !important;
+  mix-blend-mode: normal;
+}
+
+/* App installée en fenêtre sur iPad (osmHomePreview.js > _ipadEnFenetre) : le système pose ses pastilles sur le coin haut
+   gauche, sans le dire à la page (safe-area et titlebar-area restent à 0). La largeur réservée est une estimation. */
+.kta-osm-home-box.kta-osm-home-fullscreen-active.kta-ipad-fenetre .loader-section-head {
+  padding-left: 88px !important;
 }
 /* sinon la molette de Leaflet fait défiler la page derrière */
 body.kta-osm-home-fs-lock { overflow: hidden; }
@@ -7048,7 +7023,6 @@ html.kta-theme-light .kta-osm-home-box.kta-osm-home-fullscreen-active .loader-se
   .kta-pin-gate-icon { font-size: 36px; }
   .kta-pin-gate-titre { font-size: 18px; }
   .kta-pin-gate-key { font-size: 20px; padding: 13px 0; }
-  .kta-pin-gate-key-bio { font-size: 22px; }
 }
 
 /* ── Mode urgence : overlay plein écran, minimap + cap en gros, coordonnées dans une bulle ── */
@@ -7095,9 +7069,9 @@ html.kta-theme-light .kta-osm-home-box.kta-osm-home-fullscreen-active .loader-se
 }
 .kta-emergency-light .kta-emergency-titre        { color: #c0392b; }
 .kta-emergency-light .kta-emergency-label        { color: #4a5468; }
-.kta-emergency-light .kta-emergency-value        { color: #b8740b; }
+.kta-emergency-light .kta-emergency-value        { color: #7a5a00; }
 .kta-emergency-light .kta-emergency-sub          { color: #2c3848; }
-.kta-emergency-light .kta-emergency-bloc         { background: rgba(0,0,0,0.04); border-color: rgba(184,116,11,0.35); }
+.kta-emergency-light .kta-emergency-bloc         { background: rgba(0,0,0,0.04); border-color: rgba(122,90,0,0.35); }
 .kta-emergency-light .kta-emergency-exit-btn     { background: #c0392b; color: #ffffff; border-color: #c0392b; }
 .kta-emergency-light .kta-emergency-exit-btn:hover { background: #a02818; }
 
@@ -7282,7 +7256,7 @@ html.kta-theme-light .kta-osm-home-box.kta-osm-home-fullscreen-active .loader-se
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
 }
 .kta-emergency-dark  .kta-em-recentrer-btn { background: #1a1f2e; color: #f4c542; border-color: #f4c542; }
-.kta-emergency-light .kta-em-recentrer-btn { background: #ffffff; color: #b8740b; border-color: #b8740b; }
+.kta-emergency-light .kta-em-recentrer-btn { background: #ffffff; color: #7a5a00; border-color: #7a5a00; }
 
 /* Points de la minimap : icône du catalogue, sans le cadre blanc des divIcon ni le scale de la carte. */
 .kta-em-mini-poi {
@@ -7336,7 +7310,7 @@ html.kta-theme-light .kta-osm-home-box.kta-osm-home-fullscreen-active .loader-se
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
 }
 .kta-emergency-dark  .kta-em-bulle { background: #1a1f2e; color: #e8eaf0; border-color: #f4c542; }
-.kta-emergency-light .kta-em-bulle { background: #ffffff; color: #0a0d18; border-color: #b8740b; }
+.kta-emergency-light .kta-em-bulle { background: #ffffff; color: #0a0d18; border-color: #7a5a00; }
 .kta-em-bulle-tete {
   display: flex;
   align-items: flex-start;
@@ -7353,7 +7327,7 @@ html.kta-theme-light .kta-osm-home-box.kta-osm-home-fullscreen-active .loader-se
   overflow-wrap: anywhere;
 }
 .kta-emergency-dark  .kta-em-bulle-titre { color: #f4c542; }
-.kta-emergency-light .kta-em-bulle-titre { color: #b8740b; }
+.kta-emergency-light .kta-em-bulle-titre { color: #7a5a00; }
 .kta-em-bulle-fermer {
   flex: 0 0 auto;
   width: 44px;
@@ -7381,7 +7355,7 @@ html.kta-theme-light .kta-osm-home-box.kta-osm-home-fullscreen-active .loader-se
   white-space: nowrap;
 }
 .kta-emergency-dark  .kta-em-coords-val { color: #f4c542; }
-.kta-emergency-light .kta-em-coords-val { color: #b8740b; }
+.kta-emergency-light .kta-em-coords-val { color: #7a5a00; }
 .kta-em-bulle-statut { text-align: center; }
 .kta-emergency-dark  .kta-em-bulle-statut { color: #c8d0e0; }
 .kta-emergency-light .kta-em-bulle-statut { color: #2c3848; }
@@ -7415,7 +7389,7 @@ html.kta-theme-light .kta-osm-home-box.kta-osm-home-fullscreen-active .loader-se
   font-family: inherit;
 }
 .kta-emergency-dark  .kta-em-bulle-action { background: #f4c542; color: #0a0d18; border-color: #f4c542; }
-.kta-emergency-light .kta-em-bulle-action { background: #b8740b; color: #ffffff; border-color: #b8740b; }
+.kta-emergency-light .kta-em-bulle-action { background: #7a5a00; color: #ffffff; border-color: #7a5a00; }
 
 /* Heading bloc — texte par-dessus le minimap, donc halo prononcé pour lisibilité */
 .kta-emergency-heading-num {
@@ -7446,6 +7420,14 @@ html.kta-theme-light .kta-osm-home-box.kta-osm-home-fullscreen-active .loader-se
   text-shadow: 0 0 8px rgba(0, 0, 0, 0.85);
 }
 
+/* Thème clair : fond clair derrière le cap, posé sur l'image du plan (blanche ou sombre) : un halo ne suffit pas. */
+.kta-emergency-light .kta-emergency-heading-top,
+.kta-emergency-light .kta-emergency-heading-num {
+  background: rgba(255, 255, 255, 0.88);
+  border-radius: 10px;
+  padding: 2px 12px;
+}
+
 /* Label CAP + cardinal en jaune charte (ocre en clair) ; les degrés gardent la couleur du texte. */
 .kta-emergency-dark  .kta-emergency-bloc-heading-overlay .kta-emergency-label,
 .kta-emergency-dark  .kta-emergency-heading-card {
@@ -7453,7 +7435,7 @@ html.kta-theme-light .kta-osm-home-box.kta-osm-home-fullscreen-active .loader-se
 }
 .kta-emergency-light .kta-emergency-bloc-heading-overlay .kta-emergency-label,
 .kta-emergency-light .kta-emergency-heading-card {
-  color: #b8740b;
+  color: #7a5a00;
 }
 
 /* Label CAP de l'overlay plus gras et plus gros que les autres labels. */
@@ -7570,7 +7552,7 @@ html.kta-theme-light .kta-osm-home-box.kta-osm-home-fullscreen-active .loader-se
 }
 /* Thème clair : adapte le ring et les dots */
 .kta-emergency-light .kta-em-mini-tracker-ring {
-  border-color: #b8740b;
+  border-color: #7a5a00;
   background: rgba(240, 232, 216, 0.5);
   box-shadow: 0 0 8px rgba(184, 116, 11, 0.45);
 }
@@ -8706,12 +8688,6 @@ html.kta-theme-light .kta-xps-plan-badge { color: #2c5faa; }
   .kta-readme-corps h3 { font-size: 14px; }
 }
 
-@media (max-width: 640px) {
-  .kta-readme-toc ul {
-    columns: 1;
-  }
-}
-
 /* ── Modale OOM : kill mémoire détecté au boot (shell .kta-readme-modal) ── */
 /* Bordures rouges et titre énorme : voulu, le message ne doit pas être raté. */
 .kta-oom-modal-boite {
@@ -9367,7 +9343,7 @@ html.kta-iti-alt-montre:not(.kta-guid-montre):not(.kta-vue3d-ouverte) .kta-toast
 
 .kta-iti-search-meta {
   font-size: 11px;
-  color: var(--kta-texte-3);
+  color: var(--kta-texte-2);
   margin-top: 2px;
 }
 
@@ -9946,7 +9922,7 @@ html.kta-iti-alt-montre:not(.kta-guid-montre):not(.kta-vue3d-ouverte) .kta-toast
 }
 
 .kta-loader-copyright a:hover {
-  color: #ffd76a;
+  color: var(--kta-light-text, #ffd76a);
   border-bottom-color: rgba(244, 197, 66, 0.9);
 }
 
@@ -12329,6 +12305,9 @@ body.kta-refonte-v1 #kta-refonte-counters-btn:hover .kta-refonte-counter {
   background: rgba(140, 180, 255, 0.18);
   border-color: rgba(140, 180, 255, 0.50);
 }
+body.kta-refonte-v1 #kta-refonte-counters-btn:hover .kta-refonte-counter-empty .kta-refonte-counter-val {
+  color: var(--kta-texte-2);
+}
 
 /* ── Barre d'état (footer) ── */
 
@@ -12523,10 +12502,9 @@ body.kta-refonte-v1 .kta-refonte-statusbar-collapsed .kta-refonte-statusbar-togg
 
 /* Labels Leaflet du bas masqués : remplacés par les stats du footer.
    🩸 La classe est .kta-measure-distance (anglais) : écrite « mesure », la
-   règle ne matche rien. #measureLabel et .kta-measure-label-control : même élément, filet. */
+   règle ne matche rien. #measureLabel : filet. */
 body.kta-refonte-v1 .kta-iti-distance,
 body.kta-refonte-v1 .kta-measure-distance,
-body.kta-refonte-v1 .kta-measure-label-control,
 body.kta-refonte-v1 #measureLabel {
   display: none !important;
 }
@@ -13059,6 +13037,13 @@ body.kta-theme-light {
   --kta-violet:         #5b3fb0;
   --kta-magenta:        #a0147a;
   --kta-tuilage-v2:     #7a1fd6;   /* 6,6:1 sur la surface claire */
+  --kta-coupe-terre:    #e6dcc6;
+  --kta-coupe-niv-1:    #d99a00;
+  --kta-coupe-niv-2:    #b8420f;
+  --kta-coupe-niv-3:    #a0147a;
+  --kta-coupe-niv-4:    #5b3fb0;
+  --kta-couche-sans:    #6b6f7b;
+  --kta-couche-trait:   #2a2f3d;
   --kta-info-fond:      rgba(30, 95, 153, 0.08);
   --kta-info-bord:      rgba(30, 95, 153, 0.30);
   --kta-info-bord-fort: rgba(70, 110, 200, 0.50);
@@ -14942,10 +14927,10 @@ html.kta-theme-light .kta-debug-log-line.kta-debug-log-crash {
   font-size: 12px; color: var(--kta-texte-3);
   background: rgba(255,255,255,0.04);
   border: 1px solid rgba(255,255,255,0.1);
-  opacity: 0.55; filter: grayscale(0.7);
+  filter: grayscale(0.7);
 }
 .kta-feat-sp.kta-feat-unlocked {
-  opacity: 1; filter: none;
+  filter: none;
   color: var(--kta-texte);
   background: rgba(244,197,66,0.14);
   border-color: rgba(244,197,66,0.4);
@@ -14997,10 +14982,6 @@ html.kta-theme-light .kta-debug-log-line.kta-debug-log-crash {
   font-weight: 400;
 }
 
-/* Bouton Détails retiré (toute la box est cliquable) : masqué, gardé pour un éventuel flag dev. */
-.kta-loader-profile-btn-details {
-  display: none !important;
-}
 
 /* Stats du bandeau : cachées sous 380 px, 2 stats (temps + stockage) au-delà. */
 .kta-loader-profile-stats {
@@ -15539,7 +15520,7 @@ html.kta-theme-light .kta-debug-log-line.kta-debug-log-crash {
 }
 .kta-profile-details-footer-hint {
   font-size: 11px;
-  color: var(--kta-light-text-muted, #6e7787);
+  color: var(--kta-texte-3);
   font-style: italic;
   margin: 0;
   line-height: 1.5;
@@ -15874,7 +15855,6 @@ html.kta-theme-light .kta-scale-coherence-alert .kta-scale-coherence-delta {
 .kta-btn-danger:focus-visible,
 .kta-readme-modal-close:focus-visible,
 .kta-panneau-close:focus-visible,
-.kta-config-toggle-row:focus-visible,
 .kta-toast-close:focus-visible,
 .kta-cfg-actions-bar button:focus-visible {
   outline: 2px solid var(--kta-focus);
@@ -15930,7 +15910,6 @@ html.kta-incognito body::before {
 }
 
 /* Version du footer en violet : signal discret, sans bandeau. */
-html.kta-incognito .kta-build-version,
 html.kta-incognito #kta-build-version {
   color: #a78bfa !important;
 }
@@ -17925,11 +17904,13 @@ body.kta-theme-light .kta-convert-choix:hover { background: rgba(60, 110, 200, 0
 .kta-prof-col-sans, .kta-prof-col-noye { white-space: nowrap; }
 .kta-prof-entete .kta-prof-niv { font-size: 11px; font-weight: 600; color: var(--kta-texte-3); }
 .kta-prof-mono .kta-prof-ligne { grid-template-columns: 38px minmax(0, 140px); }
-.kta-prof-mono .kta-prof-val, .kta-prof-mono .kta-prof-ecart, .kta-prof-mono .kta-prof-sans,
-.kta-prof-mono .kta-prof-pl, .kta-prof-mono .kta-prof-col-pl,
-.kta-prof-mono .kta-prof-col-sol, .kta-prof-mono .kta-prof-col-ecart,
-.kta-prof-mono .kta-prof-col-sans, .kta-prof-mono .kta-prof-col-noye { display: none; }
-.kta-prof-unite { font-size: 12px; color: var(--kta-texte-3); }
+.kta-prof-mono .kta-prof-ecart, .kta-prof-mono .kta-prof-sans, .kta-prof-mono .kta-prof-pl,
+.kta-prof-mono .kta-prof-col-pl, .kta-prof-mono .kta-prof-col-ecart,
+.kta-prof-mono .kta-prof-col-sans, .kta-prof-mono .kta-prof-col-noye,
+.kta-prof-mono:not(.kta-prof-mono-sol) .kta-prof-val, .kta-prof-mono:not(.kta-prof-mono-sol) .kta-prof-col-sol,
+.kta-prof-mono-sol .kta-prof-niv { display: none; }
+/* Plan à un niveau dans ⚙️ : sol et hauteur, sans numéro de niveau. */
+.kta-prof-mono-sol .kta-prof-ligne { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .kta-prof-sans {
   justify-self: center; display: flex; align-items: center; gap: 5px;
   font-size: 11.5px; color: var(--kta-texte-3); cursor: pointer; white-space: nowrap;
@@ -18025,6 +18006,10 @@ body.kta-theme-light .kta-profil-tick   { fill: #5a6478; }
 body.kta-theme-light #kta-osm-coord-floater {
   background: #ffffff; color: var(--kta-texte); border-color: rgba(60, 110, 200, 0.5);
 }
+/* Bandeaux au-dessus des fenêtres (z-index) : une fenêtre ouverte les cache, ils reviennent à sa fermeture, points compris.
+   La Vue OSM, elle-même une fenêtre, garde les siens. */
+html:has(> .kta-readme-modal-overlay:not(#kta-osm-view-overlay)) #kta-osm-mes-floater,
+html:has(> .kta-readme-modal-overlay:not(#kta-osm-view-overlay)) #kta-osm-coord-floater { visibility: hidden; }
 body.kta-theme-light .kta-osm-coord-info { color: #1c4fa8; }
 
 body.kta-theme-light #kta-osm-mes-floater {
@@ -18745,7 +18730,7 @@ body.kta-theme-light .kta-guid-bandeau.kta-guid-alerte-on { background: #fff4e8;
   color: #f4c542;
   transition: transform 0.25s ease-out;
 }
-.kta-emergency-light .kta-emergency-guidage-icone { color: #b8740b; }
+.kta-emergency-light .kta-emergency-guidage-icone { color: #7a5a00; }
 .kta-emergency-guidage-textes { min-width: 0; }
 .kta-emergency-guidage-principal { font-size: 24px; font-weight: 700; line-height: 1.2; }
 .kta-emergency-guidage.kta-emergency-guidage-alerte { border-color: #ff9933; }
@@ -18784,9 +18769,9 @@ body.kta-theme-light .kta-guid-bandeau.kta-guid-alerte-on { background: #fff4e8;
 body.kta-theme-light .kta-guid-picto-arrivee,
 .kta-emergency-light .kta-guid-picto-arrivee { stroke: #3a4254; }
 body.kta-theme-light .kta-guid-picto-choisie,
-.kta-emergency-light .kta-guid-picto-choisie { stroke: #b8740b; }
+.kta-emergency-light .kta-guid-picto-choisie { stroke: #7a5a00; }
 body.kta-theme-light .kta-guid-picto-bout,
-.kta-emergency-light .kta-guid-picto-bout { fill: #b8740b; }
+.kta-emergency-light .kta-guid-picto-bout { fill: #7a5a00; }
 body.kta-theme-light .kta-guid-picto-centre,
 .kta-emergency-light .kta-guid-picto-centre { fill: #1a1f2e; }
 
@@ -19086,8 +19071,7 @@ button.kta-cfg-ligne-action {
   font-size: 15px;
   line-height: 1.55;
 }
-:is(#kta-aide-sub-corps, .kta-aide-fiche-vue) .kta-aide-note,
-:is(#kta-aide-sub-corps, .kta-aide-fiche-vue) .kta-aide-sousliste { font-size: 13px; }
+:is(#kta-aide-sub-corps, .kta-aide-fiche-vue) .kta-aide-note { font-size: 13px; }
 :is(#kta-aide-sub-corps, .kta-aide-fiche-vue) .kta-aide-section > * { max-width: 61ch; }
 /* Fiche dans le hub, sur téléphone (js/interfaceDocs.js > _aideOuvrirFicheDansHub) : le hub est masqué, pas
    détruit ; « ← Retour » prend la place du titre dans l'en-tête, la croix ferme l'Aide. */
@@ -19191,12 +19175,13 @@ button.kta-cfg-ligne-action {
   /* La rangée « Afficher les plans du site » prend la hauteur de sa carte : rien n'est ajouté que le manque. */
   .loader-plans-filters { padding-top: 0; padding-bottom: 0; }
   .loader-plans-filter-row { min-height: 32px; }
-  /* Pied de l'accueil et de la Vue carte : les lignes qui portent un lien passent à 32 px, et chaque lien reçoit une
+  /* Pied de l'accueil : les lignes qui portent un lien passent à 32 px, et chaque lien reçoit une
      zone transparente de 32 px de haut, contenue dans sa ligne (soulignement et badge de version restent collés au
      texte). */
   .kta-loader-copyright-line2,
-  .kta-loader-contact,
-  .kta-osm-home-attr { line-height: 32px; }
+  .kta-loader-contact { line-height: 32px; }
+  /* Crédits de la carte (décision produit) : mentions légales, pas des commandes ; la place va à la carte. */
+  .kta-osm-home-attr { line-height: 20px; }
   .kta-loader-copyright-version { line-height: 15px; }
   .kta-loader-copyright a,
   .kta-osm-home-attr a,
@@ -19213,6 +19198,7 @@ button.kta-cfg-ligne-action {
     height: 32px;
     transform: translate(-50%, -50%);
   }
+  .kta-osm-home-attr a::after { height: 20px; }
   .kta-cnx-chip { min-height: 32px; }
   .kta-offline-dot { width: 32px; height: 32px; }
 }
@@ -19590,12 +19576,8 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
   color: var(--kta-texte-3) !important;
 }
 
-/* ── Réglages › Détection des pas : aide sous les crans, sous-titre des réglages à l'essai ── */
+/* ── Réglages › Détection des pas : aide sous les crans ── */
 .kta-cfg-aide-ligne { margin: 8px 0 0; font-size: 12px; line-height: 1.45; color: var(--kta-texte-3); }
-.kta-cfg-sous-titre {
-  margin: 14px 0 8px; padding-top: 10px; border-top: 1px solid var(--kta-bordure);
-  font-size: 12px; font-weight: 700; color: var(--kta-texte-2);
-}
 
 /* ── Outil « Sous-sol » (sousSolCarte.js) ──────────
    Une couleur ET une forme par calque : rond, carré, goutte, losange (la couleur seule ne se lit pas la nuit ni par
@@ -19701,9 +19683,8 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
   .kta-soussol-puce .kta-soussol-court { display: block; order: 1; flex: 0 0 100%; font-size: 11.5px; text-align: center; }
 }
 .kta-soussol-messages:empty { display: none; }
-/* Résumé : le plus proche, le plus profond, la liste */
+/* Résumé : le plus proche, le plus profond, la liste, la coupe */
 .kta-soussol-resume { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; align-self: stretch; max-width: 480px; }
-.kta-soussol-resume:empty { display: none; }
 .kta-soussol-case {
   display: flex;
   flex-direction: column;
@@ -19721,6 +19702,8 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
 }
 .kta-soussol-case small { font-size: 11.5px; color: var(--kta-texte-2); }
 .kta-soussol-case b { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+/* Quatre tuiles sur un très petit écran : deux libellés passent sur deux lignes, la carte garde sa part */
+@media (max-width: 359px) { .kta-soussol-case { padding: 1px 2px; } .kta-soussol-case small { line-height: 1.1; } }
 .kta-soussol-avert {
   display: flex;
   align-items: center;
@@ -19787,15 +19770,15 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
 /* Rien ne peut partir : la raison remplace ce que l'envoi dirait. */
 .kta-soussol-raison:not(:empty) + .kta-soussol-envoi { display: none; }
 
-/* Bande sur la carte du plan (sousSolPlan.js), posée sur la barre d'état ; sous les panneaux de la barre du haut et les
-   fenêtres. Sa hauteur (--kta-soussol-bande-h) remonte le crédit des données et, au téléphone, la boussole et le bouton
-   nord : rien n'est caché dessous. */
+/* Bande sur la carte du plan (sousSolPlan.js), posée sur le crédit des données, lui-même sur la barre d'état ; sous les
+   panneaux de la barre du haut et les fenêtres. Sa hauteur (--kta-soussol-bande-h) et celle du crédit
+   (--kta-soussol-credit-h) remontent, au téléphone, la boussole et le bouton nord : rien n'est caché dessous. */
 .kta-soussol-bande-plan {
   position: fixed;
   z-index: 1040;
   left: 0;
   right: 0;
-  bottom: var(--kta-statusbar-h, 52px);
+  bottom: calc(var(--kta-statusbar-h, 52px) + var(--kta-soussol-credit-h, 0px));
   box-sizing: border-box;
   max-height: 36vh;
   max-height: 36dvh;
@@ -19804,8 +19787,13 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
 /* Repliée : le titre et l'avertissement restent, jamais des points sans lui. */
 .kta-soussol-repliee .kta-soussol-puces,
 .kta-soussol-repliee .kta-soussol-resume,
-.kta-soussol-repliee .kta-soussol-messages,
-.kta-soussol-repliee > .kta-btn { display: none; }
+.kta-soussol-repliee .kta-soussol-messages:not(.kta-coupe-messages),
+.kta-soussol-repliee .kta-soussol-viser,
+.kta-soussol-repliee .kta-soussol-raison,
+.kta-soussol-repliee .kta-soussol-envoi,
+.kta-soussol-repliee .kta-soussol-rayons,
+.kta-soussol-repliee .kta-coupe-galeries,
+.kta-soussol-repliee > .kta-btn:not([data-coupe]) { display: none; }
 .kta-soussol-alti { flex: 1 0 100%; display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
 .kta-soussol-alti-note { font-size: 11.5px; }
 .kta-popup-actions .kta-soussol-alti .kta-popup-btn { flex: 0 0 auto !important; }
@@ -19823,8 +19811,8 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
 }
 /* Barre d'outils de droite : elle s'arrête au-dessus de la bande et du crédit, son bas s'atteint en défilant. */
 body.kta-refonte-v1.kta-soussol-ouvert .leaflet-top.leaflet-right {
-  max-height: calc(100vh - 72px - var(--kta-statusbar-h, 52px) - var(--kta-soussol-bande-h, 0px) - env(safe-area-inset-top, 0px));
-  max-height: calc(100dvh - 72px - var(--kta-statusbar-h, 52px) - var(--kta-soussol-bande-h, 0px) - env(safe-area-inset-top, 0px));
+  max-height: calc(100vh - 72px - var(--kta-statusbar-h, 52px) - var(--kta-soussol-bande-h, 0px) - var(--kta-soussol-credit-h, 0px) - env(safe-area-inset-top, 0px));
+  max-height: calc(100dvh - 72px - var(--kta-statusbar-h, 52px) - var(--kta-soussol-bande-h, 0px) - var(--kta-soussol-credit-h, 0px) - env(safe-area-inset-top, 0px));
 }
 /* Plan orienté : chiffre et dessin restent droits (un losange tourné de 45° passerait pour le carré des carrières). */
 .kta-bearing-on .kta-soussol-groupe b,
@@ -19857,13 +19845,13 @@ body.kta-refonte-v1.kta-soussol-ouvert .leaflet-top.leaflet-right {
 @media (max-width: 699px) {
   body.kta-refonte-v1 .kta-compass-widget,
   body.kta-refonte-v1.kta-multilevel-active .kta-compass-widget {
-    bottom: calc(var(--kta-statusbar-h, 52px) + 36px + var(--kta-soussol-bande-h, 0px)) !important;
+    bottom: calc(var(--kta-statusbar-h, 52px) + 36px + var(--kta-soussol-bande-h, 0px) + var(--kta-soussol-credit-h, 0px)) !important;
   }
   .leaflet-control.kta-nord-ctrl {
-    bottom: calc(var(--kta-statusbar-h, 52px) + 36px + var(--kta-nord-sur-boussole) + var(--kta-soussol-bande-h, 0px));
+    bottom: calc(var(--kta-statusbar-h, 52px) + 36px + var(--kta-nord-sur-boussole) + var(--kta-soussol-bande-h, 0px) + var(--kta-soussol-credit-h, 0px));
   }
 }
-body.kta-presentation-mode .kta-soussol-bande-plan { bottom: env(safe-area-inset-bottom, 0px); }
+body.kta-presentation-mode .kta-soussol-bande-plan { bottom: calc(env(safe-area-inset-bottom, 0px) + var(--kta-soussol-credit-h, 0px)); }
 
 /* Fenêtre de recherche */
 .kta-soussol-form { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; border: none; min-width: 0; }
@@ -19943,3 +19931,275 @@ body.kta-presentation-mode .kta-soussol-bande-plan { bottom: env(safe-area-inset
 /* Fiche d'un forage sur un plan : sa profondeur face aux niveaux */
 .kta-soussol-niveaux { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--kta-bordure); }
 .kta-soussol-ligne small { display: block; font-size: 11.5px; }
+
+/* Fenêtre « Caler la profondeur » (sousSolCalage.js) */
+.kta-calage-texte { margin: 0 0 8px; font-size: 13px; line-height: 1.45; }
+.kta-calage-choix { flex-direction: column; align-items: flex-start; gap: 0; margin: 10px 0; }
+.kta-calage-choix > span,
+.kta-calage-saisie > span { font-size: 13px; font-weight: 600; color: var(--kta-texte); }
+.kta-calage-choix label { min-height: 40px; font-size: 14px; }
+.kta-calage-saisie { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+/* 16 px : en dessous, iOS zoome la page à la saisie */
+.kta-calage-saisie .kta-cfg-input { max-width: 160px; min-height: 44px; font-size: 16px; }
+.kta-calage-table { width: 100%; margin: 12px 0 8px; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--kta-texte); }
+.kta-calage-table th, .kta-calage-table td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--kta-bordure); font-weight: 400; }
+.kta-calage-table th:first-child, .kta-calage-table td:first-child { text-align: left; }
+.kta-calage-table thead th { font-size: 12px; color: var(--kta-texte-3); }
+.kta-calage-table .kta-calage-vise { background: var(--kta-accent-fond); }
+.kta-calage-table .kta-calage-vise th { font-weight: 700; }
+.kta-calage-vide { font-weight: 600; }
+.kta-calage-demande { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--kta-bordure-forte); border-radius: 6px; }
+.kta-calage-demande .kta-btn { min-height: 44px; }
+.kta-calage-ligne { margin: 6px 0; font-size: 13px; line-height: 1.45; }
+#kta-soussol-calage .kta-coupe-actions { margin-top: 12px; }
+
+/* ── Coupe du terrain (sousSolCoupe.js, sousSolCoupeVue.js, sousSolCoupeDessin.js) ──────────
+   Teintes : jetons --kta-coupe-* (tête de feuille), relus par le canvas à chaque dessin. */
+/* Ligne A-B : cernée, lisible sur une photo aérienne comme sur un plan clair */
+.kta-coupe-fond { stroke: #0a0d18; stroke-opacity: 0.85; }
+.kta-coupe-ligne { stroke: #ffffff; }
+.kta-coupe-bord { stroke: var(--kta-primaire); }
+.leaflet-container.kta-coupe-poser,
+.leaflet-container.kta-coupe-poser .leaflet-interactive { cursor: crosshair; }
+.kta-soussol-bande > .kta-btn[data-g="coupe"] { min-height: 36px; }
+/* Case de 44 px à prendre, pastille de 26 : la ligne reste visible autour du doigt */
+.kta-coupe-poignee {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto !important;
+  touch-action: none;
+  cursor: grab;
+}
+.kta-coupe-poignee b,
+.kta-coupe-repere b {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  border: 2px solid #0a0d18;
+  border-radius: 50%;
+  background: var(--kta-accent);
+  color: var(--kta-sur-accent);
+  font-size: 14px;
+}
+.kta-coupe-poignee.kta-coupe-prise { cursor: grabbing; }
+.kta-coupe-poignee.kta-coupe-prise b { outline: 3px solid var(--kta-accent-bord); }
+/* Point où les profondeurs du plan sont vraies : carré, pour ne pas passer pour un bout de la ligne */
+.kta-coupe-repere { display: flex; align-items: center; justify-content: center; }
+.kta-coupe-repere b { border-radius: 6px; background: var(--kta-surface); color: var(--kta-accent-texte); border-color: var(--kta-accent); }
+.kta-bearing-on .kta-coupe-poignee b,
+.kta-bearing-on .kta-coupe-repere b { rotate: calc(-1 * var(--kta-bearing, 0deg)); }
+
+/* Bande pendant la coupe */
+.kta-coupe-consigne { font-size: 14px; font-weight: 600; color: var(--kta-texte); }
+.kta-coupe-longueur { color: var(--kta-texte); font-variant-numeric: tabular-nums; }
+.kta-coupe-actions { display: flex; flex-wrap: wrap; gap: 8px; align-self: stretch; }
+.kta-coupe-actions .kta-btn { min-height: 44px; }
+.kta-coupe-actions .kta-btn-primary { flex: 1 1 auto; max-width: 320px; }
+.kta-coupe-galeries {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  align-self: stretch;
+  padding-top: 6px;
+  border-top: 1px solid var(--kta-bordure);
+  color: var(--kta-texte-2);
+}
+.kta-coupe-galeries > span { flex: 1 1 200px; }
+.kta-coupe-galeries .kta-btn { min-height: 36px; }
+.kta-coupe-actions + .kta-soussol-aide { margin-top: 8px; }
+
+/* Carte et coupe ensemble (sousSolCoupe.js pose la forme) : « deux » à côté de la carte, « plein » la coupe seule, « carte »
+   la carte entière avec de quoi revenir. Écran debout : la coupe est dessous ; couché : à droite. En « plein », la bande
+   garde sa place sous la coupe : la carte n'est pas remesurée. */
+.kta-coupe-anneau { box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 3px solid var(--kta-accent); border-radius: 50%; background: #0a0d18; box-shadow: 0 0 0 2px #0a0d18; }
+.kta-coupe-anneau .kta-soussol-forme { width: 16px; height: 16px; box-shadow: 0 0 0 1.5px #ffffff; }
+.kta-bearing-on .kta-coupe-anneau .kta-soussol-forme { rotate: calc(-1 * var(--kta-bearing, 0deg)); }
+.kta-coupe-suiveur { box-sizing: border-box; border: 3px solid #0a0d18; border-radius: 50%; background: #ffffff; }
+.kta-coupe-racine { display: flex; flex-direction: column; gap: 6px; box-sizing: border-box; height: 100%; min-height: 0; background: var(--kta-surface); }
+.kta-coupe-racine > * { flex: 0 0 auto; }
+.kta-coupe-racine > .kta-coupe-corps { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.kta-coupe-tete .kta-btn, .kta-coupe-tete .kta-panneau-close { min-width: 44px; min-height: 40px; }
+.kta-coupe-perimee { margin: 0; font-size: 13px; }
+.kta-coupe-perime .kta-coupe-vue canvas { opacity: 0.35; }
+.kta-coupe-retour, .kta-coupe-tete [data-coupe="reduire"] { display: none; }
+.kta-coupe-retour { align-items: center; gap: 10px; }
+.kta-coupe-retour .kta-btn { flex: 0 0 auto; min-height: 44px; }
+.kta-coupe-nom { flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 600; color: var(--kta-texte); overflow-wrap: anywhere; }
+.kta-coupe-en-deux .kta-soussol-bande,
+.kta-coupe-en-plein .kta-soussol-bande {
+  display: block;
+  box-sizing: border-box;
+  height: 53vh;
+  height: 53dvh;
+  max-height: none;
+  padding: 6px 10px;
+  overflow: visible;
+}
+.kta-coupe-en-deux .kta-soussol-bande-plan,
+.kta-coupe-en-plein .kta-soussol-bande-plan { left: 0; width: auto; height: 51vh; height: 51dvh; border-left: none; border-radius: 0; }
+.kta-coupe-en-carte .kta-soussol-bande { display: block; max-height: none; padding: 6px 10px; overflow: visible; }
+.kta-coupe-en-carte .kta-coupe-tete,
+.kta-coupe-en-carte .kta-coupe-corps { display: none; }
+.kta-coupe-en-carte .kta-coupe-retour { display: flex; }
+.kta-coupe-en-plein .kta-coupe-racine {
+  position: fixed;
+  inset: 0;
+  z-index: 10002;
+  height: auto;
+  padding: calc(6px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px));
+}
+.kta-ipad-fenetre .kta-coupe-en-plein .kta-coupe-tete { padding-left: 78px; }
+/* Sur un plan, la barre du haut (urgence), le guidage et la barre d'état restent. */
+body.kta-coupe-en-plein .kta-coupe-racine {
+  inset: var(--kta-guid-sous, calc(44px + env(safe-area-inset-top, 0px))) 0 var(--kta-statusbar-h, 52px) 0;
+  padding: 6px 10px;
+}
+.kta-coupe-en-plein .kta-coupe-tete [data-coupe="reduire"] { display: inline-block; }
+.kta-coupe-en-plein .kta-coupe-tete [data-coupe="agrandir"] { display: none; }
+@media (orientation: landscape) {
+  .kta-osm-home-box.kta-osm-home-fullscreen-active .kta-osm-home-content.kta-coupe-en-deux,
+  .kta-osm-home-box.kta-osm-home-fullscreen-active .kta-osm-home-content.kta-coupe-en-plein {
+    display: grid !important;
+    grid-template: auto auto auto minmax(0, 1fr) auto / minmax(0, 1fr) 46%;
+  }
+  .kta-osm-home-content.kta-coupe-en-deux > *,
+  .kta-osm-home-content.kta-coupe-en-plein > * { grid-column: 1; }
+  .kta-osm-home-content.kta-coupe-en-deux > .kta-osm-home-map,
+  .kta-osm-home-content.kta-coupe-en-plein > .kta-osm-home-map { grid-row: 4; }
+  .kta-osm-home-content.kta-coupe-en-deux > .kta-osm-home-footer,
+  .kta-osm-home-content.kta-coupe-en-plein > .kta-osm-home-footer { grid-row: 5; }
+  .kta-osm-home-content.kta-coupe-en-deux > .kta-soussol-bande,
+  .kta-osm-home-content.kta-coupe-en-plein > .kta-soussol-bande { grid-column: 2; grid-row: 1 / -1; height: auto; min-height: 0; border-top: none; border-left: 1px solid var(--kta-info-bord); }
+  .kta-coupe-en-deux .kta-soussol-bande-plan,
+  .kta-coupe-en-plein .kta-soussol-bande-plan {
+    left: auto;
+    top: var(--kta-guid-sous, calc(44px + env(safe-area-inset-top, 0px)));
+    width: 46vw;
+    height: auto;
+    border-left: 1px solid var(--kta-info-bord);
+  }
+  body.kta-refonte-v1.kta-coupe-en-deux .leaflet-top.leaflet-right { right: 46vw; }
+  body.kta-soussol-ouvert.kta-coupe-en-deux #map.kta-credits-carte .leaflet-control-attribution { min-width: 46vw; }
+}
+
+/* La coupe */
+.kta-coupe-vue { position: relative; height: clamp(180px, 26vh, 380px); overflow: hidden; border-radius: 6px; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.kta-coupe-vue:focus-visible { outline: 2px solid var(--kta-interaction); outline-offset: 2px; }
+.kta-coupe-vue canvas { display: block; width: 100%; height: 100%; }
+.kta-coupe-curseur { position: absolute; left: -1px; top: 0; width: 0; border-left: 2px solid var(--kta-texte); pointer-events: none; }
+.kta-coupe-curseur b {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  transform: translate(-50%, -50%);
+  padding: 2px 7px;
+  border: 1px solid var(--kta-accent-bord);
+  border-radius: 10px;
+  background: var(--kta-surface);
+  color: var(--kta-texte);
+  font-size: 12.5px;
+  font-style: normal;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.kta-coupe-curseur b[hidden] { display: none; }
+/* Ce qui est choisi : cadre d'une passe, anneau d'un forage ou d'un point au sol */
+.kta-coupe-marque { position: absolute; left: 0; top: 0; box-sizing: border-box; border: 2.5px solid var(--kta-accent); border-radius: 2px; box-shadow: 0 0 0 1.5px var(--kta-surface), inset 0 0 0 1px var(--kta-surface); pointer-events: none; }
+.kta-coupe-marque.kta-coupe-marque-rond { border-radius: 50%; }
+.kta-coupe-marque[hidden] { display: none; }
+/* Deux lignes réservées : le texte change sous le doigt, le reste ne bouge pas */
+.kta-coupe-lecture { margin: 6px 0 0; min-height: 2.8em; font-size: 13px; line-height: 1.4; color: var(--kta-texte); }
+.kta-coupe-legende { list-style: none; margin: 8px 0; padding: 0; font-size: 13px; line-height: 1.45; color: var(--kta-texte); }
+.kta-coupe-legende li { display: flex; align-items: baseline; gap: 8px; }
+.kta-coupe-legende li + li { margin-top: 5px; }
+.kta-coupe-cle { flex: 0 0 auto; width: 14px; height: 8px; background: var(--kta-texte-3); }
+.kta-coupe-cle[data-jeton="sol"] { height: 3px; background: var(--kta-ok); transform: translateY(-3px); }
+.kta-coupe-cle[data-jeton="forage"] { height: 12px; width: 12px; margin: 0 1px; border-radius: 50%; background: var(--kta-soussol-forages); transform: translateY(1px); }
+.kta-coupe-cle[data-jeton="0"] { background: var(--kta-coupe-niv-1); }
+.kta-coupe-cle[data-jeton="1"] { background: var(--kta-coupe-niv-2); }
+.kta-coupe-cle[data-jeton="2"] { background: var(--kta-coupe-niv-3); }
+.kta-coupe-cle[data-jeton="3"] { background: var(--kta-coupe-niv-4); }
+.kta-coupe-cle[data-jeton="couche"],
+.kta-coupe-cle[data-jeton="sans"],
+.kta-coupe-cle[data-jeton="terre"],
+.kta-coupe-cle[data-jeton="vide"] { box-sizing: border-box; width: 18px; height: 13px; border: 1px solid var(--kta-texte); transform: translateY(2px); }
+.kta-coupe-cle[data-jeton="terre"] { background: var(--kta-coupe-terre); }
+.kta-coupe-cle[data-jeton="sans"] { background: repeating-linear-gradient(135deg, var(--kta-couche-sans) 0 1px, var(--kta-coupe-terre) 1px 4px); }
+.kta-coupe-cle[data-jeton="vide"] {
+  background: repeating-linear-gradient(45deg, var(--kta-texte) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(135deg, var(--kta-texte) 0 1px, var(--kta-surface) 1px 4px);
+}
+.kta-coupe-sous-titre { margin: 12px 0 0; font-size: 13px; font-weight: 600; color: var(--kta-texte); }
+.kta-coupe-formations { columns: 230px; column-gap: 20px; margin-top: 4px; }
+.kta-coupe-formations li { break-inside: avoid; }
+/* Couche touchée : hauteur réservée, passer d'une couche à l'autre ne fait rien bouger dessous */
+.kta-coupe-passe:has(.kta-coupe-passe-tete) { min-height: 172px; }
+.kta-coupe-objet { display: flex; align-items: center; gap: 8px; }
+.kta-coupe-objet > span { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.kta-coupe-objet small { display: block; font-size: 12px; font-weight: 400; }
+.kta-coupe-objet .kta-btn { flex: 0 0 auto; min-width: 44px; min-height: 44px; }
+.kta-coupe-objet + .kta-coupe-passe-tete { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--kta-bordure); }
+.kta-coupe-manques { margin-top: 8px; }
+.kta-coupe-racine .kta-soussol-rayons { margin-top: 8px; }
+.kta-coupe-racine .kta-soussol-puces { flex-wrap: wrap; }
+@media (max-width: 600px) {
+  .kta-coupe-vue { height: clamp(170px, 22vh, 220px); }
+  .kta-coupe-racine > .kta-soussol-avert { min-height: 36px; }
+}
+.kta-coupe-passe {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--kta-bordure-forte);
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--kta-texte);
+}
+.kta-coupe-passe .kta-coupe-cle { display: inline-block; margin-right: 4px; }
+.kta-coupe-passe p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.kta-coupe-passe-tete { display: flex; align-items: center; gap: 6px; }
+.kta-coupe-passe-tete > span { flex: 1 1 auto; min-width: 0; }
+.kta-coupe-passe-tete .kta-btn { flex: 0 0 auto; min-width: 44px; min-height: 44px; }
+.kta-coupe-fond-choix { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; color: var(--kta-texte); cursor: pointer; }
+.kta-coupe-fond-choix input { flex: 0 0 auto; width: 20px; height: 20px; }
+.kta-coupe-fond-choix small { display: block; font-size: 12px; line-height: 1.4; }
+.kta-coupe-legendes ~ .kta-tx-warn { margin: 6px 0; font-size: 13px; line-height: 1.4; }
+.kta-coupe-reserve {
+  margin: 10px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--kta-accent-bord);
+  border-radius: 6px;
+  background: var(--kta-accent-fond);
+  color: var(--kta-texte-2);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.kta-coupe-liste { margin-top: 10px; }
+.kta-coupe-liste summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--kta-texte); }
+.kta-coupe-liste summary::before { content: "▸"; margin-right: 8px; }
+.kta-coupe-liste[open] summary::before { content: "▾"; }
+.kta-coupe-liste .kta-soussol-ligne { min-height: 44px; }
+.kta-coupe-liste .kta-soussol-ligne > span:not(.kta-soussol-mesures) { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.kta-coupe-en-plein .kta-coupe-vue { height: clamp(300px, 56vh, 700px); }
+/* À côté de la carte sur un écran haut : la place ne manque pas en hauteur. */
+@media (orientation: landscape) and (min-height: 700px) { .kta-coupe-en-deux .kta-coupe-vue { height: 36vh; } }
+/* Petit téléphone debout : assez de carte pour y voir les deux bouts de la ligne. */
+@media (orientation: portrait) and (max-height: 600px) {
+  .kta-coupe-en-deux .kta-soussol-bande { height: 49vh; height: 49dvh; }
+  .kta-coupe-en-deux .kta-coupe-vue { height: 145px; }
+}
+@media (max-height: 500px) {
+  .kta-coupe-vue { height: 128px; }
+  .kta-coupe-en-plein .kta-coupe-vue { height: 186px; }
+  .kta-coupe-lecture { min-height: 1.4em; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kta-coupe-racine { gap: 3px; }
+  .kta-coupe-racine > .kta-soussol-avert { min-height: 36px; }
+  .kta-coupe-en-deux .kta-soussol-bande-plan,
+  .kta-coupe-en-plein .kta-soussol-bande-plan,
+  body.kta-coupe-en-plein .kta-coupe-racine { top: var(--kta-guid-sous, calc(36px + env(safe-area-inset-top, 0px))); }
+}

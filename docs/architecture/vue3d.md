@@ -81,7 +81,9 @@ Dix-huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'o
   1,5 × la période de base de l'appareil (plus petit p10 des 10 dernières fenêtres, plafonnée à 34 ms) → 1,5, puis 1,25 (jamais moins) ;
   remontée d'un cran après 3 fenêtres sous max(18 ms, 1,15 × base) (6, 12… jusqu'à 96, une minute environ, quand
   la remontée échoue : pas de pompage). 🩸 Le cran change après le rendu, la toile n'est redimensionnée qu'avant l'image
-  suivante (`_redimensionner`) : la redimensionner tout de suite l'efface, et l'écran montre une image noire. Seules les images dessinées sur deux ticks successifs comptent (repos, onglet masqué ignorés). Un
+  suivante (`_redimensionner`) : la redimensionner tout de suite l'efface, et l'écran montre une image noire. Seules les images dessinées sur deux ticks successifs comptent (repos, onglet masqué ignorés), à leur durée vraie
+  (`brut`, pas le `dt` plafonné à 0,1 s) : un appareil à 3 images par seconde descend aussi. Un tick d'une seconde ou plus est un arrêt,
+  il vide la fenêtre ; plus court et isolé, la médiane l'écarte. Un
   affichage plafonné à 30 Hz (économie d'énergie iOS) a une base de 33 ms : il ne descend que sous charge réelle
   (≥ 50 ms). `etat().densite` / `densiteCran` / `densiteBaseMs`. Panneaux de POI
   (`_panneau`) : carte coupée à la largeur du texte (`userData.part`), canvas source vidé (0 x 0) par
@@ -1065,6 +1067,9 @@ Dix-huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'o
   profondeur, des mètres au loin à angle rasant : le niveau du dessous passerait à travers le sol). Sans cela, au
   recul de 150 m (cas du téléphone, case recochée à chaque ouverture), l'eau d'un tube (profondeur stricte, 4 cm
   au-dessus du sol) se hachurait de bandes et de triangles du sol. Checkup § 45 (`KTA_V3D_SEUL=solzones`).
+  🩸 Le dessus d'un remblai 🧱 (`_matsPente().solMasse`, copie du sol) n'a **pas** ce recul, et ses parties de hauteur
+  nulle (contour qui déborde du bas d'une rampe) ne sont pas dessinées (`_maillageMasse`, `MASSE.nul`) : confondues avec
+  le sol, les deux textures y clignotaient en bandes. Checkup : `checkup-pied-pente-3d.js`.
   ⚠️ contrat : au doigt (`ktaAppareilTactile`), la case **revient cochée à chaque ouverture** (réécrite) ;
   au pointeur fin, décochée reste décochée. Une greffe qui fige les réglages (`reglagesFiges`, jeu) limite la portée
   (`_limitee`), grise la case et refuse `limiterPortee` / `reglerPortee` sans rien écrire. Recocher ramène recul et
@@ -1099,12 +1104,19 @@ Dix-huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'o
   nouvelles manquent : « forte » = 200 %, « jour » = Plein jour ; jamais réécrite. ⚠️ contrat : la lampe se
   **multiplie** au facteur `lampe` d'une greffe (`_lampeGreffe` : force × courbe × k, portée × coupure × max(0,06, k),
   comptée sur la portée réglée et rendue au retrait). ⚠️ contrat : une greffe qui pose
-  **`ctx.regler({ reglagesFiges: true })`** (`_fige`) impose la portée par défaut (30 m), la lampe à 100 %, le
-  faisceau de 71° et Plein jour coupé, trois curseurs et ☀️ grisés, `reglerPortee` / `reglerLampe` /
+  **`ctx.regler({ reglagesFiges: true })`** (`_fige`) impose la portée par défaut (30 m), la distance des points par défaut (15 m), la lampe à 100 %, le
+  faisceau de 71° et Plein jour coupé, quatre curseurs et ☀️ grisés, `reglerPortee` / `reglerPoints` / `reglerLampe` /
   `reglerFaisceau` / `reglerPleinJour` rendent false ; les réglages retenus (`e.porteeVoulue`, `e.lampeVoulue`, et
   ceux de l'appareil) ne sont jamais réécrits et reviennent tels quels au retrait ou avec la clé à false
   (`_appliquerGreffeReglages`). Sans la clé, une greffe garde portée et lampe de l'utilisateur, Plein jour compris.
   `etat().lampe` reste le facteur de la greffe (intensité / force de la courbe).
+- **Distance des points** (⚙️ « Points jusqu'à », `reglerPoints`, `config.js > V3D_POINTS`, 15 m par défaut, `"tout"` =
+  toute la portée ; `vue3dObjets.js > _distancePoints`, `_majPanneaux`) : ⚠️ contrat (décision produit), à hauteur
+  d'yeux, le panneau d'un POI ordinaire (favori et passage fermé compris) n'est montré que jusque-là, effacé sur les 20
+  derniers % ; rien au-delà. Danger, sortie (`SortieUrgence.estUneSortie` : entrée, cavage, puits et escalier ouverts),
+  membres, repères, mesures et 🏁 : toute la portée. Urgence ou Secours en cours (`ItiSurvol.urgenceEnCours`, relu
+  toutes les 0,4 s au plus) : aucune borne. En deçà, un panneau n'est toujours jamais caché par la roche. Vue d'en haut :
+  inchangée. Plaques, formes et mini-carte ne suivent pas ce réglage. Checkup : `checkup-points-3d.js`.
 - **Boussole** : `icon/compass.svg` tournée de −(cap plan − `getPlanNorthOffset()`), la convention de `compass.js`.
   Plan sans Nord calibré (`config.js > getPlanNorthCalibre` : ni pref du plan ni `plan.northOffsetDeg`) : haut du
   plan, dit seulement au libellé accessible (`vue3d.nordNonCalibre`, aucun texte à l'écran). Rose posée sur la

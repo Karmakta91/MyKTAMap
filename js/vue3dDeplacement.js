@@ -15,7 +15,7 @@
   const V = window.KtaVue3DInterne;
   const { _brumeEau, _cielIci, _lisserOeilEau, _majSousEau, _poseEau, _teteSousEau } = V;   // vue3dEau.js
   const { _masseSous } = V;
-  const { AMBIANCE, CHATIERE, COLIMACON, DEBOUCHE, GESTE, INCLINAISON, MASSE, PASSAGE, PENOMBRE, PENTE, PORTEE, RAILS,
+  const { AMBIANCE, CHATIERE, COLIMACON, DEBOUCHE, GESTE, INCLINAISON, MASSE, PASSAGE, PENOMBRE, PENTE, POINTS, PORTEE, RAILS,
     RAYON_CORPS, RECUL, REGLAGE_LAMPE, SOLEIL, SOL_PAR_RECUL, TUILE, _bloqueDebouche, _bloqueEnZone, _boucle,
     _basculeDebouche, _calerCarre, _colimaconEn, _construireTuile, _couleurFixe, _croisement, _dansDebouche, _dansRing,
     _echelleMurs, _estLigne,
@@ -722,7 +722,7 @@
 
   // ── Portée et lampe (tuile ⚙️, réglages de cet appareil) ─────────────────────────────────────────────────
   // ⚠️ contrat (décision produit) : une greffe qui fige les réglages (ctx.regler({ reglagesFiges: true }), _fige)
-  // impose portée par défaut (PORTEE.defaut), lampe à 100 %, faisceau par défaut et Plein jour coupé, curseurs et
+  // impose portée et distance des points par défaut (PORTEE.defaut, POINTS.defaut), lampe à 100 %, faisceau par défaut et Plein jour coupé, curseurs et
   // bouton grisés ; les réglages retenus (e.porteeVoulue, e.lampeVoulue, et ceux de l'appareil) ne sont jamais
   // réécrits et reviennent tels quels au retrait ou avec la clé à false (_appliquerGreffeReglages). Sans la clé, la
   // greffe garde portée et lampe de l'utilisateur (Plein jour compris), son facteur lampe s'y multiplie toujours.
@@ -775,6 +775,34 @@
     return typeof window.getVue3DPortee === "function" ? window.getVue3DPortee() : PORTEE.defaut;
   }
 
+  // Distance des points (config.js > V3D_POINTS), retenue sur l'appareil : jusqu'où _majPanneaux montre un POI
+  // ordinaire à hauteur d'yeux. "tout" ou plus que POINTS.max = toute la portée (Infinity). Rend la distance retenue
+  // ("tout" pour le cran), false si une greffe fige les réglages, null vue fermée.
+  function reglerPoints(m) {
+    const e = _e;
+    if (!e) return null;
+    if (_fige()) return false;
+    const n = m === "tout" ? Infinity : Math.round(Number(m));
+    if (!Number.isNaN(n)) {
+      const v = n > POINTS.max ? Infinity : Math.max(POINTS.min, n);
+      if (typeof window.setVue3DPoints === "function") window.setVue3DPoints(v === Infinity ? "tout" : v);
+      e.pointsVoulus = v;
+    }
+    _majPortee();
+    e.sigDesencombre = null;   // le tri des panneaux ne se refait sinon qu'au mouvement de la caméra
+    e.sale = true;
+    return e.pointsVoulus === Infinity ? "tout" : e.pointsVoulus;
+  }
+
+  function _pointsVoulus() {
+    return typeof window.getVue3DPoints === "function" ? window.getVue3DPoints() : POINTS.defaut;
+  }
+
+  // En vigueur : celle d'usine pendant une greffe qui fige les réglages (_fige), sinon la voulue.
+  function _pointsEnVigueur() {
+    return _fige() ? POINTS.defaut : _e.pointsVoulus;
+  }
+
   // ⚠️ contrat (décision produit) : au doigt (ktaAppareilTactile), la case 🛡️ revient cochée à chaque ouverture
   // (réécrite sur l'appareil) ; au pointeur fin, la préférence retenue.
   function _limiterVoulu() {
@@ -783,7 +811,8 @@
     return tactile || typeof window.getVue3DLimiterPortee !== "function" || window.getVue3DLimiterPortee() !== false;
   }
 
-  // Case 🛡️ décochée : un cran de plus au bout du curseur, « Tout le plan ».
+  // Case 🛡️ décochée : un cran de plus au bout du curseur, « Tout le plan ». Le curseur des points a toujours le sien,
+  // « Portée » (toute la portée ; mot court : la valeur tient sur une ligne au téléphone).
   function _majPortee() {
     const e = _e;
     if (!e || !e.curseurPortee) return;
@@ -792,6 +821,9 @@
     const txt = tout ? _t("vue3d.porteeTout") : typeof window.formatDistance === "function"
       ? window.formatDistance(e.distance, 0) : e.distance + " m";
     _majCurseur(e.curseurPortee, e.porteeValeur, tout ? PORTEE.max + 1 : e.distance, "vue3d.porteeAide", txt);
+    const p = _pointsEnVigueur(), sans = p === Infinity;
+    _majCurseur(e.curseurPoints, e.pointsValeur, sans ? POINTS.max + POINTS.pas : p, "vue3d.pointsAide",
+      sans ? _t("vue3d.pointsTout") : typeof window.formatDistance === "function" ? window.formatDistance(p, 0) : p + " m");
   }
 
   // Lampe selon l'intensité k (part de 1 : 0,25 à 3) → facteurs de force, de coupure (part de la portée) et de halo,
@@ -1777,9 +1809,9 @@
     _distTuile, _distanceEnVigueur, _ecartTuiles, _enChute, _fige, _gererTuiles, _juger, _lampeEnVigueur,
     _lampeVoulue, _lancerGeste, _limitee, _limiterVoulu, _lireNord, _lisse, _majBandeauNiveau, _majBoutonPlace,
     _majBoutonsIncl, _majGeste, _majLampe, _majLimiter, _majNiveauEdition, _majPassage, _majPortee, _niveauPas,
-    _niveauxEdition, _orienterSoleil, _panner, _pas, _passerEnLibre, _placerCamera, _pointLibre, _porteeVoulue,
+    _niveauxEdition, _orienterSoleil, _panner, _pas, _passerEnLibre, _placerCamera, _pointLibre, _pointsEnVigueur, _pointsVoulus, _porteeVoulue,
     _rattacher, _rayonScene, _rayonVue, _rayons, _rayonsBloques, _reculMax, _rejouerCompteurs, _renduVoulu, _toucher,
     _viseeCamera,
     basculerRendu, changerNiveau, incliner, limiterPortee, niveauEdition, panner, reglerFaisceau, reglerLampe,
-    reglerPleinJour, reglerPortee, surPlace, zoomer });
+    reglerPleinJour, reglerPoints, reglerPortee, surPlace, zoomer });
 })();

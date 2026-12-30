@@ -53,7 +53,8 @@
 
   // ── Table partagée (⚙️ et Générateur) ──────────────────────────────
   // `profondeurs` = { "<n>": nombre|null } (absent = non renseigné), `hauteurs` = { "<n>": m }.
-  // opts.mono : plan à un niveau, seule la hauteur se saisit (sol, écart, plancher, « sans » et « noyé » masqués).
+  // opts.mono : plan à un niveau, seule la hauteur se saisit (sol, écart, plancher, « sans » et « noyé » masqués) ;
+  // opts.sol en plus (⚙️) : le sol aussi, et le numéro du niveau s'en va.
   // opts.noyes = { "<n>": true } : niveaux noyés (case cochée).
   // opts.planchers = { "<n>": m } : planchers RÉGLÉS seulement (absent = défaut, jamais renvoyé par lireTable).
   // opts.planchersPlan = { "<n>": m } : planchers du plan-config (⚙️ seulement) — ce qui s'applique quand le champ est
@@ -106,12 +107,12 @@
                '</label>' +
              '</div>';
     }).join("");
-    return '<div class="kta-prof-table' + (o.mono ? " kta-prof-mono" : "") + '">' + entete + lignes + '</div>' +
-      (o.mono ? "" : _aideHtml());
+    return '<div class="kta-prof-table' + (o.mono ? " kta-prof-mono" + (o.sol ? " kta-prof-mono-sol" : "") : "") + '">' +
+      entete + lignes + '</div>' + (o.mono ? "" : _aideHtml());
   }
 
-  // Aide des colonnes, sous la table, dans ⚙️ comme dans le Générateur (plan multi-niveau seulement : à un niveau, la
-  // hauteur seule a son texte, prof.hintMono).
+  // Aide des colonnes, sous la table, dans ⚙️ comme dans le Générateur (plan multi-niveau seulement : à un niveau,
+  // prof.hintMono suffit).
   function _aideHtml() {
     const ligne = function (col, cle, p) {
       return '<dt>' + _esc(_t("prof.col." + col)) + '</dt><dd>' + _esc(_t("prof.aide." + cle, p)) + '</dd>';
@@ -217,6 +218,10 @@
       return typeof window.formatDistance === "function" ? window.formatDistance(v, 1) : v.toFixed(1) + " m";
     };
     const out = [];
+    // Plan à un niveau : un « 20 » tapé pour « 20 m sous terre » mettrait la galerie en l'air.
+    if (racine.querySelector(".kta-prof-mono-sol")) {
+      return lu.profondeurs["0"] >= 0 ? [{ k: "0", texte: _t("prof.solMono"), seul: true }] : out;
+    }
     for (let i = 0; i + 1 < cles.length; i++) {
       const kh = cles[i], kb = cles[i + 1], sh = lu.profondeurs[kh], sb = lu.profondeurs[kb];
       if (!Number.isFinite(sh) || !Number.isFinite(sb)) continue;
@@ -249,7 +254,8 @@
       if (table && table.nextSibling) racine.insertBefore(p, table.nextSibling);
       else racine.appendChild(p);
     }
-    p.textContent = "⚠️ " + l.map(function (x) { return x.texte; }).join(" · ") + " " + _t("prof.incoherent.suite");
+    p.textContent = "⚠️ " + l.map(function (x) { return x.texte; }).join(" · ") +
+      (l[0].seul ? "" : " " + _t("prof.incoherent.suite"));
   }
 
   function brancherTable(racine) {
@@ -293,9 +299,12 @@
     const table   = (typeof window.getPlanProfondeurs === "function")
       ? window.getPlanProfondeurs() : {};
     const vierge  = Object.keys(table).length === 0;
-    // Rien de saisi : sols PRÉ-REMPLIS, rien n'est enregistré avant validation.
-    const sols = vierge && typeof window.proposerProfondeurs === "function"
-      ? window.proposerProfondeurs(niveaux) : table;
+    const mono = !(window.APP_CONFIG && window.APP_CONFIG.multiLevel === true);
+    const sol0 = Number.isFinite(table["0"]) ? table["0"] : null;
+    // Rien de saisi : sols PRÉ-REMPLIS, rien n'est enregistré avant validation. 🩸 Jamais sur un plan à un niveau :
+    // qui vient n'y régler que la hauteur validerait une profondeur inventée.
+    const sols = mono ? (sol0 === null ? {} : { "0": sol0 })
+      : (vierge && typeof window.proposerProfondeurs === "function" ? window.proposerProfondeurs(niveaux) : table);
     const hauteurs = {};
     niveaux.forEach(function (n) {
       hauteurs[String(n)] = (typeof window.getHauteurNiveau === "function") ? window.getHauteurNiveau(n) : _defautH();
@@ -315,7 +324,6 @@
         if (Number.isFinite(v) && v > 0) planchersPlan[String(n)] = v;
       });
     }
-    const mono = !(window.APP_CONFIG && window.APP_CONFIG.multiLevel === true);
     const noyes = {};
     niveaux.forEach(function (n) {
       const v = (typeof window.getNiveauVertical === "function") ? window.getNiveauVertical(n) : null;
@@ -338,7 +346,7 @@
           (mono ? '<p class="kta-prof-hint">' + _esc(_t("prof.hintMono")) + '</p>' : "") +
           (vierge && !mono ? '<p class="kta-prof-hint kta-prof-propose">' + _esc(_t("prof.propose")) + '</p>' : "") +
           '<div id="kta-prof-table">' + tableHtml(mono ? [0] : niveaux, sols, hauteurs,
-            { mono: mono, planchers: planchers, planchersPlan: planchersPlan, noyes: noyes }) + '</div>' +
+            { mono: mono, sol: mono, planchers: planchers, planchersPlan: planchersPlan, noyes: noyes }) + '</div>' +
           (mono ? "" : '<p class="kta-prof-hint kta-prof-avert">⚠️ ' + _esc(_t("prof.avert")) + '</p>') +
           '<div class="kta-prof-actions">' +
             '<button class="kta-btn kta-btn-ghost kta-btn-small" id="kta-prof-plan" type="button" title="' +
@@ -369,8 +377,16 @@
 
     document.getElementById("kta-prof-ok").addEventListener("click", function () {
       const lu = lireTable(racine);
-      // Plan à un niveau : seules les hauteurs se saisissent, les sols restent ce qu'ils étaient.
-      if (!mono && typeof window.setPlanProfondeurs === "function") window.setPlanProfondeurs(null, lu.profondeurs);
+      if (typeof window.setPlanProfondeurs === "function") {
+        if (!mono) window.setPlanProfondeurs(null, lu.profondeurs);
+        // Plan à un niveau : son sol seul change (d'autres restent d'un plan qui en avait plusieurs), et rien n'est
+        // écrit tant qu'aucun sol n'a été saisi.
+        else if (sol0 !== null || "0" in lu.profondeurs) {
+          const t = Object.assign({}, table);
+          delete t["0"];
+          window.setPlanProfondeurs(null, Object.assign(t, lu.profondeurs));
+        }
+      }
       if (typeof window.setPlanHauteursNiveaux === "function") window.setPlanHauteursNiveaux(null, lu.hauteurs);
       if (!mono && typeof window.setPlanPlanchersNiveaux === "function") {
         window.setPlanPlanchersNiveaux(null, lu.planchers);

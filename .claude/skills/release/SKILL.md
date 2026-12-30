@@ -57,6 +57,9 @@ grep -n "vX\.Y\.Z" sw.js js/copyright.js version.json
   `interfaceDocs.js > DOC_AVAILABLE_LANGS`), **dans le même commit**. `scripts/check-doc-langues.js` (bloquant)
   vérifie mêmes sections et ≥ 70 % du FR par section, mais ne voit pas un contenu faux de bonne longueur.
 - `js/interfaceDocs.js` (Aide intégrée) · `docs/applications/AI_CONTEXT.md` (modale Aide IA).
+- `README.md` › « Fonctionnalités principales » : une ligne ajoutée ou complétée par nouveauté (`feat`) depuis le bump
+  précédent ; `check-release-docs.js` le refuse sinon, comme un guide resté identique. Module nouveau : aussi sa case dans
+  la table `PLAN` de `scripts/check-schema-archi.js`, puis `--ecrire` et regarder `docs/architecture/overview.svg`.
 - `CLAUDE.md` si une règle ou l'archi a changé · `docs/architecture/<sujet>.md` (état actuel, réécrit).
 
 ## 4. Nouveaux assets

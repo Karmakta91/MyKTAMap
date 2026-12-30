@@ -11,7 +11,8 @@
 //   js/fondsCarte.js), case Fonds de carte (OsmView.isOptedIn) ; l'outil Sous-sol (BRGM, IGN : js/sousSolDonnees.js), case
 //   Sous-sol. Les tuiles posées en <img> ne passent pas par fetch/XHR : visibles seulement dans l'onglet Réseau de F12.
 // Origines attendues (WHITELIST_HUMAN) : même origine (dont <origin>/ping.html, corps "OK") ; blob: et data:
-//   (locales) ; tile.openstreetmap.org ; data.geopf.fr (fonds IGN, Sous-sol) ; geoservices.brgm.fr (Sous-sol).
+//   (locales) ; tile.openstreetmap.org ; data.geopf.fr (fonds IGN, Sous-sol) ; geoservices.brgm.fr et
+//   data.geoscience.fr (Sous-sol).
 // 🩸 Chargé AVANT tout module qui pourrait appeler fetch/XHR au boot (juste après copyright.js, avant
 //   debug.js et sw.register), sinon les premières requêtes passent sous le radar.
 // Expose window.NetworkAudit : getLog() (copie), clear(), onLog(cb) → unsubscribe, WHITELIST_HUMAN (getter,
@@ -43,8 +44,8 @@
       "data: URLs (base64 inline — icônes SVG embarquées dans le code, exports image ; aucune fuite réseau possible)",
       "OpenStreetMap (tile.openstreetmap.org) — fond de la Vue carte, en lecture seule, coupé si tu décoches « Fonds de carte »",
       "IGN (data.geopf.fr) — fonds IGN aérien et plan, seulement si tu les choisis, en lecture seule, coupés si tu décoches « Fonds de carte »",
-      "BRGM (geoservices.brgm.fr) — outil Sous-sol, seulement quand tu lances une recherche : reçoit la zone cherchée (un rectangle ; sur un plan ouvert, sa zone élargie et arrondie), renvoie les données publiques du sous-sol ; coupé si tu décoches « Outil Sous-sol »",
-      "IGN (data.geopf.fr) — outil Sous-sol, seulement quand tu le demandes : reçoit le nom de la ville tapée ou le point dont tu demandes l'altitude (sur un plan, arrondi à une dizaine de mètres) ; coupé si tu décoches « Outil Sous-sol », pas « Fonds de carte »"
+      "BRGM (geoservices.brgm.fr, data.geoscience.fr) — outil Sous-sol, seulement quand tu lances une recherche, demandes une coupe du terrain ou les couches d'un forage : reçoit la zone cherchée ou celle de la coupe (des rectangles ; sur un plan ouvert, élargis et arrondis), renvoie les données publiques du sous-sol ; coupé si tu décoches « Outil Sous-sol »",
+      "IGN (data.geopf.fr) — outil Sous-sol, seulement quand tu le demandes : reçoit le nom de la ville tapée ou le point dont tu demandes l'altitude (sur un plan, arrondi à une dizaine de mètres), ou les deux bouts de la ligne d'une coupe du terrain, toujours arrondis ; coupé si tu décoches « Outil Sous-sol », pas « Fonds de carte »"
     ];
     const sameOrigin = _t("netaudit.whitelist.sameOrigin", { origin: origin });
     const blob       = _t("netaudit.whitelist.blob");

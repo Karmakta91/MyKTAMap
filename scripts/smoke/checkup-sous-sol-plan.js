@@ -390,6 +390,24 @@ async function pointsEtFiches(navig, fermer) {
   await p.waitForTimeout(400);
   verif("outil armé : le toucher sur un point BRGM va à l'outil, aucune fiche", !await vu(p, "#map .leaflet-popup") &&
     await p.evaluate(function () { return window.__clics; }) === 1, await p.evaluate(function () { return window.__clics; }));
+  // Un seul outil à la fois : ouvrir Sous-sol désarme celui de la carte ; un bandeau de geste en cours le tient fermé.
+  await p.evaluate(function () {
+    window.KtaSousSolPlan.fermer();
+    window.__desarme = 0;
+    window.ktaInscrireModeClic("essai", function () { window.__desarme++; window.modeMesure = false; });
+    window.KtaSousSolPlan.ouvrir();
+  });
+  verif("outil de la carte armé : ouvrir Sous-sol le désarme", await p.evaluate(function () { return window.__desarme === 1 && !window.ktaOutilArme() && window.KtaSousSolPlan.ouvert(); }));
+  await p.evaluate(function () {
+    const f = document.createElement("div");
+    f.className = "kta-iti-floater"; f.id = "essai-bandeau"; f.textContent = "Touche la carte";
+    document.body.appendChild(f);
+  });
+  await p.waitForTimeout(1300);
+  verif("bandeau d'un autre geste : la bande lui laisse la place, et ne se rouvre pas dessous", !await vu(p, BANDE) &&
+    await p.evaluate(function () { return window.KtaSousSolPlan.ouvrir(); }) === false && /Un autre outil/.test(await toasts(p)), await toasts(p));
+  await p.evaluate(function () { document.getElementById("essai-bandeau").remove(); window.KtaSousSolPlan.ouvrir(); });
+  await p.waitForTimeout(500);
   await p.evaluate(function () {
     window.modeMesure = false;
     window.__poi = L.marker([1251, 1500]).bindPopup("<b>POI du plan</b>").addTo(window.map);
@@ -494,7 +512,7 @@ async function resultats(navig, fermer) {
   await parPanneau(p);
   await chercher(p);
   const cases = await p.evaluate(function () { return Array.from(document.querySelectorAll("#kta-soussol-plan .kta-soussol-case")).map(function (b) { return b.textContent; }); });
-  verif("résumé : points du plan seulement", cases.length === 3 && /profond34 m/.test(cases[1]) && /34$/.test(cases[2]), cases);
+  verif("résumé : points du plan seulement", cases.length === 4 && /profond34 m/.test(cases[1]) && /34$/.test(cases[2]), cases);
   await capture(p, "p13-bande");
   const h = await p.evaluate(function () { return document.querySelector("#kta-soussol-plan").getBoundingClientRect().height / window.innerHeight; });
   verif("la bande laisse la carte : 36 % de l'écran au plus, avertissement en vue", h <= 0.361 && await vu(p, BANDE + " .kta-soussol-avert"), h);
@@ -751,12 +769,27 @@ async function ecrans(navig, fermer) {
       const x = document.querySelector(b + " .kta-panneau-close").getBoundingClientRect();
       const av = document.querySelector(b + " .kta-soussol-avert").getBoundingClientRect();
       const outils = document.querySelector("#map .leaflet-top.leaflet-right").getBoundingClientRect();
-      return { part: r.height / window.innerHeight, credit: a.width > 0 && a.bottom <= r.top + 1.5,
-        surBarre: r.bottom >= barre.top - 2 && r.bottom - barre.top < 8, avert: av.top >= r.top && av.bottom <= barre.top + 1,
-        outils: outils.bottom <= a.top + 5, croix: x.top - r.top < 24 && r.right - x.right < 24 };
+      return { part: r.height / window.innerHeight, credit: a.width > 0 && Math.abs(a.top - r.bottom) <= 1.5,
+        surBarre: Math.abs(a.bottom - barre.top) < 8, avert: av.top >= r.top && av.bottom <= r.bottom + 1,
+        outils: outils.bottom <= r.top + 5, large: a.left <= r.left + 1.5, bas: a.bottom, croix: x.top - r.top < 24 && r.right - x.right < 24 };
     }, BANDE);
-    verif("bande posée sur la barre d'état, bornée, avertissement en vue, crédit et outils au-dessus, croix en haut à droite",
-      g.part <= (t[0] === "paysage" ? 0.505 : 0.365) && g.credit && g.surBarre && g.avert && g.outils && g.croix, g);
+    verif("bande posée sur le crédit, lui sur la barre d'état, bornée, avertissement en vue, outils au-dessus, croix en haut à droite",
+      g.part <= (t[0] === "paysage" ? 0.505 : 0.365) && g.credit && g.surBarre && g.large && g.avert && g.outils && g.croix, g);
+    // Le crédit ne change pas de place : fond allumé, bande ouverte puis fermée ; plus haut (deux crédits), rien ne se chevauche.
+    const place = await p.evaluate(async function (b) {
+      const dire = function (s) { const r = document.querySelector(s).getBoundingClientRect(); return { haut: r.top, bas: r.bottom, droite: r.right }; };
+      const attendre = function () { return new Promise(function (ok) { setTimeout(ok, 500); }); }, C = "#map .leaflet-control-attribution";
+      window.FondOsmPlan.allumer(); await attendre();
+      const ouvert = dire(C), bande = dire(b);
+      window.KtaSousSolPlan.fermer(); await attendre();
+      const ferme = dire(C);
+      window.KtaSousSolPlan.ouvrir(); await attendre();
+      window.FondOsmPlan.eteindre(); await attendre();
+      return { ouvert: ouvert, bande: bande, ferme: ferme, apres: [dire(b).bas, dire(C).haut] };
+    }, BANDE);
+    verif("crédit à la même place, bande ouverte ou fermée, sans chevauchement", Math.abs(place.ouvert.bas - place.ferme.bas) < 0.5 &&
+      Math.abs(place.ouvert.droite - place.ferme.droite) < 0.5 && Math.abs(place.bande.bas - place.ouvert.haut) <= 1.5 &&
+      Math.abs(place.apres[0] - place.apres[1]) <= 1.5, place);
     await cocher(p, "mouvements");
     await p.click(BANDE + " [data-g='replier']");
     await p.waitForTimeout(400);
