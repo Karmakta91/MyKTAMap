@@ -1024,8 +1024,8 @@ button.kta-group-flyout-btn.kta-sous-action-urgence .kta-group-flyout-btn-icon {
   cursor: pointer;
 }
 .kta-tracker-modal-close:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
+  background: var(--kta-light-bg-deep, rgba(255, 255, 255, 0.12));
+  color: var(--kta-texte);
 }
 .kta-tracker-modal-status {
   display: flex;
@@ -7069,9 +7069,9 @@ html.kta-theme-light .kta-osm-home-box.kta-osm-home-fullscreen-active .loader-se
 }
 .kta-emergency-light .kta-emergency-titre        { color: #c0392b; }
 .kta-emergency-light .kta-emergency-label        { color: #4a5468; }
-.kta-emergency-light .kta-emergency-value        { color: #b8740b; }
+.kta-emergency-light .kta-emergency-value        { color: #7a5a00; }
 .kta-emergency-light .kta-emergency-sub          { color: #2c3848; }
-.kta-emergency-light .kta-emergency-bloc         { background: rgba(0,0,0,0.04); border-color: rgba(184,116,11,0.35); }
+.kta-emergency-light .kta-emergency-bloc         { background: rgba(0,0,0,0.04); border-color: rgba(122,90,0,0.35); }
 .kta-emergency-light .kta-emergency-exit-btn     { background: #c0392b; color: #ffffff; border-color: #c0392b; }
 .kta-emergency-light .kta-emergency-exit-btn:hover { background: #a02818; }
 
@@ -7256,7 +7256,7 @@ html.kta-theme-light .kta-osm-home-box.kta-osm-home-fullscreen-active .loader-se
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
 }
 .kta-emergency-dark  .kta-em-recentrer-btn { background: #1a1f2e; color: #f4c542; border-color: #f4c542; }
-.kta-emergency-light .kta-em-recentrer-btn { background: #ffffff; color: #b8740b; border-color: #b8740b; }
+.kta-emergency-light .kta-em-recentrer-btn { background: #ffffff; color: #7a5a00; border-color: #7a5a00; }
 
 /* Points de la minimap : icône du catalogue, sans le cadre blanc des divIcon ni le scale de la carte. */
 .kta-em-mini-poi {
@@ -7310,7 +7310,7 @@ html.kta-theme-light .kta-osm-home-box.kta-osm-home-fullscreen-active .loader-se
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
 }
 .kta-emergency-dark  .kta-em-bulle { background: #1a1f2e; color: #e8eaf0; border-color: #f4c542; }
-.kta-emergency-light .kta-em-bulle { background: #ffffff; color: #0a0d18; border-color: #b8740b; }
+.kta-emergency-light .kta-em-bulle { background: #ffffff; color: #0a0d18; border-color: #7a5a00; }
 .kta-em-bulle-tete {
   display: flex;
   align-items: flex-start;
@@ -7327,7 +7327,7 @@ html.kta-theme-light .kta-osm-home-box.kta-osm-home-fullscreen-active .loader-se
   overflow-wrap: anywhere;
 }
 .kta-emergency-dark  .kta-em-bulle-titre { color: #f4c542; }
-.kta-emergency-light .kta-em-bulle-titre { color: #b8740b; }
+.kta-emergency-light .kta-em-bulle-titre { color: #7a5a00; }
 .kta-em-bulle-fermer {
   flex: 0 0 auto;
   width: 44px;
@@ -7355,7 +7355,7 @@ html.kta-theme-light .kta-osm-home-box.kta-osm-home-fullscreen-active .loader-se
   white-space: nowrap;
 }
 .kta-emergency-dark  .kta-em-coords-val { color: #f4c542; }
-.kta-emergency-light .kta-em-coords-val { color: #b8740b; }
+.kta-emergency-light .kta-em-coords-val { color: #7a5a00; }
 .kta-em-bulle-statut { text-align: center; }
 .kta-emergency-dark  .kta-em-bulle-statut { color: #c8d0e0; }
 .kta-emergency-light .kta-em-bulle-statut { color: #2c3848; }
@@ -7389,7 +7389,7 @@ html.kta-theme-light .kta-osm-home-box.kta-osm-home-fullscreen-active .loader-se
   font-family: inherit;
 }
 .kta-emergency-dark  .kta-em-bulle-action { background: #f4c542; color: #0a0d18; border-color: #f4c542; }
-.kta-emergency-light .kta-em-bulle-action { background: #b8740b; color: #ffffff; border-color: #b8740b; }
+.kta-emergency-light .kta-em-bulle-action { background: #7a5a00; color: #ffffff; border-color: #7a5a00; }
 
 /* Heading bloc — texte par-dessus le minimap, donc halo prononcé pour lisibilité */
 .kta-emergency-heading-num {
@@ -7420,6 +7420,14 @@ html.kta-theme-light .kta-osm-home-box.kta-osm-home-fullscreen-active .loader-se
   text-shadow: 0 0 8px rgba(0, 0, 0, 0.85);
 }
 
+/* Thème clair : fond clair derrière le cap, posé sur l'image du plan (blanche ou sombre) : un halo ne suffit pas. */
+.kta-emergency-light .kta-emergency-heading-top,
+.kta-emergency-light .kta-emergency-heading-num {
+  background: rgba(255, 255, 255, 0.88);
+  border-radius: 10px;
+  padding: 2px 12px;
+}
+
 /* Label CAP + cardinal en jaune charte (ocre en clair) ; les degrés gardent la couleur du texte. */
 .kta-emergency-dark  .kta-emergency-bloc-heading-overlay .kta-emergency-label,
 .kta-emergency-dark  .kta-emergency-heading-card {
@@ -7427,7 +7435,7 @@ html.kta-theme-light .kta-osm-home-box.kta-osm-home-fullscreen-active .loader-se
 }
 .kta-emergency-light .kta-emergency-bloc-heading-overlay .kta-emergency-label,
 .kta-emergency-light .kta-emergency-heading-card {
-  color: #b8740b;
+  color: #7a5a00;
 }
 
 /* Label CAP de l'overlay plus gras et plus gros que les autres labels. */
@@ -7544,7 +7552,7 @@ html.kta-theme-light .kta-osm-home-box.kta-osm-home-fullscreen-active .loader-se
 }
 /* Thème clair : adapte le ring et les dots */
 .kta-emergency-light .kta-em-mini-tracker-ring {
-  border-color: #b8740b;
+  border-color: #7a5a00;
   background: rgba(240, 232, 216, 0.5);
   box-shadow: 0 0 8px rgba(184, 116, 11, 0.45);
 }
@@ -9335,7 +9343,7 @@ html.kta-iti-alt-montre:not(.kta-guid-montre):not(.kta-vue3d-ouverte) .kta-toast
 
 .kta-iti-search-meta {
   font-size: 11px;
-  color: var(--kta-texte-3);
+  color: var(--kta-texte-2);
   margin-top: 2px;
 }
 
@@ -9914,7 +9922,7 @@ html.kta-iti-alt-montre:not(.kta-guid-montre):not(.kta-vue3d-ouverte) .kta-toast
 }
 
 .kta-loader-copyright a:hover {
-  color: #ffd76a;
+  color: var(--kta-light-text, #ffd76a);
   border-bottom-color: rgba(244, 197, 66, 0.9);
 }
 
@@ -12296,6 +12304,9 @@ body.kta-refonte-v1 #kta-refonte-counters-btn:focus-visible {
 body.kta-refonte-v1 #kta-refonte-counters-btn:hover .kta-refonte-counter {
   background: rgba(140, 180, 255, 0.18);
   border-color: rgba(140, 180, 255, 0.50);
+}
+body.kta-refonte-v1 #kta-refonte-counters-btn:hover .kta-refonte-counter-empty .kta-refonte-counter-val {
+  color: var(--kta-texte-2);
 }
 
 /* ── Barre d'état (footer) ── */
@@ -14916,10 +14927,10 @@ html.kta-theme-light .kta-debug-log-line.kta-debug-log-crash {
   font-size: 12px; color: var(--kta-texte-3);
   background: rgba(255,255,255,0.04);
   border: 1px solid rgba(255,255,255,0.1);
-  opacity: 0.55; filter: grayscale(0.7);
+  filter: grayscale(0.7);
 }
 .kta-feat-sp.kta-feat-unlocked {
-  opacity: 1; filter: none;
+  filter: none;
   color: var(--kta-texte);
   background: rgba(244,197,66,0.14);
   border-color: rgba(244,197,66,0.4);
@@ -18719,7 +18730,7 @@ body.kta-theme-light .kta-guid-bandeau.kta-guid-alerte-on { background: #fff4e8;
   color: #f4c542;
   transition: transform 0.25s ease-out;
 }
-.kta-emergency-light .kta-emergency-guidage-icone { color: #b8740b; }
+.kta-emergency-light .kta-emergency-guidage-icone { color: #7a5a00; }
 .kta-emergency-guidage-textes { min-width: 0; }
 .kta-emergency-guidage-principal { font-size: 24px; font-weight: 700; line-height: 1.2; }
 .kta-emergency-guidage.kta-emergency-guidage-alerte { border-color: #ff9933; }
@@ -18758,9 +18769,9 @@ body.kta-theme-light .kta-guid-bandeau.kta-guid-alerte-on { background: #fff4e8;
 body.kta-theme-light .kta-guid-picto-arrivee,
 .kta-emergency-light .kta-guid-picto-arrivee { stroke: #3a4254; }
 body.kta-theme-light .kta-guid-picto-choisie,
-.kta-emergency-light .kta-guid-picto-choisie { stroke: #b8740b; }
+.kta-emergency-light .kta-guid-picto-choisie { stroke: #7a5a00; }
 body.kta-theme-light .kta-guid-picto-bout,
-.kta-emergency-light .kta-guid-picto-bout { fill: #b8740b; }
+.kta-emergency-light .kta-guid-picto-bout { fill: #7a5a00; }
 body.kta-theme-light .kta-guid-picto-centre,
 .kta-emergency-light .kta-guid-picto-centre { fill: #1a1f2e; }
 

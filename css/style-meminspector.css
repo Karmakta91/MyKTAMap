@@ -464,10 +464,9 @@ html.kta-theme-light .kta-mem-asset {
   background: var(--kta-light-accent-bg, rgba(244, 197, 66, 0.05));
   border-color: var(--kta-light-accent, rgba(244, 197, 66, 0.20));
 }
-.kta-profile-row.kta-profile-row-empty {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
+/* Rubrique vide : icône estompée, textes en texte-3. Jamais d'opacité sur du texte. */
+.kta-profile-row.kta-profile-row-empty { cursor: not-allowed; }
+.kta-profile-row-empty .kta-profile-row-emoji { opacity: 0.45; }
 .kta-profile-row.kta-profile-row-empty:hover {
   background: rgba(255, 255, 255, 0.03);
   border-color: rgba(255, 255, 255, 0.06);
@@ -508,6 +507,9 @@ html.kta-theme-light .kta-mem-asset {
   line-height: 1.5;
 }
 .kta-profile-row-hint strong { color: var(--kta-texte-2); font-style: normal; }
+.kta-profile-row-empty .kta-profile-row-label strong,
+.kta-profile-row-empty .kta-profile-row-meta { color: var(--kta-texte-3); }
+.kta-profile-row-empty .kta-profile-row-meta { background: transparent; border-color: var(--kta-bordure); }
 
 .kta-profile-total {
   margin: 14px 0 4px;

@@ -1668,7 +1668,7 @@ function _bindAvoidSectionHandlers() {
           const sub   = p.id  ? p.id : "";
           return '<div class="kta-iti-search-result" data-idx="' + i + '">' +
                    '<strong>' + _esc(label) + '</strong>' +
-                   (sub ? ' <span style="color:var(--kta-texte-3);">(' + _esc(sub) + ')</span>' : '') +
+                   (sub ? ' <span style="color:var(--kta-texte-2);">(' + _esc(sub) + ')</span>' : '') +
                  '</div>';
         }).join("");
         searchRes.style.display = "block";

@@ -1572,7 +1572,6 @@ html.kta-theme-light .kta-btn-phase-end-ready {
   align-items: baseline;
 }
 .kta-secours-live-phase-badge-pos {
-  opacity: 0.78;
   font-size: 11px;
   font-family: "KTA Emoji", ui-monospace, "Cascadia Mono", "Source Code Pro", monospace;
 }
@@ -1963,7 +1962,7 @@ html.kta-theme-light .kta-btn-phase-end-ready {
   gap: 6px;
 }
 .kta-secours-op-card-empty {
-  opacity: 0.6;
+  background: transparent;
   font-style: italic;
 }
 .kta-secours-op-card-titre {
@@ -2026,7 +2025,7 @@ html.kta-theme-light .kta-btn-phase-end-ready {
   line-height: 1.4;
   word-break: break-word;
 }
-.kta-secours-op-card-obs-empty { opacity: 0.5; }
+.kta-secours-op-card-obs-empty { color: var(--kta-texte-3); }
 .kta-secours-op-card-meta {
   font-size: 11px;
   color: #a8b2c4;  /* libellé de carte, sombre : contraste ≥ 4,5 (KARMA 10/10/2026) */

@@ -184,11 +184,12 @@
   min-width: 22px;
   text-align: center;
 }
-/* État "masqué" : opacity + label barré pour signal visuel */
+/* État « masqué » : icône estompée, libellé barré en texte-3. Jamais d'opacité sur du texte : la case reste active. */
 .kta-fp-chip.kta-fp-chip-off {
-  opacity: 0.5;
   background: var(--kta-light-voile, rgba(255, 255, 255, 0.015));
 }
+.kta-fp-chip.kta-fp-chip-off .kta-fp-chip-ico,
+.kta-fp-chip.kta-fp-chip-off .kta-fp-chip-ico-emoji { opacity: 0.4; }
 .kta-fp-chip.kta-fp-chip-off .kta-fp-chip-label {
   text-decoration: line-through;
   color: var(--kta-texte-3);

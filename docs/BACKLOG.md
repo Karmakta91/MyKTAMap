@@ -162,11 +162,6 @@
   peuvent avoir le même fond blanc sous le WebKit de Playwright. 🔬 à voir sur un vrai iPhone avant d'étendre la règle.
   `id: select-webkit-autres`
 
-- **Autres textes sous 4,5:1** — ✅ mesuré (29/12/2026, 1280 px, 149 écrans) : liens du pied de l'accueil survolés en
-  clair (1,0, le plus gênant), croix du menu Tracker survolée en clair (1,05), CAP du Mode Urgence en clair (3,5),
-  équipe sans parcours (3,4), aides des lignes grisées de l'export de profil (2,3), « (P0) » de l'itinéraire (4,4).
-  `id: contrastes-restants`
-
 - **Coupe du terrain : couches gardées hors ligne** — aujourd'hui en ligne seulement. Réduites à ce que la coupe lit,
   ~2 Ko par forage, mais 10 à 30 Mo à recevoir pour une zone. À trancher après l'essai sur iPad : `docs/ETUDE_SOUS_SOL.md`.
   `id: sous-sol-couches-hors-ligne`
@@ -179,11 +174,6 @@
   relevé fictif n'a plus les points attendus. Le checkup doit semer les siens, comme checkup-calques-groupe.js son calque ;
   le bandeau reste couvert par checkup-guidage-bandeau.js (58 contrôles verts).
   `id: checkup-guidage-points`
-
-- **CSV des statistiques globales : cellules qui commencent par =, +, - ou @** — ✅ vérifié (29/12/2026) :
-  `statsGlobales.js > _csvEscape` recopie tel quel un nom de plan, qu'un tableur peut lire comme une formule. Reprendre la
-  règle de `sousSolResultats.js > _cellule`, déjà protégé et testé (une seule fonction commune).
-  `id: csv-cellules-formule`
 
 - **Vue 3D : scintillement au pied de la pente d'un sol relevé** — vu par KARMA (29/12/2026) : tout en bas de la pente
   douce, là où elle rejoint le sol de la carrière, les deux textures clignotent. 🔬 cause probable, à reproduire : les deux
