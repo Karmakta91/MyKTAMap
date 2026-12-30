@@ -1052,7 +1052,7 @@
   // Dessus et rampes d'un remblai (masse au sol positive, 🧱) : le sol damé du niveau multiplié par ce facteur —
   // même famille, assez sombre pour distinguer la masse du sol qui l'entoure (_matsPente().solMasse).
   const MASSE_SOL_SOMBRE = 0.6;
-  const MASSE = { pas: window.KtaMasseSol.PAS, triMax: 2000, debout: 1.8, courbe: 1,
+  const MASSE = { pas: window.KtaMasseSol.PAS, triMax: 2000, nul: 1e-3, debout: 1.8, courbe: 1,
     ramper: 0.5, marge: 0.2, transition: 0.3, margeDessous: 0.3, ombre: 5, ombreMin: 0.4,
     lent: 15, lentPlancher: 0.5, marche: 0.2, chute: [0.3, 0.5], amorti: 0.06 };
 
@@ -1706,6 +1706,9 @@
       let cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
       const l = Math.hypot(cx, cy, cz);
       if (l < 1e-9) return;
+      // 🩸 Remblai texturé de hauteur nulle (contour qui déborde du bas d'une rampe) : confondu avec le sol du niveau,
+      // les deux textures s'y mélangeaient en bandes qui clignotent. Rien à dessiner : c'est le sol.
+      if (tex && m.H > 0 && Math.max(a[1], b[1], c[1]) < MASSE.nul) return;
       if (cy < 0) { cx = -cx; cy = -cy; cz = -cz; }
       lot.tri(a, b, c, [cx / l, cy / l, cz / l], ombre(cy / l), uv(a, b, c));
     };

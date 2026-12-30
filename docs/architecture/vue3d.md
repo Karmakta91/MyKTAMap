@@ -1067,6 +1067,9 @@ Dix-huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'o
   profondeur, des mètres au loin à angle rasant : le niveau du dessous passerait à travers le sol). Sans cela, au
   recul de 150 m (cas du téléphone, case recochée à chaque ouverture), l'eau d'un tube (profondeur stricte, 4 cm
   au-dessus du sol) se hachurait de bandes et de triangles du sol. Checkup § 45 (`KTA_V3D_SEUL=solzones`).
+  🩸 Le dessus d'un remblai 🧱 (`_matsPente().solMasse`, copie du sol) n'a **pas** ce recul, et ses parties de hauteur
+  nulle (contour qui déborde du bas d'une rampe) ne sont pas dessinées (`_maillageMasse`, `MASSE.nul`) : confondues avec
+  le sol, les deux textures y clignotaient en bandes. Checkup : `checkup-pied-pente-3d.js`.
   ⚠️ contrat : au doigt (`ktaAppareilTactile`), la case **revient cochée à chaque ouverture** (réécrite) ;
   au pointeur fin, décochée reste décochée. Une greffe qui fige les réglages (`reglagesFiges`, jeu) limite la portée
   (`_limitee`), grise la case et refuse `limiterPortee` / `reglerPortee` sans rien écrire. Recocher ramène recul et

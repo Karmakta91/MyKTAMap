@@ -573,7 +573,7 @@
           Object.keys(e.matsV[c]).forEach(function (k) { e.matsV[c][k].dispose(); });
         });
       }
-      if (e.matsPente) { e.matsPente.sol.dispose(); e.matsPente.plafond.dispose(); }
+      if (e.matsPente) Object.keys(e.matsPente).forEach(function (k) { e.matsPente[k].dispose(); });
       if (e.matsTrous) Object.keys(e.matsTrous).forEach(function (k) { e.matsTrous[k].dispose(); });
       if (e.matsEstompes) e.matsEstompes.forEach(function (m) { m.dispose(); });
       if (e.texCiel) e.texCiel.dispose();

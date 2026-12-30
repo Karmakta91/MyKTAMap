@@ -174,8 +174,3 @@
   relevé fictif n'a plus les points attendus. Le checkup doit semer les siens, comme checkup-calques-groupe.js son calque ;
   le bandeau reste couvert par checkup-guidage-bandeau.js (58 contrôles verts).
   `id: checkup-guidage-points`
-
-- **Vue 3D : scintillement au pied de la pente d'un sol relevé** — vu par KARMA (29/12/2026) : tout en bas de la pente
-  douce, là où elle rejoint le sol de la carrière, les deux textures clignotent. 🔬 cause probable, à reproduire : les deux
-  surfaces y sont à la même hauteur (`vue3dTextures.js > SOL_RECULE` ne suffit plus). Vérifier aussi le sol abaissé.
-  `id: vue3d-pied-pente-scintille`
