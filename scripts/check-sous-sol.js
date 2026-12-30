@@ -273,6 +273,7 @@ const point = function (i, extra) {
   // ── 5 quater. Liste, fichiers, repères ──────────
   const f4 = { window: { KtaSousSol: m.S, KtaSousSolFiches: { t: function (k) { return k; }, ico: String, nb: String, nomDe: function (o) { return o.nom; },
     virgule: function () { return ","; }, urlLicence: function () { return "https://licence"; } } } };
+  vm.runInNewContext(lire("js/ktaFichier.js"), f4);   // ktaCelluleCsv, la vraie
   vm.runInNewContext(RESULTATS, f4);
   const R = f4.window.KtaSousSolResultats, res4 = { date: "2026-01-02T03:04:05.000Z" };
   const o4 = [["loin", 46.51, 12, "x"], ["près", 46.5001, null, "@SUM(A1)"], ["milieu", 46.505, 80, "-1+1"]].map(function (x) {

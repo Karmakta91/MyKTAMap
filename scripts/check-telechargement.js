@@ -9,6 +9,8 @@
 //   • un lien `download` posé à la main : `x.download = …`, setAttribute("download"), `<a … download` dans un gabarit ;
 //   • jsPDF `pdf.save(nom)` (télécharge seul : `ktaEnregistrerFichier(pdf.output("blob"), nom)`) ; `saveAs(` ;
 //   • navigator.share({ files }) hors de la fonction commune.
+// Vérifie aussi la cellule commune des tableaux (ktaCelluleCsv, exécutée) : un nom qui commence par « = », « + »,
+// « - » ou « @ » ne devient jamais une formule, et aucun module ne refait son propre échappement.
 // Exceptions nommées ci-dessous, chacune avec son nombre exact d'occurrences : une exception qui grandit ou ne sert
 // plus est refusée (cliquet). Diagnostic : --liste affiche chaque occurrence.
 // Doc : docs/architecture/exports.md § Enregistrer un fichier.
@@ -16,6 +18,7 @@
 
 const fs = require("fs");
 const path = require("path");
+const vm = require("vm");
 
 // { fichier, contient (morceau de la ligne, null = tout le fichier), n (occurrences exactes), raison }
 const EXCEPTIONS = [
@@ -116,6 +119,21 @@ if (refus.length || ecarts.length) {
     console.log("❌ exceptions de check-telechargement.js désaccordées (cliquet : nombre exact, retirer celle qui ne" +
       " sert plus)\n     " + ecarts.join("\n     "));
   }
+  process.exit(1);
+}
+// Cellule d'un tableau : la vraie fonction, exécutée.
+const bac = { window: {} };
+vm.runInNewContext(fs.readFileSync("js/ktaFichier.js", "utf8"), bac);
+const CELLULES = [["=1+1", "'=1+1"], ["@SUM(A1)", "'@SUM(A1)"], ["+33", "'+33"], ["-1+1", "'-1+1"], ["\t=1", "'\t=1"],
+  ["=A;\"B\"", "\"'=A;\"\"B\"\"\""], ["-12.50", "-12.50"], ["-3,5", "-3,5"], [-4, "-4"], [0, "0"], [null, ""], [undefined, ""],
+  ["Salle = 2", "Salle = 2"], ["a\nb", "\"a\nb\""]];
+const ratees = CELLULES.filter((c) => bac.window.ktaCelluleCsv(c[0]) !== c[1])
+  .map((c) => JSON.stringify(c[0]) + " → " + JSON.stringify(bac.window.ktaCelluleCsv(c[0])));
+const locales = fichiers.filter((f) => f !== "js/ktaFichier.js" &&
+  /replace(?:All)?\(\s*(?:\/"\/g|"\\""|'"')\s*,\s*(?:'""'|"\\"\\"")\s*\)/.test(fs.readFileSync(f, "utf8")));
+if (ratees.length || locales.length) {
+  if (ratees.length) console.log("❌ ktaCelluleCsv (js/ktaFichier.js) : " + ratees.join(" · "));
+  if (locales.length) console.log("❌ échappement CSV refait à la main, passe par window.ktaCelluleCsv : " + locales.join(", "));
   process.exit(1);
 }
 console.log("✅ téléchargements : tous par ktaEnregistrerFichier (" + EXCEPTIONS.length + " exceptions nommées, " +

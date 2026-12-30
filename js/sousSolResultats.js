@@ -153,13 +153,11 @@
   function _provenance(res) {
     return { source: "BRGM", licence: "Licence Ouverte 2.0 (Etalab)", licence_url: F.urlLicence(), donnees_recues_le: res.date.slice(0, 10) };
   }
-  // 🔒 Texte du BRGM : « = », « + », « - », « @ », tabulation ou retour en tête = formule pour un tableur. Un nombre, même
-  // négatif, reste un nombre ; sa virgule suit la langue (« 1.5 » est lu comme une date par un tableur français).
+  // 🔒 Texte du BRGM : neutralisé par la fonction commune (ktaFichier.js). La virgule d'un nombre suit la langue (« 1.5 »
+  // est lu comme une date par un tableur français).
   function _cellule(v) {
     if (typeof v === "number") return String(v).replace(".", F.virgule());
-    let s = String(v);
-    if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?$/.test(s)) s = "'" + s;
-    return /[;"\n\r]/.test(s) ? '"' + s.replaceAll('"', '""') + '"' : s;
+    return window.ktaCelluleCsv(v);
   }
   // BOM et « ; », comme les autres tableaux de l'app (statsGlobales.js). `lignes` = [{ o, d }].
   function csv(lignes, res) {

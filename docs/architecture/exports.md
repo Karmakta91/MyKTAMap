@@ -50,6 +50,10 @@ avant `utils.js`, et par `confadmin.html`) :
   **Enregistrer** dont le toucher relance le partage. Feuille fermée sans choix : la fenêtre reste. Autre refus : lien.
   Sans `ktaFenetre` (ConfAdmin) : lien directement.
 - jsPDF : `ktaEnregistrerFichier(pdf.output("blob"), nom)`, jamais `pdf.save(nom)` (téléchargement seul, sans repli).
+- **Tableau (CSV)** : chaque cellule passe par `window.ktaCelluleCsv(v)` (même fichier). Un texte qui commence par `=`, `+`,
+  `-`, `@`, une tabulation ou un retour reçoit une apostrophe, sinon le tableur le lit comme une formule ; un nombre, même
+  négatif, reste un nombre. Utilisée par l'export des statistiques et par celui du Sous-sol ; le parcours du tracker
+  (nombres seulement) s'en passe. Un échappement refait à la main est refusé par le même garde-fou.
 - **Exceptions** (lien `download` gardé) : la conf exemple `data/myktamap.zip` (fichier du serveur par son URL, pas un
   Blob : Générateur et accueil) ; `utils.js > ktaActionPdf` (bouton Partager ou lien Télécharger **visibles**, que
   l'utilisateur touche lui-même : Carnet, Mode Histoire).
