@@ -1187,9 +1187,15 @@
   }
   // localStorage plein : ne concerne les sessions qu'en repli localStorage. En IndexedDB, le module de stockage
   // retire les anciennes copies d'avant la migration (déjà vérifiées) pour refaire de la place.
+  // 🩸 L'événement part parfois au démarrage : le mode est encore « attente » et les textes ne sont pas chargés. Sans
+  // attendre les deux, la fenêtre s'ouvrait à tort, avec les noms de clés à la place des phrases.
   window.addEventListener("mktm:stockage-plein", function () {
-    if (_store().mode() === "idb") return;
-    _verifierMemoire(true);
+    const st = _store();
+    Promise.resolve(st.pret).then(function () {
+      if (st.mode() === "idb") return null;
+      return Promise.resolve(window.I18n && window.I18n.init ? window.I18n.init() : null)
+        .then(function () { _verifierMemoire(true); });
+    });
   });
 
   // ── Filets : fermeture et arrière-plan ──────────────

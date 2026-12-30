@@ -18,6 +18,9 @@
 //   (d) 🔒 fonds de carte et outil Sous-sol refusés, stockage plein : refusés dans la page, puis encore après un
 //       rechargement où le stockage est toujours plein (aucune requête de tuile) ; un accord donné ensuite vaut
 //   (c) place libérée : l'écriture suivante arrive au stockage et la mémoire de la page s'efface
+//   (e) thème (themeManager.js, qui recharge l'app) : stockage plein avec un journal technique → écrit pour de bon ;
+//       sans rien à raccourcir → gardé après le rechargement, mémoire pleine annoncée, puis écrit dès qu'une place se
+//       libère et que l'app passe en arrière-plan ; une autre valeur arrivée au stockage gagne sur le relais
 //   zéro erreur console / pageerror / clé i18n manquante. PSP_SHOTS=<dossier> : captures.
 // Usage : node scripts/smoke/checkup-prefs-stockage-plein.js (SMOKE_PORT, KTA_MOTEURS au choix)
 "use strict";
@@ -363,6 +366,92 @@ async function sectionConsentements(page) {
   verifier(c.osm === true, "(d) accord donné ensuite : il vaut pour la page", c);
 }
 
+// Thème : l'app se recharge après le choix, la mémoire de la page n'y survit pas.
+async function sectionTheme(page) {
+  const CLE = "myktamap_theme_v1";
+  const pret = async function () {
+    await attendre(page, function () { return !!window.ThemeManager && !!window.ktaStockageLocal && !!window.OOMGuard; }, 20000);
+    await page.waitForTimeout(1500);
+  };
+  // `lignes` du journal technique, clé du thème absente (le sombre par défaut), stockage rempli autour.
+  const preparer = async function (lignes) {
+    await page.evaluate(function (ls) {
+      if (window.__ecrireVrai) Storage.prototype.setItem = window.__ecrireVrai;
+      localStorage.clear(); sessionStorage.clear();
+      Object.keys(ls).forEach(function (k) { localStorage.setItem(k, ls[k]); });
+    }, LS_PREGATES);
+    await page.reload({ waitUntil: "domcontentloaded" });   // repartir en sombre : redemander le thème actif ne fait rien
+    await pret();
+    await page.evaluate(function (a) {
+      localStorage.removeItem("kta_debug_logs");
+      const l = [];
+      for (let i = 0; i < a.n; i++) l.push("[LOG] ligne fictive " + i + " " + "y".repeat(60));
+      if (a.n) localStorage.setItem("kta_debug_logs", JSON.stringify(l));
+      window.__remplissage = [];
+    }, { n: lignes });
+    return remplir(page);
+  };
+  const choisir = async function (theme) {
+    await page.evaluate(function (t) {
+      if (window.__ecrireVrai) Storage.prototype.setItem = window.__ecrireVrai;
+      setTimeout(function () { window.ThemeManager.setThemeAndReload(t); }, 50);
+    }, theme);
+    await page.waitForEvent("domcontentloaded");
+    await pret();
+  };
+  const lire = function (p) {
+    return (p || page).evaluate(function (k) {
+      return { theme: window.ThemeManager.getCurrent(), classe: document.body.classList.contains("kta-theme-light"),
+        ls: localStorage.getItem(k), relais: sessionStorage.getItem(k), vu: window.ktaStockagePlein.vu(),
+        journal: (JSON.parse(localStorage.getItem("kta_debug_logs") || "[]")).length };
+    }, CLE);
+  };
+  let plein = await preparer(200);
+  await choisir("light");
+  let r = await lire();
+  verifier(plein.refuse && r.theme === "light" && r.classe && r.ls === "light" && r.relais === null && r.journal >= 100,
+    "(e) thème, stockage plein, journal technique raccourci : écrit pour de bon", [plein.refuse, r]);
+
+  plein = await preparer(0);
+  await choisir("light");
+  r = await lire();
+  verifier(plein.refuse && r.theme === "light" && r.classe && r.ls === null && r.relais === "light|",
+    "(e) thème, rien à raccourcir : gardé après le rechargement", [plein.refuse, r]);
+  verifier(r.vu, "(e) « mémoire pleine » signalé après le rechargement", r);
+  // Plein à l'octet près dès l'ouverture : le message du démarrage (utils.js > ktaStockageIndispo) remplace le toast.
+  const dit = await attendre(page, function () {
+    const t = window.I18n.t("stockage.plein.toast").slice(0, 30), d = window.I18n.t("stockage.refuse.message").slice(0, 30);
+    const texte = document.documentElement.textContent;
+    return texte.indexOf(t) >= 0 || (!!window.ktaStockageIndispo && texte.indexOf(d) >= 0);
+  }, 15000).then(function () { return true; }, function () { return false; });
+  verifier(dit, "(e) mémoire pleine annoncée à l'écran");
+  const fausse = await page.evaluate(function () {
+    const x = document.documentElement.textContent;
+    return window.KtaSessionStore.mode() === "idb" && (x.indexOf("session.memoire.") >= 0 ||
+      x.indexOf(window.I18n.t("session.memoire.pleinTitre").replace(/^\S+ /, "")) >= 0);
+  });
+  verifier(!fausse, "(e) pas de fausse fenêtre « Mémoire des sessions pleine »");
+  await capture(page, "theme-plein");
+  // Place libérée, app en arrière-plan : le choix rejoint le stockage.
+  r = await page.evaluate(function (k) {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const c = localStorage.key(i);
+      if (/^kta_test_remplir_/.test(c)) localStorage.removeItem(c);
+    }
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: function () { return "hidden"; } });
+    document.dispatchEvent(new Event("visibilitychange"));
+    delete document.visibilityState;
+    return { ls: localStorage.getItem(k), relais: sessionStorage.getItem(k) };
+  }, CLE);
+  verifier(r.ls === "light" && r.relais === null, "(e) place libérée, app en arrière-plan : écrit pour de bon", r);
+  // Relais périmé : une autre valeur est arrivée au stockage depuis (import de profil).
+  await page.evaluate(function (k) { sessionStorage.setItem(k, "light|"); localStorage.setItem(k, "dark"); }, CLE);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await pret();
+  r = await lire();
+  verifier(r.theme === "dark" && r.relais === null, "(e) relais périmé : la valeur du stockage gagne", r);
+}
+
 (async function main() {
   for (const m of moteurs()) {
     let nav = null;
@@ -375,6 +464,7 @@ async function sectionConsentements(page) {
       await sectionLibre(page);
       await sectionPleine(page);
       await sectionConsentements(page);
+      await sectionTheme(page);
       await page.context().close();
     } catch (e) {
       problemes.push(m + " : exception : " + (e && e.stack || e));

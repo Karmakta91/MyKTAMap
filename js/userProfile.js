@@ -454,7 +454,7 @@
 
   function _lireWallPrefs() {
     try {
-      const o = JSON.parse(localStorage.getItem(LS_WALL_PREFS) || "{}");
+      const o = JSON.parse(window.ktaStockageLocal.lire(LS_WALL_PREFS) || "{}");
       return (o && typeof o === "object") ? o : {};
     } catch(e) { return {}; }
   }
@@ -462,8 +462,7 @@
   function _ecrireWallPrefs(patch) {
     try {
       const o = Object.assign(_lireWallPrefs(), patch || {});
-      localStorage.setItem(LS_WALL_PREFS, JSON.stringify(o));
-      return true;
+      return window.ktaStockageLocal.ecrire(LS_WALL_PREFS, JSON.stringify(o));   // plein : gardé pour la page
     } catch(e) {
       console.warn("[UserProfile] réglages fond d'écran non enregistrés :", e);
       return false;

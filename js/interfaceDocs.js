@@ -1210,7 +1210,7 @@ async function _genererEtatInstallation() {
   try {
     const lang = (window.I18n && window.I18n.getLang) ? window.I18n.getLang() : "?";
     let theme = "sombre";
-    try { if (localStorage.getItem("myktamap_theme_v1") === "light") theme = "clair"; } catch(e) {}
+    if (window.ThemeManager && window.ThemeManager.isLight()) theme = "clair";
     L.push("- Version : " + ((window.__MKM__ && window.__MKM__.build) || "?") +
            " · langue app : " + lang + " · thème : " + theme);
     // 🩸 Manifeste en display: fullscreen : iOS répond (display-mode: fullscreen), pas standalone ; navigator.standalone

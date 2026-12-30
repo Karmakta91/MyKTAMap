@@ -24,16 +24,75 @@
   const _listeners = [];
 
   // ── Persistance ──────────────────────────────
-  function _readPersisted() {
+  // 🩸 Le changement de thème recharge l'app : la mémoire de la page (ktaStockageLocal) n'y survit pas. localStorage
+  // plein, le choix était perdu sans un mot. Ordre : écrire ; sinon raccourcir le journal technique et réécrire ;
+  // sinon RELAIS en sessionStorage (quota à part, tient jusqu'à la fermeture de l'app), avec le toast « mémoire
+  // pleine » après le rechargement. Le relais « thème|valeur stockée au moment du refus » ne vaut que tant que le
+  // localStorage n'a pas reçu une autre valeur (import de profil, autre onglet).
+  const CLE_JOURNAL = "kta_debug_logs";   // debug.js : lignes tournantes, les plus anciennes partent de toute façon
+  let _refus = null;                      // erreur du dernier refus, tant que le relais sert
+  let _voulu = null;                      // thème choisi et refusé (_current reste l'ancien jusqu'au rechargement)
+
+  function _stocke() {
+    try { return localStorage.getItem(LS_KEY); } catch(e) { return null; }
+  }
+
+  function _relais() {
     try {
-      const v = localStorage.getItem(LS_KEY);
-      return VALID_THEMES.indexOf(v) >= 0 ? v : "dark";
-    } catch(e) { return "dark"; }
+      const v = String(sessionStorage.getItem(LS_KEY) || "").split("|");
+      return VALID_THEMES.indexOf(v[0]) >= 0 && v[1] === (_stocke() || "") ? v[0] : null;
+    } catch(e) { return null; }
+  }
+
+  function _oublierRelais() {
+    _refus = null;
+    try { sessionStorage.removeItem(LS_KEY); } catch(e) {}
+  }
+
+  function _ecrireStocke(theme) {
+    try { localStorage.setItem(LS_KEY, theme); _oublierRelais(); return true; }
+    catch(e) { _refus = e; return false; }
+  }
+
+  function _raccourcirJournal() {
+    try {
+      const l = JSON.parse(localStorage.getItem(CLE_JOURNAL));
+      if (!Array.isArray(l) || l.length < 2) return false;
+      localStorage.setItem(CLE_JOURNAL, JSON.stringify(l.slice(Math.ceil(l.length / 2))));
+      return true;
+    } catch(e) { return false; }
+  }
+
+  function _readPersisted() {
+    const r = _relais();
+    if (r) {
+      _voulu = r;
+      if (!_ecrireStocke(r)) _signalerPlein();
+      return r;
+    }
+    _oublierRelais();
+    const v = _stocke();
+    return VALID_THEMES.indexOf(v) >= 0 ? v : "dark";
   }
 
   function _writePersisted(theme) {
-    try { localStorage.setItem(LS_KEY, theme); } catch(e) {}
+    _voulu = theme;
+    if (_ecrireStocke(theme) || (_raccourcirJournal() && _ecrireStocke(theme))) return;
+    try { sessionStorage.setItem(LS_KEY, theme + "|" + (_stocke() || "")); } catch(e) {}
   }
+
+  // config.js est chargé après ce fichier : dit à la fin des scripts (un toast par page, ktaStockagePlein).
+  function _signalerPlein() {
+    const dire = function() {
+      if (_refus && typeof window.ktaStockagePlein === "function") window.ktaStockagePlein(_refus, LS_KEY);
+    };
+    if (window.ktaStockagePlein) dire(); else document.addEventListener("DOMContentLoaded", dire, { once: true });
+  }
+
+  // Place libérée entre-temps (purge des anciennes copies de session) : le choix rejoint le localStorage en quittant.
+  document.addEventListener("visibilitychange", function() {
+    if (_refus && document.visibilityState === "hidden") _ecrireStocke(_voulu);
+  });
 
   // ── Application au DOM ──────────────────────────────
   function _applyToDom(theme) {
@@ -89,6 +148,7 @@
     _current = theme;
     _applyToDom(theme);
     _writePersisted(theme);
+    if (_refus) _signalerPlein();
     _notify(theme);
     console.log("[ThemeManager] switch →", theme);
     return true;
