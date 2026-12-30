@@ -33,7 +33,7 @@
     _matClaveau, _matDalleGalerie, _matMurPierre, _matTrou, _matZone, _matsPente, _matsTextures, _montreDansScene,
     _montresAlt, _niveauxEdition, _paroiEntre, _paroiTexturee, _penteDeLaZone, _permisGreffe, _px, _rayonScene,
     _releverPente, _sceneGreffe, _structurePente, _structureSurPente, _structureSurTremie, _textureDe,
-    _texturesPeintes, _trousEntre, _videDe, _vuSousPlafond, _zoneDePente, _zoneJonction, _zoneSous;
+    _pointsEnVigueur, _texturesPeintes, _trousEntre, _urgenceEnCours, _videDe, _vuSousPlafond, _zoneDePente, _zoneJonction, _zoneSous;
   V.aLier.push(function () { ({ ENTRE, GABARIT, ORDRE_DALLE, _capDalle, _epDalleEntre, _maillesTrous,
     _ajouterTrous, _altitudeVoisin, _bitsVoisin, _canvasDe, _carteNormale,
     _centreScene, _champBoucle, _compter, _dallesGalerie, _detailler, _fin, _flancsDalleEntre, _gererTuiles,
@@ -41,7 +41,8 @@
     _matBlocage, _matClaveau, _matDalleGalerie, _matMurPierre, _matTrou, _matZone, _matsPente, _matsTextures,
     _montreDansScene, _montresAlt, _niveauxEdition, _paroiEntre, _paroiTexturee, _penteDeLaZone, _permisGreffe, _px,
     _rayonScene, _releverPente, _sceneGreffe, _structurePente, _structureSurPente, _structureSurTremie, _textureDe,
-    _texturesPeintes, _trousEntre, _videDe, _vuSousPlafond, _zoneDePente, _zoneJonction, _zoneSous } = V); });
+    _pointsEnVigueur, _texturesPeintes, _trousEntre, _urgenceEnCours, _videDe, _vuSousPlafond, _zoneDePente,
+    _zoneJonction, _zoneSous } = V); });
   let _paroisIrregulieres = V._paroisIrregulieres;   // vue3dEnrichi.js
   let _decalageBloc, _montre;   // vue3dRoche.js, vue3dEnrichi.js
   V.aLier.push(function () { ({ _decalageBloc, _montre, _paroisIrregulieres } = V); });
@@ -105,6 +106,8 @@
   // Dé-chevauchement des panneaux à l'écran (_desencombrer) : grille de `cellule` px, `marge` px entre deux panneaux.
   // À hauteur d'yeux, seuls les panneaux à plus de `loinYeux` m peuvent être masqués (ceux de près ne bougent pas).
   const DESENCOMBRE = { cellule: 64, marge: 4, loinYeux: 12 };
+  // Distance des points (_majPanneaux) : le panneau s'efface sur la dernière `fondu` part ; urgence relue tous les `ms`.
+  const LOIN = { fondu: 0.2, ms: 400 };
   // Vignette photo du POI le plus proche (_majVignette) : `px` côté long de l'image réduite (cadre compris), `part`
   // hauteur rapportée à la largeur pleine d'un panneau (PANNEAU.l, avant sa coupe au texte), `ecart` part de sa
   // hauteur laissée au-dessus du panneau, `garde` avance du POI déjà montré (pas de clignotement entre deux POI).
@@ -1202,8 +1205,8 @@
 
   // ── POI : panneau (icône + nom) toujours face à la caméra, à hauteur de tête ─────────────────────────
   // ⚠️ contrat (décision produit) : un panneau n'est JAMAIS caché par la géométrie (depthTest coupé, dessiné après
-  // tout) : un POI relevé dans un pilier ou derrière reste lisible. Borné à la distance de vue, plus petit et plus
-  // pâle au loin (_majPanneaux). Un POI dans un volume fermé (pilier, mur, type perso) est collé contre la face de
+  // tout) : un POI relevé dans un pilier ou derrière reste lisible. Borné à la distance de vue et à celle des points,
+  // plus petit et plus pâle au loin (_majPanneaux). Un POI dans un volume fermé (pilier, mur, type perso) est collé contre la face de
   // ce volume la plus proche de la caméra, pour ne pas sembler flotter dans la roche. En mode galerie (et dans les
   // tubes du mode mixte), `ou` [x, z] (m) fixe la place du panneau, dans le tube (_contreParoi).
   // POI danger (poiDanger.js > estDanger) : liseré rouge et halo rouge au sol (_ajouterPanneau), visible de près
@@ -1239,6 +1242,11 @@
   function _estDanger(p) {
     const D = window.KtaPoiDanger;
     return D && typeof D.estDanger === "function" ? D.estDanger(p) : _premierTag(p) === "danger";
+  }
+
+  function _estSortie(p) {
+    const S = window.SortieUrgence;
+    return !!S && typeof S.estUneSortie === "function" && S.estUneSortie(p);
   }
 
   // Passage entre niveaux qu'on peut prendre : POI jonction avec un moyen (escalier, échelons, corde ; pas pa).
@@ -1386,7 +1394,7 @@
     sp.userData.texPanneau = tex;
     // `url`, `passage`, `lie` : l'icône réduite et le rang du dé-chevauchement (_majPanneaux, _desencombrer).
     sp.userData.poi = { x: x, z: z, anneau: ou ? null : _volumeContenant(x, z), nom: nom, jonction: jonction,
-      danger: danger, favori: favori, bord: bord, genre: o.genre || "poi", point: p._v3dJonction || p,
+      danger: danger, sortie: !o.bord && _estSortie(p._v3dJonction || p), favori: favori, bord: bord, genre: o.genre || "poi", point: p._v3dJonction || p,
       url: url, passage: passage, lie: !o.bord && _liaisonsPortail(p._v3dJonction || p).length > 0,
       icone: false, masque: false };
     _e.panneaux.add(sp);
@@ -1516,19 +1524,32 @@
   // PANNEAU_REDUIT.sol m de sol devient son icône seule (PANNEAU_REDUIT.px px, _iconeReduite), le nom revient sous
   // PANNEAU_REDUIT.solNom m ; puis les panneaux qui se recouvrent à l'écran n'en gardent qu'un (_desencombrer). Membres,
   // repères, mesures et 🏁 ne se réduisent jamais ; membres et repères ne se masquent qu'entre eux (sécurité).
+  // ⚠️ contrat (décision produit) : à hauteur d'yeux, un POI ordinaire n'est montré que jusqu'à la distance des points
+  // (⚙️, _pointsEnVigueur), effacé en fondu avant elle. Danger et sortie (SortieUrgence.estUneSortie) : toute la
+  // portée ; membres, repères, mesures et 🏁 aussi (seul le genre "poi" est borné). Urgence ou Secours en cours :
+  // aucune borne (_urgenceEnCours).
+  function _distancePoints() {
+    const e = _e, t = performance.now();
+    if (e.vue === "plongee") return Infinity;
+    if (!(t - e.pointsLevesT < LOIN.ms)) { e.pointsLeves = !!_urgenceEnCours(); e.pointsLevesT = t; }
+    return e.pointsLeves ? Infinity : _pointsEnVigueur();
+  }
+
   function _majPanneaux() {
     const e = _e, cam = e.camera.position, c = _centreScene(), px = c.x, pz = c.z;
     const demiV = Math.tan(e.camera.fov * Math.PI / 360), demiChamp = demiV * (e.camera.aspect || 1);
     const hEcran = e.vue === "plongee" && e.cv ? e.cv.clientHeight : 0;
     const W = e.cv ? e.cv.clientWidth : 0, H = e.cv ? e.cv.clientHeight : 0;
     const v = e.v3 || (e.v3 = new THREE.Vector3());
-    const R = PANNEAU_REDUIT, candidats = [];
+    const R = PANNEAU_REDUIT, candidats = [], loin = _distancePoints();
     e.camera.updateMatrixWorld();
     e.panneaux.forEach(function (sp) {
       const u = sp.userData.poi;
       let x = u.x, z = u.z;
       if (u.anneau) { const b = _bordProche(u.anneau, cam.x, cam.z); x = b[0]; z = b[1]; }
-      const k = Math.hypot(x - px, z - pz) / _rayonScene();
+      const d = Math.hypot(x - px, z - pz), k = d / _rayonScene();
+      const net = u.genre !== "poi" || u.danger || u.sortie || loin === Infinity ? 1
+        : Math.min(1, (loin - d) / (loin * LOIN.fondu));
       const dc = Math.hypot(x - cam.x, sp.position.y - cam.y, z - cam.z);
       const halo = sp.userData.halo;
       if (halo) { halo.visible = k <= 1; halo.position.x = x; halo.position.z = z; }
@@ -1536,7 +1557,7 @@
       const avant = u.masque;
       u.ecran = null;
       u.masque = false;
-      sp.visible = k <= 1 && dc >= pr.min;
+      sp.visible = k <= 1 && dc >= pr.min && net > 0;
       if (!sp.visible) return;
       sp.position.x = x; sp.position.z = z;
       // Profondeur devant la caméra (la largeur à l'écran en dépend) ; derrière elle, la distance suffit.
@@ -1544,7 +1565,7 @@
       const prof = -v.z, vx = v.x, vy = v.y;
       const ratioNom = sp.userData.ratio || PANNEAU.h / PANNEAU.l;
       const f = sp.userData.part || 1;
-      const pres = Math.min(1, (dc - pr.min) / (pr.net - pr.min));
+      const pres = Math.min(1, (dc - pr.min) / (pr.net - pr.min)) * net;
       let l0 = PANNEAU.l * (1 - 0.5 * k), mpp = 0;
       if (hEcran > 0 && prof > 0 && sp.userData.lettre) {
         // Largeur (avant `f`) dont une ligne fait PANNEAU_LETTRE_MIN px à cette profondeur.

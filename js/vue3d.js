@@ -11,7 +11,7 @@
 // Expose : window.KtaVue3D = { ouvrir(opts) → Promise<bool>, fermer(opts) → Promise<bool recalé>, etat(o), parois(),
 //   textures(), mesurer(opts), basculerVue(), basculerSuivi(), basculerRendu(),
 //   reglerQualite("desactive" | "bas" | "moyen" | "eleve"), incliner(deg), zoomer(facteur), panner(dx, dz),
-//   surPlace(), niveauEdition(sens), reglerPortee(m), reglerLampe(%), reglerFaisceau(°),
+//   surPlace(), niveauEdition(sens), reglerPortee(m), reglerPoints(m), reglerLampe(%), reglerFaisceau(°),
 //   reglerPleinJour(bool), reglerNiveauxVus("voisins" | "tous" | "mien"), reglerEstomper(bool),
 //   changerNiveau(sens), avancer(m), tourner(deg), suivre(), placer(x, y, cap), reglerHauteur(m), origineItineraire(),
 //   placerSurTracker(), allerSurTracker(), trackerRecale(), charge(), gesteAnime(bool), greffer(g) (prise neutre
@@ -137,6 +137,7 @@
   // Portée (m) : au-delà, brouillard noir complet et tuiles masquées. Réglage ⚙️ de l'appareil (config.js >
   // getVue3DPortee, curseur : reglerPortee) ; ces bornes ne servent que sans config.js.
   const PORTEE = window.V3D_PORTEE || { min: 15, max: 100, defaut: 30 };
+  const POINTS = window.V3D_POINTS || { min: 5, max: 100, pas: 5, defaut: 15 };   // panneaux de POI (reglerPoints)
   const TUILE = 16;                 // m : côté d'une tuile de géométrie
   // m : en marchant, tuiles, voisins et volumes ne sont revus qu'à ce pas du centre de la scène (_sceneARefaire).
   // 0,5 m = 3 % de la plus courte portée (15 m) ; une tuile entre en portée là où le brouillard est déjà noir complet :
@@ -3428,7 +3429,7 @@
   Object.assign(V, { AMBIANCE, APPUI_LONG, BLANC, BLOCAGE, BRISE, BRUIT_CAP, CHATIERE, CLAVEAU, COULEUR_CALCAIRE,
     DEBOUCHE, COLIMACON, DIM_ACCES, EBOULIS, EPURE, GESTE, HD, INCLINAISON, ITI, LAMPE, LARGEUR_ITI, LARGEUR_TRACE, Lot,
     MASSE, MASSE_SOL_SOMBRE, MOELLON, MOELLONS_MOTIF, MUR_PIERRE, OMBRE_CONTACT, ORDRE_SOL, PANNEAU_REDUIT, PARPAING,
-    PASSAGE, PENOMBRE, PENTE, PIERRE, PLAQUE, POI_GALERIE, PORTAIL, PORTEE, RAFALE, RAILS, RAYON_CORPS, RECUL, REGLAGE_LAMPE,
+    PASSAGE, PENOMBRE, PENTE, PIERRE, PLAQUE, POINTS, POI_GALERIE, PORTAIL, PORTEE, RAFALE, RAILS, RAYON_CORPS, RECUL, REGLAGE_LAMPE,
     REMBLAIS, ROCHE, SOL, SOLEIL, SOL_PAR_RECUL, SURLIGNE, TUILE, VEILLE_MS, VOLUME, DRAPEAUX_REVEIL, _alerte, _anneau,
     _appareils, _appareilsMs, _armerReveil, _boucle,
     _chargerCss, _chargerPolicePlaques, _chargerThree, _colimaconEn, _collecter, _couleur, _croisement, _dansCage,

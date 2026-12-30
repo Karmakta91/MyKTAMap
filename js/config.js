@@ -1978,6 +1978,30 @@ window.V3D_PORTEE = V3D_PORTEE;
 window.getVue3DPortee = getVue3DPortee;
 window.setVue3DPortee = setVue3DPortee;
 
+// ── Distance des points dans la vue 3D (panneaux de POI à hauteur d'yeux), réglage de CET appareil ───────────────
+// localStorage["myktamap_v3d_points_v1"] = mètres entiers, bornés à V3D_POINTS, ou "tout" (toute la portée) ; absente
+// ou illisible → défaut. Réglée par le curseur de la tuile ⚙️ (vue3dDeplacement.js > reglerPoints) ; ce qu'elle ne
+// borne jamais : vue3dObjets.js > _majPanneaux. Le getter rend Infinity pour "tout".
+const V3D_POINTS_CLE = "myktamap_v3d_points_v1";
+const V3D_POINTS = { min: 5, max: 100, pas: 5, defaut: 15 };
+function _bornerPoints(v) {
+  if (v === "tout" || Number(v) > V3D_POINTS.max) return Infinity;
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) && v !== "" ? Math.max(V3D_POINTS.min, n) : V3D_POINTS.defaut;
+}
+function getVue3DPoints() {
+  const v = _lireReglageV3D(V3D_POINTS_CLE);
+  return v === null ? V3D_POINTS.defaut : _bornerPoints(v);
+}
+function setVue3DPoints(m) {
+  const v = _bornerPoints(m);
+  _ecrireReglageV3D(V3D_POINTS_CLE, v === Infinity ? "tout" : String(v));
+  return v;
+}
+window.V3D_POINTS = V3D_POINTS;
+window.getVue3DPoints = getVue3DPoints;
+window.setVue3DPoints = setVue3DPoints;
+
 // ── 🛡️ Portée limitée de la vue 3D (anti-crash mémoire), réglage de CET appareil ───────────────────────────────
 // localStorage["myktamap_v3d_limiter_portee_v1"] = "0" (décochée) | "1" ; absente ou illisible → cochée (portée
 // bornée à V3D_PORTEE, recul et scène plafonnés : vue3dDeplacement.js > _limitee). ["myktamap_v3d_portee_tout_v1"] = "1" : cran

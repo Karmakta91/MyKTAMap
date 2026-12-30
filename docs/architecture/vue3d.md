@@ -1101,12 +1101,19 @@ Dix-huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'o
   nouvelles manquent : « forte » = 200 %, « jour » = Plein jour ; jamais réécrite. ⚠️ contrat : la lampe se
   **multiplie** au facteur `lampe` d'une greffe (`_lampeGreffe` : force × courbe × k, portée × coupure × max(0,06, k),
   comptée sur la portée réglée et rendue au retrait). ⚠️ contrat : une greffe qui pose
-  **`ctx.regler({ reglagesFiges: true })`** (`_fige`) impose la portée par défaut (30 m), la lampe à 100 %, le
-  faisceau de 71° et Plein jour coupé, trois curseurs et ☀️ grisés, `reglerPortee` / `reglerLampe` /
+  **`ctx.regler({ reglagesFiges: true })`** (`_fige`) impose la portée par défaut (30 m), la distance des points par défaut (15 m), la lampe à 100 %, le
+  faisceau de 71° et Plein jour coupé, quatre curseurs et ☀️ grisés, `reglerPortee` / `reglerPoints` / `reglerLampe` /
   `reglerFaisceau` / `reglerPleinJour` rendent false ; les réglages retenus (`e.porteeVoulue`, `e.lampeVoulue`, et
   ceux de l'appareil) ne sont jamais réécrits et reviennent tels quels au retrait ou avec la clé à false
   (`_appliquerGreffeReglages`). Sans la clé, une greffe garde portée et lampe de l'utilisateur, Plein jour compris.
   `etat().lampe` reste le facteur de la greffe (intensité / force de la courbe).
+- **Distance des points** (⚙️ « Points jusqu'à », `reglerPoints`, `config.js > V3D_POINTS`, 15 m par défaut, `"tout"` =
+  toute la portée ; `vue3dObjets.js > _distancePoints`, `_majPanneaux`) : ⚠️ contrat (décision produit), à hauteur
+  d'yeux, le panneau d'un POI ordinaire (favori et passage fermé compris) n'est montré que jusque-là, effacé sur les 20
+  derniers % ; rien au-delà. Danger, sortie (`SortieUrgence.estUneSortie` : entrée, cavage, puits et escalier ouverts),
+  membres, repères, mesures et 🏁 : toute la portée. Urgence ou Secours en cours (`ItiSurvol.urgenceEnCours`, relu
+  toutes les 0,4 s au plus) : aucune borne. En deçà, un panneau n'est toujours jamais caché par la roche. Vue d'en haut :
+  inchangée. Plaques, formes et mini-carte ne suivent pas ce réglage. Checkup : `checkup-points-3d.js`.
 - **Boussole** : `icon/compass.svg` tournée de −(cap plan − `getPlanNorthOffset()`), la convention de `compass.js`.
   Plan sans Nord calibré (`config.js > getPlanNorthCalibre` : ni pref du plan ni `plan.northOffsetDeg`) : haut du
   plan, dit seulement au libellé accessible (`vue3d.nordNonCalibre`, aucun texte à l'écran). Rose posée sur la

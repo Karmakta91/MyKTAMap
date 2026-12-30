@@ -697,7 +697,7 @@
     { e: "📉", i: "m-niveaux", a: /^(?:Niveaux ?: profondeur|Levels: depth|Niveles: profundidad|Profil en long|Elevation profile|Perfil longitudinal)/ },
     { e: "🎬", i: "presentation", a: /^(?:(?:Activer le )?[Mm]ode présentation|(?:Enable )?[Pp]resentation mode|(?:Activar el )?[Mm]odo presentación)/ },
     { e: "🪧", i: "signpost", a: /^(?:Feuille de route|Route sheet|Hoja de ruta)/ },
-    { e: "📍", i: "map-pin", a: /^(?:Points · |Puntos · |Points à éviter|Points to avoid|Puntos a evitar)/ },
+    { e: "📍", i: "map-pin", a: /^(?:Points · |Puntos · |Points à éviter|Points to avoid|Puntos a evitar|Points jusqu.à|Points up to|Puntos hasta)/ },
     { e: "📊", i: "chart-column",
       a: /^(?:Stats globales|Global stats|Estadísticas globales|Statistiques du plan|Map statistics|Estadísticas del mapa|Voir les statistiques globales|View the map's global statistics|Ver las estadísticas globales)/ },
     // Barre du haut, barre du bas, vue 3D, fiches de point, Mode Secours, Générateur, accueil.

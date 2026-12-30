@@ -250,7 +250,10 @@ const LS_PREGATES = {
   "app_user_prefs": JSON.stringify({ zoomBoutons: true }),
   // Qualité graphique « Bas » (« Moyen » par défaut au pointeur fin) : les sections mesurent les textures de 256 px et
   // leurs temps de dessin ; § 24 quater, § 62 et § 63 changent de cran elles-mêmes.
-  "myktamap_v3d_qualite_v1": "bas"
+  "myktamap_v3d_qualite_v1": "bas",
+  // Points montrés dans toute la portée (15 m par défaut) : les sections lisent des panneaux lointains à hauteur d'yeux ;
+  // la borne a son checkup, checkup-points-3d.js.
+  "myktamap_v3d_points_v1": "tout"
 };
 // ☀️ Plein jour (vue3d.js > AMBIANCE.jour, SOLEIL.force, jeton --kta-texte-3 du brouillard et du fond).
 const PJ = { ambiance: 0.25, soleil: 1.8, fond: "#98a1b3", brume: 0.4 };

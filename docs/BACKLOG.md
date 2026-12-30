@@ -179,8 +179,3 @@
   douce, là où elle rejoint le sol de la carrière, les deux textures clignotent. 🔬 cause probable, à reproduire : les deux
   surfaces y sont à la même hauteur (`vue3dTextures.js > SOL_RECULE` ne suffit plus). Vérifier aussi le sol abaissé.
   `id: vue3d-pied-pente-scintille`
-
-- **Vue 3D : fiches des POI visibles de trop loin** — vu par KARMA (29/12/2026). ✅ code lu : une fiche s'affiche dans toute
-  la portée de la vue et à travers les murs (`vue3dObjets.js > _majPanneaux`), sans limite à elle. Option pour borner leur
-  distance ; QCM avant : distance d'usine, cachées ou non par les murs, place du réglage, secours et repères jamais bornés.
-  `id: vue3d-fiches-poi-distance`
