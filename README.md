@@ -16,9 +16,9 @@
 
 <img src="docs/architecture/overview.svg" alt="MyKTAMap — architecture générale" width="860">
 
-## 📦 Version courante — `v2.43.1` (27/12/2026)
+## 📦 Version courante — `v2.44.0` (30/12/2026)
 
-> 🕳️ **v2.43.1 — Outil Sous-sol ouvert à tous, vue 3D sans à-coups, accueil fluide sur iPad** : par-dessus la v2.43.0 (vue 3D plus réaliste, niveau noyé, prise en main du tracker, plus de carte de surface hors ligne), jamais mise en prod seule. **Sous-sol** : résumé, liste triée, fiche à partager, fichiers CSV et GeoJSON. **Vue 3D** : matières préparées d’avance, murs bâtis pierre par pierre jusqu’à 30 m, échelle rouillée au bon gabarit. **Accueil** : un plan de plusieurs milliers de structures ne fige plus la carte. Crédits complétés.
+> 🕳️ **v2.44.0 — Coupe du terrain, points de la vue 3D à bonne distance, réglages qui tiennent** : par-dessus la v2.43.1. **Sous-sol** : coupe du terrain le long d’une ligne A-B (relief de l’IGN, forages et couches géologiques du BRGM, galeries du plan), carte et coupe côte à côte, profondeur des niveaux calée sur un forage, plan à un seul niveau compris. **Vue 3D** : « Points jusqu’à » (15 m d’usine), plus de clignotement au pied des pentes ni d’ombre en travers des arcs. **Mémoire du navigateur pleine** : thème, réglages et refus réseau tiennent. **Lisibilité** : derniers textes pâles repris.
 
 ---
 
@@ -74,7 +74,7 @@ Conçue pour le terrain : **100 % hors-ligne** par défaut (Service Worker + Ind
 | Boussole / heading + calage par appareil + définition du nord du plan | `compass.js`, `boussoleCalage.js`, `northPicker.js` |
 | ⛑️ **« Je suis perdu »** (isochrone Dijkstra) · 🚨 **Panique** · sortie d'urgence la plus proche | `lostMode.js`, `emergencyMode.js`, `sortieUrgence.js` |
 | 🎤 Commandes vocales (BETA, push-to-talk, ~18 commandes FR) + synthèse vocale | `voiceCommand.js`, `voiceTts.js` |
-| 🧊 **Vue 3D** autour de sa position : plan en relief, déplacement à la règle du pas, tracés jonction marchés en galerie en pente (changement de niveau sans écran noir), 🔍 recherche de la carte qui y emmène en 3D, « Je suis ici ? » à la fermeture, plafond au-dessus de l'eau réglable par plan (Toujours / Noyée seule / Jamais), eau d'un sol abaissé creusée au fond du creux, pentes posées à la main sur une eau (autres bords à pic) | `vue3d*.js` (et three.js dans `lib/three/`, chargés à la demande) |
+| 🧊 **Vue 3D** autour de sa position : plan en relief, déplacement à la règle du pas, tracés jonction marchés en galerie en pente (changement de niveau sans écran noir), 🔍 recherche de la carte qui y emmène en 3D, « Je suis ici ? » à la fermeture, plafond au-dessus de l'eau réglable par plan (Toujours / Noyée seule / Jamais), eau d'un sol abaissé creusée au fond du creux, pentes posées à la main sur une eau (autres bords à pic), panneaux des points bornés par « Points jusqu'à » (15 m d'usine ; dangers et sorties toujours visibles) | `vue3d*.js` (et three.js dans `lib/three/`, chargés à la demande) |
 | 🎮 **Add-ons** greffés à la vue 3D, dont le jeu Cavale (chacun s'éteint dans la Configuration) | `ktaAddons.js`, `addons/` |
 
 ### 🌀 Multi-plans et inter-plan
@@ -147,7 +147,7 @@ Conçue pour le terrain : **100 % hors-ligne** par défaut (Service Worker + Ind
 | Cartes OSM (modale et widget de l'accueil) tournées à la main (deux doigts, Maj + molette, bouton nord), nord en haut à chaque ouverture | `osmView.js`, `osmHomePreview.js`, `mapBearing.js` |
 | Widget aperçu OSM sur la home | `osmHomePreview.js` |
 | Mesurer une distance ou une surface et relever des coordonnées GPS sur la carte | `osmMesure.js`, `osmCoords.js` |
-| ⛏️ **Sous-sol** (données publiques du BRGM, rien ne part sans un geste) : forages, cavités et géologie autour d'un point ou sous un plan calé, résumé, fiches, CSV et GeoJSON | `sousSol*.js` |
+| ⛏️ **Sous-sol** (données publiques du BRGM, rien ne part sans un geste) : forages, cavités et géologie autour d'un point ou sous un plan calé, résumé, fiches, CSV et GeoJSON ; coupe du terrain avec couches géologiques, profondeur des niveaux calée sur un forage | `sousSol*.js` |
 | **Coupe du terrain** entre deux points, avec les couches géologiques lues dans les forages, et profondeur des niveaux calée sur ce qu'un forage a rencontré | `sousSolCoupe*.js`, `sousSolCouches.js`, `sousSolCalage.js` |
 | Légende du plan en lecture seule depuis les deux cartes OSM (avertissement si plusieurs plans) | `interfaceLegende.js` |
 
@@ -382,7 +382,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `fondOsmPlan.js` | Fond de carte (OSM ou IGN) sous le plan, dans la carte du plan, et son petit panneau (bouton carte du haut) |
 | `sousSolDonnees.js` | Outil Sous-sol, moteur sans interface : données publiques du BRGM autour d'un point, ville et altitude IGN, porte unique des requêtes, zones gardées (IDB) |
 | `sousSolFiches.js` | Outil Sous-sol, commun aux deux cartes : avertissement, fiches, altitude, regroupement, repères, crédit |
-| `sousSolResultats.js` | Outil Sous-sol, après une recherche : résumé, liste triée, fiche copiée ou partagée, fichiers CSV et GeoJSON (rien du plan) |
+| `sousSolResultats.js` | Outil Sous-sol, après une recherche : résumé, liste triée, fiche copiée, fichiers CSV et GeoJSON (rien du plan) |
 | `sousSolCouches.js` | Coupe du terrain, couches géologiques, calcul pur : formation de chaque passe (Île-de-France), vides décrits, couches supposées entre les forages, jamais croisées |
 | `sousSolCoupeCalcul.js` | Coupe du terrain (outil Sous-sol), calcul pur : projection sur la ligne, forages et points au sol proches, galeries coupées, épaisseur de terrain, échelle |
 | `sousSolCoupeDessin.js` | Coupe du terrain, dessin sur canvas, le même à l'écran et dans l'image enregistrée ; couche lue en couleur pleine, couche supposée en pâle |
@@ -1018,6 +1018,22 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 > Journal complet, du plus récent au plus ancien — l'historique de référence avec les commits Git. À chaque release, la nouvelle entrée s'ajoute **en tête de cette section** (le reste du README reste stable).
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
+
+#### v2.44.0 (30/12/2026) — Coupe du terrain, points de la vue 3D à bonne distance, réglages qui tiennent (branche `Karma_dev`)
+
+> Écart avec la prod v2.43.1.
+
+- ⛰️ **Coupe du terrain** (`js/sousSolCoupe.js`, `sousSolCoupeCalcul.js`, `sousSolCoupeDessin.js`, `sousSolCoupeVue.js`, nouveaux) : ligne A-B jusqu’à 10 km sur la carte de l’accueil ou sur un plan calé ; relief de l’IGN de profil, forages proches à leur profondeur, galeries du plan dessous avec l’épaisseur de terrain ; image à enregistrer. Carte et coupe s’affichent ensemble (dessous en portrait, à droite en paysage), un forage touché d’un côté se retrouve de l’autre. Rien ne part avant « Voir la coupe », la ligne part arrondie.
+- 🪨 **Couches géologiques** (`js/sousSolCouches.js`, nouveau) : une couleur par formation, texte du forage au toucher ; entre deux forages, un fond pâle dit « supposé », qu’on peut éteindre. Domaine nouveau `data.geoscience.fr` (BRGM), à ajouter à la CSP des serveurs ; sans lui, la coupe s’ouvre sans couches.
+- 📉 **Caler la profondeur sur un forage** (`js/sousSolCalage.js`, nouveau) : un forage qui tombe dans une galerie donne le toit ou le sol du vide, tous les niveaux descendent ou remontent d’autant, rien ne change sans Valider ; vide décrit par le BRGM proposé comme départ. **Plan à un seul niveau** : la profondeur de ses galeries se saisit, pour l’outil Sous-sol seulement.
+- 🧭 **Outil Sous-sol** : bande réductible, « Nouvelle recherche », un seul outil à la fois, crédit de la carte immobile ; boutons Partager et doublon de « Plans & filtres de la carte » retirés.
+- 🧊 **Vue 3D** : curseur **Points jusqu’à** (5 à 100 m ou toute la portée, 15 m d’usine ; dangers, sorties, membres et arrivée jamais bornés, aucune borne en urgence ou en Secours) ; plus de clignotement au pied d’une pente de sol relevé ; plus de bande d’ombre en travers des arcs ; un appareil sous 10 images par seconde baisse enfin sa finesse.
+- 🗺️ **Carte** : vue tournée, tout le plan peut venir à l’écran ; accueil en grand sur iPad, plus de lignes entre les tuiles ni de titre caché par les boutons du système.
+- 🧠 **Mémoire du navigateur pleine** (`themeManager.js`, `ktaStockageLocal`, `sessionPersist.js`) : le thème choisi survit au rechargement, une vingtaine de réglages tiennent pour la page, un refus réseau reste un refus, plus de fausse fenêtre « Mémoire des sessions pleine » au démarrage.
+- ☀️ **Lisibilité** : textes sous 4,5:1 repris (Secours, urgence, « Mon profil », filtres, export de profil, survols), dans les deux thèmes.
+- 📊 **Exports en tableau** : un nom qui commence par `=`, `+`, `-` ou `@` n’est plus lu comme une formule (`ktaFichier.js` > `ktaCelluleCsv`).
+- 🎮 **Jeux** : Cavale (coup de feu sans témoin sans étoile, voiture de police à voler), MKMG (Quitter répond au doigt).
+- 🧹 **Code** : garde-fou `check-code-mort.js`, schéma d’architecture fabriqué et contrôlé (`check-schema-archi.js`) ; 7 fonctions, 33 classes et 22 textes par langue retirés.
 
 #### v2.43.1 (27/12/2026) — Outil Sous-sol ouvert à tous, vue 3D sans à-coups, accueil fluide sur iPad (branche `Karma_dev`)
 
@@ -10796,6 +10812,8 @@ Pattern `height: auto !important; max-height: 90vh !important;` appliqué sur 6 
 </details>
 
 ### 🗂️ Résumés des versions précédentes
+
+> 🕳️ **v2.43.1 — Outil Sous-sol ouvert à tous, vue 3D sans à-coups, accueil fluide sur iPad** : par-dessus la v2.43.0 (vue 3D plus réaliste, niveau noyé, prise en main du tracker, plus de carte de surface hors ligne), jamais mise en prod seule. **Sous-sol** : résumé, liste triée, fiche à partager, fichiers CSV et GeoJSON. **Vue 3D** : matières préparées d’avance, murs bâtis pierre par pierre jusqu’à 30 m, échelle rouillée au bon gabarit. **Accueil** : un plan de plusieurs milliers de structures ne fige plus la carte. Crédits complétés.
 
 > 🪨 **v2.43.0 — Vue 3D plus réaliste, niveau noyé, prise en main du tracker, plus de carte de surface hors ligne** : menu **Textures** en quatre crans, le nouveau cran **Élevé** redessine la roche, les murs, les effondrements, le sol, le ciel, le métal, le bois, l’eau et la lampe (Mixte et Structures) ; eau au fond d’un **sol abaissé**, **pentes** de l’eau posées à la main, plafond au-dessus de l’eau réglable par plan ; **niveau noyé** (l’itinéraire n’y entre jamais) ; **prise en main du tracker** en quatre étapes ; exports par la feuille de partage sur **iPhone** ; fiche complète d’un point sur la carte de l’accueil ; thème clair réécrit en jetons. **Fonds de carte** : licence affichée avec chaque crédit, et plus d’enregistrement hors ligne ni de case pour masquer les crédits (règles d’OpenStreetMap). Outil **Sous-sol** : forages, carrières, mouvements de terrain et cavités du BRGM autour d’un lieu, depuis l’accueil ou un plan calé.
 
