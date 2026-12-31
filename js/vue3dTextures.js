@@ -81,7 +81,7 @@
     const e = _e;
     e.qualite = cran;
     e.textures = cran !== "desactive";
-    e.hd = cran === "moyen" || cran === "eleve";
+    e.hd = cran === "moyen" || cran === "eleve" || cran === "ultra";
   }
   function _hdActif() { return !!_e && _e.hd === true; }
 

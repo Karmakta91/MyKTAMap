@@ -44,7 +44,7 @@ Dix-huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'o
 | `vue3dDeplacement.js` | Geste d'un passage, rendu mixte / structures / galerie, caméra plongeante, 🛡️ portée, lampe, pas, jamais coincé, changement de niveau | 1 561 | 82 |
 | `vue3dInterface.js` | Menus du haut, fiches, recherche, place montrée à l'équipe, DOM et écouteurs, tuile ⚙️, hauteur, fenêtres de l'app, clavier | 1 774 | 94 |
 | `vue3dOutils.js` | Visée et dessin en vue d'édition, ajuster, plan au sol, guidage, survol, mini-carte, capture PNG, joystick | 3 375 | 184 |
-| `vue3dEnrichi.js` | Rendu enrichi (cran Élevé) : ombres aux raccords, shaders des textures sans répétition, lampe, parois irrégulières (§ Qualité graphique) | 862 | 46 |
+| `vue3dEnrichi.js` | Rendu enrichi (crans Élevé et Ultra) : ombres aux raccords, shaders des textures sans répétition, lampe, parois irrégulières (§ Qualité graphique) | 862 | 46 |
 | `vue3dHumide.js` | Eau et roche mouillée du rendu enrichi : carte d'humidité, rive, teinte, pierre assombrie (§ Eau et roche mouillée) | 259 | 16 |
 | `vue3dRoche.js` | Roche redessinée du rendu enrichi : textures des bancs, du grain et des formes (coups, fissures, silex), shader qui les pose, origine d'un contour (§ Roche redessinée) | 365 | 20 |
 | `vue3dMatieres.js` | Effondrement, remblai, sol et ciel du rendu enrichi : planches de tuiles, carte de passage, shaders (§ Sol, ciel, effondrement et remblai) | 468 | 30 |
@@ -1879,8 +1879,9 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
 ## Qualité graphique (un seul réglage, tuile ⚙️)
 
 Menu déroulant **Textures** sous Rendu (`#kta-v3d-qualite`, UI : `ui.md` § Vue 3D) ; le cran `desactive`, « Désactivé »
-dans ce document, s'y affiche « Couleurs de la légende ». ⚠️ contrat (décision produit) : quatre crans
-(`config.js > V3D_QUALITES`), chacun contient le précédent.
+dans ce document, s'y affiche « Couleurs de la légende ». ⚠️ contrat (décision produit) : cinq crans
+(`config.js > V3D_QUALITES`), chacun contient le précédent. **Ultra est à l'essai** : il porte les effets les plus
+lourds (`vue3dEnrichi.js > ULTRA`), Élevé garde les autres ; personne n'y passe sans l'avoir choisi.
 
 | Cran | `e.textures` (🧱) | `e.hd` | Enrichi | Par défaut |
 |---|---|---|---|---|
@@ -1888,6 +1889,7 @@ dans ce document, s'y affiche « Couleurs de la légende ». ⚠️ contrat (dé
 | `bas` | oui | non | non | au doigt (`ktaAppareilTactile`) |
 | `moyen` | oui | oui | non | au pointeur fin |
 | `eleve` | oui | oui | oui (Mixte et Structures) | jamais |
+| `ultra` | oui | oui | oui, plus les effets d'`ULTRA` (Galerie : comme Élevé) | jamais |
 
 - **Réglage de l'appareil** : `getVue3DQualite` / `setVue3DQualite`, clé `myktamap_v3d_qualite_v1` (stockage plein :
   `_ecrireReglageV3D`, le choix tient pour la page). ⚠️ contrat : trois anciens réglages (`V3D_QUALITE_AVANT` :
@@ -1905,7 +1907,7 @@ dans ce document, s'y affiche « Couleurs de la légende ». ⚠️ contrat (dé
   seul reprend l'ancien, avec les uniformes de l'autre cran (grain perdu au retour à Moyen). `dispose()` les rend. Les
   copies d'un niveau estompé (`e.matsEstompes`) suivent leur original.
 
-### Rendu enrichi (cran Élevé)
+### Rendu enrichi (crans Élevé et Ultra)
 
 `js/vue3dEnrichi.js`.
 
@@ -2210,9 +2212,11 @@ un PC, le couloir de test donnait des images de 100 à 380 ms en marchant, alors
 allumé), pour savoir ce que coûtent les crans et les effets **sur l'appareil qu'on tient**.
 
 - **Sur place**, en moins d'une minute (`MESURE.msTotal` : au-delà, les effets restants sont sautés et le rapport le dit) :
-  les quatre crans, Élevé aux finesses ×1,5 et ×1,25, chaque effet enrichi retiré seul (aucun en rendu Galerie), puis Élevé
-  relu — son écart avec la première lecture dit ce que vaut une petite différence ; l'écart de chaque effet se
-  compte depuis la moyenne des deux.
+  les cinq crans, Élevé aux finesses ×1,5 et ×1,25, chaque effet d'Élevé retiré seul à ce cran, puis Élevé relu ; de même
+  les effets d'Ultra, retirés à Ultra, puis Ultra relu (aucun effet en rendu Galerie). L'écart entre les deux lectures
+  d'un cran dit ce que vaut une petite différence ; celui d'un effet se compte depuis leur moyenne.
+- **Cadence au repos autour de 30 images par seconde** (24 à 36) : une ligne dit que le mode économie d'énergie est
+  sans doute actif, sinon le relevé « en bougeant » passe pour de la lenteur.
 - 🩸 L'écart entre deux images ne descend jamais sous la période de l'écran : chaque image de la mesure finit par la
   **lecture d'un pixel**, qui attend le GPU. Moyenne de l'étape, pas médiane : l'horloge de Safari est à 1 ms près.
   Par étape : temps d'une image, la pire, la première après le changement (shaders, textures, géométries), la

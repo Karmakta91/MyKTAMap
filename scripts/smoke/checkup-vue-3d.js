@@ -18171,7 +18171,7 @@ async function sectionArcOmbre(nav) {
 // image et mémoire (géométries, textures) d'une ouverture directe à ce cran ; Bas ↔ Moyen ne refait aucune géométrie.
 // Clavier : les flèches choisissent, les lettres marchent ; choisi au pointeur, le focus revient à la vue. Au
 // téléphone, sur tablette et au PC, en sombre et en clair : menu ≥ 44 px, lisible (pixels), dans l'écran, tuile ouverte.
-const QUALITES = ["desactive", "bas", "moyen", "eleve"];
+const QUALITES = ["desactive", "bas", "moyen", "eleve", "ultra"];
 async function sectionQualite(nav) {
   const moteur = nav.browserType().name(), nom = "§ 63 " + (moteur === "webkit" ? "WebKit " : "");
   console.log("§ 63 — qualité graphique (" + moteur + ")");
@@ -18277,9 +18277,9 @@ async function sectionQualite(nav) {
       o.choix = image();
       poser(A[2], "1");
       o.gagne = window.getVue3DQualite();
-      localStorage.setItem(CLE, "ultra");
+      localStorage.setItem(CLE, "extreme");
       o.inconnu = window.getVue3DQualite();
-      o.refuse = window.setVue3DQualite("ultra");
+      o.refuse = window.setVue3DQualite("extreme");
       A.forEach(function (k) { localStorage.removeItem(k); });
       localStorage.removeItem(CLE);
       o.usine = [window.getVue3DQualite(), window.ktaAppareilTactile()];
@@ -18324,10 +18324,10 @@ async function sectionQualite(nav) {
         await window.__fxOuvrir(1, 0.4, 100, 0, "mixte");
       }, q);
       const d = directs[q] = await releve();
-      verifier(d.cran === q && d.menu === q && d.actives === (q !== "desactive") && d.hd === (q === "moyen" || q === "eleve") &&
-        d.enrichi === (q === "eleve"), nom + q + " : textures " + d.actives + ", HD " + d.hd + ", enrichi " + d.enrichi, d);
+      verifier(d.cran === q && d.menu === q && d.actives === (q !== "desactive") && d.hd === (q === "moyen" || q === "eleve" || q === "ultra") &&
+        d.enrichi === (q === "eleve" || q === "ultra"), nom + q + " : textures " + d.actives + ", HD " + d.hd + ", enrichi " + d.enrichi, d);
     }
-    verifier(new Set(QUALITES.map(function (q) { return directs[q].image; })).size === 4, nom + "quatre crans, quatre images");
+    verifier(new Set(QUALITES.slice(0, 4).map(function (q) { return directs[q].image; })).size === 4, nom + "quatre crans, quatre images");
     let cran = "eleve";
     const passer = async function (q) {
       const avant = await releve();
@@ -18357,15 +18357,15 @@ async function sectionQualite(nav) {
       }
       cran = q;
     };
-    // Parcours qui passe au moins une fois par chacun des douze passages. La fin quitte un cran pour Désactivé et y
+    // Parcours qui passe au moins une fois par chacun des douze passages, puis par Ultra. La fin quitte un cran pour Désactivé et y
     // revient : 🩸 le programme déjà compilé ne doit pas être repris sans son grain.
-    for (const q of ["desactive", "bas", "desactive", "moyen", "desactive", "eleve", "bas", "moyen", "bas", "eleve", "moyen", "eleve",
-      "moyen", "desactive", "moyen", "eleve", "desactive", "eleve"]) {
+    for (const q of ["ultra", "eleve", "ultra", "moyen", "ultra", "bas", "ultra", "desactive", "ultra", "eleve",
+      "desactive", "bas", "desactive", "moyen", "desactive", "eleve", "bas", "moyen", "bas", "eleve", "moyen", "eleve", "moyen", "desactive", "moyen", "eleve", "desactive", "eleve"]) {
       await passer(q);
     }
     const doublon = await page.evaluate(function () {
       const K = window.KtaVue3D;
-      return [K.reglerQualite("eleve"), K.reglerQualite("ultra"), window.getVue3DQualite()];
+      return [K.reglerQualite("eleve"), K.reglerQualite("extreme"), window.getVue3DQualite()];
     });
     verifier(doublon.join() === "eleve,eleve,eleve", nom + "même cran ou cran inconnu : rien ne change", doublon);
 
@@ -18442,7 +18442,7 @@ async function sectionQualite(nav) {
         // Au milieu de la tuile : en bas, le dégradé de l'indice de suite passerait sur le menu.
         await sel.evaluate(function (s) { s.scrollIntoView({ block: "center" }); });
         const m = [];
-        for (const q of ["eleve", "bas", "desactive"]) {
+        for (const q of ["ultra", "eleve", "bas", "desactive"]) {
           await sel.selectOption(q);
           await u.page.waitForTimeout(150);
           m.push(await u.page.evaluate(function () {
@@ -18458,7 +18458,7 @@ async function sectionQualite(nav) {
         }
         const png = await sel.screenshot();
         const c = await u.page.evaluate(contrastes, png.toString("base64"));
-        verifier(m[0].cran === "eleve" && m[1].cran === "bas" && m[0].aide !== m[1].aide && m[0].aide.length > 20,
+        verifier(m[0].cran === "ultra" && m[1].cran === "eleve" && m[2].cran === "bas" && m[0].aide !== m[1].aide && m[0].aide.length > 20,
           n + "le menu change de cran, l'aide suit", m);
         verifier(m.every(function (x) { return x.h >= 44 && x.touche && x.ouvert; }), n + "cible ≥ 44 px, tuile ouverte", m);
         verifier(m.every(function (x) { return x.ecran && x.nom && x.defile && x.large === m[0].large; }),
@@ -18466,7 +18466,7 @@ async function sectionQualite(nav) {
         verifier(c.texte.ratio >= 4.5 && c.fleche.ratio >= 3, n + "cran lisible (" + c.texte.ratio + ":1), flèche visible (" +
           c.fleche.ratio + ":1)", c);
         if (CAPTURES) {
-          for (const q of ["desactive", "eleve"]) {
+          for (const q of ["desactive", "eleve", "ultra"]) {
             await sel.selectOption(q);
             await u.page.waitForTimeout(600);
             await u.page.screenshot({ path: path.join(CAPTURES,
@@ -20806,7 +20806,7 @@ async function sectionMesure(nav) {
     }, CORPS);
     console.log("  📏 mesure entière en " + Math.round(duree / 1000) + " s, " + r.n + " lignes");
     verifier(duree < 60000 || moteur === "webkit", nom + "moins d'une minute", duree);
-    verifier(r.sans === 13 && r.n === 4 + 2 + 13 + 1 && r.ms.every(function (x) { return /^\d/.test(x); }),
+    verifier(r.sans === 13 && r.n === 5 + 2 + 13 + 1 && r.ms.every(function (x) { return /^\d/.test(x); }),
       nom + "une ligne chiffrée par cran, finesse et effet", r);
     verifier(!!r.texte && r.texte.split("\n").length >= r.n + 6 && /En bougeant \(Élevé\) : \d+ images/.test(r.texte),
       nom + "rapport copié, marche comprise", r.texte);
@@ -20855,7 +20855,7 @@ async function sectionMesure(nav) {
     await page.click(".kta-v3d-mesurer");
     await page.waitForSelector("#kta-v3d-mesure-copier", { timeout: 120000 });
     const gal = await page.evaluate(function (sel) { return document.querySelectorAll(sel + " tbody tr").length; }, CORPS);
-    verifier(gal === 4 + 2 + 1, nom + "Galerie : crans et finesses seulement", gal);
+    verifier(gal === 5 + 2 + 1, nom + "Galerie : crans et finesses seulement", gal);
     await page.keyboard.press("Escape");
     await page.evaluate(async function () { await window.KtaVue3D.fermer(); window.setVue3DQualite("bas"); });
     verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));

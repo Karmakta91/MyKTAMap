@@ -4,8 +4,8 @@
  * Usage commercial interdit sans accord ecrit prealable. Voir LICENSE.
  */
 
-// vue3dEnrichi.js — cran « Élevé » de la qualité graphique de la vue 3D (config.js > getVue3DQualite), avec les
-// textures HD : le rendu enrichi. Treize effets : occlusion précalculée (pied et tête des parois, ombre au sol et au
+// vue3dEnrichi.js — crans « Élevé » et « Ultra » de la qualité graphique de la vue 3D (config.js > getVue3DQualite),
+// avec les textures HD : le rendu enrichi. Ses effets : occlusion précalculée (pied et tête des parois, ombre au sol et au
 // plafond le long des structures), textures sans répétition visible (taches, bas de murs humides), lampe (point chaud,
 // bord doux, lumière renvoyée), parois irrégulières des piliers et des fronts, maçonneries (vue3dMacon.js), eau et
 // roche mouillée (vue3dHumide.js), roche des piliers et des fronts redessinée (vue3dRoche.js), effondrement et remblai, sol,
@@ -58,6 +58,7 @@
   const LUMIERE = { carte: 256, force: 1.5, penombre: 0.15, renvoi: 0.075, renvoiPortee: 7, renvoiMax: 6 };
   const EFFETS = ["occlusion", "textures", "lampe", "parois", "macon", "eau", "mouille", "roche", "eboulis", "sol",
     "ciel", "ouvrages", "gravats"];
+  const ULTRA = [];   // effets du seul cran « Ultra » : les plus lourds
   const TACHES = ["occlusion", "textures", "eau", "mouille", "roche", "eboulis", "sol", "ciel"];   // lisent le bruit
 
   // ── État ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -84,8 +85,11 @@
   function _majEnrichi() {
     const e = _e;
     if (!e || !e.mats) return;
-    const q = _enrichi(), actif = e.qualite === "eleve" && !!e.rendu && e.rendu !== "galerie";
-    const cle = actif ? EFFETS.filter(function (k) { return q.effets[k]; }).join("+") : "", avant = q.cle;
+    const q = _enrichi(), ultra = e.qualite === "ultra";
+    const actif = (ultra || e.qualite === "eleve") && !!e.rendu && e.rendu !== "galerie";
+    const cle = actif ? EFFETS.filter(function (k) {
+      return q.effets[k] && (ultra || ULTRA.indexOf(k) < 0);
+    }).join("+") : "", avant = q.cle;
     const change = function (k) { return _a(avant, k) !== _a(cle, k); };
     q.actif = actif; q.cle = cle;
     if (cle !== avant) {
@@ -172,7 +176,7 @@
     }).filter(Boolean);
     let ombres = 0;
     if (q.ombres) q.ombres.cases.forEach(function (c) { if (c) ombres++; });
-    return { actif: q.actif, effets: Object.assign({}, q.effets), ombres: ombres, lampe: !!q.lampe,
+    return { actif: q.actif, effets: Object.assign({}, q.effets), cle: q.cle, ombres: ombres, lampe: !!q.lampe,
       parois: e.paroisIrregulieres || 0, triangles: e.trianglesIrreguliers || 0,
       macon: _etatMacon(),
       msOmbres: +(q.msOmbres || 0).toFixed(1),
@@ -896,7 +900,7 @@
     l.renvoi.intensity = haut ? 0 : e.lampe.intensity * LUMIERE.renvoi / (1 + 0.12 * d * d);
   }
 
-  Object.assign(V, { EFFETS, LIRE, _ancresDe, _apresEnrichi, _bruit3, _cleEau, _cleEnrichi, _demonterEnrichi, _doux,
+  Object.assign(V, { EFFETS, LIRE, ULTRA, _ancresDe, _apresEnrichi, _bruit3, _cleEau, _cleEnrichi, _demonterEnrichi, _doux,
     _eauSansRenvoi, _enrichirShader, _etatEnrichi, _gererOmbres, _jusquA, _lampeEnrichie, _libreDe, _majEnrichi, _montre,
     _mouillable, _paroisDans, _paroisIrregulieres, _poserTaches, _reglerEnrichi, _rubansLigne, _suivreEnrichi, _texBruit });
 })();

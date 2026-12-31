@@ -10,7 +10,7 @@
 // (lib/three/) n'est importé qu'à la première ouverture. Tout est précaché par sw.js (la 3D sert sous terre).
 // Expose : window.KtaVue3D = { ouvrir(opts) → Promise<bool>, fermer(opts) → Promise<bool recalé>, etat(o), parois(),
 //   textures(), mesurer(opts), basculerVue(), basculerSuivi(), basculerRendu(),
-//   reglerQualite("desactive" | "bas" | "moyen" | "eleve"), incliner(deg), zoomer(facteur), panner(dx, dz),
+//   reglerQualite("desactive" | "bas" | "moyen" | "eleve" | "ultra"), incliner(deg), zoomer(facteur), panner(dx, dz),
 //   surPlace(), niveauEdition(sens), reglerPortee(m), reglerPoints(m), reglerLampe(%), reglerFaisceau(°),
 //   reglerPleinJour(bool), reglerNiveauxVus("voisins" | "tous" | "mien"), reglerEstomper(bool),
 //   changerNiveau(sens), avancer(m), tourner(deg), suivre(), placer(x, y, cap), reglerHauteur(m), origineItineraire(),
