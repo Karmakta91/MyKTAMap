@@ -53,7 +53,7 @@ Vingt et un fichiers, chargés **tous** au premier toucher du bouton cube, dans 
 | `vue3dOuvrages.js` | Métal rouillé et bois usé du rendu enrichi : échelles, grille, garde-corps, rampe, porte, cadre, outil (§ Métal et bois) | 499 | 30 |
 | `vue3dGravats.js` | Gravats du rendu enrichi : places permises au pied des parois, tirage, pierres, cases autour de soi (§ Gravats) | 429 | 23 |
 | `vue3dOmbres.js` | Lampe écartée de l'œil et ombres portées du cran Ultra (§ Lampe écartée et ombres portées) | 200 | 11 |
-| `vue3dMiroir.js` | Miroir d'eau calme du cran Ultra : passe réduite, caméra en miroir, lignes du shader de l'eau (§ Miroir d'eau calme) | 197 | 11 |
+| `vue3dMiroir.js` | Miroir d'eau calme du cran Ultra : passe réduite, caméra en miroir, lignes du shader de l'eau (§ Miroir d'eau calme) | 189 | 11 |
 | `vue3dAvance.js` | Matières préparées avant d'être rencontrées : shaders compilés ensemble, textures peintes à l'arrêt (§ Matières prêtes d'avance) | 213 | 10 |
 | `vue3dMesure.js` | « Mesurer la 3D » du Mode Développeur : compteur, relevé des images en marchant, mesure cran par cran et effet par effet (§ Mesurer la 3D) | 293 | 13 |
 | `vue3dApi.js` | Greffe d'un add-on, ouvrir / fermer, état relu par les checkups, liaison, `window.KtaVue3D` | 1 291 | 80 |
@@ -2226,10 +2226,8 @@ auparavant, trop fort et trop cher en couloir étroit ; celui-ci est une vraie i
 
 - ⚠️ contrat (décision produit) : **discret** (`MIROIR.force`, `pente`) : presque nul vu d'en haut, il monte en rasant ; à
   peine tremblé par les rides (davantage, on n'y lit plus que des volutes) ; nul à la rive et au-delà de 16 m.
-- ⚠️ contrat (décision produit) : **au-delà de 100 % de lampe, la force est divisée par le carré de la lampe**
-  (`_douceur` : 150 % → 0,44, 200 % → 0,25, 300 % → 0,11). Les parois s'éclaircissent avec la lampe, l'eau moins : sans
-  cette règle, dans un couloir inondé à 300 %, leur reflet couvrait l'eau de bandes jaunes. Jusqu'à 100 % (réglage
-  d'usine), rien ne change ; la passe, elle, se fait toujours.
+- ⚠️ contrat (décision produit) : **la force ne dépend pas de la lampe**. Dans un couloir inondé, lampe à 300 %, le reflet
+  des parois se voit franchement : c'est voulu, un reflet affaibli sous une lampe forte ne se voyait plus.
 - **Passe** (`_refleter`, appelée par `scene.onBeforeRender` avant que three.js n'efface l'écran, donc à chaque façon de
   dessiner) : moitié de l'écran, 900 px au plus ; caméra en miroir du plan d'eau, coupe oblique au ras de l'eau (d'après
   l'exemple Reflector de three.js, licence MIT). Ni l'eau, ni les lignes au sol, ni les panneaux, ni les membres n'y sont.

@@ -7,8 +7,8 @@
 // vue3dMiroir.js — effet `miroir` du rendu enrichi de la vue 3D (cran « Ultra » ; état : vue3dEnrichi.js) : l'image des
 // parois et du ciel dans l'eau la plus proche, lue par l'eau enrichie (vue3dHumide.js > _enrichirEau) ; sans l'effet
 // `eau`, rien. Caméra en miroir et plan de coupe oblique : d'après l'exemple Reflector de three.js (licence MIT).
-// ⚠️ contrat (décision produit) : discret. Presque nul vu d'en haut, il monte en rasant ; brisé par les rides, nul à la rive ;
-// au-delà de 100 % de lampe, il baisse (_douceur).
+// ⚠️ contrat (décision produit) : discret. Presque nul vu d'en haut, il monte en rasant ; brisé par les rides, nul à la rive.
+// Sa force ne dépend pas de la lampe.
 // ⚠️ contrat (décision batterie) : une passe réduite, faite seulement si une eau est à portée et dans l'image, et si la
 // vue ou la scène a changé. L'eau animée, immobile devant elle, relit la même image.
 // ⚠️ contrat : une seule hauteur d'eau par image, celle de la plus proche ; le reflet s'éteint quand une eau d'une autre
@@ -23,8 +23,6 @@
 
   const V = window.KtaVue3DInterne;
   const { _eauxDuNiveau } = V;
-  let _lampeEnVigueur;   // vue3dDeplacement.js
-  V.aLier.push(function () { ({ _lampeEnVigueur } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _e = V._e;
@@ -99,12 +97,6 @@
     return f > 0.01 ? { y: a.y, f: f } : null;
   }
 
-  // Part de la force gardée : 1 jusqu'à 100 % de lampe, puis l'inverse de son carré. Les parois s'éclaircissent avec la
-  // lampe : sans cela, dans un couloir inondé à 300 %, leur reflet couvre l'eau de bandes claires.
-  function _douceur() {
-    return Math.pow(Math.max(1, _lampeEnVigueur().intensite / 100), -2);
-  }
-
   // Ce que l'image du miroir montre, en un nombre : volumes venus, partis ou redessinés, lampe.
   function _empreinte() {
     let h = 7;
@@ -121,7 +113,7 @@
     const e = _e, o = e && e.enrichi && e.enrichi.miroir;
     if (!o || cible || camera !== e.camera) return;
     const w = _eauVue(o, camera), U = o.uni;
-    U.ktaMiF.value = w ? MIROIR.force * w.f * _douceur() : 0;
+    U.ktaMiF.value = w ? MIROIR.force * w.f : 0;
     if (!w) return;
     U.ktaMiY.value = w.y;
     const T = renderer.getDrawingBufferSize(new THREE.Vector2());

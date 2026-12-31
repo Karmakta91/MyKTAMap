@@ -21313,7 +21313,7 @@ async function sectionCalcite(nav) {
 // ── 75. Miroir d'eau calme (js/vue3dMiroir.js ; KTA_V3D_SEUL=miroir, Chromium et WebKit) ────────────────────────────
 // Relevé FICTIF : un bassin avec un pilier dedans, un second bassin au fond d'un sol abaissé. Exigé : au cran Ultra
 // seulement, en Mixte et Structures, coupable seul (géométries inchangées) ; le pilier se voit dans l'eau à la place où un
-// miroir le mettrait ; discret, plus faible de près que de loin et sous une lampe au-delà de 100 % ; aucune passe dos à
+// miroir le mettrait ; discret, plus faible de près que de loin, le même quelle que soit la lampe ; aucune passe dos à
 // l'eau, vue d'en haut, ni immobile devant l'eau animée ; il s'éteint entre deux eaux de hauteurs différentes ; tout est rendu, contexte perdu compris.
 const MIROIR_SCENE = function () {
   const P = window.__fxP;
@@ -21417,7 +21417,7 @@ async function sectionMiroir(nav) {
     const L = await comparer(avec, sans, pts);
     verifier(L.n > 50 && L.reflet > 5 && L.reflet > L.moy * 4, nom + "le pilier se voit dans l'eau, là où un miroir le mettrait", L);
     verifier(L.max < 110 && L.moy < 4, nom + "discret", L);
-    // Lampe au-delà de 100 % : la force baisse, le reflet d'une paroi très éclairée reste discret.
+    // Lampe poussée : la force ne change pas, le reflet se voit encore.
     await regler({ miroir: true });
     const forces = await page.evaluate(async function () {
       const K = window.KtaVue3D, r = [];
@@ -21432,10 +21432,8 @@ async function sectionMiroir(nav) {
     await regler({ miroir: false });
     const L3 = await comparer(fort, await cliche(), pts);
     await page.evaluate(function () { window.KtaVue3D.reglerLampe(100); });
-    verifier(forces[0] === forces[1] && forces[5] === forces[1] && Math.abs(forces[1] - e1.m.force) < 1e-6, nom + "jusqu'à 100 % de lampe : même force", forces);
-    verifier(forces[2] < forces[1] * 0.5 && forces[3] < forces[2] && forces[4] < forces[1] * 0.12 && forces[4] > 0,
-      nom + "au-delà : la force baisse avec le carré de la lampe", forces);
-    verifier(L3.reflet < L.reflet, nom + "lampe à 300 % : reflet plus faible qu'à 100 %", [L.reflet, L3.reflet, L3.moy]);
+    verifier(forces.every(function (f) { return Math.abs(f - e1.m.force) < 1e-6; }), nom + "de 60 à 300 % de lampe : même force", forces);
+    verifier(L3.reflet > L.reflet * 0.8, nom + "lampe à 300 % : le reflet se voit encore", [L.reflet, L3.reflet, L3.moy]);
     await regler({ miroir: true, ombres: true });
 
     // Passes : dos à l'eau, immobile, un pas ; l'eau animée redessine l'image, pas le miroir.
