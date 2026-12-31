@@ -527,14 +527,20 @@
   function oublierCouches() { _recues = new Map(); }
   function couchesConnues(rects) { return rects.every(function (e) { return _recues.has(_cleRect(e)); }); }
   // rects → { date, forages (avec ou sans couches), tronque, erreur }. Une panne en route garde ce qui est arrivé et se dit ; un
-  // abandon, une case décochée rejettent. `surAvance(n)` : forages reçus jusqu'ici.
+  // abandon, une case décochée rejettent. `surAvance(n, part)` : forages reçus jusqu'ici, part des rectangles déjà lue (0 à 1).
   async function couches(rects, signal, surAvance) {
     _porte();
     const vus = new Map(), debut = Date.now();
     let erreur = null, tronque = false, recus = 0, date = "";
-    const file = [];
+    const file = [], parts = new Map();     // rectangle → part lue
+    const avancer = function () {
+      let t = 0;
+      rects.forEach(function (e) { t += parts.has(e) ? parts.get(e) : 1; });
+      if (surAvance) surAvance(vus.size, rects.length ? t / rects.length : 1);
+    };
     rects.forEach(function (e) {
       const m = _recues.get(_cleRect(e));
+      if (!m) parts.set(e, 0);
       if (m) { m.l.forEach(function (o) { vus.set(o.id, o); }); date = date && date < m.date ? date : m.date; } else file.push({ e: e, i: 0, l: [] });
     });
     const page = async function (x) {
@@ -543,9 +549,14 @@
       j.features.forEach(function (f) { const o = convertirCouches(f); if (o) { x.l.push(o); vus.set(o.id, o); } });
       recus += j.features.length;
       x.i += PAGE_COUCHES;
-      if (j.features.length >= PAGE_COUCHES && !(Number.isFinite(j.numberMatched) && j.numberMatched <= x.i)) file.push(x);
-      else _recues.set(_cleRect(x.e), { l: x.l, date: new Date().toISOString() });
-      if (surAvance) surAvance(vus.size);
+      if (j.features.length >= PAGE_COUCHES && !(Number.isFinite(j.numberMatched) && j.numberMatched <= x.i)) {
+        file.push(x);
+        if (j.numberMatched > 0) parts.set(x.e, x.i / j.numberMatched);
+      } else {
+        _recues.set(_cleRect(x.e), { l: x.l, date: new Date().toISOString() });
+        parts.set(x.e, 1);
+      }
+      avancer();
     };
     const ouvrier = async function () {
       while (file.length && !erreur) {

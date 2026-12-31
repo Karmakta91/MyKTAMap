@@ -8,7 +8,7 @@
 //   plan (sousSolPlan.js), la demande de sa coupe, puis la carte et la coupe ensemble à l'écran (sousSolCoupeVue.js la dessine).
 // Expose window.KtaSousSolCoupe : demarrer(hote), arreter(), actif(), ouverte(), remplir(bande), bouton(), grouper(objets, coches, px, r),
 //   prendre(o), centrer(ll, zoom), recu(), calageChange(), profondeursChangees(), etat().
-//   hote = { map, bande, ecran, versGps(ll), versCarte({ lat, lon }), res(), garde(), attente(), erreur(), coches(), replie(), refaire(),
+//   hote = { map, bande, ecran, versGps(ll), versCarte({ lat, lon }), res(), garde(), attente(), progression() (son HTML), erreur(), coches(), replie(), refaire(),
 //   surPoints() (repères et crédit), remesurer(), zone(centre, m) → zone à chercher, chercher(zone), envoi(zone) → texte, fiche(o),
 //   surAltitude(), plan? }. `plan` (carte d'un plan calé) = { sols() → [{ niveau, sol }], multi(), pieces(niveau) → [[[x, y]…]] | null
 //   sans échelle, px(ll), point() → LatLng | null, definirPoint(ll) }.
@@ -36,7 +36,9 @@
   let _profil = null;           // { cle, source, l: [{ t, z }], date } : KtaSousSol.profil pour cette ligne
   let _sol = null;              // { cle, source, z, erreur } : altitude du sol au point choisi, dans le même relief que la ligne
   let _couches = null;          // { cle, forages, date, tronque, erreur } : KtaSousSol.couches pour cette ligne
-  let _recus = 0;               // forages reçus pendant la demande
+  let _avance = null;           // demande en cours : { etape: "relief" | "couches" | "point", point: à demander ?, recus, part des couches, lent }
+  const LENT_MS = 8000;         // sans rien recevoir depuis : l'écran dit que le service tarde (il est abandonné à 30 s)
+  let _guetLent = 0;
   let _ctrl = null;             // demande en cours
   let _message = "";
   let _appui = null;
@@ -385,7 +387,7 @@
   // manque → { textes, html : le même, avec de quoi chercher }.
   function _recherche() {
     const res = _h.res(), c = _couchesIci(), l = [], erreur = _h.erreur();
-    if (_h.attente()) return { textes: [], html: F.ligneMessage(F.t("soussol.etat.attente"), "kta-tx-muted") };
+    if (_h.attente()) return { textes: [], html: _h.progression() };
     const forages = !c || !!c.erreur, noms = function (cle) {
       return S.COUCHES.filter(function (x) { return (forages || x.id !== "forages") && (res.couches[x.id] || {})[cle]; }).map(function (x) { return F.t("soussol.couche." + x.id); }).join(", ");
     };
@@ -408,16 +410,30 @@
         return '<label><input type="radio" name="kta-coupe-ecart" value="' + e + '"' + (e === _ecart ? " checked" : "") + "><span>" + _m(e) + "</span></label>";
       }).join("") + "</div>";
   }
-  function _attente() { return _t("attente") + (_recus ? " " + _t("attenteRecus", { n: F.nb(_recus) }) : ""); }
+  // Étapes de la demande, dans l'ordre où elles partent, et leur part de la barre : les couches pèsent presque tout.
+  function _etapes() {
+    const l = _avance.point ? ["relief", "couches", "point"] : ["relief", "couches"], ici = l.indexOf(_avance.etape), c = _couchesIci();
+    return l.map(function (nom, i) {
+      return { texte: _t("etape." + nom), etat: i > ici ? "attend" : i === ici ? "cours" : nom === "couches" && c && c.erreur ? "panne" : "fait",
+        note: i === ici && _avance.lent ? _t("attenteLente") : nom === "couches" && _avance.recus ? _t("attenteRecus", { n: F.nb(_avance.recus) }) : "" };
+    });
+  }
+  function _part() { return _avance.etape === "relief" ? 0.04 : _avance.etape === "point" ? 0.96 : 0.12 + 0.84 * _avance.part; }
+  function _avancer(plus) {
+    Object.assign(_avance, { lent: false }, plus);
+    clearTimeout(_guetLent);
+    if (!_avance.lent) _guetLent = setTimeout(function () { if (_ctrl && _h) _avancer({ lent: true }); }, LENT_MS);
+    F.avancer(_h.bande, _part(), _etapes());
+  }
   function _corpsPret() {
     const res = _h.res(), long = _longueur(), court = long < C.LONG_MIN, g = _etatGaleries();
     // Une ligne déjà demandée se revoit sans réseau ; le point du sol changé depuis, lui, repartirait.
     const c = _couchesIci(), dejaVue = !!_profil && _profil.cle === _cle(_gps()) && !!c && !c.erreur && (!g || !g.ok || (_solConnu() && !_sol.erreur));
     const bloque = dejaVue ? null : S.raison();
     return '<div><b class="kta-coupe-longueur">' + esc(_t("ligne", { m: _m(long) })) + "</b>" +
-        (res || c ? " · " + esc(_t("compte", { n: F.nb(_proches().forages.length), m: _m(_ecart) })) : "") + "</div>" +
+        (!_ctrl && (res || c) ? " · " + esc(_t("compte", { n: F.nb(_proches().forages.length), m: _m(_ecart) })) : "") + "</div>" +
       (court ? F.ligneMessage(_t("tropCourte", { m: _m(C.LONG_MIN) })) : "") +
-      (_ctrl ? F.ligneMessage(_attente(), "kta-tx-muted kta-coupe-attente") : "") +
+      (_ctrl ? F.progression(_t("attente"), _part(), _etapes()) : "") +
       '<div class="kta-coupe-actions">' + V.btn("voir", F.ico("m-sol-relief") + " " + esc(_t("voir")), "kta-btn-primary", court || !!bloque || !!_ctrl) +
         V.btn("refaire", esc(_t("refaire")), "kta-btn-ghost") + "</div>" +
       _envoiHtml(bloque, dejaVue, g) +
@@ -484,9 +500,10 @@
     if (!g || _ctrl || C.axe(g.a, g.b).L < C.LONG_MIN) return;
     const ctrl = _ctrl = new AbortController(), cle = _cle(g), gal = _etatGaleries(), avecSol = !!gal && !!gal.ok;
     _message = "";
-    _recus = 0;
+    _avance = { etape: "relief", point: avecSol && (!_solConnu() || !!_sol.erreur), recus: 0, part: 0 };
     h.map.closePopup();
     h.refaire();
+    _avancer({});
     try {
       // Relief d'abord : sans lui il n'y a pas de coupe, et les couches pèsent bien plus.
       if (!_profil || _profil.cle !== cle) {
@@ -495,17 +512,14 @@
         _profil = Object.assign(r, { cle: cle, date: new Date().toISOString() });
         h.surAltitude();
       }
+      _avancer({ etape: "couches" });
       if ((!_couchesIci() || _couches.erreur) && _profil.l.some(function (x) { return x.z !== null; })) {
-        const r = await S.couches(_rects(), ctrl.signal, function (n) {
-          if (_ctrl !== ctrl) return;
-          _recus = n;
-          const e = h.bande.querySelector(".kta-coupe-attente");
-          if (e) e.textContent = _attente();
-        });
+        const r = await S.couches(_rects(), ctrl.signal, function (n, part) { if (_ctrl === ctrl) _avancer({ recus: n, part: part }); });
         if (_ctrl !== ctrl) return;
         _couches = Object.assign(r, { cle: cle });
       }
       if (avecSol && (!_solConnu() || _sol.erreur)) {
+        _avancer({ etape: "point" });
         const p = h.versGps(h.plan.point()), k = _cleSol();
         // Le relief est là : ce point en panne, la coupe s'ouvre quand même, sans galeries, et le dit.
         const r = await _memeRelief(g, p, ctrl.signal).catch(function (x) { return { z: null, erreur: x.code || "reseau" }; });
