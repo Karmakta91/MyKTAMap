@@ -26,7 +26,7 @@
   // case sur … porte une coulée. `pente` : pente d'un texel à fond, `epais` : la calcite la plus épaisse (m).
   // `teinte` et `ocre` (linéaires) : épaisse, à peine plus claire que la pierre ; mince, tachée d'ocre.
   const COULEES = { n: 8, px: 160, py: 320, larg: 2.2, haut: 2.8, rare: 2, pente: 1.2, epais: 0.034,
-    teinte: [0.42, 0.33, 0.19], ocre: [0.37, 0.235, 0.09], graine: 7411 };
+    teinte: [0.435, 0.342, 0.17], ocre: [0.37, 0.243, 0.087], graine: 7411 };
 
   // R, G pente (½ = plat), B épaisseur de calcite, A humidité. Le bord d'une tuile est neutre, sauf en haut : la coulée
   // sort du ciel. Un voile qui s'élargit en descendant, strié de haut en bas, aux bords fondus et au bout effrangé.
