@@ -112,22 +112,40 @@
     });
   });
 
-  // GET sans cookie ni référent → octets de la réponse. `signal` : abandon par l'appelant.
-  async function _requete(url, signal, delai) {
+  // Réponse lue morceau par morceau → ses octets ; `surOctets(reçus, attendus | 0)` à chacun.
+  async function _lireFlux(rep, surOctets) {
+    const total = Number(rep.headers.get("content-length")) || 0, lecteur = rep.body.getReader(), l = [];
+    let n = 0;
+    for (;;) {
+      const x = await lecteur.read();
+      if (x.done) break;
+      l.push(x.value);
+      n += x.value.byteLength;
+      surOctets(n, total);
+    }
+    const tout = new Uint8Array(n);
+    l.reduce(function (i, m) { tout.set(m, i); return i + m.byteLength; }, 0);
+    return tout.buffer;
+  }
+  // GET sans cookie ni référent → octets de la réponse. `signal` : abandon par l'appelant. `surOctets` : grosse réponse, dont l'arrivée
+  // se suit ; le délai repart alors à chaque morceau, un réseau lent mais vivant va au bout.
+  async function _requete(url, signal, delai, surOctets) {
     _porte();
     if (signal && signal.aborted) throw _err("annule");
     const ctrl = new AbortController();
     let depasse = false;
     const abandon = function () { ctrl.abort(); };
     if (signal) signal.addEventListener("abort", abandon);
-    const minuteur = setTimeout(function () { depasse = true; ctrl.abort(); }, delai || DELAI_MS);
+    let minuteur = 0;
+    const armer = function () { clearTimeout(minuteur); minuteur = setTimeout(function () { depasse = true; ctrl.abort(); }, delai || DELAI_MS); };
+    armer();
     const debut = Date.now();
     _enVol.add(ctrl);
     try {
       const rep = await fetch(url, { method: "GET", mode: "cors", credentials: "omit", cache: "no-store",
         referrerPolicy: "no-referrer", signal: ctrl.signal });
       if (!rep.ok) throw Object.assign(_err("http", String(rep.status)), { statut: rep.status });
-      const corps = await rep.arrayBuffer();
+      const corps = surOctets && rep.body && rep.body.getReader ? await _lireFlux(rep, function (n, total) { armer(); surOctets(n, total); }) : await rep.arrayBuffer();
       if (!corps.byteLength && !/json/i.test(rep.headers.get("content-type") || "")) throw _err("reponse", "corps vide");
       return corps;
     } catch (e) {
@@ -273,16 +291,16 @@
       if (signal) signal.addEventListener("abort", function () { clearTimeout(m); fin(); }, { once: true });
     });
   }
-  async function _essais(url, delai, signal) {
+  async function _essais(url, delai, signal, surOctets) {
     for (let i = 0; ; i++) {
-      try { return await _requete(url, signal, delai); } catch (e) {
+      try { return await _requete(url, signal, delai, surOctets); } catch (e) {
         if (e.statut !== 429 || i >= PAUSES_429.length) throw e;
         await _pause(PAUSES_429[i], signal);
       }
     }
   }
-  function _aSonTour(url, delai, signal) {
-    const r = _tourAlti.then(function () { return _essais(url, delai, signal); });
+  function _aSonTour(url, delai, signal, surOctets) {
+    const r = _tourAlti.then(function () { return _essais(url, delai, signal, surOctets); });
     _tourAlti = r.catch(function () { /* dite par `r` : la demande suivante part quand même */ });
     return r;
   }
@@ -362,22 +380,25 @@
     return { l: distanceM({ lat: z.lat, lon: e.ouest }, { lat: z.lat, lon: e.est }), h: distanceM({ lat: e.sud, lon: e.ouest }, { lat: e.nord, lon: e.ouest }) };
   }
   // → { source, emprise, l, h, z: Float32Array } ; `complet(r)` faux au LiDAR HD : tout le rectangle est redemandé au RGE ALTI.
-  function relief(boite, signal, source, complet) {
+  // `surAvance(source, octets, total)` : au départ de chaque demande, puis à chaque morceau reçu.
+  function relief(boite, signal, source, complet, surAvance) {
     const zone = zoneAutour(boite);
     if (!zone) return Promise.reject(_err("reponse", "rectangle"));
     const m = _metres(zone), pas = Math.sqrt(m.l * m.h / RELIEF_PIXELS), l = Math.round(m.l / pas), h = Math.round(m.h / pas);
     return _auMieux(source, async function (src) {
-      const corps = await _aSonTour(_imageIgn(zone, RELIEFS[src].grille, "image/x-bil;bits=32", l, h), DELAI_MS, signal);
-      if (corps.byteLength !== l * h * 4) throw _err("reponse", "relief de " + corps.byteLength + " octets");
+      const total = l * h * 4, avancer = function (n) { if (surAvance) surAvance(src, n, total); };
+      avancer(0);
+      const corps = await _aSonTour(_imageIgn(zone, RELIEFS[src].grille, "image/x-bil;bits=32", l, h), DELAI_MS, signal, avancer);
+      if (corps.byteLength !== total) throw _err("reponse", "relief de " + corps.byteLength + " octets");
       return { source: src, emprise: zone.emprise, l: l, h: h, z: new Float32Array(corps) };
     }, complet);
   }
-  // Photo aérienne → { emprise, l, h, blob }.
-  async function photo(boite, signal) {
+  // Photo aérienne → { emprise, l, h, blob } ; `surAvance(octets, total | 0 : inconnu)`.
+  async function photo(boite, signal, surAvance) {
     const zone = zoneAutour(boite);
     if (!zone) throw _err("reponse", "rectangle");
     const m = _metres(zone), k = PHOTO_COTE / Math.max(m.l, m.h), l = Math.round(m.l * k), h = Math.round(m.h * k);
-    const corps = await _aSonTour(_imageIgn(zone, COUCHE_PHOTO, "image/jpeg", l, h), DELAI_MS, signal), o = new Uint8Array(corps);
+    const corps = await _aSonTour(_imageIgn(zone, COUCHE_PHOTO, "image/jpeg", l, h), DELAI_MS, signal, surAvance), o = new Uint8Array(corps);
     if (o[0] !== 0xFF || o[1] !== 0xD8) throw _err("reponse", "photo");
     return { emprise: zone.emprise, l: l, h: h, blob: new Blob([corps], { type: "image/jpeg" }) };
   }

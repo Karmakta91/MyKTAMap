@@ -1612,6 +1612,10 @@ sous le relief ; il ne cherche pas de creux et ne dit rien de la solidité. Cons
 - **Un seul relief à l'écran** : LiDAR HD, ou RGE ALTI pour le bloc ET la coupe dès qu'il manque un point du bloc au LiDAR (`auRge` de l'hôte redemande la ligne et le
   point choisi ; rien ne change si l'un des deux manque). ⚠️ Même source, échantillonnage différent : la grille a un point tous les 4 m environ, la coupe un tous les 2 m.
   En pente l'écart est de quelques décimètres, de plusieurs mètres au ras d'une falaise ; l'écran dit le pas du bloc.
+- **Attente** : la barre commune (`sousSolFiches.js > progression`), pour le relief et pour la photo. Elle suit les octets lus dans le flux de la réponse
+  (`sousSolDonnees.js > _lireFlux` ; la taille du relief est connue d'avance) ; le passage au RGE ALTI ajoute son étape. Sur ces demandes, les 30 s
+  d'abandon repartent à chaque morceau : un réseau lent mais vivant va au bout.
+- **BRGM en panne** : le bloc s'ouvre sans forages, « Forages non reçus » sous la légende (visible réglages repliés) et une note.
 - **Coupe sous le bloc** : à « A-B », exactement celle de la carte ; à côté, `sousSolCoupe.js > _coupeA` la recalcule sur le relief déjà reçu, sans requête, avec le même
   dessin (`KtaCoupeDessin.tracer`). Couches supposées redessinées au lâcher du curseur.
 - **Réglages** : place de la coupe, transparence (la face et les flancs suivent), hauteurs de ×1 (vraies proportions, au départ) à ×5, ouvrir ou non, photo. Au téléphone,

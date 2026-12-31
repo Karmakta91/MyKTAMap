@@ -658,6 +658,8 @@
       niveaux: function () { return _niveaux(_calcul()); },
       pieces: function (n) { return _piecesLigne(X, n); },
       forages: function () { return _foragesBloc(X); },
+      // Couches demandées et pas (ou mal) reçues ; un calque masqué est un choix, pas un manque.
+      foragesManquent: function () { const c = _couchesIci(); return h.coches().forages && (!c || !!c.erreur); },
       nom: function (n) { const s = h.plan.multi() ? _t("niveau", { n: (n > 0 ? "+" : "") + n }) : _t("galeries"); return s.charAt(0).toUpperCase() + s.slice(1); },
       coupe: function (e, profil, entier) {
         if (lu !== _profil) { lu = _profil; base = _contenu(); }

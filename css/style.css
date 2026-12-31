@@ -20353,6 +20353,7 @@ body.kta-coupe-en-plein .kta-coupe-racine {
 }
 .kta-bloc-etat:empty { display: none; }
 .kta-bloc-etat .kta-btn { min-height: 44px; }
+.kta-bloc-etat .kta-soussol-attente { align-self: center; width: min(100%, 420px); text-align: left; font-size: 13.5px; }
 .kta-bloc-bas {
   flex: 0 0 auto;
   box-sizing: border-box;
@@ -20372,8 +20373,8 @@ body.kta-coupe-en-plein .kta-coupe-racine {
 .kta-bloc-curseur output { text-align: right; font-variant-numeric: tabular-nums; }
 .kta-bloc-boutons { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .kta-bloc-boutons .kta-btn { min-height: 44px; }
-.kta-bloc-boutons small { flex: 1 1 240px; min-width: 0; font-size: 12px; line-height: 1.4; }
-.kta-bloc-boutons small[hidden], .kta-bloc-bas[hidden], .kta-bloc-coupe[hidden], .kta-bloc-recadrer[hidden] { display: none; }
+.kta-bloc-photo-envoi { flex: 1 1 240px; min-width: 0; font-size: 12px; line-height: 1.4; }
+.kta-bloc-photo-envoi[hidden], .kta-bloc-bas[hidden], .kta-bloc-coupe[hidden], .kta-bloc-recadrer[hidden] { display: none; }
 .kta-btn.kta-bloc-bascule[aria-pressed="true"] { background: var(--kta-primaire); border-color: var(--kta-primaire); color: var(--kta-sur-primaire); }
 .kta-bloc-notes { margin-top: 8px; font-size: 13px; }
 .kta-bloc-notes .kta-soussol-source { margin-top: 6px; }

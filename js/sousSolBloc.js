@@ -9,7 +9,7 @@
 // Expose window.KtaSousSolBloc : panneauHtml(h), ouvrir(h), fermer(), oublier(), ouvert(), etat().
 //   h (sousSolCoupe.js > _hoteBloc) = { cle, X (axe de la ligne), manque : clé de ce qui empêche le bloc | null, relief : source de la coupe,
 //   niveaux() → [{ niveau, rang, zSol, zPlafond }], pieces(niveau) → [[[d, e]…]…], auRge(signal) → Promise(appliquer), forages() → [{ o, d, e,
-//   prof, passes, rangs, sol }], coupe(e, profil(), entier) → { D, T, fond }, nom(niveau), dateIgn() }.
+//   prof, passes, rangs, sol }], foragesManquent() (BRGM en panne), coupe(e, profil(), entier) → { D, T, fond }, nom(niveau), dateIgn() }.
 // ⚠️ contrat (décision produit) : un seul relief à l'écran. Le bloc prend celui de la coupe ; si le LiDAR HD manque quelque part dans le
 //   bloc, bloc ET coupe passent au RGE ALTI, et c'est dit. La coupe 2D reste sous le bloc.
 // ⚠️ contrat : niveaux à plat, épaisseurs approximatives, aucune couche en volume : l'écran le dit en permanence.
@@ -30,6 +30,7 @@
   const ECART_ALTITUDE_M = 12;      // altitude du BRGM plus loin du relief : le forage est posé sur le relief (même règle que la coupe)
   const HAUTEURS_MAX = 5;
   const PHOTO_PX = 2048;            // grand côté de la photo drapée
+  const LENT_MS = 8000;             // rien reçu depuis : l'écran dit que la réponse tarde
 
   let _vue = null;
   let _recu = null;                 // { cle, G, source, date } : relief du dernier bloc, réduit à sa grille
@@ -95,15 +96,50 @@
     const c = v.G.c, pas = Math.max(1, Math.round((c.e1 - c.e0) / 200)), borne = function (x) { return Math.trunc(x / pas) * pas; };
     return '<div class="kta-bloc-curseurs">' + _curseur("coupe", borne(c.e0), borne(c.e1), pas, 0) + _curseur("transparence", 0, 90, 5, 50) + _curseur("hauteurs", 1, HAUTEURS_MAX, 0.5, 1) + "</div>" +
       '<div class="kta-bloc-boutons">' + _bascule("ouvrir", esc(_t("ouvrirCoupe")), true) + _bascule("photo", F.ico("satellite") + " " + esc(_t("photo")), false) +
-        '<small class="kta-bloc-photo-envoi kta-tx-muted">' + esc(_t("photoEnvoi", S.DOMAINES)) + "</small></div>" +
+        '<div class="kta-bloc-photo-envoi kta-tx-muted">' + esc(_t("photoEnvoi", S.DOMAINES)) + "</div></div>" +
       '<div class="kta-bloc-notes"></div>';
   }
   function _q(v, sel) { return v.fen.corps.querySelector(sel); }
   // Message par-dessus la scène ; `geste` : bouton proposé.
   function _dire(v, texte, geste, erreur) {
     const e = _q(v, ".kta-bloc-etat");
+    e.removeAttribute("aria-busy");
     e.innerHTML = texte ? '<div class="' + (erreur ? "kta-tx-warn" : "") + '">' + esc(texte) + "</div>" +
       (geste ? '<button type="button" class="kta-btn kta-btn-primary" data-bloc="' + geste + '">' + esc(_t(geste)) + "</button>" : "") : "";
+  }
+
+  function _mo(octets) { return F.nb(Math.round(octets / 1e5) / 10); }
+  // Attente dans `boite` (sousSolFiches.js > progression) → suivre(part, étapes) ; suivre.fin() quand elle s'arrête.
+  function _attendre(v, boite, titre) {
+    let nb = 0, guet = 0;
+    boite.setAttribute("aria-busy", "true");      // sinon chaque morceau reçu serait lu à voix haute
+    const poser = function (part, etapes) {
+      if (etapes.length === nb) F.avancer(boite, part, etapes); else boite.innerHTML = F.progression(titre, part, etapes);
+      nb = etapes.length;
+    };
+    const suivre = function (part, etapes) {
+      clearTimeout(guet);
+      poser(part, etapes);
+      guet = setTimeout(function () {
+        poser(part, etapes.map(function (x) { return x.etat === "cours" ? Object.assign({}, x, { note: _tc("attenteLente") }) : x; }));
+      }, LENT_MS);
+    };
+    suivre.fin = function () { clearTimeout(guet); boite.removeAttribute("aria-busy"); };
+    v.ctrl.signal.addEventListener("abort", suivre.fin, { once: true });
+    return suivre;
+  }
+  // Étapes du bloc : son relief, le même au RGE ALTI si le LiDAR HD manque, puis la scène. Seul le relief pèse sur la barre.
+  function _suivreRelief(v, depart) {
+    const suivre = _attendre(v, _q(v, ".kta-bloc-etat"), _t("attente"));
+    let rge = false;
+    const dire = function (part, note) {
+      const fini = part >= 1, l = [{ texte: _t("etape.relief"), etat: rge || fini ? "fait" : "cours", note: rge ? _t("etape.lidarManque") : note }];
+      if (rge) l.push({ texte: _t("etape.rge"), etat: fini ? "fait" : "cours", note: note });
+      l.push({ texte: _t("etape.scene"), etat: fini ? "cours" : "attend", note: "" });
+      suivre(fini ? 0.95 : 0.9 * (rge ? 0.5 + part / 2 : part), l);
+    };
+    return { recu: function (source, n, total) { rge = source !== depart; dire(Math.min(0.99, n / total), n ? _t("etape.recus", { n: _mo(n), total: _mo(total) }) : ""); },
+      scene: function () { dire(1, ""); }, fin: suivre.fin };
   }
 
   async function ouvrir(h) {
@@ -121,7 +157,7 @@
   async function _charger(v) {
     const h = v.h, ici = function () { return _vue === v; };
     let etape = "relief";
-    _dire(v, _t("attente"));
+    const suivi = _suivreRelief(v, h.relief);
     try {
       const three = _three();
       three.catch(function () { /* dite plus bas, par le même await */ });
@@ -129,7 +165,8 @@
       else {
         const p = _preparer(h), depart = h.relief;
         let g = null;
-        const r = await S.relief(K.rectangle(h.X, p.c), v.ctrl.signal, depart === "rge" ? "rge" : undefined, function (x) { g = K.grille(h.X, p.c, x, S.altiRecue); return g.trous === 0; });
+        const r = await S.relief(K.rectangle(h.X, p.c), v.ctrl.signal, depart === "rge" ? "rge" : undefined, function (x) { g = K.grille(h.X, p.c, x, S.altiRecue); return g.trous === 0; },
+          function (source, n, total) { if (ici()) suivi.recu(source, n, total); });
         if (!ici()) return;
         if (r.source === "rge") g = K.grille(h.X, p.c, r, S.altiRecue);
         if (g.trous === 1) { _dire(v, _t("solInconnu"), null, true); return; }
@@ -144,6 +181,7 @@
         v.passeAuRge = r.source !== depart;
       }
       etape = "three";
+      suivi.scene();
       v.THREE = await three;
       if (!ici()) return;
       etape = "scene";
@@ -155,7 +193,7 @@
       if (!x.code || typeof x.code !== "string") console.warn("[Bloc] " + etape + " :", x);
       _dire(v, etape === "scene" ? _t("sansWebgl") : etape === "three" ? _t("echec") : x.code === "annule" ? F.texteErreur(S.raison() || "annule") : _t("echec") + " " + F.texteErreur(x.code || "reseau"),
         etape === "scene" ? null : "reessayer", true);
-    }
+    } finally { suivi.fin(); }
   }
   // Ce que la scène montre : niveaux, forages du plus proche de la ligne au plus loin.
   function _rassembler(v) {
@@ -169,6 +207,8 @@
     l.sort(function (a, b) { return Math.abs(a.e) - Math.abs(b.e); });
     v.forages = l.slice(0, FORAGES_MAX);
     v.notes = [];
+    v.sansForages = h.foragesManquent() && !l.length;
+    if (h.foragesManquent()) v.notes.push(v.sansForages ? _t("note.sansForages") : _tc("couches.erreur"));
     if (v.passeAuRge) v.notes.push(_t("note.rge"));
     if (v.G.trous) v.notes.push(_t("note.trou", { p: F.nb(Math.max(1, Math.round(v.G.trous * 100))) }));
     if (c.hors) v.notes.push(_t("note.hors"));
@@ -200,7 +240,7 @@
     _q(v, ".kta-bloc-recadrer").hidden = false;
     _q(v, ".kta-bloc-legende").innerHTML = v.niveaux.map(function (n) {
       return '<li><i class="kta-coupe-cle" data-jeton="' + n.rang + '"></i>' + esc(v.h.nom(n.niveau)) + "</li>";
-    }).join("");
+    }).join("") + (v.sansForages ? '<li class="kta-tx-warn">' + esc(_t("sansForages")) + "</li>" : "");
     _q(v, ".kta-bloc-reglages").innerHTML = _reglagesHtml(v);
     _valeurs(v);
     _direNotes(v);
@@ -282,13 +322,18 @@
     const bloque = S.raison();
     if (bloque) { F.toast(F.texteErreur(bloque), "warn"); return; }
     b.disabled = true;
-    const note = _q(v, ".kta-bloc-photo-envoi");
-    note.textContent = _t("photoAttente");
+    const note = _q(v, ".kta-bloc-photo-envoi"), suivre = _attendre(v, note, _t("photoAttente"));
+    const recu = function (n, total) {
+      if (_vue !== v) return;
+      suivre(total ? Math.min(0.95, n / total) : 0, [{ texte: _t("etape.photo"), etat: "cours", note: !n ? "" : total ? _t("etape.recus", { n: _mo(n), total: _mo(total) }) : _t("etape.recusSeul", { n: _mo(n) }) }]);
+    };
+    recu(0, 0);
     try {
-      const c = v.G.c, r = await S.photo(K.rectangle(v.h.X, c), v.ctrl.signal), img = await createImageBitmap(r.blob);
+      const c = v.G.c, r = await S.photo(K.rectangle(v.h.X, c), v.ctrl.signal, recu), img = await createImageBitmap(r.blob);
       if (_vue !== v) { img.close(); return; }
       v.photo = { image: _draper(v.h.X, c, r, img), date: new Date().toISOString() };
       img.close();
+      note.textContent = "";
       note.hidden = true;
       poser(true);
       _direNotes(v);
@@ -297,7 +342,7 @@
       if (!x.code) console.warn("[Bloc] photo :", x);
       note.textContent = _t("photoEnvoi", S.DOMAINES);
       F.toast(_t("photoErreur") + " " + F.texteErreur(x.code === "annule" ? S.raison() || "annule" : x.code || "reponse"), "warn");
-    }
+    } finally { suivre.fin(); }
     b.disabled = false;
   }
   // Le morceau de photo du bloc, tourné dans le sens de la ligne : le reste du rectangle reçu n'est pas gardé.
@@ -419,7 +464,7 @@
       const v = _vue;
       return !v ? null : { pret: !!v.scene, cadre: v.G ? v.G.c : null, grille: v.G ? { n: v.G.n, m: v.G.m, trous: v.G.trous, min: v.G.min, max: v.G.max } : null, base: v.base, e: v.e, relief: v.h.relief,
         niveaux: (v.niveaux || []).map(function (n) { return { niveau: n.niveau, rang: n.rang, zSol: n.zSol, zPlafond: n.zPlafond, pieces: n.pieces.length }; }),
-        forages: (v.forages || []).length, colonnes: v.forages, sol: function (d, e) { return K.solA(v.G, d, e); }, lu: v.lu || null, scene: v.scene ? v.scene.etat() : null, coupe: v.coupe ? v.coupe.D : null, notes: v.notes };
+        forages: (v.forages || []).length, colonnes: v.forages, sol: function (d, e) { return K.solA(v.G, d, e); }, lu: v.lu || null, scene: v.scene ? v.scene.etat() : null, coupe: v.coupe ? v.coupe.D : null, notes: v.notes || [] };
     },
     vers: function (d, e, z) { return _vue && _vue.scene ? _vue.scene.vers(d, e, z) : null; }
   };

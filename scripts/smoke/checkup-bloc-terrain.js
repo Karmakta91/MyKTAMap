@@ -12,6 +12,7 @@
 // B  bloc : rien avant le geste, un rectangle élargi et arrondi, altitudes, galeries, épaisseur au toucher, forages, coupe 2D, repos.
 // G  gestes et réglages : doigt, deux doigts, molette, clavier, curseurs, ouvrir, replier, recadrer, photo dans le bon sens.
 // P  pannes : case coupée, incognito, hors ligne = zéro requête ; service en panne, réponse d'erreur en 200, 429, trou du LiDAR HD, mer.
+// F  attente : la barre suit les octets reçus, l'étape de plus au RGE ALTI, réponse lente ; BRGM muet ou en panne : bloc sans forages, dit.
 // M  mémoire : contexte perdu et rendu, fermer rend le contexte, douze ouvertures, rien dans la session.
 // D  plan dense : dessin de loin, dessin de près, temps d'une image.
 // T  320 et 390 px, paysage, iPad, PC, deux thèmes : rien de coupé, croix visible, cibles et contrastes.
@@ -103,6 +104,8 @@ async function repondre(route, etat) {
   const envoyer = function (corps, statut, type) {
     return route.fulfill({ status: statut || 200, contentType: type || "application/json; charset=utf-8", headers: CORS, body: corps }).catch(function () { /* abandonnée par la page */ });
   };
+  if (/geoscience/.test(u.hostname) && R.brgm === "muet") return undefined;       // jamais de réponse : la page abandonne d'elle-même
+  if (/geoscience/.test(u.hostname) && R.brgm) return envoyer("{}", 500);
   if (/geoscience/.test(u.hostname)) return envoyer(JSON.stringify(couches(q)));
   if (/brgm/.test(u.hostname)) return envoyer(JSON.stringify({ type: "FeatureCollection", features: [] }));
   etat.enCours++;
@@ -213,10 +216,15 @@ const fermerBloc = function (p) { return p.click(BLOC + " .kta-panneau-close").t
 const LA = [600, 1000], LB = [3500, 1250];
 async function pretPourBloc(navig, o) {
   const s = await surPlan(navig, o);
+  s.etat.reponse.brgm = o && o.brgm;
   await profondeurs(s.page, T_NIV);
   await poserPoint(s.page);
   await ligne(s.page, LA, LB);
-  await voirCoupe(s.page, PLAN);
+  if (o && o.brgm === "muet") {
+    await s.page.click(PLAN + " [data-coupe='voir']");
+    await attendre(s.page, function () { return !!document.querySelector(".kta-coupe-racine"); }, 45000);       // abandon à 30 s
+    await s.page.waitForTimeout(400);
+  } else await voirCoupe(s.page, PLAN);
   return s;
 }
 async function capture(p, nom) {
@@ -327,6 +335,7 @@ async function bloc(navig, fermer) {
   const D = await p.evaluate(function () { const a = window.KtaCoupeVue.etat().D, b2 = window.KtaSousSolBloc.etat().coupe; return { pareil: JSON.stringify([a.L, a.niveaux]) === JSON.stringify([b2.L, b2.niveaux]) && a.profil === b2.profil, n: a.niveaux.reduce(function (x, y) { return x + y.segments.length; }, 0) }; });
   verif("dessous, la même coupe que celle de la carte, et son compte", D.pareil && D.n >= 3 && await texte(p, ".kta-bloc-compte") === "Galeries traversées : " + D.n && await vu(p, ".kta-bloc-coupe"), [D, await texte(p, ".kta-bloc-compte")]);
   verif("l'écran dit : niveaux à plat, épaisseurs approximatives", /Niveaux posés à plat, à la profondeur saisie/.test(await texte(p, ".kta-bloc-reserve")) && /ne juge jamais de la solidité/.test(await texte(p, ".kta-bloc-reserve")));
+  verif("forages reçus : rien ne dit qu'ils manquent", !/non reçus/.test(await texte(p, ".kta-bloc-legende")) && !/sans forages/.test(await texte(p, ".kta-bloc-notes")));
   verif("légende : une couleur par niveau, celles de la coupe", await p.evaluate(function () {
     const l = Array.from(document.querySelectorAll(".kta-bloc-legende li")), c = function (e) { return getComputedStyle(e.querySelector(".kta-coupe-cle")).backgroundColor; };
     const coupe = Array.from(document.querySelectorAll(".kta-coupe-racine .kta-coupe-legende li")).filter(function (e) { return /niveau/i.test(e.textContent); });
@@ -532,6 +541,78 @@ async function pannes(navig, fermer) {
   await fermer(t);
 }
 
+// Réponses d'images de l'IGN rendues au goutte à goutte : `pas` = part de chaque morceau, un appel de __goutte() par morceau.
+const AU_GOUTTE = function () {
+  const vrai = window.fetch.bind(window), file = [];
+  window.__goutte = function () { const f = file.shift(); if (f) f(); return !!f; };
+  window.fetch = async function (url, o) {
+    const r = await vrai(url, o);
+    if (!/wms-r/.test(String(url)) || !r.ok) return r;
+    const t = new Uint8Array(await r.arrayBuffer()), n = 4, tete = { "content-type": r.headers.get("content-type") };
+    if (/ORTHO/.test(String(url))) tete["content-length"] = String(t.length);
+    let i = 0;
+    return new Response(new ReadableStream({ pull: function (c) {
+      return new Promise(function (suite) {
+        file.push(function () { c.enqueue(t.slice(Math.round(t.length * i / n), Math.round(t.length * (i + 1) / n))); if (++i === n) c.close(); suite(); });
+      });
+    } }, { highWaterMark: 0 }), { headers: tete });
+  };
+};
+const BARRE = function (sel) {
+  const b = document.querySelector(sel + " .kta-soussol-attente");
+  return b && { part: Number(b.querySelector("[role='progressbar']").getAttribute("aria-valuenow")), etapes: Array.from(b.querySelectorAll("li")).map(function (l) { return l.getAttribute("data-etat"); }).join(),
+    texte: b.textContent.replace(/\s/g, " "), n: document.querySelectorAll(sel + " .kta-soussol-attente").length };
+};
+async function attente(navig, fermer) {
+  console.log("— F : attente et BRGM muet —");
+  let s = await pretPourBloc(navig, { taille: { width: 390, height: 844 } }), p = s.page;
+  await p.evaluate(AU_GOUTTE);
+  const goutte = async function () { await attendre(p, function () { return window.__goutte(); }, 8000, 50); await p.waitForTimeout(250); };
+  const lire = function (sel) { return p.evaluate(BARRE, sel || ".kta-bloc-etat"); };
+  s.etat.reponse.mode = "trou";
+  await p.click(COUPE + " [data-coupe='bloc']");
+  await p.waitForTimeout(500);
+  const a = [await lire()];
+  await goutte(); a.push(await lire());
+  await goutte(); a.push(await lire());
+  await capture(p, "f1-attente");
+  verif("relief demandé : une barre et ses étapes, à zéro tant que rien n'est reçu", a[0] && a[0].n === 1 && a[0].part === 0 && a[0].etapes === "cours,attend" && /Relief du bloc \(IGN\)/.test(a[0].texte) && /Préparation du bloc/.test(a[0].texte), a[0]);
+  verif("elle avance de ce qui est reçu, en Mo écrits", a[1].part > 20 && a[1].part < 25 && a[2].part === 45 && /[\d,]+ Mo sur [\d,]+/.test(a[2].texte), a);
+  await p.waitForTimeout(8300);
+  const lent = await lire();
+  verif("rien reçu depuis 8 s : « Réponse lente », la barre ne bouge pas", /Réponse lente/.test(lent.texte) && lent.part === 45, lent);
+  await goutte(); await goutte();
+  await goutte();
+  const r = await lire();
+  await capture(p, "f2-attente-rge");
+  verif("LiDAR HD incomplet : une étape de plus, le RGE ALTI, avec sa propre avance", r.etapes === "fait,cours,attend" && /LiDAR HD incomplet/.test(r.texte) && /RGE ALTI/.test(r.texte) && r.part > 50 && r.part < 60, r);
+  for (let i = 0; i < 3; i++) await goutte();
+  await fini(p);
+  verif("tout reçu : la barre laisse la place au bloc", (await etatBloc(p)).pret && !await lire());
+  await presser(p, "reglages");
+  await p.click(BLOC + " [data-bloc='photo']");
+  await p.waitForTimeout(500);
+  await goutte();
+  const f = await lire(".kta-bloc-photo-envoi");
+  await capture(p, "f3-attente-photo");
+  verif("photo : la même barre", f && f.part === 25 && /Photo aérienne/.test(f.texte), f);
+  for (let i = 0; i < 3; i++) await goutte();
+  await p.waitForTimeout(700);
+  verif("photo reçue : barre partie, photo posée", !await lire(".kta-bloc-photo-envoi") && (await etatBloc(p)).scene.photo && !s.etat.erreurs.length, s.etat.erreurs);
+  await fermer(s);
+
+  for (const cas of [["muet", "BRGM muet (abandonné à 30 s)"], ["panne", "BRGM en panne"]]) {
+    s = await pretPourBloc(navig, { brgm: cas[0], taille: { width: 390, height: 844 } }); p = s.page;
+    const possible = await vu(p, COUPE + " [data-coupe='bloc']");
+    if (possible) await voirBloc(p);
+    const e = await etatBloc(p);
+    verif(cas[1] + " : le bloc s'ouvre quand même, galeries comprises, sans forage", !!e && e.pret && e.forages === 0 && e.niveaux.every(function (n) { return n.pieces > 0; }), [possible, e && e.forages]);
+    verif(cas[1] + " : dit sur la scène, réglages repliés, et dans les notes", /Forages non reçus/.test(await texte(p, ".kta-bloc-legende")) && await vu(p, ".kta-bloc-legende .kta-tx-warn") && !await vu(p, ".kta-bloc-notes") && /montré sans forages/.test(await texte(p, ".kta-bloc-notes")), await texte(p, ".kta-bloc-notes"));
+    await capture(p, "f4-sans-forages-" + cas[0]);
+    await fermer(s);
+  }
+}
+
 async function memoire(navig, fermer) {
   console.log("— M : contexte et mémoire —");
   const s = await pretPourBloc(navig), p = s.page;
@@ -674,7 +755,7 @@ async function jouer(navig) {
   const erreurs = [];
   photoJpeg = photoJpeg || await fabriquerPhoto(navig);
   const fermer = async function (s) { erreurs.push.apply(erreurs, s.etat.erreurs.concat(s.etat.autres)); await s.ctx.close(); };
-  for (const partie of [manques, bloc, gestes, pannes, memoire, dense, ecrans]) {
+  for (const partie of [manques, bloc, gestes, pannes, attente, memoire, dense, ecrans]) {
     if (process.env.PARTIE && process.env.PARTIE.split(",").indexOf(partie.name) < 0) continue;
     try { await partie(navig, fermer); } catch (e) { verif(partie.name + " interrompu : " + (e && e.stack || e), false); }
   }

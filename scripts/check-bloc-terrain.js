@@ -109,7 +109,9 @@ function moteur(o) {
       const q = new URL(url).searchParams, statut = o.statut ? o.statut(q, urls.length) : 200, corps = o.reponse ? o.reponse(q) : new ArrayBuffer(Number(q.get("WIDTH")) * Number(q.get("HEIGHT")) * 4);
       return new Promise(function (fin) { setImmediate(fin); }).then(function () {
         enVol--;
-        return { ok: statut === 200, status: statut, headers: { get: function () { return null; } }, arrayBuffer: function () { return Promise.resolve(corps); } };
+        const l = o.flux ? o.flux(corps) : null;
+        return { ok: statut === 200, status: statut, headers: { get: function () { return null; } }, arrayBuffer: function () { return Promise.resolve(corps); },
+          body: l && { getReader: function () { return { read: function () { return Promise.resolve(l.length ? { value: l.shift(), done: false } : { done: true }); } }; } } };
       });
     },
     setTimeout: function (f, ms) { if (ms > 5000) return setTimeout(f, ms); pauses.push(ms); return setTimeout(f, 0); },
@@ -138,6 +140,12 @@ const plein = function () { return true; };
   t("taille reçue annoncée tenue : 4 Mo environ, points carrés", r.z.length === r.l * r.h && pres(r.z.length * 4 / 1e6, 4, 0.1) && /const MO_RELIEF = 4;/.test(BLOC), r.z.length);
   m = moteur({}); r = await m.S.relief(BOITE, undefined, undefined, function () { return false; });
   t("LiDAR HD incomplet : tout le rectangle au RGE ALTI, aucun mélange", m.urls.map(source).join() === "lidar,rge" && r.source === "rge", m.urls);
+  const quarts = function (c) { const u = new Uint8Array(c).map(function (_, i) { return i % 251; }), q4 = Math.ceil(u.length / 4) + 1; return [0, 1, 2, 3].map(function (i) { return u.slice(i * q4, (i + 1) * q4); }); };
+  const avance = [];
+  m = moteur({ flux: quarts }); r = await m.S.relief(BOITE, undefined, undefined, plein, function (src, n, total) { avance.push([src, n / total]); });
+  const recu = new Uint8Array(r.z.buffer);
+  t("réponse suivie morceau par morceau : part vraiment reçue, octets remis bout à bout", avance.length === 5 && avance[0][1] === 0 && avance[4][1] === 1 && pres(avance[2][1], 0.5, 0.01) && avance.every(function (x) { return x[0] === "lidar"; }) &&
+    recu.every(function (v, i) { return v === i % 251; }), avance);
   m = moteur({}); r = await m.S.relief(BOITE, undefined, "rge", function () { return false; });
   t("relief demandé dans une source précise : celle-là seulement", m.urls.map(source).join() === "rge" && r.source === "rge", m.urls);
   m = moteur({ reponse: function () { return new TextEncoder().encode("<ServiceExceptionReport/>").buffer; } });
@@ -159,6 +167,8 @@ const plein = function () { return true; };
   t("à la fermeture, tout est rendu à la carte graphique", /rd\.forceContextLoss\(\);\n\s*cv\.width = cv\.height = 0;/.test(s) && /onClose: function \(\) \{ _liberer\(v\); \}/.test(e) && /v\.scene\.liberer\(\)/.test(e));
   t("three.js : le fichier de la vue 3D, chargé à l'ouverture seulement", /const URL_THREE = "lib\/three\/three\.module\.js";/.test(e) && fs.existsSync("lib/three/three.module.js") && !/src="[^"]*three/.test(lire("index.html")));
   t("même relief pour le bloc et la coupe : passage au RGE ALTI des deux, en une fois", /if \(r\.source !== depart\) \{\s*const appliquer = await h\.auRge\(v\.ctrl\.signal\);\s*if \(!ici\(\)\) return;\s*appliquer\(\);/.test(e));
+  t("attente : la barre commune de l'outil, aucune autre", (e.match(/F\.progression\(/g) || []).length === 1 && /F\.avancer\(boite, part, etapes\)/.test(e) && !/kta-soussol-tourne|spinner|loader/.test(e) && !/_dire\(v, _t\("attente"\)\)/.test(e));
+  t("forages non reçus : le bloc s'ouvre et le dit sur la scène", /foragesManquent: function/.test(co) && /v\.sansForages \? '<li class="kta-tx-warn">/.test(e) && !/foragesManquent\(\)\) (return|throw)/.test(e));
   t("à plat et approximatif : écrit en permanence sur la scène", /class="kta-bloc-reserve">' \+ esc\(_t\("plat"\)\) \+ "<br>" \+ esc\(_t\("reserve"\)\)/.test(e));
   t("consultation seule : ni session, ni préférence, ni nom ou place du plan", !/localStorage|sessionStorage|indexedDB|saveSession|PLAN_CONFIG|_currentLoadedPlanId|formatGpsCoords|ktaEnregistrerFichier/.test(e + s + code(CALCUL)));
   const cles = Array.from(new Set(Array.from(e.matchAll(/_t\("([\w.]+)"[,)]/g), function (x) { return x[1]; }).concat(["relancer", "reessayer", "coupe", "transparence", "hauteurs"],
