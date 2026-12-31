@@ -61,7 +61,8 @@ ou de l'endroit affiché, **sans avoir de plan calé, ni même de plan**.
 Décisions des 27, 28 et 29/12/2026 :
 
 1. **Ligne droite à deux points**, posés au doigt puis déplaçables ; pas de ligne brisée. Vue de profil, à plat, sans bloc 3D.
-2. **Surface = relief de l'IGN**, le long de la ligne. La ligne part arrondie et l'écran le dit avant l'envoi ; rien ne part
+2. **Surface = relief de l'IGN**, le long de la ligne : LiDAR HD (sol nu, 50 cm) quand il la couvre entière, sinon RGE ALTI d'un bout à
+   l'autre, jamais les deux (31/12/2026). La source se lit à l'écran et dans l'image, avec ce que le LiDAR ne voit pas. La ligne part arrondie et l'écran le dit avant l'envoi ; rien ne part
    sans « Voir la coupe ».
 3. **Forages à moins de 100 m de la ligne**, réglable à 50 ou 250 m ; ceux qui en sont loin sont plus pâles, avec leur distance.
    Ils arrivent avec les couches, sans recherche faite avant, et se posent aussi sur la carte tant que la ligne est là.
@@ -145,8 +146,11 @@ Tous sans clé, en CORS ouvert, interrogés depuis le navigateur. Vérifiés à 
 | Mouvements de terrain | `https://geoservices.brgm.fr/risques` | `MVT_LOCALISE` |
 | Cavités | `https://geoservices.brgm.fr/risques` | `CAVITE_LOCALISEE` |
 | Position d'une ville | `https://data.geopf.fr/geocodage/search` | communes, puis la mairie du même nom (le point d'une commune est le centre de son contour, parfois à 3 km du bourg) |
-| Altitude du sol | `https://data.geopf.fr/altimetrie/…/elevation.json` | `ign_rge_alti_wld` |
-| Relief le long d'une ligne | `https://data.geopf.fr/altimetrie/…/elevationLine.json` | `ign_rge_alti_wld`, 20 à 200 points ; -99999 hors couverture (mer, étranger) |
+| Altitude du sol | `https://data.geopf.fr/altimetrie/…/elevation.json` | `ign_lidar_hd_mnt_mono_wld`, sinon `ign_rge_alti_wld` |
+| Relief le long d'une ligne | `https://data.geopf.fr/altimetrie/…/elevationLine.json` | les deux mêmes, 20 à 400 points ; hors couverture -99999, -9999 ou une valeur absurde au bord d'une dalle |
+
+LiDAR HD (essais à la main du 31/12/2026, lieux publics) : la ressource `mono` couvre la métropole, la Corse et La Réunion ; `multi` répond « sans donnée »
+à La Réunion. Martinique et Guyane : RGE ALTI seul. Une ligne de 400 points prend moins d'une seconde, parfois 9 s hors couverture (délai : 15 s).
 
 Le site InfoTerre, l'API Géorisques et les fiches d'ouvrage du BRGM ne répondaient pas : aucun lien n'y mène.
 Ce qui part : un rectangle arrondi à ~100 m vers l'extérieur (BRGM), celui d'un plan bien plus largement (§ Mode plan) ; pour les
@@ -159,7 +163,7 @@ Jamais la position de l'appareil ni un contenu de plan.
 | Source | Licence | Ce qu'elle demande | Où c'est écrit |
 |---|---|---|---|
 | BRGM | Licence Ouverte 2.0 (Etalab) | citer la source et la date des données, ne pas les altérer | « Conditions d'utilisation des données » d'InfoTerre (lue le 26/12/2026 dans les archives du web, le site étant fermé) |
-| IGN (fonds, villes, altitude) | Licence Ouverte 2.0 (Etalab) | citer la source et la date | fiches des jeux de l'IGN sur data.gouv.fr |
+| IGN (fonds, villes, altitude, LiDAR HD) | Licence Ouverte 2.0 (Etalab) | citer la source et la date | fiches des jeux de l'IGN sur data.gouv.fr |
 | OpenStreetMap | ODbL | créditer et mener à la licence | openstreetmap.org/copyright |
 
 Aucune autorisation à demander au BRGM. Sa licence vaut « sauf mention contraire » : une couche ajoutée = relire sa fiche.
@@ -176,6 +180,8 @@ Ces licences s'affichent au pied de la carte et dans la fenêtre « En savoir pl
   parfois coupé : `decoder` et `convertir` les réparent, sans rien inventer.
 - Une cavité « anthropique » du BSS peut n'être qu'une tranchée : elle reste un ouvrage déclaré.
 - L'absence de point ne dit rien du sous-sol.
+- **LiDAR HD** : le ciel ne voit pas sous terre. Il donne la forme du sol, ni galerie ni vide, et un creux n'est pas forcément un fontis.
+  Sous un bâtiment, l'IGN reconstitue le sol. Couverture incomplète, zones interdites de survol comprises.
 - **CSP** : sans ses trois domaines dans `connect-src`, ce qui en dépend échoue et l'outil le dit (sans `data.geoscience.fr`, la coupe s'ouvre sans couches)
   (`docker/nginx-docker.conf`, `docs/nginx-csp-config.conf`).
 

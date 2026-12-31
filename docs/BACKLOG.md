@@ -126,6 +126,11 @@
   `qui: Claude · action: topo (entrée, vitesse, pause, niveaux) puis QCM et lot · fini: une trace se rejoue en 3D comme
   en 2D, checkup vert · depuis: 02/12/2026 · taille: M · id: vue3d-rejouer-sortie · après: tracker-precision-pas`
 
+- **Relief LiDAR : repérer les creux tout seul** — proposer les cuvettes du relief LiDAR HD (fontis possibles) sur la carte. Un creux n'est pas
+  forcément un fontis : le risque est d'affirmer. Le fond « IGN – relief LiDAR » les montre déjà à l'œil (`vue-osm.md` § Fonds de carte).
+  `qui: Claude · action: QCM avec KARMA (où, seuils, mots employés) · fini: décision écrite, lot cadré ou piste fermée · depuis: 31/12/2026
+  · taille: M · id: lidar-detecter-creux`
+
 ## Entrant
 
 - **App en fenêtre sur iPad : pastilles du système** — la carte de l'accueil en grand réserve 88 px à gauche de son

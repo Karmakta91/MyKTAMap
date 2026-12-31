@@ -50,7 +50,7 @@
 
 ---
 
-## 🗺️ Fonds de carte : OpenStreetMap, IGN aérien, IGN plan (`js/fondsCarte.js`)
+## 🗺️ Fonds de carte : OpenStreetMap, IGN aérien, IGN plan, relief LiDAR (`js/fondsCarte.js`)
 
 **Une seule table** (`window.KtaFondsCarte`) porte, pour chaque fond, son URL de tuile, son zoom max et son
 attribution. Aucune autre URL de tuile n'est écrite dans `osmView.js`, `fondOsmPlan.js`,
@@ -61,6 +61,7 @@ attribution. Aucune autre URL de tuile n'est écrite dans `osmView.js`, `fondOsm
 | `osm` (défaut) | OpenStreetMap | `tile.openstreetmap.org/{z}/{x}/{y}.png` | 19 | « © OpenStreetMap (ODbL) » (liens copyright et licence) |
 | `ign-aerien` | `ORTHOIMAGERY.ORTHOPHOTOS`, JPEG | WMTS `data.geopf.fr`, `TILEMATRIXSET=PM` | 19 | « © IGN – Géoplateforme (Licence Ouverte 2.0) » (liens cartes.gouv.fr et licence) |
 | `ign-plan` | `GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2`, PNG | idem | 19 | idem |
+| `ign-lidar` | `IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW`, PNG | idem | 18 | « © IGN – MNT LiDAR HD (Licence Ouverte 2.0) » (licence `lov2` de la fiche « MNT LiDAR HD » de l'IGN sur data.gouv.fr) |
 
 - **Choix de l'appareil**, partagé par les vues : `localStorage` `myktamap_fond_carte_v1` (lecture et écriture en
   try/catch ; écriture refusée → le choix vaut pour la page). `KtaFondsCarte.choisir(id)` émet `kta:fondCarteChange`
@@ -70,18 +71,28 @@ attribution. Aucune autre URL de tuile n'est écrite dans `osmView.js`, `fondOsm
   premier bandeau de la Vue carte et `#ktaOsmFiltersFond` en tête de la fenêtre « Plans & filtres de la carte » (≡ du
   widget de l'accueil), un seul gabarit `KtaFondsCarte.htmlSelecteur(id)` relié par `brancherSelecteur(select)` ;
   liste `[data-fond-osm='fond']` dans le panneau du bouton carte du plan (`htmlOptions()`, sa propre mise en page).
+  Sous chaque liste, `htmlNote()` dit en une phrase ce que le fond choisi ne montre pas (champ `note` de la table) ; vide et
+  cachée pour les autres fonds, elle suit `kta:fondCarteChange`.
   ⚠️ Un sélecteur marqué `data-kta-fond-choix` suit seul un changement venu d'ailleurs (`fondsCarte.js`, écouteur
   de `kta:fondCarteChange`). Le Mode Secours **suit** le dernier choix, sans réglage propre (décision produit).
+- **Relief LiDAR** : ombrage du sol nu au pas de 50 cm (végétation et bâtiments enlevés). Il aide à lire un fontis, un ancien front, une
+  entrée effondrée. ⚠️ Il ne voit pas sous terre : la phrase sous le sélecteur et le guide disent « ni galerie ni vide », et qu'un creux
+  n'est pas forcément un fontis. Sous un bâtiment, l'IGN reconstitue le sol : de larges facettes, à ne pas lire comme une forme réelle.
 - **Tuiles jointes** (classe `kta-fond-carte`, posée par `creerCouche`, `style.css`) : posées sur une fraction de pixel
   (carte à une hauteur non entière, vue tournée, zoom en cours), deux tuiles laissent voir le fond sombre de la carte
   en lignes. Elles se recouvrent d'un demi-pixel (écran à 1,5 point par pixel et plus) ou d'un pixel (vue tournée),
   sans le `plus-lighter` de Leaflet qui éclaircirait le recouvrement. Écran simple, vue droite : rien ne change.
   Capture du briefing (Secours) : sans recouvrement, elle est dessinée à l'échelle 1. Le zoom **au repos** est toujours
   entier (`zoomSnap`) : il n'est pas la cause. Garde-fou : `checkup-accueil-structures.js` (partie E).
-- **Zooms** : le GetCapabilities de `data.geopf.fr` annonce les deux couches IGN sur la grille `PM_0_19` (zooms 0 à 19) ;
-  `PM` est servi aussi. Au-delà, la tuile 19 est agrandie (`maxNativeZoom`, ou le plafond du fond sous le plan).
-- **Hors couverture** : l'IGN répond 404 hors de ses données (mesuré une fois, à la main, en pleine mer). Une seule
-  règle, sans polygone de couverture à tenir à jour : **chaque tuile IGN en erreur est remplacée par la tuile OSM**
+- **Zooms** : l'IGN sert les photos et le plan du zoom 0 au 19, le relief LiDAR du 0 au 18 (404 au 19), sur la grille `PM`. Toutes les
+  cartes montent à 19 (`ZOOM_CARTE`), quel que soit le fond ; au-delà de `zoomMax`, la dernière tuile est agrandie (`maxNativeZoom`,
+  ou le plafond du fond sous le plan). 🩸 Agrandie, une tuile Leaflet fait 512 px : `kta-tuile-double` porte son recouvrement, la
+  règle des tuiles de 256 px (`!important`) la réduirait de moitié.
+- **Hors couverture** : l'IGN répond 404 hors de ses données. Pour le relief LiDAR, il répond 404 **ou** 200 avec une tuile
+  transparente, et une tuile en partie vide au bord du relevé (mesuré à la main). Une seule
+  règle, sans polygone de couverture à tenir à jour : **chaque tuile IGN en erreur est remplacée par la tuile OSM, chaque tuile
+  trouée la reçoit dessous** (`trous` dans la table, `aDesTrous` lit l'image en réduction ; image de fond de la tuile sous Leaflet,
+  `_superposer` sous le plan). Un gris uni à la place passerait pour un sol plat. Une demande par tuile et par service, jamais de reprise
   (`KtaFondsCarte.creerCouche` pour Leaflet, `fondOsmPlan.js > _imageOsm` pour le canvas), et le crédit OSM
   s'ajoute au premier remplacement (§ Crédit des données ci-dessous). Une image refusée par la CSP tombe dans la même règle : un serveur dont la
   CSP n'autorise pas encore `data.geopf.fr` montre de l'OSM sous l'étiquette IGN, avec les deux attributions.
@@ -125,7 +136,8 @@ attribution. Aucune autre URL de tuile n'est écrite dans `osmView.js`, `fondOsm
 🛡️ `scripts/smoke/checkup-fonds-carte.js` (Vue carte V1-V8, crédits V1-V3b et P1-P5, crédit jamais masquable K1, widget de
 l'accueil A1-A4, briefing Secours S1-S2 et son crédit, case décochée et incognito A5/S3-S4 : zéro requête de tuile,
 téléphone 390 px sombre et clair M1-M5 : crédit lisible sans recouvrir de bouton, bouton de sauvegarde grisé lisible),
-`checkup-fond-osm.js` F8 et F13 (fond sous le plan) : tuiles
+`checkup-fond-osm.js` F8 et F13 (fond sous le plan), `checkup-fond-lidar.js` (relief LiDAR sous Chromium et WebKit : zoom 19, tuiles
+transparentes ou à moitié vides, phrase, choix retenu, zéro requête sans la case) : tuiles
 OSM et IGN fabriquées par le harnais, aucune requête réelle. `scripts/check-plan-offline.js` §9 : `sw.js` n'intercepte
 pas `data.geopf.fr`.
 
@@ -1484,7 +1496,7 @@ ligne, elle passe sous le message : `osmHomePreview.js > _ajouterSousSol`), lign
 
 L'altitude fournie par le BRGM est une ligne de la fiche. Absente (vide, nulle, 0, hors de -50 à 5 000 m :
 `_altitudeSol`), un bouton « Altitude du sol » prend sa place ; la réponse de l'IGN le remplace par la ligne, marquée
-« (IGN) ». Grisé avec sa raison quand rien ne peut partir. 🩸 La fiche est une popup de la carte, pas du marqueur :
+« (IGN, LiDAR HD, 50 cm) » ou « (IGN, RGE ALTI) ». Grisé avec sa raison quand rien ne peut partir. 🩸 La fiche est une popup de la carte, pas du marqueur :
 l'autoPan retire et repose les marqueurs.
 
 ### Résultats
@@ -1527,18 +1539,29 @@ galeries, point choisi). Tant qu'elle est active, `_majBande` appelle `K.remplir
 - **Ligne déplacée** : pendant le geste la coupe est dite périmée et pâlit ; au lâcher elle se ferme et la bande propose « Voir la coupe ».
 
 - 🔒 **Un geste.** `KtaSousSol.profil(a, b)` puis `.couches(rects)` sont appelés par « Voir la coupe » seul ; les bouts partent toujours à
-  4 décimales, sans réglage. La même ligne revue ne redemande rien ; des couches en panne se redemandent sans le relief. Sur un plan, `altitude` du point choisi part avec (arrondie) ;
+  4 décimales, sans réglage ; le nombre de points se compte sur les bouts arrondis, sinon il dirait la longueur vraie. La même ligne revue ne redemande rien ; des couches en panne se redemandent sans le relief. Sur un plan, `altitude` du point choisi part avec (arrondie) ;
   en panne, la coupe s'ouvre sans galeries et le dit.
 - **Pose** : le toucher est pris en **capture** sur le conteneur, ni fiche ni outil ne le voit. 🩸 Ne pas armer un « mode clic
   carte » : `mapBearing.js` redresserait la vue. Poignées de 44 px déplacées à la main (`mouseEventToLatLng` suit la rotation, le
   glissé des marqueurs de Leaflet non). Pendant le glissé, trois traits SVG bougent, ni la carte ni la bande ne se refont.
-- **Bornes** : 50 m à 10 km (`LONG_MIN`, `LONG_MAX`), le diamètre de la plus grande zone ; relief demandé en 20 à 400 points. Trop longue, le bout touché revient sur la ligne et c'est dit ; trop courte,
+- **Bornes** : 50 m à 10 km (`LONG_MIN`, `LONG_MAX`), le diamètre de la plus grande zone ; relief demandé en 20 à 400 points, un tous les 2 m environ au LiDAR HD, tous les 10 m au RGE ALTI. Trop longue, le bout touché revient sur la ligne et c'est dit ; trop courte,
   le bouton est grisé. `_montrerLigne` ramène les deux bouts au-dessus de la bande.
 - **Galeries** : pièces convexes de `KtaGalerie.modele(niveau)` coupées par la ligne en pixels du plan, rapportées à sa longueur.
   Niveaux de `_solsDesNiveaux` (table d'usine = rien). Altitude = sol de l'IGN au point choisi − profondeur ; épaisseur jusqu'au
   **plafond** (`getNiveauVertical(n).hauteurM`), min et max sur le relief. Point : pref `pointSol` (`config.js >
   getPlanPointSol`), en fractions de l'image, jamais exportée.
-- **Relief absent** (mer, étranger : -99999) : rien n'est dessiné ni interpolé dans le trou, et la part est dite.
+- **Relief : une seule source par ligne** (`sousSolDonnees.js > RELIEFS`, `_auMieux`). `profil` et `altitude` demandent le LiDAR HD ; s'il
+  manque sur un seul point, ne va pas jusqu'à B, répond en erreur ou trop tard, la **ligne entière** est redemandée au RGE ALTI, jamais un
+  mélange : la différence des deux reliefs dessinerait une marche qui n'existe pas. Deux demandes au plus. Le point choisi d'un plan est lu dans le
+  relief de la ligne (`_memeRelief`) ; LiDAR absent là seulement, la ligne repasse au RGE ALTI avec lui. Rien n'est gardé d'une coupe à
+  l'autre session : pas de relief ancien à convertir.
+- 🩸 **« Sans donnée » de l'IGN** : HTTP 200, z à -99999 **ou** -9999, et des valeurs mêlées absurdes au bord d'une dalle (-353, -4999). Une altitude hors de
+  `ALTI_MIN`…`ALTI_MAX` (-50 à 5 000 m) est inconnue.
+- **429** : les demandes d'altitude partent l'une après l'autre (`_altimetrie`) ; un 429 s'attend (1, 2,5 puis 5 s) avant d'être dit en panne, sans
+  essayer l'autre relief (même service, même refus). La porte est relue à chaque essai.
+- **Source lisible** : `o.relief` donne la légende (« Surface du sol (IGN, LiDAR HD, 50 cm) »), la ligne de source datée et, au LiDAR, la phrase
+  `reserveLidar`, à l'écran comme dans l'image.
+- **Relief absent** des deux (mer, étranger) : rien n'est dessiné ni interpolé dans le trou, et la part est dite.
 - **Dessin** : terrain d'une seule teinte = rien n'est connu ; jamais de dégradé ni de motif. Grossissement = celui de
   l'échelle calculée. Teintes : jetons `--kta-coupe-*`, relus à chaque dessin. Le repère est un trait HTML par-dessus le canvas :
   le suivre ne redessine rien.
