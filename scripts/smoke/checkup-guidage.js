@@ -5,8 +5,8 @@
 // =====================================================================
 // Dans l'app réelle, en taille téléphone (390×844), ce que scripts/check-guidage.js (logique, réseaux
 // fictifs) ne voit pas : rendu, câblage au tracker, en-tête, colonnes de boutons, écran XL.
-// Ouvre le plan listé par `data/index.json` (le relevé fictif s'il y est) et choisit deux points nommés :
-// aucun nom de plan ni de point ici.
+// Ouvre le plan listé par `data/index.json` (le relevé fictif s'il y est) et y sème ses galeries et ses deux points :
+// il ne dépend pas du contenu du relevé.
 //   G1 bandeau sous l'en-tête, entre les colonnes de boutons · G2 raccord à vol d'oiseau en pointillé ·
 //   G3 feuille de route · G4 la consigne change en avançant · G5 écart → « Hors itinéraire ? » + 3 boutons ·
 //   G6 consigne reprise sur l'écran XL · G8 urgence sans croix · G9 suivi arrêté : bandeau gardé si
@@ -84,21 +84,32 @@ function inf(msg) { console.log("  •  " + msg); }
     await page.waitForTimeout(3000);
     ok("plan chargé, ItiGuidage présent");
 
-    // Deux points nommés à 60–250 m (calcul court)
+    // Réseau et points semés en mémoire (m depuis le centre de l'image) : le checkup ne dépend pas du relevé ouvert.
+    // Trajet de 200 m : tout droit, virage au carrefour, puis la galerie du haut.
+    await attendre(page, function () {
+      return !document.getElementById("splashOverlay") && !document.getElementById("kta-rideau-boot");
+    }, 30000);
     const choix = await page.evaluate(function () {
-      const e = Number(window.APP_CONFIG.scale) || 1;
-      const pts = [].concat(window.getEditorPoints ? window.getEditorPoints() : [],
-                            window.getAllEmbeddedPoints ? window.getAllEmbeddedPoints() : [])
-        .filter(function (p) { return p && p.nom && typeof p.x === "number"; });
-      for (let i = 0; i < pts.length; i++) {
-        for (let j = 0; j < pts.length; j++) {
-          const d = Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y) / e;
-          if (i !== j && d > 60 && d < 250) return { a: pts[i], b: pts[j], d: Math.round(d) };
-        }
-      }
-      return null;
+      const m = document.getElementById("kta-session-modal");
+      if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
+      const e = Number(window.APP_CONFIG.scale) || 1, pl = window.PLAN_CONFIG.plan;
+      const P = function (x, y) { return { x: pl.imageWidth / 2 + x * e, y: pl.imageHeight / 2 + y * e, level: 0 }; };
+      const vide = function () { return []; };
+      window.getAllEmbeddedRoads = window.getAllEmbeddedZones = window.getAllEmbeddedPoints = vide;
+      window.getAllEmbeddedStructures = vide;
+      window._ktaDataPolygons = []; window._ktaDataStructurePolygons = [];
+      window.APP_CONFIG.multiLevel = false; window.APP_CONFIG.smartNav = false;
+      window.setStructures([]); window.setZones([]);
+      window.setRoads([
+        { uid: "rd_gu_a", type: "principal", level: 0, points: [P(-120, 0), P(120, 0)] },
+        { uid: "rd_gu_b", type: "secondaire", level: 0, points: [P(-40, 40), P(-40, -30)] },
+        { uid: "rd_gu_c", type: "secondaire", level: 0, points: [P(0, 0), P(0, -60), P(120, -60)] }
+      ]);
+      const a = Object.assign({ uid: "pt_gu_a", nom: "Départ fictif", tags: ["salle"] }, P(-80, 0));
+      const b = Object.assign({ uid: "pt_gu_b", nom: "Arrivée fictive", tags: ["salle"] }, P(60, -60));
+      window.setEditorPoints([a, b]);
+      return { a: a, b: b, d: Math.round(Math.hypot(a.x - b.x, a.y - b.y) / e) };
     });
-    if (!choix) { pb("aucune paire de points nommés à 60–250 m : checkup impossible sur ce plan"); throw new Error("stop"); }
     inf("trajet entre deux points nommés à ~" + choix.d + " m à vol d'oiseau");
 
     // Position fictive pilotée par le test (le tracker n'a pas de capteurs ici).
@@ -169,10 +180,12 @@ function inf(msg) { console.log("  •  " + msg); }
         const st = window.ItiGuidage.etat();
         if (textes[textes.length - 1] !== st.principal) textes.push(st.principal);
       }
-      return { n: textes.length, premiers: textes.slice(0, 4), mode: window.ItiGuidage.etat().mode };
+      return { n: textes.length, premiers: textes.slice(0, 4), virage: textes.find(function (t) { return /tourner/.test(t); }) || "", mode: window.ItiGuidage.etat().mode };
     });
     if (g4.n < 2) pb("G4 : le bandeau ne change pas quand on avance");
     else ok("G4 : " + g4.n + " textes successifs — " + g4.premiers.join(" | "));
+    if (!/tourner à gauche/.test(g4.virage)) pb("G4 : le virage du carrefour n'est pas annoncé à gauche — « " + g4.virage + " »");
+    else ok("G4 : virage annoncé — « " + g4.virage + " »");
     if (g4.mode !== "guide") pb("G4 : fausse alerte en suivant le trajet (" + g4.mode + ")");
     await shot("g4-en-route");
 

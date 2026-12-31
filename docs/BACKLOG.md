@@ -40,7 +40,7 @@
   `qui: KARMA · action: marcher une minute en Élevé, compteur allumé, dire si ça scintille ou saccade encore, puis envoyer le rapport de « Mesurer la 3D »
   · fini: Élevé validé ou réglages demandés · depuis: 26/12/2026 · taille: S · id: vue3d-rendu-enrichi`
 
-- **Outil « Sous-sol » (données publiques BRGM, altitude IGN)** — livré en v2.43.0 ; sur dev depuis : coupe du terrain avec
+- **Outil « Sous-sol » (données publiques BRGM, altitude IGN)** — livré en v2.43.0 ; en v2.44.0 : coupe du terrain avec
   ses couches (Île-de-France), à côté de la carte ou en plein écran, profondeur d'un niveau calée sur un forage. Jamais
   essayé sur appareil : fluidité, et attente d'une coupe en 4G (~5,5 Mo pour 1,6 km) : `docs/ETUDE_SOUS_SOL.md`.
   `qui: KARMA · action: sur iPad et iPhone, chercher à 5 km dans une grande ville, tracer une coupe en Île-de-France et y
@@ -48,7 +48,7 @@
   · id: sous-sol-brgm`
 
 - **Couches géologiques : relecture par un géologue** — noms, ordre et couleurs des formations viennent de codes traduits
-  par nous ; une couche mal nommée ne se voit dans aucun test. À faire avant la prod.
+  par nous ; une couche mal nommée ne se voit dans aucun test. En prod depuis la v2.44.0 (30/12/2026) sans cette relecture.
   `qui: KARMA · action: montrer deux ou trois coupes et la table des formations à un géologue, rapporter ses remarques
   · fini: table validée ou corrigée · depuis: 29/12/2026 · taille: S · id: sous-sol-relecture-geologue`
 
@@ -81,7 +81,7 @@
   inchangées à moins de 0,1 m, calage 2 points, checkup vert · depuis: 06/12/2026 · taille: S · id: regenerer-redresse`
 
 - **Outil Sous-sol : lien vers la fiche BRGM d'un forage** — décidé le 28/12/2026 avec « Caler la profondeur », pas posé : InfoTerre est
-  fermé depuis octobre 2026, sa refonte était annoncée pour fin décembre. La fenêtre donne la référence à citer et dit le site fermé
+  fermé depuis octobre 2026, sa refonte était annoncée pour fin décembre (toujours fermé le 31/12). La fenêtre donne la référence à citer et dit le site fermé
   (`calforage.coupe`, 3 langues, et les 3 guides) : à corriger le jour de la réouverture.
   `qui: Claude · action: regarder infoterre.brgm.fr ; rouvert, relever l'adresse d'une fiche par référence et poser le lien
   · fini: la fiche du forage s'ouvre depuis la fenêtre, phrase « site fermé » retirée · depuis: 28/12/2026 · taille: XS · id: sous-sol-lien-fiche`
@@ -164,8 +164,3 @@
 - **Coupe du terrain : autres régions** — noms et couleurs des formations pour l'Île-de-France seule ; ailleurs, il faut une
   table de codes par région, puis une relecture par un géologue.
   `id: sous-sol-autres-regions`
-
-- **checkup-guidage en panne** — ✅ vu (29/12/2026), Chromium et WebKit : « aucune paire de points nommés à 60–250 m », le
-  relevé fictif n'a plus les points attendus. Le checkup doit semer les siens, comme checkup-calques-groupe.js son calque ;
-  le bandeau reste couvert par checkup-guidage-bandeau.js (58 contrôles verts).
-  `id: checkup-guidage-points`
