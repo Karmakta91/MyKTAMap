@@ -399,7 +399,7 @@
     _etiquette(v, _t("nord"), nd + n.d * k * 0.04, ne + n.e * k * 0.04, (zn === null ? v.G.max : zn), "kta-bloc-nord");
     v.forages.slice(0, NOMS_MAX).forEach(function (f) { _etiquette(v, F.nomDe(f.o), f.d, f.e, f.tete); });
   }
-  // Les premières de la liste gardent leur place ; une étiquette qui en couvrirait une autre se tait.
+  // Les premières de la liste gardent leur place ; une étiquette qui en couvrirait une autre, ou que le bord couperait, se tait.
   function _placerEtiquettes(v) {
     if (!v.scene) return;
     const zone = _q(v, ".kta-bloc-scene"), l = zone.clientWidth, haut = zone.clientHeight, pris = [], etat = v.scene.etat();
@@ -409,7 +409,7 @@
       if (!p) { x.el.style.visibility = "hidden"; return; }
       const w = (x.large = x.large || x.el.offsetWidth) / 2 + 4, h = (x.haut = x.haut || x.el.offsetHeight) + (x === v.bulle ? 18 : 6), est = x === v.bulle || v.bouts.indexOf(x) >= 0;
       const px = est ? Math.max(w, Math.min(l - w, p.x)) : p.x, py = est ? Math.max(h, Math.min(haut, p.y)) : p.y, r = [px - w, py - h, px + w, py];
-      const gene = pris.some(function (q) { return r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]; });
+      const gene = r[0] < -1 || r[2] > l + 1 || r[1] < -1 || r[3] > haut + 1 || pris.some(function (q) { return r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]; });
       x.el.style.visibility = gene ? "hidden" : "visible";
       if (gene) return;
       pris.push(r);

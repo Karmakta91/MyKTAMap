@@ -726,14 +726,14 @@ async function ecrans(navig, fermer) {
       const replie = await vu(p, "[data-bloc='reglages']");
       const x = await p.evaluate(function () {
         const r = function (q) { const e = document.querySelector(q); return e ? e.getBoundingClientRect() : null; }, s2 = r(".kta-bloc-scene"), c = r(".kta-bloc-boite .kta-panneau-close"), cv = document.querySelector(".kta-bloc-vue");
-        return { scene: [Math.round(s2.width), Math.round(s2.height)], croix: c.top >= 0 && c.right <= window.innerWidth && c.right > window.innerWidth * 0.7, taille: Math.abs(cv.width - Math.floor(cv.clientWidth * Math.min(2, window.devicePixelRatio))) <= 1 };
+        return { scene: [Math.round(s2.width), Math.round(s2.height)], croix: c.top >= 0 && c.right <= window.innerWidth && c.right > window.innerWidth * 0.7, etiquettes: Array.from(document.querySelectorAll(".kta-bloc-etiquette")).filter(function (e) { const q = e.getBoundingClientRect(); return getComputedStyle(e).visibility === "visible" && (q.left < s2.left - 0.5 || q.right > s2.right + 0.5 || q.top < s2.top - 0.5); }).map(function (e) { return e.textContent; }), taille: Math.abs(cv.width - Math.floor(cv.clientWidth * Math.min(2, window.devicePixelRatio))) <= 1 };
       });
       if (replie) {
         await presser(p, "reglages");
         await capture(p, "t-" + nom + "-" + theme + "-reglages");
       }
       const m = await p.evaluate(MESURE, BLOC), k = await p.evaluate(CONTRASTE, BLOC + " .kta-bloc-bas"), regle = await vu(p, "[name='kta-bloc-transparence']");
-      verif(nom + " " + theme + " : rien de coupé, croix en haut à droite, cibles, contrastes, scène d'au moins 200 px", !m.hors.length && !m.petits.length && !k.length && x.croix && x.taille && x.scene[1] >= 200 && x.scene[0] >= 200 && regle, [m, k, x, regle]);
+      verif(nom + " " + theme + " : rien de coupé, croix en haut à droite, cibles, contrastes, scène d'au moins 200 px", !m.hors.length && !m.petits.length && !k.length && !x.etiquettes.length && x.croix && x.taille && x.scene[1] >= 200 && x.scene[0] >= 200 && regle, [m, k, x, regle]);
       if (replie) await presser(p, "reglages");
     }
     await fermer(s);
