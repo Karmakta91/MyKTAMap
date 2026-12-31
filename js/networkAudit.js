@@ -43,7 +43,7 @@
       "blob: URLs (références locales au navigateur — utilisées par le tiling V2 pour servir les tuiles d'image depuis le ZIP en mémoire ; aucune fuite réseau possible)",
       "data: URLs (base64 inline — icônes SVG embarquées dans le code, exports image ; aucune fuite réseau possible)",
       "OpenStreetMap (tile.openstreetmap.org) — fond de la Vue carte, en lecture seule, coupé si tu décoches « Fonds de carte »",
-      "IGN (data.geopf.fr) — fonds IGN aérien et plan, seulement si tu les choisis, en lecture seule, coupés si tu décoches « Fonds de carte »",
+      "IGN (data.geopf.fr) — fonds IGN (photos aériennes, plan, relief LiDAR), seulement si tu les choisis, en lecture seule, coupés si tu décoches « Fonds de carte »",
       "BRGM (geoservices.brgm.fr, data.geoscience.fr) — outil Sous-sol, seulement quand tu lances une recherche, demandes une coupe du terrain ou les couches d'un forage : reçoit la zone cherchée ou celle de la coupe (des rectangles ; sur un plan ouvert, élargis et arrondis), renvoie les données publiques du sous-sol ; coupé si tu décoches « Outil Sous-sol »",
       "IGN (data.geopf.fr) — outil Sous-sol, seulement quand tu le demandes : reçoit le nom de la ville tapée ou le point dont tu demandes l'altitude (sur un plan, arrondi à une dizaine de mètres), ou les deux bouts de la ligne d'une coupe du terrain, toujours arrondis ; coupé si tu décoches « Outil Sous-sol », pas « Fonds de carte »"
     ];

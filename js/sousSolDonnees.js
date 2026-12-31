@@ -18,6 +18,8 @@
 // 🩸 BRGM : 1 000 objets au plus par réponse quel que soit COUNT, sans total (numberMatched plafonne aussi) : pages
 //   par STARTINDEX. PROPERTYNAME est ignoré en GeoJSON : ~4 ko par forage, tous les champs reviennent.
 // 🩸 Couche sans objet dans l'emprise : réponse 200 en JSON, corps VIDE (zéro octet). C'est un zéro, pas une panne.
+// 🩸 IGN, altitudes : « sans donnée » vaut -99999 ou -9999 selon le cas, et le bord d'une dalle rend des valeurs mêlées à ce
+//   nombre (-353, -4999) ; hors de ALTI_MIN…ALTI_MAX, l'altitude est inconnue. Deux demandes à la fois : 429 (_altimetrie).
 // 🩸 Réponses parfois en UTF-8 invalide (octet latin-1, lettre coupée en fin de champ) : `decoder`, jamais resp.json().
 // Garde-fou : scripts/check-sous-sol.js · checkup : scripts/smoke/checkup-sous-sol.js
 // Doc : docs/ETUDE_SOUS_SOL.md, docs/architecture/vue-osm.md (Outil Sous-sol).
@@ -50,6 +52,16 @@
   ];
   // Codes type_mvt du BRGM, dans l'ordre de la légende du service (GetLegendGraphic de MVT_LOCALISE).
   const TYPES_MVT = { "1": "glissement", "2": "eboulement", "3": "coulee", "4": "effondrement", "5": "erosion" };
+
+  // Reliefs de l'IGN, du plus fin au repli ; `pas` : distance demandée entre deux points d'une coupe (m).
+  // ⚠️ contrat (décision produit) : une ligne n'a qu'UNE source. Le LiDAR HD manque quelque part sur la ligne : toute la ligne
+  //   vient du RGE ALTI ; les mêler dessinerait une marche qui n'existe pas.
+  const RELIEFS = {
+    lidar: { ressource: "ign_lidar_hd_mnt_mono_wld", pas: 2, delai: 15000 },
+    rge: { ressource: "ign_rge_alti_wld", pas: 10, delai: DELAI_MS }
+  };
+  const ALTI_MIN = -50, ALTI_MAX = 5000;
+  const PAUSES_429 = [1000, 2500, 5000];
 
   // Erreur à code : "service" | "incognito" | "coupe" | "horsligne" | "csp" | "delai" | "reseau" | "http" |
   // "reponse" | "annule" | "stockage". L'interface la traduit (soussol.err.<code>).
@@ -101,20 +113,20 @@
   });
 
   // GET sans cookie ni référent → octets de la réponse. `signal` : abandon par l'appelant.
-  async function _requete(url, signal) {
+  async function _requete(url, signal, delai) {
     _porte();
     if (signal && signal.aborted) throw _err("annule");
     const ctrl = new AbortController();
     let depasse = false;
     const abandon = function () { ctrl.abort(); };
     if (signal) signal.addEventListener("abort", abandon);
-    const minuteur = setTimeout(function () { depasse = true; ctrl.abort(); }, DELAI_MS);
+    const minuteur = setTimeout(function () { depasse = true; ctrl.abort(); }, delai || DELAI_MS);
     const debut = Date.now();
     _enVol.add(ctrl);
     try {
       const rep = await fetch(url, { method: "GET", mode: "cors", credentials: "omit", cache: "no-store",
         referrerPolicy: "no-referrer", signal: ctrl.signal });
-      if (!rep.ok) throw _err("http", String(rep.status));
+      if (!rep.ok) throw Object.assign(_err("http", String(rep.status)), { statut: rep.status });
       const corps = await rep.arrayBuffer();
       if (!corps.byteLength && !/json/i.test(rep.headers.get("content-type") || "")) throw _err("reponse", "corps vide");
       return corps;
@@ -252,33 +264,79 @@
       return defaut;
     }
   }
-  // Altitude du sol (m, RGE ALTI) ou null hors couverture (le service rend -99999). `decimales` : 5 (~1 m) par défaut.
+  // Demandes d'altitude l'une après l'autre ; un 429 s'attend (PAUSES_429) avant d'être une panne. La porte est relue à chaque
+  // essai : case décochée pendant l'attente, rien ne repart.
+  let _tourAlti = Promise.resolve();
+  function _pause(ms, signal) {
+    return new Promise(function (fin) {
+      const m = setTimeout(fin, ms);
+      if (signal) signal.addEventListener("abort", function () { clearTimeout(m); fin(); }, { once: true });
+    });
+  }
+  async function _essaisAlti(chemin, source, signal) {
+    const x = RELIEFS[source], url = URL_IGN + "altimetrie/1.0/calcul/alti/rest/" + chemin + "&resource=" + x.ressource;
+    for (let i = 0; ; i++) {
+      try { return _json(await _requete(url, signal, x.delai)); } catch (e) {
+        if (e.statut !== 429 || i >= PAUSES_429.length) throw e;
+        await _pause(PAUSES_429[i], signal);
+      }
+    }
+  }
+  function _altimetrie(chemin, source, signal) {
+    const r = _tourAlti.then(function () { return _essaisAlti(chemin, source, signal); });
+    _tourAlti = r.catch(function () { /* dite par `r` : la demande suivante part quand même */ });
+    return r;
+  }
+  // `lire(source)` au LiDAR HD, puis au RGE ALTI s'il manque (`complet` faux) ou ne répond pas : deux demandes au plus. Un 429 qui
+  // dure, une porte fermée ou un abandon vaudraient aussi pour la seconde : ils remontent. `source` : celle-là seulement.
+  async function _auMieux(source, lire, complet) {
+    if (source) return lire(source);
+    try {
+      const r = await lire("lidar");
+      if (complet(r)) return r;
+    } catch (e) {
+      if (e.statut === 429 || ["http", "reseau", "delai", "reponse"].indexOf(e.code) < 0) throw e;
+      console.warn("[SousSol] LiDAR HD :", e.message);
+    }
+    return lire("rge");
+  }
+  function _altiRecue(z) { return Number.isFinite(z) && z > ALTI_MIN && z < ALTI_MAX ? z : null; }
+
+  // Altitude du sol → { z (m) | null hors couverture, source: "lidar" | "rge" }. `decimales` : 5 (~1 m) par défaut.
   // 🔒 Mode plan : 4 (~10 m). Moins, l'altitude d'un versant ne voudrait plus rien dire ; plus, le point serait exact.
-  async function altitude(lat, lon, signal, decimales) {
+  function altitude(lat, lon, signal, decimales, source) {
     const d = decimales === undefined ? 5 : decimales;
-    const j = _json(await _requete(URL_IGN + "altimetrie/1.0/calcul/alti/rest/elevation.json?lon=" + lon.toFixed(d) +
-      "&lat=" + lat.toFixed(d) + "&resource=ign_rge_alti_wld&zonly=true", signal));
-    const z = Array.isArray(j.elevations) ? j.elevations[0] : null;
-    const v = z && typeof z === "object" ? z.z : z;
-    return Number.isFinite(v) && v > -9999 ? v : null;
+    return _auMieux(source, async function (src) {
+      const j = await _altimetrie("elevation.json?lon=" + lon.toFixed(d) + "&lat=" + lat.toFixed(d) + "&zonly=true", src, signal);
+      const z = Array.isArray(j.elevations) ? j.elevations[0] : null;
+      return { z: _altiRecue(z && typeof z === "object" ? z.z : z), source: src };
+    }, function (r) { return r.z !== null; });
   }
 
-  // Relief le long d'une ligne (« Coupe du terrain ») → [{ t (0 en A, 1 en B), z | null }], par `t` croissant ; z nul hors
-  // couverture (mer, étranger). 🔒 Les deux bouts partent TOUJOURS arrondis à ~10 m, sans réglage : l'appelant qui
-  // demanderait plus fin donnerait la place d'un plan. Un point tous les 10 m environ, entre 20 et 400.
+  // Relief le long d'une ligne (« Coupe du terrain ») → { source, l: [{ t (0 en A, 1 en B), z | null }] par `t` croissant } ; z nul
+  // hors couverture (mer, étranger). 🔒 Les deux bouts partent TOUJOURS arrondis à ~10 m, sans réglage : l'appelant qui demanderait
+  // plus fin donnerait la place d'un plan. Entre 20 et 400 points, comptés sur les bouts ARRONDIS : sinon leur nombre dirait la
+  // longueur vraie.
   const DECIMALES_LIGNE = 4;
-  async function profil(a, b, signal) {
+  function profil(a, b, signal, source) {
+    const f = function (v) { return Number(v.toFixed(DECIMALES_LIGNE)); };
+    const A = { lat: f(a.lat), lon: f(a.lon) }, B = { lat: f(b.lat), lon: f(b.lon) };
+    return _auMieux(source, async function (src) {
+      return { source: src, l: await _ligne(A, B, src, signal) };
+    }, function (r) { return r.l[r.l.length - 1].t > 0.99 && r.l.every(function (p) { return p.z !== null; }); });
+  }
+  async function _ligne(A, B, source, signal) {
     const f = function (v) { return v.toFixed(DECIMALES_LIGNE); };
-    const n = Math.max(20, Math.min(400, Math.round(distanceM(a, b) / 10) + 1));
-    const j = _json(await _requete(URL_IGN + "altimetrie/1.0/calcul/alti/rest/elevationLine.json?lon=" + f(a.lon) + "%7C" + f(b.lon) +
-      "&lat=" + f(a.lat) + "%7C" + f(b.lat) + "&resource=ign_rge_alti_wld&profile_mode=simple&sampling=" + n, signal));
-    const l = Array.isArray(j.elevations) ? j.elevations : [];
+    const n = Math.max(20, Math.min(400, Math.round(distanceM(A, B) / RELIEFS[source].pas) + 1));
+    const j = await _altimetrie("elevationLine.json?lon=" + f(A.lon) + "%7C" + f(B.lon) + "&lat=" + f(A.lat) + "%7C" + f(B.lat) +
+      "&profile_mode=simple&sampling=" + n, source, signal);
+    const l = (Array.isArray(j.elevations) ? j.elevations : []).filter(function (p) { return p && Number.isFinite(p.lon) && Number.isFinite(p.lat); });
     if (l.length < 2) throw _err("reponse", "profil vide");
     // Place lue dans la réponse, sur les bouts envoyés : une réponse coupée en route ne s'étire pas sur toute la ligne.
-    const A = { x: Number(f(a.lon)), y: Number(f(a.lat)) }, vx = Number(f(b.lon)) - A.x, vy = Number(f(b.lat)) - A.y;
-    return l.filter(function (p) { return p && Number.isFinite(p.lon) && Number.isFinite(p.lat); }).map(function (p) {
-      const t = ((p.lon - A.x) * vx + (p.lat - A.y) * vy) / (vx * vx + vy * vy);
-      return { t: Math.max(0, Math.min(1, t)), z: Number.isFinite(p.z) && p.z > -9999 ? p.z : null };
+    const vx = B.lon - A.lon, vy = B.lat - A.lat;
+    return l.map(function (p) {
+      const t = ((p.lon - A.lon) * vx + (p.lat - A.lat) * vy) / (vx * vx + vy * vy);
+      return { t: Math.max(0, Math.min(1, t)), z: _altiRecue(p.z) };
     }).sort(function (p, q) { return p.t - q.t; });
   }
 
@@ -469,14 +527,20 @@
   function oublierCouches() { _recues = new Map(); }
   function couchesConnues(rects) { return rects.every(function (e) { return _recues.has(_cleRect(e)); }); }
   // rects → { date, forages (avec ou sans couches), tronque, erreur }. Une panne en route garde ce qui est arrivé et se dit ; un
-  // abandon, une case décochée rejettent. `surAvance(n)` : forages reçus jusqu'ici.
+  // abandon, une case décochée rejettent. `surAvance(n, part)` : forages reçus jusqu'ici, part des rectangles déjà lue (0 à 1).
   async function couches(rects, signal, surAvance) {
     _porte();
     const vus = new Map(), debut = Date.now();
     let erreur = null, tronque = false, recus = 0, date = "";
-    const file = [];
+    const file = [], parts = new Map();     // rectangle → part lue
+    const avancer = function () {
+      let t = 0;
+      rects.forEach(function (e) { t += parts.has(e) ? parts.get(e) : 1; });
+      if (surAvance) surAvance(vus.size, rects.length ? t / rects.length : 1);
+    };
     rects.forEach(function (e) {
       const m = _recues.get(_cleRect(e));
+      if (!m) parts.set(e, 0);
       if (m) { m.l.forEach(function (o) { vus.set(o.id, o); }); date = date && date < m.date ? date : m.date; } else file.push({ e: e, i: 0, l: [] });
     });
     const page = async function (x) {
@@ -485,9 +549,14 @@
       j.features.forEach(function (f) { const o = convertirCouches(f); if (o) { x.l.push(o); vus.set(o.id, o); } });
       recus += j.features.length;
       x.i += PAGE_COUCHES;
-      if (j.features.length >= PAGE_COUCHES && !(Number.isFinite(j.numberMatched) && j.numberMatched <= x.i)) file.push(x);
-      else _recues.set(_cleRect(x.e), { l: x.l, date: new Date().toISOString() });
-      if (surAvance) surAvance(vus.size);
+      if (j.features.length >= PAGE_COUCHES && !(Number.isFinite(j.numberMatched) && j.numberMatched <= x.i)) {
+        file.push(x);
+        if (j.numberMatched > 0) parts.set(x.e, x.i / j.numberMatched);
+      } else {
+        _recues.set(_cleRect(x.e), { l: x.l, date: new Date().toISOString() });
+        parts.set(x.e, 1);
+      }
+      avancer();
     };
     const ouvrier = async function () {
       while (file.length && !erreur) {

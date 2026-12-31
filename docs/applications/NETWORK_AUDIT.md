@@ -102,13 +102,13 @@ envoyé** (réponse : aucune de tes données ; pour l'outil Sous-sol, l'endroit 
 | `<origin>/lang/fr.json`, `<origin>/lang/en.json`, `<origin>/lang/es.json` | `GET` | Au boot (`I18n.init` : fr = fallback + langue active) puis au changement de langue | Charger les dicos de traduction multi-langue (français, anglais, espagnol) | **Aucune** (fichiers statiques same-origin, **network-first** + **cache-buster `?v=<build>`** — l'URL porte la version de build pour un dico frais après mise à jour ; fallback cache précaché si offline ; lecture seule) |
 | `<origin>/ping.html` | `GET` (same-origin, body lu) | Avant un reset complet, avant un Force update, avant ouverture Vue carte | Tester Internet + santé serveur MyKTAMap (DNS / SSL / Nginx, body attendu `"OK"`) | **Aucune** (GET sans paramètres, pas de cookies via `credentials: "omit"`, same-origin) |
 | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | `GET` | Quand la **Vue carte** s'affiche pour un plan calibré GPS — widget de l'accueil (dès son chargement, sans clic), fenêtre Vue carte du Mode Secours, ou **fond OSM sous le plan** allumé à la main (bouton 🌍 du mode plan). **Active par défaut**, désactivable dans ⚙️ Configuration | Afficher les tuiles d'OpenStreetMap en fond du plan calibré GPS | **Aucune** (cookies omis, juste les coordonnées géographiques `{z}/{x}/{y}` de la tuile, anonymisé par CDN OSM) |
-| `https://data.geopf.fr/wmts?…&LAYER=…&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}` | `GET` | **Seulement si tu choisis un fond IGN** (« IGN – photos aériennes » ou « IGN – plan », dans le panneau du bouton 🌍 ou le bandeau de la Vue carte), puis aux mêmes moments que la ligne OpenStreetMap ci-dessus. Coupé par la même case **Fonds de carte** et par le mode incognito ; **jamais hors ligne** | Afficher les photos aériennes ou le plan de l'IGN (Géoplateforme) en fond du plan calibré GPS | **Aucune** (cookies omis, juste la couche et les coordonnées `{z}/{x}/{y}` de la tuile, comme pour OSM) |
+| `https://data.geopf.fr/wmts?…&LAYER=…&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}` | `GET` | **Seulement si tu choisis un fond IGN** (« IGN – photos aériennes », « IGN – plan » ou « IGN – relief LiDAR », dans le panneau du bouton 🌍 ou le bandeau de la Vue carte), puis aux mêmes moments que la ligne OpenStreetMap ci-dessus. Coupé par la même case **Fonds de carte** et par le mode incognito ; **jamais hors ligne** | Afficher les photos aériennes, le plan ou le relief LiDAR de l'IGN (Géoplateforme) en fond du plan calibré GPS | **Aucune** (cookies omis, juste la couche et les coordonnées `{z}/{x}/{y}` de la tuile, comme pour OSM) |
 | `https://geoservices.brgm.fr/<service>?SERVICE=WFS&…&TYPENAMES=…&BBOX=…` (`<service>` = `geologie`, `odmgm` ou `risques`) | `GET` | **Outil Sous-sol seulement**, seulement **quand tu lances une recherche** (« Chercher ici », « Chercher autour du plan », une ville, un point) : une requête par calque (4), plus une par tranche de 1 000 points (5 au plus par calque). Coupé par la case **Outil Sous-sol** et par le mode incognito | Lire les données publiques du sous-sol autour d'un lieu ou d'un plan calé : forages et puits, carrières et mines fermées, mouvements de terrain, cavités | **La zone cherchée** : un rectangle autour du centre et du rayon choisis, arrondi au millième de degré (une centaine de mètres). Sur un plan, un rectangle élargi et arrondi à environ 2 km, pas l'emprise du plan. Ni cookie, ni page d'origine détaillée, rien de tes plans |
 | `https://data.geoscience.fr/api/gsmlbh/ogc/features/v1/collections/gsmlbh:Borehole/items?f=…&limit=250&bbox=…` | `GET` | **Outil Sous-sol seulement**, quand tu touches « Voir la coupe » (Coupe du terrain) ou « Demander ses couches au BRGM » (Caler la profondeur). Une requête par morceau de zone, plus une par tranche de 250 forages, 2 000 forages environ au plus (une trentaine de Mo) | Lire les couches géologiques traversées par les forages (BRGM) | **La zone autour de la ligne** : des rectangles arrondis à 500 m ou plus, au moins 400 m de chaque côté de la ligne. Sur un plan, la zone élargie et arrondie à environ 2 km, comme pour une recherche, jamais la ligne. Pour un seul forage, le carré de 2 km qui le contient, jamais lequel. La même ligne revue ne redemande rien |
 | `https://data.geopf.fr/geocodage/search?q=…&type=municipality&limit=5` | `GET` | **Outil Sous-sol seulement**, quand tu cherches un nom de ville (jamais pendant la frappe) | Trouver la position de la ville | **Le texte tapé** |
 | `https://data.geopf.fr/geocodage/search?q=mairie&index=poi&citycode=…&limit=10` | `GET` | **Outil Sous-sol seulement**, juste après la ligne précédente, pour la ville retenue | Centrer la recherche sur la mairie plutôt que sur le milieu de la commune | **Le code de la commune trouvée** |
-| `https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json?lon=…&lat=…` | `GET` | **Outil Sous-sol seulement**, quand tu touches « Altitude du sol » dans une fiche (le bouton n'est là que si le BRGM ne donne pas l'altitude) | Donner l'altitude du sol à ce point | **Le point touché** (5 décimales, environ 1 m ; sur un plan, 4 décimales, une dizaine de mètres) |
-| `https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevationLine.json?lon=…&lat=…&sampling=…` | `GET` | **Outil Sous-sol seulement**, quand tu touches « Voir la coupe » (Coupe du terrain). Sur un plan dont les niveaux ont une profondeur, une requête `elevation.json` de plus, pour le point que tu as choisi | Donner le relief le long de la ligne A-B | **Les deux bouts de la ligne**, toujours arrondis à 4 décimales (une dizaine de mètres), et le point choisi, arrondi de même. Ni les galeries, ni leur profondeur, ni rien d'autre du plan. La même ligne revue ne redemande rien |
+| `https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json?lon=…&lat=…` | `GET` | **Outil Sous-sol seulement**, quand tu touches « Altitude du sol » dans une fiche (le bouton n'est là que si le BRGM ne donne pas l'altitude) | Donner l'altitude du sol à ce point | **Le point touché** (5 décimales, environ 1 m ; sur un plan, 4 décimales, une dizaine de mètres). Même demande une seconde fois au relief RGE ALTI (`resource=`) si le LiDAR HD ne couvre pas ce point |
+| `https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevationLine.json?lon=…&lat=…&sampling=…` | `GET` | **Outil Sous-sol seulement**, quand tu touches « Voir la coupe » (Coupe du terrain). Sur un plan dont les niveaux ont une profondeur, une requête `elevation.json` de plus, pour le point que tu as choisi | Donner le relief le long de la ligne A-B | **Les deux bouts de la ligne**, toujours arrondis à 4 décimales (une dizaine de mètres), et le point choisi, arrondi de même. Ni les galeries, ni leur profondeur, ni rien d'autre du plan. La même ligne revue ne redemande rien. Même ligne demandée une seconde fois au relief RGE ALTI (`resource=`) si le LiDAR HD ne la couvre pas entière |
 | `blob:<origin>/<uuid>` | `GET` | Chargement des tuiles V2 d'un plan tuilé | Déréférencer une tuile JPEG depuis le ZIP **déjà en mémoire** dans le navigateur | **Aucune** (blob URL = référence locale au navigateur, ne sort pas) |
 | `data:<mime>;base64,...` | `GET` | Icônes SVG inline, certains exports | Déréférencer une donnée encodée en base64 **dans le code de l'app** | **Aucune** (data URL = pas de fetch réseau réel) |
 
@@ -290,8 +290,8 @@ l'IP de la requête (comme toute requête web).
 ### À propos des fonds IGN `data.geopf.fr`
 
 Le panneau du bouton 🌍 (fond sous le plan) et le bandeau de la Vue carte
-proposent trois fonds : **OpenStreetMap** (par défaut), **IGN – photos
-aériennes** et **IGN – plan**. Les deux fonds IGN viennent de la
+proposent quatre fonds : **OpenStreetMap** (par défaut), **IGN – photos
+aériennes**, **IGN – plan** et **IGN – relief LiDAR**. Les fonds IGN viennent de la
 Géoplateforme de l'IGN (`data.geopf.fr`, service WMTS public, sans clé).
 
 - **Aucune requête IGN tant que tu ne choisis pas un fond IGN.** Le choix
@@ -301,7 +301,8 @@ Géoplateforme de l'IGN (`data.geopf.fr`, service WMTS public, sans clé).
   incognito, aucune tuile IGN n'est demandée non plus. Cette case ne coupe pas les
   villes ni les altitudes que l'IGN donne à l'outil Sous-sol : lui a sa propre case.
 - **Couverture France** : hors couverture, le serveur IGN répond « pas de
-  tuile » ; l'app demande alors la tuile OpenStreetMap à la place, et
+  tuile », ou envoie une tuile en partie vide là où le relief LiDAR n'est pas
+  encore relevé ; l'app demande alors la même tuile à OpenStreetMap, et
   l'attribution OpenStreetMap s'affiche à côté de celle de l'IGN.
 - **Jamais hors ligne** : aucune tuile n'est enregistrée ; le service worker
   les laisse passer au réseau sans les garder.
@@ -317,7 +318,7 @@ qui a sa propre case (cf. « Couper les sites extérieurs »).
 | Source | Ce qu'elle fournit | Licence | Où elle est citée dans l'app |
 |---|---|---|---|
 | **OpenStreetMap** et ses contributeurs | Fond par défaut | [ODbL](https://opendatacommons.org/licenses/odbl/) | Coin de chaque carte : « © OpenStreetMap (ODbL) » |
-| **IGN – Géoplateforme** | Photos aériennes, plan, position des villes, altitude du sol | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/wp-content/uploads/2017/04/ETALAB-Licence-Ouverte-v2.0.pdf) | Coin de la carte : « © IGN – Géoplateforme (Licence Ouverte 2.0) » ; pied de la carte pour l'outil Sous-sol |
+| **IGN – Géoplateforme** | Photos aériennes, plan, relief LiDAR (MNT LiDAR HD), position des villes, altitude du sol | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/wp-content/uploads/2017/04/ETALAB-Licence-Ouverte-v2.0.pdf) | Coin de la carte : « © IGN – Géoplateforme (Licence Ouverte 2.0) », ou « © IGN – MNT LiDAR HD (Licence Ouverte 2.0) » ; pied de la carte pour l'outil Sous-sol |
 | **BRGM** | Points de l'outil Sous-sol | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/wp-content/uploads/2017/04/ETALAB-Licence-Ouverte-v2.0.pdf) | Pied de la carte et fenêtre « En savoir plus », avec la date de réception |
 
 Ces licences permettent la réutilisation gratuite, à condition de citer la source. Les liens ne s'ouvrent que si tu
@@ -349,6 +350,8 @@ Il marche sans plan calé, et même sans plan.
   quand tu touches le bouton (arrondi à une dizaine de mètres sur un plan) ; les deux bouts de la ligne d'une coupe du
   terrain, quand tu touches « Voir la coupe », toujours arrondis à une dizaine de mètres. Ils disent où passe ta ligne :
   si l'endroit doit rester secret, ne demande pas de coupe. Sur un plan, le point choisi pour tes galeries part avec.
+  L'altitude est demandée au relief LiDAR HD, puis, s'il ne couvre pas l'endroit, une seconde fois au relief RGE ALTI :
+  même service, mêmes points arrondis. Trop de demandes (réponse 429) : l'app attend et réessaie trois fois, pas plus.
 - **Aux deux, comme pour toute requête** : ton adresse IP, l'en-tête standard du navigateur et l'adresse du site
   (`https://myktamap.fr`, en-tête `Origin`). Les cookies sont omis, et la réponse ne peut pas en déposer.
 - **Ce qui ne part jamais** : tes plans, tes relevés, ta session. L'outil ne lit pas ta position GPS.

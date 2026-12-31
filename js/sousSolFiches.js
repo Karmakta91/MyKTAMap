@@ -159,9 +159,9 @@
       e.preventDefault(); e.stopPropagation();
       b.disabled = true;
       b.innerHTML = _ico("loader-circle") + " " + esc(_t("soussol.alti.attente"));
-      S.altitude(lat, lon, undefined, vue.decimales).then(function (z) {
+      S.altitude(lat, lon, undefined, vue.decimales).then(function (r) {
         vue.surAltitude();
-        b.parentNode.innerHTML = _ligne("sol", z === null ? _t("soussol.alti.aucune") : _t("soussol.alti.valeur", { z: _alti(z) }));
+        b.parentNode.innerHTML = _ligne("sol", r.z === null ? _t("soussol.alti.aucune") : _t("soussol.alti.valeur", { z: _alti(r.z), relief: _t("coupeterrain.relief." + r.source) }));
       }, function (x) { b.disabled = false; b.textContent = _texteErreur(x.code || "reseau"); });
     });
   }
@@ -317,10 +317,46 @@
       return '<button type="button" class="kta-soussol-puce" data-c="' + c.id + '" aria-pressed="' + coches[c.id] + '" title="' +
         esc(_t("soussol.couche." + c.id)) + '"><i class="kta-soussol-forme" data-c="' + c.id + '"></i><span class="kta-soussol-long">' +
         esc(_t("soussol.couche." + c.id)) + '</span><span class="kta-soussol-court" aria-hidden="true">' + esc(_t("soussol.court." + c.id)) +
-        "</span><b>" + compte + "</b></button>";
+        "</span><b" + (e ? "" : ' class="kta-soussol-tourne"') + ">" + compte + "</b></button>";
     }).join("");
   }
   function ligneMessage(txt, classe) { return '<div class="' + (classe || "kta-tx-warn") + '">' + esc(txt) + "</div>"; }
+  // Attente d'une demande : une barre et ses étapes. etapes = [{ texte, etat: "fait" | "cours" | "attend" | "panne", note }].
+  // ⚠️ `part` (0 à 1) = ce qui est vraiment arrivé, jamais un temps deviné ; le reflet qui passe dit que la demande vit.
+  const ICO_ETAPE = { fait: "circle-check", cours: "loader-circle", attend: "circle-dashed", panne: "circle-x" };
+  function _pct(part) { return Math.round(Math.max(0, Math.min(1, part)) * 100); }
+  function progression(titre, part, etapes) {
+    const p = _pct(part);
+    return '<div class="kta-soussol-attente"><div class="kta-soussol-barre" role="progressbar" aria-label="' + esc(titre) +
+      '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + p + '"><i style="width:' + p + '%"></i></div><ul>' +
+      etapes.map(function (x) {
+        return '<li data-etat="' + x.etat + '"><span class="' + (x.etat === "cours" ? "kta-soussol-tourne" : "") + '">' + _ico(ICO_ETAPE[x.etat]) +
+          "</span><span>" + esc(x.texte) + "</span><b>" + esc(x.note || "") + "</b></li>";
+      }).join("") + "</ul></div>";
+  }
+  // La même, mise à jour sur place : la barre glisse, la roue ne repart pas de zéro.
+  function avancer(racine, part, etapes) {
+    const boite = racine && racine.querySelector(".kta-soussol-attente");
+    if (!boite) return;
+    const barre = boite.querySelector(".kta-soussol-barre"), p = _pct(part);
+    barre.setAttribute("aria-valuenow", p);
+    barre.firstElementChild.style.width = p + "%";
+    boite.querySelectorAll("li").forEach(function (li, i) {
+      const x = etapes[i];
+      if (!x) return;
+      if (li.getAttribute("data-etat") !== x.etat) {
+        li.setAttribute("data-etat", x.etat);
+        li.children[0].className = x.etat === "cours" ? "kta-soussol-tourne" : "";
+        li.children[0].innerHTML = _ico(ICO_ETAPE[x.etat]);
+      }
+      li.children[2].textContent = x.note || "";
+    });
+  }
+  // Recherche d'une zone : un calque reçu (ou en panne) = un pas. faites = { id: etat }.
+  function attenteRecherche(faites) {
+    const n = Object.keys(faites).length, total = S.COUCHES.length, titre = _t("soussol.etat.attente");
+    return progression(titre, n / total, [{ texte: titre, etat: "cours", note: _t("soussol.etat.avance", { n: n, total: total }) }]);
+  }
   // Couches en panne (une ligne si toutes le sont pour la même raison), puis cavités non publiées. → textes.
   function pannes(res) {
     const l = [], enPanne = S.COUCHES.filter(function (c) { return res.couches[c.id] && res.couches[c.id].erreur; });
@@ -393,6 +429,9 @@
     poseur: poseur,
     puces: puces,
     ligneMessage: ligneMessage,
+    progression: progression,
+    avancer: avancer,
+    attenteRecherche: attenteRecherche,
     pannes: pannes,
     cavitesMuettes: cavitesMuettes,
     reussie: reussie,

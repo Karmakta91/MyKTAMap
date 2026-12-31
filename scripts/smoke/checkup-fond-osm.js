@@ -679,9 +679,9 @@ async function mesurerCalage(page, etat, decalage, lib) {
     await page.mouse.click(b13.x, b13.y);
     await page.waitForTimeout(300);
     const c0 = await page.evaluate(lireChoixFond);
-    verifier(c0.select && c0.valeur === "osm" && c0.options.length === 3 &&
+    verifier(c0.select && c0.valeur === "osm" && c0.options.length === 4 &&
       c0.options.join("|").indexOf("ign-aerien=") >= 0 && c0.options.join("|").indexOf("ign-plan=") >= 0,
-      "panneau : choix du fond (OSM par défaut, IGN aérien, IGN plan), sans bouton de plus", c0.options);
+      "panneau : choix du fond (OSM par défaut, IGN aérien, IGN plan, relief LiDAR), sans bouton de plus", c0.options);
     await page.click("[data-fond-osm='interrupteur']");
     await tuilesChargees(page);
     const p0 = await page.evaluate(pixelCentre);

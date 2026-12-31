@@ -16,6 +16,8 @@
 // E  carte et coupe ensemble (accueil, plan, plan tourné, debout et couché) : repères sous un vrai doigt, lien dans les deux sens, plein écran,
 //    carte entière et retour, forages posés sans recherche puis retirés, points au sol et leurs filtres, notes, ligne déplacée.
 // R  refus et pannes : case coupée, incognito, hors ligne = zéro requête ; mer, trou dans le relief, service en panne.
+// L  LiDAR HD de l'IGN : utilisé quand il couvre la ligne, sinon RGE ALTI d'un bout à l'autre, source dite à l'écran et dans l'image ;
+//    429 ; altitude d'un point et point choisi du plan hors LiDAR.
 // P  plan : profondeurs absentes ou jamais saisies, point à choisir puis retenu, galeries et épaisseurs recalculées ici,
 //    POI du plan muet pendant la pose, rien dans la session, calage modifié, fermeture.
 // O  plan orienté : bouts sous le doigt, vue toujours tournée. T  320 et 390 px, paysage, tablette, PC, deux thèmes.
@@ -59,12 +61,16 @@ function verif(lib, cond, detail) {
 
 // ── Réponses fabriquées ──────────
 const relief = function (t) { return 100 + 14 * Math.sin(Math.PI * t) + 2 * Math.sin(9 * t); };
+const LIDAR = "ign_lidar_hd_mnt_mono_wld", RGE = "ign_rge_alti_wld", ECART_RGE = 3;     // le RGE ALTI fabriqué est 3 m plus haut
+const source = function (u) { return { [LIDAR]: "lidar", [RGE]: "rge" }[new URL(u).searchParams.get("resource")] || "?"; };
 function profil(q, mode) {
+  const lidar = q.get("resource") === LIDAR;
   const lon = q.get("lon").split("|").map(Number), lat = q.get("lat").split("|").map(Number), n = Number(q.get("sampling"));
   return { elevations: Array.from({ length: n }, function (_, i) {
     const t = i / (n - 1);
     return { lon: lon[0] + (lon[1] - lon[0]) * t, lat: lat[0] + (lat[1] - lat[0]) * t,
-      z: mode === "mer" || (mode === "trou" && t > 0.6 && t < 0.8) ? -99999 : relief(t), acc: "x" };
+      z: mode === "mer" || (mode === "trou" && t > 0.6 && t < 0.8) ? -99999 : mode === "bordLidar" && lidar && t > 0.45 ? (t < 0.5 ? -352.8 : -9999)
+        : relief(t) + (lidar ? 0 : ECART_RGE), acc: "x" };
   }) };
 }
 // Forages en grille serrée autour du centre de l'emprise demandée : la ligne en croise, où qu'elle passe.
@@ -139,8 +145,10 @@ async function repondre(route, etat) {
     return envoyer(etat.couches === "coupee" && ++etat.vues > 1 ? corps.slice(0, corps.length >> 1) : corps);
   }
   if (etat.retard) await new Promise(function (r) { setTimeout(r, etat.retard); });
+  if (/altimetrie/.test(u.pathname) && etat.trop429 > 0) { etat.trop429--; return envoyer("{}", 429); }
   if (/elevationLine/.test(u.pathname)) return etat.profil === "panne" ? envoyer("{}", 500) : envoyer(JSON.stringify(profil(q, etat.profil)));
-  if (/altimetrie/.test(u.pathname)) return etat.point === "panne" ? envoyer("{}", 500) : envoyer(JSON.stringify({ elevations: [SOL_POINT] }));
+  if (/altimetrie/.test(u.pathname)) return etat.point === "panne" ? envoyer("{}", 500) : envoyer(JSON.stringify({ elevations: [
+    q.get("resource") === RGE ? SOL_POINT + ECART_RGE : etat.point === "horsLidar" ? -9999 : SOL_POINT] }));
   const couche = q.get("TYPENAMES");
   if (etat.panne === couche) return envoyer("{}", 500);
   const l = Number(q.get("STARTINDEX")) ? [] : couche === "ms:BSS_TOTAL_SANS_LABEL" ? forages(q) : auSol(q, couche);
@@ -393,7 +401,7 @@ async function accueil(navig, fermer) {
     Math.abs(q.b.lat - e.b.lat) <= 5.1e-5 && Math.abs(q.b.lng - e.b.lng) <= 5.1e-5, { q: q, e: e });
   t = await texte(p, FENETRE);
   verif("couches en panne : la coupe s'ouvre sans elles, le dit, réserve, source et date", /n'ont pas toutes été reçues/.test(t) && /en panne/.test(t) && /on ne les connaît pas/.test(t) && /solidité du terrain/.test(t) &&
-    /Relief : IGN, reçu le/.test(t) && !/SUPPOSÉ/.test(t) && !await vu(p, "input[name='kta-coupe-fond']"), t);
+    /Relief : IGN, LiDAR HD au pas de 50 cm, reçu le/.test(t) && !/SUPPOSÉ/.test(t) && !await vu(p, "input[name='kta-coupe-fond']"), t);
   await fermerVue(p);
   const essais = s.etat.couches.length;
   await voir(p, ACCUEIL);
@@ -1079,6 +1087,102 @@ async function refus(navig, fermer) {
   await fermer(s);
 }
 
+async function lidar(navig, fermer) {
+  console.log("— L : LiDAR HD, RGE ALTI —");
+  let s = await surAccueil(navig), p = s.page;
+  const sources = function (depuis) { return s.etat.ign.slice(depuis || 0).map(source).join(); };
+  const sols = async function () { return (await vue(p)).D.profil; };
+  await poser(p, ACCUEIL, [0.1, 0.6], [0.9, 0.3]);
+  await voir(p, ACCUEIL);
+  let t = await texte(p, FENETRE), l = await sols();
+  verif("LiDAR HD sur toute la ligne : une requête, source, pas et limite lisibles", sources() === "lidar" && /Surface du sol \(IGN, LiDAR HD, 50 cm\)/.test(t) && /LiDAR HD au pas de 50 cm/.test(t) &&
+    /ni galerie ni vide/.test(t) && /pas forcément un fontis/.test(t) && !/RGE ALTI/.test(t) && l.length > 100 && Math.abs(l[0].z - 100) < 0.01, { s: sources(), t: t, n: l.length });
+  await capture(p, "l1-lidar");
+  // Graduations relues sur un vrai canevas, le même relief à deux altitudes : le bord gauche de chaque nombre, dans le cadre.
+  const bords = await p.evaluate(function () {
+    const D = window.KtaCoupeVue.etat().D, N = window.KtaCoupeDessin;
+    const T = new Proxy({}, { get: function (_, k) {
+      return k === "alti" ? function (z, m) { return z.toLocaleString("fr-FR") + (m ? " m" : ""); } : function () { return ""; };
+    } });
+    return [0, 1100].map(function (plus) {
+      const ctx = document.createElement("canvas").getContext("2d"), l = [], ecrire = ctx.fillText;
+      ctx.canvas.width = 390; ctx.canvas.height = 260;
+      ctx.fillText = function (x, a) {
+        if (ctx.textAlign === "right" && / m$|^\d[\d\s]*$/.test(x)) l.push([x, a - ctx.measureText(x).width]);
+        return ecrire.apply(ctx, arguments);
+      };
+      const r = N.tracer(ctx, { x: 0, y: 0, l: 390, h: 260 }, Object.assign({}, D, { forages: [], points: [], niveaux: [], fond: null,
+        profil: D.profil.map(function (q) { return { d: q.d, z: q.z === null ? null : q.z + plus }; }) }), T, N.teintes(), null);
+      return { l: l, x0: r.x(0) };
+    });
+  });
+  verif("altitudes de plus de 1 000 m : aucun chiffre coupé à gauche ; en dessous, la marge ne bouge pas", bords.every(function (b) {
+    return b.l.length >= 2 && b.l.every(function (x) { return x[1] >= 0; });
+  }) && /^1\s\d{3} m$/.test(bords[1].l[bords[1].l.length - 1][0]) && bords[0].x0 === 38, bords);
+  let img = await image(p, "l1-image-lidar");
+  verif("image : même source, même limite", /LiDAR HD au pas de 50 cm/.test(img.textes) && /LiDAR HD, 50 cm/.test(img.textes) && /ni galerie ni vide/.test(img.textes.replace(/\s+/g, " ")), img.textes);
+  await fermerVue(p);
+
+  s.etat.reponse.profil = "bordLidar";
+  await geste(p, ACCUEIL, "refaire");
+  await poser(p, ACCUEIL, [0.1, 0.4], [0.9, 0.6]);
+  await voir(p, ACCUEIL);
+  t = await texte(p, FENETRE); l = await sols();
+  verif("LiDAR HD absent sur une partie : TOUTE la ligne au RGE ALTI, une seule requête de plus, dit", sources(1) === "lidar,rge" && /RGE ALTI, moins fin/.test(t) && /Surface du sol \(IGN, RGE ALTI\)/.test(t) &&
+    !/ni galerie ni vide/.test(t) && !/Relief inconnu/.test(t) && l.every(function (x) { return x.z >= 100 + ECART_RGE - 2.1; }) && Math.abs(l[0].z - 100 - ECART_RGE) < 0.01, { s: sources(1), t: t });
+  await capture(p, "l2-rge");
+  img = await image(p, "l2-image-rge");
+  verif("image du repli : RGE ALTI dit, LiDAR jamais annoncé comme source", /RGE ALTI, moins fin/.test(img.textes) && !/au pas de 50 cm/.test(img.textes), img.textes);
+  await fermerVue(p);
+
+  s.etat.reponse.profil = ""; s.etat.reponse.trop429 = 2;
+  let n = s.etat.ign.length;
+  await geste(p, ACCUEIL, "refaire");
+  await poser(p, ACCUEIL, [0.1, 0.5], [0.9, 0.5]);
+  await voir(p, ACCUEIL);
+  verif("429 passager : attendu, la coupe s'ouvre, toujours au LiDAR HD", await vu(p, FENETRE) && sources(n) === "lidar,lidar,lidar" && /LiDAR HD au pas de 50 cm/.test(await texte(p, FENETRE)), sources(n));
+  await fermerVue(p);
+  s.etat.reponse.trop429 = 99; n = s.etat.ign.length;
+  await geste(p, ACCUEIL, "refaire");
+  await poser(p, ACCUEIL, [0.1, 0.55], [0.9, 0.45]);
+  await p.click(ACCUEIL + " [data-coupe='voir']");
+  await attendre(p, function () { return !window.KtaSousSolCoupe.etat().attente; }, 20000);
+  await p.waitForTimeout(400);
+  verif("429 qui dure : quatre essais au plus, puis dit, sans fenêtre", !await vu(p, FENETRE) && sources(n) === "lidar,lidar,lidar,lidar" && /panne|réessaie|plus tard/i.test(await texte(p, ACCUEIL)), { s: sources(n), t: await texte(p, ACCUEIL) });
+  n = s.etat.ign.length;
+  await p.click(ACCUEIL + " [data-coupe='voir']");
+  await p.waitForTimeout(300);
+  await p.evaluate(function () { window.KtaSousSol.definirAutorise(false); });
+  await p.waitForTimeout(5000);
+  verif("case décochée pendant l'attente d'un 429 : plus rien ne part", s.etat.ign.length - n <= 1, s.etat.ign.length - n);
+  s.etat.reponse.trop429 = 0;
+  // Altitude d'un point seul, dite avec son relief.
+  const pt = function () { return p.evaluate(function () { window.KtaSousSol.definirAutorise(true); return window.KtaSousSol.altitude(46.5, 2.5); }); };
+  n = s.etat.ign.length;
+  const z1 = await pt();
+  s.etat.reponse.point = "horsLidar";
+  const z2 = await pt();
+  verif("altitude d'un point : LiDAR HD, sinon RGE ALTI, source rendue", z1.source === "lidar" && z1.z === SOL_POINT && z2.source === "rge" && z2.z === SOL_POINT + ECART_RGE && sources(n) === "lidar,lidar,rge", [z1, z2, sources(n)]);
+  await fermer(s);
+
+  s = await surPlan(navig); p = s.page;
+  s.etat.reponse.point = "horsLidar";
+  await profondeurs(p, { "0": -12, "-1": -21.5 });
+  await p.evaluate(function () { window.setPlanPointSol(null, { fx: 0.4, fy: 0.4 }); window.KtaSousSolPlan.ouvrir(); });
+  await p.waitForTimeout(400);
+  await poser(p, PLAN, [0.05, 0.3], [0.95, 0.5]);
+  await voir(p, PLAN);
+  t = await texte(p, FENETRE);
+  const D = (await vue(p)).D, niv = D.niveaux[0];
+  verif("point choisi hors LiDAR HD : la ligne passe entière au RGE ALTI, jamais deux reliefs", sources() === "lidar,lidar,rge,rge" && /RGE ALTI, moins fin/.test(t) && Math.abs(D.profil[0].z - 100 - ECART_RGE) < 0.01 &&
+    !!niv && Math.abs(niv.zSol - (SOL_POINT + ECART_RGE - 12)) < 0.01, { s: sources(), z: D.profil[0], niv: niv });
+  await fermerVue(p);
+  n = s.etat.ign.length;
+  await voir(p, PLAN);
+  verif("même coupe revue : rien ne repart", s.etat.ign.length === n && await vu(p, FENETRE), sources(n));
+  await fermer(s);
+}
+
 const profondeurs = function (p, t) {
   return p.evaluate(function (x) {
     window.APP_CONFIG.multiLevel = true;
@@ -1325,10 +1429,79 @@ async function ecrans(navig, fermer) {
   }
 }
 
+// Pendant la demande, l'écran dit où elle en est : étapes, forages reçus, part qui ne recule jamais.
+async function attente(navig, fermer) {
+  for (const cas of [{ nom: "390 sombre", taille: { width: 390, height: 844 } }, { nom: "ipad clair", taille: { width: 1366, height: 1024 }, ls: { myktamap_theme_v1: "light" } }]) {
+    const s = await surAccueil(navig, cas), p = s.page;
+    Object.assign(s.etat.reponse, { retard: 900, retardCouches: 700 });
+    // Recherche de forages : un pas par calque.
+    await p.click(ACCUEIL + " [data-g='ici']");
+    await p.waitForTimeout(400);
+    const r = await etatAttente(p);
+    verif(cas.nom + " : recherche de forages, barre et compte des calques", !!r && /sur 4/.test(r.texte) && r.large && r.anime !== "none", r);
+    await capture(p, "a1-recherche-" + cas.nom.replace(" ", "-"));
+    await chercheFinie(p, "KtaSousSolCarte");
+    verif(cas.nom + " : recherche finie, plus de barre", await etatAttente(p) === null);
+    // Ligne longue : plusieurs rectangles demandés au BRGM.
+    await p.evaluate(function () { window.__carte.setZoom(12, { animate: false }); });
+    await p.waitForTimeout(500);
+    await poser(p, ACCUEIL, [0.05, 0.6], [0.95, 0.35]);
+    await p.click(ACCUEIL + " [data-coupe='voir']");
+    await p.waitForTimeout(350);
+    const d = await etatAttente(p);
+    verif(cas.nom + " : relief demandé d'abord, couches en attente", !!d && d.etapes.join() === "cours,attend" && d.part < 12, d);
+    verif(cas.nom + " : « Voir la coupe » se lit éteint, pas de compte de forages avant la réponse", await p.evaluate(function (b) {
+      const e = document.querySelector(b + " [data-coupe='voir']"), o = document.querySelector(b + " [data-coupe='refaire']");
+      return e.disabled && getComputedStyle(e).backgroundColor !== "rgb(26, 95, 214)" && getComputedStyle(e).color !== getComputedStyle(o).color &&
+        !/à moins de 100/.test(document.querySelector(b).textContent);
+    }, ACCUEIL));
+    await capture(p, "a2-relief-" + cas.nom.replace(" ", "-"));
+    const suivi = [];
+    for (let i = 0; i < 80 && (await coupe(p)).attente; i++) {
+      const x = await etatAttente(p);
+      if (x) suivi.push(x);
+      if (suivi.length && !suivi.pris && x && x.part > 25) { suivi.pris = true; await capture(p, "a3-couches-" + cas.nom.replace(" ", "-")); }
+      await p.waitForTimeout(100);
+    }
+    const parts = suivi.map(function (x) { return x.part; }), fin = suivi[suivi.length - 1];
+    verif(cas.nom + " : la part avance et ne recule jamais", new Set(parts).size >= 3 && parts.every(function (v, i) { return !i || v >= parts[i - 1]; }), parts);
+    verif(cas.nom + " : relief reçu coché, forages reçus comptés", !!fin && fin.etapes.join() === "fait,cours" && /\d forages reçus/.test(fin.texte), fin);
+    verif(cas.nom + " : rien ne déborde de la bande", suivi.every(function (x) { return x.tient; }));
+    await p.waitForTimeout(500);
+    verif(cas.nom + " : la coupe s'ouvre et la barre s'en va", await vu(p, FENETRE) && await etatAttente(p) === null);
+    await fermer(s);
+  }
+  const s = await surAccueil(navig), p = s.page;
+  s.etat.reponse.retardCouches = 10500;                  // service muet : on le dit avant l'abandon
+  await poser(p, ACCUEIL, [0.05, 0.6], [0.95, 0.35]);
+  await p.click(ACCUEIL + " [data-coupe='voir']");
+  await p.waitForTimeout(3000);
+  const tot = await etatAttente(p);
+  await p.waitForTimeout(6200);
+  const tard = await etatAttente(p);
+  verif("BRGM muet : dit au bout de 8 s, pas avant", !!tot && !/lente/.test(tot.texte) && !!tard && /BRGM\)Réponse lente/.test(tard.texte) && tard.tient, [tot, tard]);
+  await capture(p, "a4-lent");
+  await attendre(p, function () { return !window.KtaSousSolCoupe.etat().attente; }, 30000);
+  await p.waitForTimeout(500);
+  verif("BRGM revenu : la coupe s'ouvre", await vu(p, FENETRE));
+  await fermer(s);
+}
+const etatAttente = function (p) {
+  return p.evaluate(function () {
+    const e = document.querySelector(".kta-soussol-attente");
+    if (!e || !e.getClientRects().length) return null;
+    const b = e.querySelector("[role='progressbar']"), r = e.getBoundingClientRect();
+    return { part: Number(b.getAttribute("aria-valuenow")), texte: e.textContent, anime: getComputedStyle(b, "::after").animationName,
+      etapes: Array.from(e.querySelectorAll("li")).map(function (l) { return l.getAttribute("data-etat"); }),
+      large: r.width >= Math.min(470, window.innerWidth - 40),
+      tient: r.right <= window.innerWidth + 1 && Array.from(e.querySelectorAll("li")).every(function (l) { return l.scrollWidth <= l.clientWidth + 1; }) };
+  });
+};
+
 async function jouer(navig) {
   const erreurs = [];
   const fermer = async function (s) { erreurs.push.apply(erreurs, s.etat.erreurs.concat(s.etat.autres)); await s.ctx.close(); };
-  for (const partie of [accueil, geologie, ensemble, refus, plan, oriente, ecrans]) {
+  for (const partie of [accueil, geologie, ensemble, refus, attente, lidar, plan, oriente, ecrans]) {
     if (process.env.PARTIE && process.env.PARTIE.split(",").indexOf(partie.name) < 0) continue;
     try { await partie(navig, fermer); } catch (e) { verif(partie.name + " interrompu : " + (e && e.stack || e), false); }
   }
