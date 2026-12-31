@@ -2009,13 +2009,13 @@ pilier à bras en calcaire exploité à la main ; maçonnerie, sol et plafond ne
 sa traînée humide. Posé par le shader de la roche redessinée (`_poserCalcite`, appelé par `_enrichirRoche`) : sans l'effet
 `roche`, rien ; ni sol, ni ciel, ni maçonnerie, ni bloc de pilier à bras, ni roche d'un niveau voisin estompé.
 
-- **Planche** (`_dessinCoulees`, `COULEES`) : quatre tuiles de 2,2 × 2,8 m, comptées **depuis le ciel** du niveau ; pente,
+- **Planche** (`_dessinCoulees`, `COULEES`) : huit tuiles de 2,2 × 2,8 m, jamais deux fois la même côte à côte, comptées **depuis le ciel** du niveau ; pente,
   épaisseur, humidité. Un voile qui s'élargit, strié de haut en bas, bords fondus, bout effrangé. 🩸 Des filets séparés au
   bout rond se lisent comme de la cire.
 - ⚠️ contrat (décision produit) : **rare et jamais régulier**. Une case sur deux au plus en porte, tirée au sort, et
   seulement là où une tache de 17 m le permet ; tuile, miroir, largeur et longueur tirés par case. **Mate** : calcite épaisse
   à peine plus claire que la pierre, mince et tachée d'ocre ; l'humidité assombrit, sans éclat.
-- **Coût** : une lecture de texture de plus sur la roche, 2,7 Mo sur la carte graphique, planche dessinée une fois par page.
+- **Coût** : une lecture de texture de plus sur la roche, 2,2 Mo sur la carte graphique, planche dessinée une fois par page.
 - Checkup § 74 (`KTA_V3D_SEUL=calcite`).
 
 ### Sol, ciel, effondrement et remblai

@@ -25,7 +25,7 @@
   // Planche : `n` tuiles de `px` × `py` texels, une par case de `larg` × `haut` m, comptée depuis le ciel. `rare` : une
   // case sur … porte une coulée. `pente` : pente d'un texel à fond, `epais` : la calcite la plus épaisse (m).
   // `teinte` et `ocre` (linéaires) : épaisse, à peine plus claire que la pierre ; mince, tachée d'ocre.
-  const COULEES = { n: 4, px: 256, py: 512, larg: 2.2, haut: 2.8, rare: 2, pente: 1.2, epais: 0.034,
+  const COULEES = { n: 8, px: 160, py: 320, larg: 2.2, haut: 2.8, rare: 2, pente: 1.2, epais: 0.034,
     teinte: [0.42, 0.33, 0.19], ocre: [0.37, 0.235, 0.09], graine: 7411 };
 
   // R, G pente (½ = plat), B épaisseur de calcite, A humidité. Le bord d'une tuile est neutre, sauf en haut : la coulée
@@ -37,7 +37,9 @@
     const doux = function (a, b, v) { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
     // Voiles d'une tuile : [centre (m), demi-largeur au ciel, longueur, épaisseur].
     const voiles = [[[-0.05, 0.42, 2.5, 1]], [[-0.1, 0.17, 2.7, 0.95], [0.42, 0.1, 1.5, 0.6]],
-      [[0.25, 0.26, 1.5, 0.8], [-0.35, 0.12, 2.1, 0.65]], [[0, 0.5, 1.3, 0.62]]];
+      [[0.25, 0.26, 1.5, 0.8], [-0.35, 0.12, 2.1, 0.65]], [[0, 0.5, 1.3, 0.62]],
+      [[0.3, 0.13, 2.2, 0.85]], [[-0.3, 0.3, 2, 0.9], [0.35, 0.22, 1.2, 0.7]],
+      [[0.1, 0.22, 1, 0.7], [-0.42, 0.09, 1.7, 0.75]], [[-0.15, 0.34, 1.8, 0.85], [0.5, 0.08, 2.4, 0.55]]];
     voiles.forEach(function (li, k) {
       // Champs hauts et étroits : une strie garde sa place d'un bout à l'autre de la coulée.
       const large = _champBoucle(alea, 11, 3, m), fin = _champBoucle(alea, 31, 3, m), serre = _champBoucle(alea, 83, 5, m);
@@ -111,7 +113,9 @@
       "  vec2 q = vec2( ( fract( x ) - 0.5 + ( h.y - 0.5 ) * 0.3 * ( large - 1.0 ) ) * sens * large, y * " + f(1 / COULEES.haut) + " * mix( 0.8, 1.3, fract( h.y * 7.1 ) ) );\n" +
       "  float dans = step( abs( q.x ), 0.499 ) * step( 0.0, q.y ) * step( q.y, 0.995 ) * " + mur + " * ( 1.0 - " + bloc + " );\n" +
       "  dans *= step( h.x, " + f(1 / COULEES.rare) + " );\n" +
-      "  vec4 F = texture2D( ktaCaTex, vec2( ( clamp( q.x, -0.495, 0.495 ) + 0.5 + floor( h.z * " + f(COULEES.n - 0.001) + " ) ) * " +
+      // Deux cases voisines n'ont jamais la même tuile.
+      "  float tuile = 2.0 * floor( h.z * " + f(COULEES.n / 2 - 0.001) + " ) + mod( col, 2.0 );\n" +
+      "  vec4 F = texture2D( ktaCaTex, vec2( ( clamp( q.x, -0.495, 0.495 ) + 0.5 + tuile ) * " +
       f(1 / COULEES.n) + ", clamp( q.y, 0.004, 0.996 ) ) );\n" +
       // Zone : là où la tache large est basse, la coulée s'amincit jusqu'à disparaître.
       "  float zone = smoothstep( 0.3, 0.52, ktaEnA.g );\n" +

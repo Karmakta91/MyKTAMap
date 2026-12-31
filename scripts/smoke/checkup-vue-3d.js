@@ -19199,10 +19199,16 @@ async function sectionRoche(nav) {
     verifier(redessinee.part < 0.15, nom + "coups et fissures ne se répètent pas le long d'un front", redessinee);
 
     // 3. Bancs : à la même hauteur sur deux piliers, à l'altitude du niveau (4 m plus haut : d'autres bancs).
+    // Sans la calcite : une coulée tombée dans le cadre d'un seul pilier fausserait le profil des lits.
+    const calcite = function (oui) {
+      return page.evaluate(async function (o) { window.KtaVue3D.reglerEnrichi({ calcite: o }); await window.__fxImages(8); }, oui);
+    };
+    await calcite(false);
     for (let i = 0; i < 2; i++) { await aller(PILIER[i]); await image("e" + i); }
     const teintes = await page.evaluate(function (r) { return window.__ro.moyenne("e0", r); }, CADRE);
     const alt0 = (await etat()).enrichi.roche;
     await ouvrir("structures", PILIER[0], 1);
+    await calcite(false);
     await image("n1");
     const alt1 = (await etat()).enrichi.roche;
     const profil = function (b) {
@@ -19217,6 +19223,7 @@ async function sectionRoche(nav) {
 
     // 4. Teinte, maçonnerie, butée, stabilité.
     await ouvrir("structures", PILIER[0]);
+    await calcite(false);
     await image("s");
     verifier(await ecart("s", "e0") <= 1, nom + "même image à la réouverture", await ecart("s", "e0"));
     await effet(false);
@@ -19224,6 +19231,7 @@ async function sectionRoche(nav) {
     const T0 = await page.evaluate(function (r) { return window.__ro.moyenne("v", r); }, CADRE);
     verifier(teintes.every(function (v, i) { return v > 0.8 * T0[i] && v < 1.25 * T0[i]; }),
       nom + "clarté et couleur moyennes de la roche peinte gardées", [T0, teintes]);
+    await calcite(true);
     const butee = function () {
       return page.evaluate(async function () {
         const K = window.KtaVue3D, l = [];
