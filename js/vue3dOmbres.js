@@ -5,7 +5,7 @@
  */
 
 // vue3dOmbres.js — effet `ombres` du rendu enrichi de la vue 3D (cran « Ultra » ; état : vue3dEnrichi.js) : la lampe
-// frontale quitte l'œil (OMBRES.places : au casque ou à la main) et les volumes portent leur ombre.
+// frontale quitte l'œil (tenue à la main : OMBRES.place) et les volumes portent leur ombre.
 // ⚠️ contrat : la lampe n'est jamais DANS un mur, un volume de passage, le sol ni le ciel, et ne traverse pas la surface
 // d'une eau : son écart à l'œil est borné par la distance à ce qui l'entoure (_ecarter), qui varie sans saut.
 // ⚠️ contrat (décision batterie) : la carte d'ombre n'est refaite que si la lampe ou un volume a bougé (_suivreOmbres).
@@ -26,11 +26,11 @@
   let _e = V._e;
   V.suivreEtat("_e", function (v) { _e = v; });
 
-  // `places` : écart à l'œil (m : x à droite, y en haut, z derrière). `vise` : distance (m) où le faisceau recoupe l'axe
-  // d'origine, celui du regard. `marge` : de la lampe à la paroi (m) ; `sol`, `ciel`, `eau` : de même. `carte` : côté de
+  // `place` : écart à l'œil (m : x à droite, y en haut, z derrière). `vise` : distance (m) où le faisceau recoupe l'axe
+  // d'origine, celui du regard. `marge` : de la lampe à la paroi (m) ; `sol`, `eau` : de même. `carte` : côté de
   // la carte d'ombre (px) ; `portee` : volumes qui y sont dessinés (m).
-  const OMBRES = { places: { casque: { x: 0, y: 0.12, z: -0.07 }, main: { x: 0.35, y: -0.45, z: -0.1 } }, vise: 5,
-    marge: 0.15, sol: 0.35, ciel: 0.08, eau: 0.12, carte: 1024, force: 0.85, biais: -0.0006, normale: 0.02, flou: 1.6,
+  const OMBRES = { place: { x: 0.35, y: -0.45, z: -0.1 }, vise: 5,
+    marge: 0.15, sol: 0.35, eau: 0.12, carte: 1024, force: 0.85, biais: -0.0006, normale: 0.02, flou: 1.6,
     pres: 0.06, portee: 20 };
   const ORIGINE = { y: 0.05, cible: [0, -0.3, -1] };   // vue3dTextures.js > _monterScene
 
@@ -91,19 +91,13 @@
 
   // Lampe à sa place, autour de la tête `T` : à l'écart voulu, raccourci près de ce qui l'entoure.
   function _ecarter(o, T) {
-    const e = _e, P = OMBRES.places[_placeLampe()], long = Math.hypot(P.x, P.z);
+    const e = _e, P = OMBRES.place, long = Math.hypot(P.x, P.z);
     const libre = 1 - (e.ramper || 0);   // en rampant (chatière, ciel bas), la lampe revient à l'œil
     const k = libre * Math.min(1, Math.max(0, _distanceMurs(o, T, long + OMBRES.marge) - OMBRES.marge) / long);
-    const sol = e.solTete || 0, vide = Number.isFinite(e.vide) ? sol + e.vide : Infinity;
-    let y = P.y;
-    if (y < 0) y = -Math.min(-y, Math.max(0, (T.y - sol - OMBRES.sol) * 0.55));
-    else y = Math.max(0, Math.min(y, Math.min(e.hauteur, vide) - T.y - OMBRES.ciel));
-    // Eau : la lampe reste du même côté de la surface que l'œil.
+    let y = -Math.min(-P.y, Math.max(0, (T.y - (e.solTete || 0) - OMBRES.sol) * 0.55));
+    // Eau : l'œil au-dessus de la surface, la lampe aussi.
     const surface = _surfaceIci(T.x, T.z);
-    if (surface !== null) {
-      if (T.y >= surface) y = Math.max(y, -Math.max(0, T.y - surface - OMBRES.eau));
-      else y = Math.min(y, Math.max(0, surface - T.y - OMBRES.eau));
-    }
+    if (surface !== null && T.y >= surface) y = Math.max(y, -Math.max(0, T.y - surface - OMBRES.eau));
     y *= libre;
     // Repère du corps (cap seul) → repère de la tête (tangage compris) : l'écart ne tourne pas avec le regard levé.
     const z = P.z * k, c = Math.cos(e.tangage || 0), s = Math.sin(e.tangage || 0);
@@ -111,11 +105,6 @@
     const cible = ORIGINE.cible;
     e.lampe.target.position.set(0, ORIGINE.y + (cible[1] - ORIGINE.y) * OMBRES.vise, cible[2] * OMBRES.vise);
     o.place = [P.x * k, y, z];
-  }
-
-  function _placeLampe() {
-    const q = _e.enrichi;
-    return q && OMBRES.places[q.lampeA] ? q.lampeA : "main";
   }
 
   // Familles sans ombre portée : à plat, transparentes, ou dessinées pour l'interface.
@@ -202,8 +191,8 @@
     const e = _e, o = e.enrichi && e.enrichi.portees;
     if (!o) return null;
     const p = e.lampe.getWorldPosition(new THREE.Vector3());
-    return { a: _placeLampe(), ecart: o.place.map(function (v) { return +v.toFixed(3); }), x: p.x, y: p.y, z: p.z, oeil: e.tete.position.toArray(),
-      passes: o.passes, casters: o.casters, force: e.lampe.shadow.intensity,
+    return { ecart: o.place.map(function (v) { return +v.toFixed(3); }), x: p.x, y: p.y, z: p.z,
+      oeil: e.tete.position.toArray(), passes: o.passes, casters: o.casters, force: e.lampe.shadow.intensity,
       carte: e.lampe.shadow.map ? OMBRES.carte : 0 };
   }
 

@@ -20947,7 +20947,7 @@ async function sectionParoisFines(nav) {
 // ── 73. Lampe écartée de l'œil et ombres portées (js/vue3dOmbres.js ; KTA_V3D_SEUL=ombres, Chromium et WebKit) ───────
 // Relevé FICTIF : un pilier isolé, un couloir de 1,2 m et sa chatière, un bassin. Exigé : l'effet n'existe qu'au cran
 // Ultra, en Mixte et Structures, et se coupe seul (Ultra sans lui : l'image d'Élevé) ; un point du sol caché de la
-// lampe s'assombrit, un point éclairé non ; la lampe n'est jamais derrière une paroi, à la main comme au casque, et ne
+// lampe s'assombrit, un point éclairé non ; la lampe, tenue à la main, n'est jamais derrière une paroi et ne
 // saute pas en marchant ; immobile, la carte d'ombre n'est pas refaite, même devant une eau animée ; vue d'en haut,
 // ni passe ni ombre ; tout est rendu à la fermeture et refait après une perte du contexte.
 const OMBRES_SCENE = function () {
@@ -21004,11 +21004,7 @@ async function sectionOmbres(nav) {
       nom + "Ultra : lampe écartée, carte d'ombre faite, image changée", eUltra.o);
     verifier(eUltra.scene === eEleve.scene, nom + "géométries d'Élevé");
     verifier(Math.hypot(eUltra.o.ecart[0], eUltra.o.ecart[1], eUltra.o.ecart[2]) > 0.4, nom + "à la main : lampe loin de l'œil", eUltra.o);
-    await regler({ lampeA: "casque" });
-    const eCasque = await etat(), casque = await cliche();
-    verifier(eCasque.o.a === "casque" && eCasque.o.ecart[1] > 0.05 && Math.abs(eCasque.o.ecart[0]) < 0.01 && casque.sha !== ultra.sha,
-      nom + "au casque : au-dessus de l'œil, autre image", eCasque.o);
-    await regler({ lampeA: "main", ombres: false, miroir: false });
+    await regler({ ombres: false, miroir: false });
     const sans = await cliche(), eSans = await etat();
     verifier(eSans.o === null && sans.sha === eleve.sha, nom + "coupé seul : l'image d'Élevé, au pixel", eSans.o);
     await regler({ ombres: true });
@@ -21087,8 +21083,7 @@ async function sectionOmbres(nav) {
     await ouvrir("ultra", "structures");
 
     // La lampe jamais derrière une paroi : rien entre l'œil et elle, ni juste après elle ; pas de saut en marchant.
-    for (const place of ["main", "casque"]) {
-      await regler({ lampeA: place });
+    {
       const m = await page.evaluate(async function () {
         const K = window.KtaVue3D, o = { n: 0, dedans: [], saut: 0, min: 9, max: 0, rampe: 0 };
         let av = null;
@@ -21127,16 +21122,15 @@ async function sectionOmbres(nav) {
         }
         return o;
       });
-      verifier(m.dedans.length === 0, nom + place + " : lampe jamais dans une paroi ni derrière (" + m.n + " places)", m.dedans.slice(0, 6));
-      verifier(m.saut < 0.15, nom + place + " : aucun saut en marchant (" + m.saut.toFixed(3) + " m par pas de 10 cm)", m);
-      verifier(m.min < 0.1 && m.max > (place === "main" ? 0.4 : 0.1), nom + place + " : elle se rapproche de l'œil quand la place manque",
+      verifier(m.dedans.length === 0, nom + "lampe jamais dans une paroi ni derrière (" + m.n + " places)", m.dedans.slice(0, 6));
+      verifier(m.saut < 0.15, nom + "lampe : aucun saut en marchant (" + m.saut.toFixed(3) + " m par pas de 10 cm)", m);
+      verifier(m.min < 0.1 && m.max > 0.4, nom + "lampe : elle se rapproche de l'œil quand la place manque",
         [m.min, m.max]);
     }
 
     // Vue d'en haut : ni passe ni ombre ; retour.
     const haut = await page.evaluate(async function () {
       const K = window.KtaVue3D, lire = function () { const p = K.etat().enrichi.portees; return [p.passes, p.force, p.ecart]; };
-      K.reglerEnrichi({ lampeA: "main" });
       K.basculerVue(); await window.__fxImages(30);
       const a = lire();
       K.panner(40, 20); await window.__fxImages(20);

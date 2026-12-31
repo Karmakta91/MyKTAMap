@@ -1953,7 +1953,7 @@ lourds (`vue3dEnrichi.js > ULTRA`), Élevé garde les autres ; personne n'y pass
   graphique d'un vrai appareil.
 - Mise au point : `KtaVue3D.reglerEnrichi({ occlusion, textures, lampe, parois, macon, eau, mouille,
   roche, eboulis, sol, ciel,
-  ouvrages, gravats, calcite, ombres, miroir, lampeA })`, effet par effet, jamais retenu ; `etat().enrichi`.
+  ouvrages, gravats, calcite, ombres, miroir })`, effet par effet, jamais retenu ; `etat().enrichi`.
 - 🩸 **Motif peint à la demande** (`vue3dTextures.js > _habillerSiLu`, `_habillerDus`) : le motif peint de la roche et des
   tas n'est dessiné qu'au premier cran qui le lit ; en Élevé, le matériau porte une carte vide (sans elle, three.js ne
   compile ni les coordonnées de texture ni le repère de la face). C'est ce qui garde la première ouverture au temps
@@ -2003,7 +2003,7 @@ pilier à bras en calcaire exploité à la main ; maçonnerie, sol et plafond ne
 - **Limites** : un banc n'a ni pendage ni épaisseur qui change le long du plan ; un front en deux morceaux y a deux
   tirages de coups. Jamais mesuré sur la carte graphique d'un vrai appareil.
 
-### Calcite et traînées humides (à l'essai)
+### Calcite et traînées humides
 
 `js/vue3dCalcite.js`, effet `calcite` (Élevé et Ultra) : par endroits, un voile de calcite descend du ciel sur la roche, avec
 sa traînée humide. Posé par le shader de la roche redessinée (`_poserCalcite`, appelé par `_enrichirRoche`) : sans l'effet
@@ -2163,16 +2163,17 @@ des parois, des piliers, des fronts et des murs du niveau affiché.
 - **Limites** : rien au pied des talus d'une masse au sol ni d'un effondrement, qui ont leurs propres cailloux ; de loin
   l'effet ne se voit pas ; niveaux voisins sans gravats. Jamais mesuré sur la carte graphique d'un vrai appareil.
 
-### Lampe écartée et ombres portées (cran Ultra, à l'essai)
+### Lampe écartée et ombres portées (cran Ultra)
 
 `js/vue3dOmbres.js`, effet `ombres` : la lampe frontale quitte l'œil, les volumes portent leur ombre. Rien de tout cela
 n'existe à un autre cran : lampe à sa place d'origine, aucune carte d'ombre.
 
-- **Deux places** (`OMBRES.places`) : `main` (35 cm à droite, 45 cm sous l'œil, en vigueur) et `casque` (12 cm au-dessus,
-  7 cm en avant), choisies par `reglerEnrichi({ lampeA })` pour les comparer. Le faisceau recoupe l'axe du regard à 5 m.
+- **Place** (`OMBRES.place`, décision produit) : lampe tenue **à la main**, 35 cm à droite et 45 cm sous l'œil ; le faisceau
+  recoupe l'axe du regard à 5 m. Plus près de l'œil (au front), l'ombre se cache derrière ce qui la porte : même coût,
+  presque rien à voir.
 - ⚠️ contrat : la lampe n'est **jamais dans un mur** (`_ecarter`) : son écart se réduit à la distance de la tête à ce qui
   l'entoure (parois, volumes de passage, flancs de masse au sol) moins 15 cm, à la hauteur libre, et revient à l'œil en
-  rampant ; toutes ces distances varient sans saut. Dans l'eau, elle reste du côté de la surface où est l'œil.
+  rampant ; toutes ces distances varient sans saut. L'œil hors de l'eau, elle y reste aussi.
 - **Ombres** : une seule lumière en porte (la lampe), carte de 1 024 px, volumes à 20 m, force 0,85 (l'ambiante et la
   lumière renvoyée y restent : une ombre noire rend le plan illisible). Portent : les volumes opaques du niveau actif ;
   reçoivent : tous. Ni les plats, ni l'eau, ni les niveaux voisins, ni les membres, ni la greffe d'un add-on n'en portent.

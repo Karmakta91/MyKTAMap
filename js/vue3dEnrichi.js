@@ -153,14 +153,12 @@
   }
 
   // Effets un à un (checkup, planches de comparaison), jamais retenus : { occlusion, textures, lampe, parois, macon,
-  // eau, mouille, roche, eboulis, sol, ciel, ouvrages, gravats, calcite, ombres, miroir } ; `lampeA` : "main" ou "casque", place de la
-  // lampe quand `ombres` est allumé.
+  // eau, mouille, roche, eboulis, sol, ciel, ouvrages, gravats, calcite, ombres, miroir }.
   function _reglerEnrichi(effets) {
     const e = _e;
     if (!e || !e.mats) return null;
     const q = _enrichi();
     EFFETS.forEach(function (k) { if (effets && typeof effets[k] === "boolean") q.effets[k] = effets[k]; });
-    if (effets && effets.lampeA) q.lampeA = effets.lampeA;
     _apresEnrichi();
     return Object.assign({}, q.effets);
   }
