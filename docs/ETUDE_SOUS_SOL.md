@@ -92,6 +92,7 @@ Décisions du 31/12/2026, sur maquette validée. But : comprendre le réseau sou
 3. **Une couleur par niveau**, celles de la coupe ; galeries visibles du côté ouvert. Toucher une galerie donne son niveau et l'épaisseur approximative de terrain.
 4. **Niveaux posés à plat, à la profondeur saisie**, et c'est écrit sur la scène.
 5. **Forages en colonnes**, avec leurs vraies couches. Jamais de couche supposée en volume : elle passerait pour vraie.
+   Du côté ouvert, seulement ceux à l'écart choisi de la tranche montrée ; tous côté terrain, et tous quand le bloc est fermé.
 6. **La coupe 2D reste sous le bloc**, repliable.
 7. **Un seul relief** pour le bloc et la coupe ; le rectangle envoyé est celui du mode plan, élargi et arrondi.
 

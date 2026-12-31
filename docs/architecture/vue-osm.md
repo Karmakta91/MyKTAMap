@@ -1616,6 +1616,8 @@ sous le relief ; il ne cherche pas de creux et ne dit rien de la solidité. Cons
   (`sousSolDonnees.js > _lireFlux` ; la taille du relief est connue d'avance) ; le passage au RGE ALTI ajoute son étape. Sur ces demandes, les 30 s
   d'abandon repartent à chaque morceau : un réseau lent mais vivant va au bout.
 - **BRGM en panne** : le bloc s'ouvre sans forages, « Forages non reçus » sous la légende (visible réglages repliés) et une note.
+- **Forages du côté ouvert** (`KtaBlocCalcul.forageMontre`) : seulement ceux à l'écart choisi pour la coupe (50, 100 ou 250 m), mesuré depuis la tranche montrée ; il suit
+  le curseur « Coupe ». Un forage masqué ne se touche pas et perd son étiquette. Côté terrain, et bloc fermé : tous. Les galeries restent toutes, des deux côtés.
 - **Coupe sous le bloc** : à « A-B », exactement celle de la carte ; à côté, `sousSolCoupe.js > _coupeA` la recalcule sur le relief déjà reçu, sans requête, avec le même
   dessin (`KtaCoupeDessin.tracer`). Couches supposées redessinées au lâcher du curseur.
 - **Réglages** : place de la coupe, transparence (la face et les flancs suivent), hauteurs de ×1 (vraies proportions, au départ) à ×5, ouvrir ou non, photo. Au téléphone,

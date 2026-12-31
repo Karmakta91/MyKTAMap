@@ -654,6 +654,7 @@
     let base = null, lu = null;       // la coupe à l'écran, relue quand le relief change
     return { cle: _cle(g), X: X, manque: manque,
       get relief() { return _profil.source; },
+      get ecart() { return _ecart; },
       dateIgn: function () { return _profil.date; },
       niveaux: function () { return _niveaux(_calcul()); },
       pieces: function (n) { return _piecesLigne(X, n); },

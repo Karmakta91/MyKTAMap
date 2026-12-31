@@ -92,6 +92,10 @@ t("forage coupé au bas du bloc ; sans profondeur ni passe, aucune colonne", JSO
 const nord = K.nord(X), loin = X.projeter({ lat: A.lat + 0.01, lon: A.lon });
 t("nord du bloc : celui de la carte", pres(nord.d, loin.d / Math.hypot(loin.d, loin.e), 1e-3) && pres(nord.e, loin.e / Math.hypot(loin.d, loin.e), 1e-3), nord);
 
+const fm = function (e, tranche, ouvert) { return K.forageMontre({ e: e }, tranche, ouvert, 100); };
+t("côté ouvert, un forage n'est montré qu'à l'écart de la tranche ; côté terrain, toujours", fm(-100, 0, true) && !fm(-101, 0, true) && fm(900, 0, true) && !fm(-60, 60, true) && fm(-150, -60, true));
+t("bloc fermé : tous les forages", fm(-900, 0, false) && fm(-60, 60, false));
+
 // ── 4. Toucher ──────────
 t("toucher : 0 dedans, la distance à côté, rien trop loin", K.toucherGalerie([piece], 120, 11, 5) === 0 && pres(K.toucherGalerie([piece], 120, 16, 5), 3, 1e-9) && K.toucherGalerie([piece], 120, 30, 5) === null && K.toucherGalerie([horaire], 120, 11, 5) === 0);
 
@@ -169,6 +173,7 @@ const plein = function () { return true; };
   t("même relief pour le bloc et la coupe : passage au RGE ALTI des deux, en une fois", /if \(r\.source !== depart\) \{\s*const appliquer = await h\.auRge\(v\.ctrl\.signal\);\s*if \(!ici\(\)\) return;\s*appliquer\(\);/.test(e));
   t("attente : la barre commune de l'outil, aucune autre", (e.match(/F\.progression\(/g) || []).length === 1 && /F\.avancer\(boite, part, etapes\)/.test(e) && !/kta-soussol-tourne|spinner|loader/.test(e) && !/_dire\(v, _t\("attente"\)\)/.test(e));
   t("forages non reçus : le bloc s'ouvre et le dit sur la scène", /foragesManquent: function/.test(co) && /v\.sansForages \? '<li class="kta-tx-warn">/.test(e) && !/foragesManquent\(\)\) (return|throw)/.test(e));
+  t("un forage masqué ne se touche pas, n'a plus d'étiquette ni de bulle", /if \(!q\.montre\) return;/.test(s) && /if \(x\.f\) x\.cache = !v\.scene\.montre\(x\.f\)/.test(e) && (e.match(/_lacherMasque\(v\);/g) || []).length === 2);
   t("à plat et approximatif : écrit en permanence sur la scène", /class="kta-bloc-reserve">' \+ esc\(_t\("plat"\)\) \+ "<br>" \+ esc\(_t\("reserve"\)\)/.test(e));
   t("consultation seule : ni session, ni préférence, ni nom ou place du plan", !/localStorage|sessionStorage|indexedDB|saveSession|PLAN_CONFIG|_currentLoadedPlanId|formatGpsCoords|ktaEnregistrerFichier/.test(e + s + code(CALCUL)));
   const cles = Array.from(new Set(Array.from(e.matchAll(/_t\("([\w.]+)"[,)]/g), function (x) { return x[1]; }).concat(["relancer", "reessayer", "coupe", "transparence", "hauteurs"],

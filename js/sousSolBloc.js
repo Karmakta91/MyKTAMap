@@ -9,7 +9,7 @@
 // Expose window.KtaSousSolBloc : panneauHtml(h), ouvrir(h), fermer(), oublier(), ouvert(), etat().
 //   h (sousSolCoupe.js > _hoteBloc) = { cle, X (axe de la ligne), manque : clé de ce qui empêche le bloc | null, relief : source de la coupe,
 //   niveaux() → [{ niveau, rang, zSol, zPlafond }], pieces(niveau) → [[[d, e]…]…], auRge(signal) → Promise(appliquer), forages() → [{ o, d, e,
-//   prof, passes, rangs, sol }], foragesManquent() (BRGM en panne), coupe(e, profil(), entier) → { D, T, fond }, nom(niveau), dateIgn() }.
+//   prof, passes, rangs, sol }], foragesManquent() (BRGM en panne), ecart (m), coupe(e, profil(), entier) → { D, T, fond }, nom(niveau), dateIgn() }.
 // ⚠️ contrat (décision produit) : un seul relief à l'écran. Le bloc prend celui de la coupe ; si le LiDAR HD manque quelque part dans le
 //   bloc, bloc ET coupe passent au RGE ALTI, et c'est dit. La coupe 2D reste sous le bloc.
 // ⚠️ contrat : niveaux à plat, épaisseurs approximatives, aucune couche en volume : l'écran le dit en permanence.
@@ -229,7 +229,7 @@
     if (avant) avant.replaceWith(cv); else zone.insertBefore(cv, zone.firstChild);
     v.t = _teintes();
     v.base = K.plancher(v.G, v.niveaux, v.forages);
-    v.scene = B.creer({ THREE: v.THREE, canvas: cv, X: v.h.X, G: v.G, base: v.base, niveaux: v.niveaux, forages: v.forages, teintes: v.t,
+    v.scene = B.creer({ THREE: v.THREE, canvas: cv, X: v.h.X, G: v.G, base: v.base, niveaux: v.niveaux, forages: v.forages, ecart: v.h.ecart, teintes: v.t,
       surImage: function () { _placerEtiquettes(v); }, surToucher: function (x, y) { _toucher(v, x, y); },
       surPerte: function (perdue) { if (perdue) _dire(v, _t("perdue"), "relancer", true); else _dire(v, ""); } });
     _dire(v, "");
@@ -273,7 +273,7 @@
   function _regler(v, i, fini) {
     if (!v.scene || !i.name) return;
     const x = Number(i.value);
-    if (i.name === "kta-bloc-coupe") { if (x !== v.e) { v.e = x; v.scene.coupe(x); } _demanderCoupe(v, fini); }
+    if (i.name === "kta-bloc-coupe") { if (x !== v.e) { v.e = x; v.scene.coupe(x); _lacherMasque(v); } _demanderCoupe(v, fini); }
     else if (i.name === "kta-bloc-transparence") v.scene.opacite(1 - x / 100);
     else if (i.name === "kta-bloc-hauteurs") v.scene.hauteurs(x);
     _valeurs(v);
@@ -290,6 +290,7 @@
     } else if (quoi === "ouvrir") {
       const oui = !v.scene.etat().ouvert;
       v.scene.ouvrir(oui);
+      _lacherMasque(v);
       _q(v, '[data-bloc="ouvrir"]').setAttribute("aria-pressed", String(oui));
       _q(v, '[name="kta-bloc-coupe"]').disabled = !oui;
     } else if (quoi === "photo") _photo(v);
@@ -397,13 +398,14 @@
     const k = Math.min((c.d1 - c.d0) / 2 / Math.max(1e-6, Math.abs(n.d)), (c.e1 - c.e0) / 2 / Math.max(1e-6, Math.abs(n.e)));
     const nd = md + n.d * k, ne = me + n.e * k, zn = K.solA(v.G, nd - n.d, ne - n.e);
     _etiquette(v, _t("nord"), nd + n.d * k * 0.04, ne + n.e * k * 0.04, (zn === null ? v.G.max : zn), "kta-bloc-nord");
-    v.forages.slice(0, NOMS_MAX).forEach(function (f) { _etiquette(v, F.nomDe(f.o), f.d, f.e, f.tete); });
+    v.forages.slice(0, NOMS_MAX).forEach(function (f) { _etiquette(v, F.nomDe(f.o), f.d, f.e, f.tete).f = f; });
   }
   // Les premières de la liste gardent leur place ; une étiquette qui en couvrirait une autre, ou que le bord couperait, se tait.
   function _placerEtiquettes(v) {
     if (!v.scene) return;
     const zone = _q(v, ".kta-bloc-scene"), l = zone.clientWidth, haut = zone.clientHeight, pris = [], etat = v.scene.etat();
     v.bouts.forEach(function (x) { x.e = etat.coupe; const z = K.solA(v.G, x.d, x.e); x.cache = z === null || !etat.ouvert; if (z !== null) x.z = z; });
+    v.etiquettes.forEach(function (x) { if (x.f) x.cache = !v.scene.montre(x.f); });
     (v.bulle ? [v.bulle] : []).concat(v.etiquettes.filter(function (x) { return x !== v.bulle; })).forEach(function (x) {
       const p = x.cache ? null : v.scene.vers(x.d, x.e, x.z);
       if (!p) { x.el.style.visibility = "hidden"; return; }
@@ -428,10 +430,15 @@
     const texte = !p ? nom + " · " + (f.prof ? _tc("choix.forage", { m: _m(f.prof) }) : _tc("choix.forageSans"))
       : nom + " · " + (r === null ? _tc("passe.sansFormation") : V.nomFormation(r)) + " · " + _tc("passe.entre", { a: _cote(p.a), b: _cote(p.b) }) +
         (r === null && p.texte ? " · « " + (p.texte.length > 60 ? p.texte.slice(0, 59) + "…" : p.texte) + " »" : "");
-    return { d: f.d, e: f.e, z: f.tete, fil: null, texte: f.passes && !p ? nom + " · " + _t("bulle.nonDecrit") : texte };
+    return { d: f.d, e: f.e, z: f.tete, fil: null, f: f, texte: f.passes && !p ? nom + " · " + _t("bulle.nonDecrit") : texte };
   }
   function _toucher(v, x, y) {
     const q = v.scene.toucher(x, y), lu = !q ? null : q.forage ? _lireForage(q.forage, q.i) : _lireGalerie(v, q);
+    _lire(v, lu);
+  }
+  // Un forage lu que la tranche vient de laisser trop loin : sa bulle part avec lui.
+  function _lacherMasque(v) { if (v.lu && v.lu.f && !v.scene.montre(v.lu.f)) _lire(v, null); }
+  function _lire(v, lu) {
     if (v.bulle) { v.bulle.el.remove(); v.etiquettes.splice(v.etiquettes.indexOf(v.bulle), 1); v.bulle = null; }
     v.lu = lu;
     if (lu) { v.bulle = _etiquette(v, lu.texte, lu.d, lu.e, lu.z, "kta-bloc-bulle"); v.bulle.el.setAttribute("role", "status"); }

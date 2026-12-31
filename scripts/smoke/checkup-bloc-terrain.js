@@ -11,6 +11,7 @@
 // A  accueil, plan sans profondeur, sans point : pas de bouton, une phrase dit ce qui manque.
 // B  bloc : rien avant le geste, un rectangle élargi et arrondi, altitudes, galeries, épaisseur au toucher, forages, coupe 2D, repos.
 // G  gestes et réglages : doigt, deux doigts, molette, clavier, curseurs, ouvrir, replier, recadrer, photo dans le bon sens.
+// O  forages du côté ouvert : seulement ceux à l'écart choisi de la tranche, au dessin, au toucher et aux noms ; tous quand le bloc est fermé.
 // P  pannes : case coupée, incognito, hors ligne = zéro requête ; service en panne, réponse d'erreur en 200, 429, trou du LiDAR HD, mer.
 // F  attente : la barre suit les octets reçus, l'étape de plus au RGE ALTI, réponse lente ; BRGM muet ou en panne : bloc sans forages, dit.
 // M  mémoire : contexte perdu et rendu, fermer rend le contexte, douze ouvertures, rien dans la session.
@@ -466,6 +467,70 @@ async function gestes(navig, fermer) {
   await fermer(s);
 }
 
+// Chaque forage : attendu à l'écran ou non, dessiné ou non (couleur sur la colonne et 14 px à côté), nommé au toucher, étiqueté.
+async function sonder(p, ecart, tranche) {
+  const l = await p.evaluate(function () {
+    const noms = Array.from(document.querySelectorAll(".kta-bloc-etiquette:not(.kta-bloc-bulle)")).filter(function (e) { return getComputedStyle(e).visibility === "visible"; }).map(function (e) { return e.textContent; });
+    return window.KtaSousSolBloc.etat().colonnes.map(function (f) { const nom = window.KtaSousSolFiches.nomDe(f.o); return { d: f.d, e: f.e, z: f.tete - 8, nom: nom, etiquette: noms.indexOf(nom) >= 0 }; });
+  });
+  const r = [];
+  for (const f of l) {
+    const a = await vers(p, f.d, f.e, f.z);
+    if (!a || !await p.evaluate(function (q) { const x = document.elementFromPoint(q.x, q.y); return !!x && x.className === "kta-bloc-vue"; }, a)) continue;
+    r.push(Object.assign(f, { ici: a, attendu: tranche === null || f.e >= tranche || tranche - f.e <= ecart, ouvert: tranche !== null && f.e < tranche }));
+  }
+  const c = await couleurs(p, [].concat.apply([], r.map(function (f) { return [f.ici, { x: f.ici.x - 14, y: f.ici.y }]; })));
+  for (let i = 0; i < r.length; i++) {
+    r[i].trait = Math.max.apply(null, [0, 1, 2].map(function (k) { return Math.abs(c[2 * i][k] - c[2 * i + 1][k]); }));
+    await p.mouse.click(r[i].ici.x, r[i].ici.y);
+    await p.waitForTimeout(60);
+    r[i].touche = (await texte(p, ".kta-bloc-bulle")).indexOf(r[i].nom + " ·") === 0;
+  }
+  return r;
+}
+async function ouvert(navig, fermer) {
+  console.log("— O : forages du côté ouvert —");
+  const s = await pretPourBloc(navig, { taille: { width: 1366, height: 1024 } }), p = s.page;
+  const juger = async function (nom, ecart, tranche) {
+    const l = await sonder(p, ecart, tranche), la = l.filter(function (f) { return f.attendu; }), non = l.filter(function (f) { return !f.attendu; }), dit = function (x) { return x.map(function (f) { return f.nom + " e=" + Math.round(f.e) + " trait=" + f.trait + (f.touche ? " touché" : "") + (f.etiquette ? " nommé" : ""); }); };
+    if (tranche === null) verif(nom + " : tous les forages, au toucher", l.length > 12 && l.filter(function (f) { return f.touche; }).length >= l.length * 0.6, dit(l));
+    else {
+      const pres = la.filter(function (f) { return f.ouvert; }), terrain = la.filter(function (f) { return !f.ouvert; });
+      verif(nom + " : trop loin de la tranche, ni dessiné, ni touché, ni nommé", non.length >= 3 && non.filter(function (f) { return f.trait > 24; }).length <= non.length * 0.2 && !non.some(function (f) { return f.touche || f.etiquette; }), dit(non));
+      verif(nom + " : proches de la tranche, et côté terrain, toujours là", pres.length >= 1 && pres.some(function (f) { return f.touche && f.trait > 24; }) && terrain.length > 3 && terrain.filter(function (f) { return f.touche; }).length >= terrain.length * 0.6, [dit(pres), dit(terrain)]);
+    }
+    return l;
+  };
+  await voirBloc(p);
+  const galeries = async function () { return (await etatBloc(p)).niveaux.map(function (n) { return n.pieces; }).join(); }, g0 = await galeries();
+  let l = await juger("tranche A-B, écart 100 m", 100, 0);
+  await capture(p, "o1-ouvert");
+  // Un forage lu, puis la tranche s'éloigne de lui : sa bulle part avec lui.
+  const lu = l.filter(function (f) { return f.ouvert && f.attendu && f.touche; })[0];
+  if (lu) {
+    await p.mouse.click(lu.ici.x, lu.ici.y);
+    await p.waitForTimeout(200);
+    const avant = await texte(p, ".kta-bloc-bulle"), b = Math.round((await etatBloc(p)).cadre.e1 - 5);
+    await regler(p, "coupe", b);
+    verif("tranche éloignée d'un forage lu : sa bulle s'efface", avant.indexOf(lu.nom) === 0 && await texte(p, ".kta-bloc-bulle") === "" && !(await etatBloc(p)).lu, [avant, b, await texte(p, ".kta-bloc-bulle")]);
+  } else verif("un forage du côté ouvert se touche", false);
+  await regler(p, "coupe", 60);
+  await juger("tranche déplacée", 100, (await etatBloc(p)).e);
+  await capture(p, "o2-deplacee");
+  await presser(p, "ouvrir");
+  await juger("bloc fermé", 100, null);
+  await presser(p, "ouvrir");
+  await juger("rouvert", 100, (await etatBloc(p)).e);
+  verif("les galeries ne bougent pas", await galeries() === g0);
+  await fermerBloc(p);
+  await p.evaluate(function () { const i = document.querySelector("[name='kta-coupe-ecart'][value='50']"); i.checked = true; i.dispatchEvent(new Event("change", { bubbles: true })); });
+  await p.waitForTimeout(400);
+  await voirBloc(p);
+  await regler(p, "coupe", 40);
+  await juger("écart de la coupe à 50 m", 50, (await etatBloc(p)).e);
+  await fermer(s);
+}
+
 async function pannes(navig, fermer) {
   console.log("— P : refus et pannes —");
   const s = await pretPourBloc(navig), p = s.page, n = s.etat.url.length, dire = function () { return texte(p, ".kta-bloc-etat"); };
@@ -755,7 +820,7 @@ async function jouer(navig) {
   const erreurs = [];
   photoJpeg = photoJpeg || await fabriquerPhoto(navig);
   const fermer = async function (s) { erreurs.push.apply(erreurs, s.etat.erreurs.concat(s.etat.autres)); await s.ctx.close(); };
-  for (const partie of [manques, bloc, gestes, pannes, attente, memoire, dense, ecrans]) {
+  for (const partie of [manques, bloc, gestes, ouvert, pannes, attente, memoire, dense, ecrans]) {
     if (process.env.PARTIE && process.env.PARTIE.split(",").indexOf(partie.name) < 0) continue;
     try { await partie(navig, fermer); } catch (e) { verif(partie.name + " interrompu : " + (e && e.stack || e), false); }
   }

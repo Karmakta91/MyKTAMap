@@ -7969,7 +7969,7 @@
   "coupeterrain.bloc.note.rge": "No LiDAR HD over the whole block: the block and the section now use RGE ALTI, less detailed.",
   "coupeterrain.bloc.note.trou": "Relief unknown to IGN on {p}% of the block: nothing is drawn there.",
   "coupeterrain.bloc.note.hors": "Very large network: galleries far from the line are not shown.",
-  "coupeterrain.bloc.note.forages": "Boreholes shown: the {n} closest to the line, out of {tous}.",
+  "coupeterrain.bloc.note.forages": "Boreholes in the block limited to the {n} closest to the line, out of {tous}.",
   "calforage.titre": "Set the depth",
   "calforage.btnCaler": "Set the depth",
   "calforage.btnRevoir": "Review the depth",

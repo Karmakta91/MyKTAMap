@@ -7969,7 +7969,7 @@
   "coupeterrain.bloc.note.rge": "Pas de LiDAR HD sur tout le bloc : le bloc et la coupe sont passés au RGE ALTI, moins fin.",
   "coupeterrain.bloc.note.trou": "Relief inconnu de l'IGN sur {p} % du bloc : rien n'y est dessiné.",
   "coupeterrain.bloc.note.hors": "Réseau très étendu : les galeries loin de la ligne ne sont pas montrées.",
-  "coupeterrain.bloc.note.forages": "Forages montrés : les {n} plus proches de la ligne, sur {tous}.",
+  "coupeterrain.bloc.note.forages": "Forages du bloc limités aux {n} plus proches de la ligne, sur {tous}.",
   "calforage.titre": "Caler la profondeur",
   "calforage.btnCaler": "Caler la profondeur",
   "calforage.btnRevoir": "Revoir le calage",

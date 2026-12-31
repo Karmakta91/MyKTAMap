@@ -248,6 +248,9 @@
     poser(ou, fin, null);
     return l;
   }
+  // Forage montré ? Du côté ouvert, seulement à `ecart` m au plus de la tranche (la règle de la coupe 2D) : plus loin, une colonne
+  // seule dans le vide ne se rattache à rien.
+  function forageMontre(f, tranche, ouvert, ecart) { return !ouvert || f.e >= tranche - ecart; }
   // Direction du nord dans le repère de la ligne → { d, e }, de longueur 1.
   function nord(X) {
     const a = X.point(0, 0), p = X.projeter({ lat: a.lat + 1e-3, lon: a.lon }), l = Math.hypot(p.d, p.e);
@@ -256,6 +259,6 @@
 
   window.KtaBlocCalcul = {
     cadre: cadre, dedans: dedans, rectangle: rectangle, pixel: pixel, grille: grille, solA: solA, profil: profil, plancher: plancher,
-    terrain: terrain, flancs: flancs, face: face, galeries: galeries, toucherGalerie: toucherGalerie, troncons: troncons, nord: nord
+    terrain: terrain, flancs: flancs, face: face, galeries: galeries, toucherGalerie: toucherGalerie, troncons: troncons, forageMontre: forageMontre, nord: nord
   };
 })();

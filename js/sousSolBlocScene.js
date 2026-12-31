@@ -7,9 +7,9 @@
 // sousSolBlocScene.js — « Bloc de terrain » (outil Sous-sol) : la scène three.js. Terrain ouvert à la coupe, galeries, forages, gestes.
 // Expose window.KtaBlocScene : creer(o) → scène.
 //   o = { THREE, canvas, X (axe de la ligne), G (grille), base (altitude du bas), niveaux [{ rang, zSol, zPlafond, pieces }], forages [{ d, e, tete,
-//   prof, passes, rangs }], teintes, surImage(), surToucher(x, y), surPerte(perdue) }.
+//   prof, passes, rangs }], ecart (m : forages gardés du côté ouvert), teintes, surImage(), surToucher(x, y), surPerte(perdue) }.
 //   scène = { coupe(e), ouvrir(oui), opacite(0…1), hauteurs(k), photo(canvas | null), fil({ d, e, z0, z1 } | null), recadrer(), vers(d, e, z) → { x, y } px |
-//   null derrière l'œil, toucher(x, y) → { niveau (indice), d, e } | { forage, i } | null, redessiner(), etat(), liberer() }.
+//   null derrière l'œil, toucher(x, y) → { niveau (indice), d, e } | { forage, i } | null, montre(forage), redessiner(), etat(), liberer() }.
 // ⚠️ contrat : une image ne se calcule qu'à la demande (geste, réglage, taille) ; au repos, rien ne tourne.
 // 🩸 `liberer` rend tout à la carte graphique (forceContextLoss, canvas à 0) : iOS garde sinon la mémoire d'un contexte abandonné, et
 //   en refuse un nouveau au bout de quelques ouvertures.
@@ -93,6 +93,7 @@
     // ── Forages ──────────
     // Une colonne = un cylindre par passe lue ; gris là où le forage ne dit rien. Un seul maillage pour tous.
     const rayon = Math.max(0.6, cote * 0.0035), colonnes = [];
+    let tubes = null;               // leur géométrie : l'index ne garde que les colonnes montrées
     (function () {
       const pos = [], norm = [], coul = [];
       const cylindre = function (d, e, y0, y1, couleur) {
@@ -106,19 +107,32 @@
         }
       };
       o.forages.forEach(function (f) {
+        const debut = pos.length / 3;
         const l = K.troncons(f, o.base), y = f.tete - o.base;
         l.forEach(function (x) {
           const r = x.i === null ? null : f.rangs[x.i];
           cylindre(f.d, f.e, y - x.b, y - x.a, x.i === null ? (f.passes ? t.sans : t.forage) : r === null ? t.sans : t.couches[r]);
         });
         if (!l.length) cylindre(f.d, f.e, y, y + rayon, t.forage);      // profondeur inconnue : une place au sol, pas une colonne
-        colonnes.push({ f: f, l: l });
+        colonnes.push({ f: f, l: l, debut: debut, fin: pos.length / 3, montre: null });
       });
       if (!pos.length) return;
       const g = geo(new Float32Array(pos), new Float32Array(norm));
       g.setAttribute("color", attr(new Float32Array(coul), 3));
+      g.setIndex(attr(new Uint32Array(pos.length / 3), 1));
+      tubes = g;
       poser(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), 0);
     })();
+
+    function trierForages() {
+      let change = false;
+      colonnes.forEach(function (q) { const oui = K.forageMontre(q.f, s.coupe, s.ouvert, o.ecart); change = change || oui !== q.montre; q.montre = oui; });
+      if (!change || !tubes) return;
+      let n = 0;
+      colonnes.forEach(function (q) { if (q.montre) for (let i = q.debut; i < q.fin; i++) tubes.index.array[n++] = i; });
+      tubes.index.needsUpdate = true;
+      tubes.setDrawRange(0, n);
+    }
 
     const fil = poser(new THREE.Line(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({ color: teinte(t.texte), dashSize: cote / 200, gapSize: cote / 260, depthTest: false })), 9);
     fil.visible = false;
@@ -135,6 +149,7 @@
     }
     function ouvrir(oui) {
       s.ouvert = oui;
+      trierForages();
       face.visible = trait.visible = altitudes.visible = oui;
       [matSol, matFlanc].forEach(function (m) { m.clippingPlanes = oui ? [plan] : null; m.needsUpdate = true; });
       redessiner();
@@ -246,6 +261,7 @@
         });
       });
       colonnes.forEach(function (q) {
+        if (!q.montre) return;
         const z = q.f.tete, r = new THREE.Vector3(q.f.d, (z - o.base) * s.k, -q.f.e).distanceTo(p), demi = rayon * parMetre(r);
         (q.l.length ? q.l : [{ a: 0, b: 0, i: null }]).forEach(function (x0) {
           const a = vers(q.f.d, q.f.e, z - x0.a), b = vers(q.f.d, q.f.e, z - x0.b);
@@ -332,6 +348,7 @@
     recadrer();
     return {
       coupe: coupe, ouvrir: ouvrir, photo: photo, fil: poserFil, recadrer: recadrer, vers: vers, toucher: toucher, redessiner: redessiner, liberer: liberer,
+      montre: function (f) { return colonnes.some(function (q) { return q.f === f && q.montre; }); },
       opacite: function (v) { s.opacite = v; redessiner(); },
       hauteurs: function (k) { s.k = k; redessiner(); },
       // Lecture pour l'écran et le harnais.

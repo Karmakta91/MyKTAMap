@@ -7969,7 +7969,7 @@
   "coupeterrain.bloc.note.rge": "Sin LiDAR HD en todo el bloque: el bloque y el corte usan ahora RGE ALTI, menos fino.",
   "coupeterrain.bloc.note.trou": "Relieve desconocido por el IGN en el {p} % del bloque: no se dibuja nada ahí.",
   "coupeterrain.bloc.note.hors": "Red muy extensa: las galerías lejos de la línea no se muestran.",
-  "coupeterrain.bloc.note.forages": "Sondeos mostrados: los {n} más cercanos a la línea, de {tous}.",
+  "coupeterrain.bloc.note.forages": "Sondeos del bloque limitados a los {n} más cercanos a la línea, de {tous}.",
   "calforage.titre": "Ajustar la profundidad",
   "calforage.btnCaler": "Ajustar la profundidad",
   "calforage.btnRevoir": "Revisar el ajuste",
