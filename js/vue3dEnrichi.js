@@ -39,6 +39,8 @@
   V.aLier.push(function () { ({ _etatOuvrages, _libererOuvrages } = V); });
   let _etatGravats, _gererGravats, _libererGravats, _majGravats;   // vue3dGravats.js
   V.aLier.push(function () { ({ _etatGravats, _gererGravats, _libererGravats, _majGravats } = V); });
+  let _allumerMiroir, _etatMiroir, _eteindreMiroir;   // vue3dMiroir.js
+  V.aLier.push(function () { ({ _allumerMiroir, _etatMiroir, _eteindreMiroir } = V); });
   let _etatCalcite, _libererCalcite;   // vue3dCalcite.js
   V.aLier.push(function () { ({ _etatCalcite, _libererCalcite } = V); });
   let _allumerOmbres, _eteindreOmbres, _etatOmbres, _suivreOmbres;   // vue3dOmbres.js
@@ -61,8 +63,8 @@
   // lumière renvoyée (part de la lampe, portée m, distance m au plus).
   const LUMIERE = { carte: 256, force: 1.5, penombre: 0.15, renvoi: 0.075, renvoiPortee: 7, renvoiMax: 6 };
   const EFFETS = ["occlusion", "textures", "lampe", "parois", "macon", "eau", "mouille", "roche", "eboulis", "sol",
-    "ciel", "ouvrages", "gravats", "calcite", "ombres"];
-  const ULTRA = ["ombres"];   // effets du seul cran « Ultra » : les plus lourds
+    "ciel", "ouvrages", "gravats", "calcite", "ombres", "miroir"];
+  const ULTRA = ["ombres", "miroir"];   // effets du seul cran « Ultra » : les plus lourds
   const TACHES = ["occlusion", "textures", "eau", "mouille", "roche", "eboulis", "sol", "ciel", "calcite"];   // lisent le bruit
 
   // ── État ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -97,7 +99,8 @@
     const change = function (k) { return _a(avant, k) !== _a(cle, k); };
     q.actif = actif; q.cle = cle;
     if (cle !== avant) {
-      if (TACHES.some(change)) _recompilerEnrichis();
+      if (change("miroir")) { if (_a(cle, "miroir")) _allumerMiroir(q); else _eteindreMiroir(q); }
+      if (TACHES.some(change) || change("miroir")) _recompilerEnrichis();
       if (change("lampe")) { if (_a(cle, "lampe")) _allumer(q); else _eteindre(q); }
       if (change("ombres")) { if (_a(cle, "ombres")) _allumerOmbres(q); else _eteindreOmbres(q); }
       if (!_a(cle, "occlusion")) _libererOmbres(q);
@@ -135,6 +138,7 @@
     if (!q) return;
     _libererOmbres(q);
     _eteindreOmbres(q);
+    _eteindreMiroir(q);
     _eteindre(q);
     _libererHumide(q);
     _libererRoche(q);
@@ -149,7 +153,7 @@
   }
 
   // Effets un à un (checkup, planches de comparaison), jamais retenus : { occlusion, textures, lampe, parois, macon,
-  // eau, mouille, roche, eboulis, sol, ciel, ouvrages, gravats, calcite, ombres } ; `lampeA` : "main" ou "casque", place de la
+  // eau, mouille, roche, eboulis, sol, ciel, ouvrages, gravats, calcite, ombres, miroir } ; `lampeA` : "main" ou "casque", place de la
   // lampe quand `ombres` est allumé.
   function _reglerEnrichi(effets) {
     const e = _e;
@@ -186,7 +190,7 @@
     }).filter(Boolean);
     let ombres = 0;
     if (q.ombres) q.ombres.cases.forEach(function (c) { if (c) ombres++; });
-    return { actif: q.actif, effets: Object.assign({}, q.effets), cle: q.cle, portees: _etatOmbres(), ombres: ombres, lampe: !!q.lampe,
+    return { actif: q.actif, effets: Object.assign({}, q.effets), cle: q.cle, portees: _etatOmbres(), miroir: _etatMiroir(), ombres: ombres, lampe: !!q.lampe,
       parois: e.paroisIrregulieres || 0, triangles: e.trianglesIrreguliers || 0,
       macon: _etatMacon(),
       msOmbres: +(q.msOmbres || 0).toFixed(1),

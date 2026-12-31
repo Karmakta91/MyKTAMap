@@ -98,7 +98,7 @@
   <text class="t t-off" x="179.3" y="636">Vue 3D</text>
   <text class="d" x="179.3" y="656">Galeries, niveaux, eau, matières,</text>
   <text class="d" x="179.3" y="672">guidage et dessin en relief</text>
-  <text class="m" x="179.3" y="695">vue3d · vue3dApi · +19</text>
+  <text class="m" x="179.3" y="695">vue3d · vue3dApi · +20</text>
   <rect class="net" x="336.7" y="618" width="286.7" height="92" rx="5"/>
   <text class="t t-net" x="480.0" y="636">Fond de carte et sous-sol</text>
   <text class="d" x="480.0" y="656">OSM ou IGN sous le plan, forages et</text>

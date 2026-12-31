@@ -87,6 +87,7 @@
 // Ombres portées (§ 73, KTA_V3D_SEUL=ombres) : Ultra seul, sol caché de la lampe assombri, lampe jamais dans une paroi,
 // rien au repos, tout rendu.
 // Calcite (§ 74, KTA_V3D_SEUL=calcite) : par endroits sur la roche seule, mate, écarts inégaux, coupable seule.
+// Miroir d'eau calme (§ 75, KTA_V3D_SEUL=miroir) : Ultra seul, à sa place, discret, aucune passe au repos ni dos à l'eau.
 // Mixte par côté (pilier ou front d'un seul côté, deux côtés, structure dans l'axe : parois, pans de retour, fentes
 // cherchées par rayons, collisions) ; itinéraire en ruban plein (largeur, liseré, chevrons de sens, niveau, étape,
 // 🏁) ; ronds d'intersection de
@@ -20813,7 +20814,7 @@ async function sectionMesure(nav) {
     }, CORPS);
     console.log("  📏 mesure entière en " + Math.round(duree / 1000) + " s, " + r.n + " lignes");
     verifier(duree < 60000 || moteur === "webkit", nom + "moins d'une minute", duree);
-    verifier(r.sans === 14 + 1 && r.n === 5 + 2 + 14 + 1 + 1 + 1 && r.ms.every(function (x) { return /^\d/.test(x); }),
+    verifier(r.sans === 14 + 2 && r.n === 5 + 2 + 14 + 1 + 2 + 1 && r.ms.every(function (x) { return /^\d/.test(x); }),
       nom + "une ligne chiffrée par cran, finesse et effet", r);
     verifier(!!r.texte && r.texte.split("\n").length >= r.n + 6 && /En bougeant \(Élevé\) : \d+ images/.test(r.texte),
       nom + "rapport copié, marche comprise", r.texte);
@@ -21302,6 +21303,162 @@ async function sectionCalcite(nav) {
     await regler({ calcite: false });
     const mur0 = await cliche(-20, 11.6, 180);
     verifier(mur1 === mur0, nom + "un mur maçonné n'en porte pas");
+    await page.evaluate(async function () { await window.KtaVue3D.fermer(); window.setVue3DQualite("bas"); });
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+  } finally { await t.ctx.close(); }
+}
+
+// ── 75. Miroir d'eau calme (js/vue3dMiroir.js ; KTA_V3D_SEUL=miroir, Chromium et WebKit) ────────────────────────────
+// Relevé FICTIF : un bassin avec un pilier dedans, un second bassin au fond d'un sol abaissé. Exigé : au cran Ultra
+// seulement, en Mixte et Structures, coupable seul (géométries inchangées) ; le pilier se voit dans l'eau à la place où un
+// miroir le mettrait ; discret, plus faible de près que de loin ; aucune passe dos à l'eau, vue d'en haut, ni immobile
+// devant l'eau animée ; il s'éteint entre deux eaux de hauteurs différentes ; tout est rendu, contexte perdu compris.
+const MIROIR_SCENE = function () {
+  const P = window.__fxP;
+  const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+  window.setStructures([rect(9, -1.4, 10.4, 1), rect(18, -8, 20, 6), rect(2, -9, 18, -6)].map(function (r, i) {
+    return { uid: "st_mi" + i, type: "pilier-1", level: 0, points: r };
+  }));
+  window.setZones([{ uid: "zn_mi_a", type: "eau", level: 0, profondeurEau: "genoux", points: rect(4, -5, 17, 5) },
+    { uid: "zn_mi_s", type: "masse-sol", level: 0, comble: -0.5, points: rect(4, 8, 17, 18) },
+    { uid: "zn_mi_b", type: "eau", level: 0, profondeurEau: "genoux", points: rect(6, 9, 15, 16) }]);
+};
+async function sectionMiroir(nav) {
+  const moteur = nav.browserType().name(), nom = "§ 75 " + (moteur === "webkit" ? "WebKit " : "");
+  console.log("§ 75 — miroir d'eau calme (" + moteur + ")");
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-miroir", [0], { "0": -10 }, { "0": 2.5 }, MIROIR_SCENE,
+    { reducedMotion: "reduce", viewport: { width: 640, height: 440 } });
+  const page = t.page;
+  try {
+    await page.addStyleTag({ content: ".kta-vue3d > *:not(canvas) { visibility: hidden !important; }" });
+    const ouvrir = function (cran, rendu, x, z, cap) {
+      return page.evaluate(async function (a) {
+        window.setVue3DQualite(a[0]);
+        await window.__fxOuvrir(a[2], a[3], a[4], 0, a[1]);
+      }, [cran, rendu, x, z, cap]);
+    };
+    const regler = function (o) {
+      return page.evaluate(async function (q) { window.KtaVue3D.reglerEnrichi(q); await window.__fxImages(8); }, o);
+    };
+    const etat = function () {
+      return page.evaluate(function () {
+        const e = window.KtaVue3D.etat({ scene: true });
+        return { scene: JSON.stringify(e.scene), m: e.enrichi.miroir, cle: e.enrichi.cle, geo: e.geometries, tex: e.textures };
+      });
+    };
+    const cliche = async function () {
+      await page.evaluate(async function () { await window.__fxImages(12); });
+      await page.waitForTimeout(150);
+      return (await page.screenshot()).toString("base64");
+    };
+    for (const c of [["moyen", "structures"], ["eleve", "structures"], ["ultra", "galerie"]]) {
+      await ouvrir(c[0], c[1], 2, 0, 90);
+      const e = await etat();
+      verifier(e.m === null && e.cle.indexOf("miroir") < 0, nom + c.join(" ") + " : rien", [e.cle, e.m]);
+    }
+    await ouvrir("ultra", "structures", 4.6, 0, 90);
+    await regler({ ombres: false });
+    const avec = await cliche(), e1 = await etat();
+    verifier(!!e1.m && e1.m.passes > 0 && e1.m.force > 0.1 && e1.m.l <= 320 && e1.m.triangles > 0, nom + "Ultra devant l'eau : miroir fait, passe réduite", e1.m);
+    await regler({ miroir: false });
+    const sans = await cliche(), e2 = await etat();
+    verifier(e2.m === null && e2.scene === e1.scene && e2.tex < e1.tex, nom + "coupé seul : cible rendue, géométries inchangées", [e2.m, e1.tex, e2.tex]);
+    // Dos à l'eau : son animation suit l'horloge, deux images devant elle ne sont jamais les mêmes.
+    const tourner = function (cap, cran) {
+      return page.evaluate(async function (a) {
+        const K = window.KtaVue3D, d = K.etat().pos;
+        K.placer(d.x, d.y, a[0]);
+        K.reglerQualite(a[1]);
+        await window.__fxImages(12);
+      }, [cap, cran]);
+    };
+    await tourner(270, "ultra");
+    const dosUltra = await cliche();
+    await tourner(270, "eleve");
+    verifier(dosUltra === await cliche(), nom + "sans lui ni les ombres : l'image d'Élevé, au pixel");
+    await tourner(90, "ultra");
+    // Points de l'eau où un miroir met la face du pilier.
+    const pts = await page.evaluate(function (y) {
+      let ctx = null;
+      window.KtaVue3D.greffer({ nom: "v3d-miroir", scene: function (c) { ctx = c; } })();
+      const cam = ctx.camera.position, cv = document.querySelector("#kta-vue3d canvas").getBoundingClientRect();
+      const o = window.__fxP(0, 0), sc = window.KtaVue3D.etat().pos.x / cam.x, r = [];
+      const ecran = function (x, yy, z) {
+        const v = new ctx.THREE.Vector3(x, yy, z).project(ctx.camera);
+        return [Math.round((v.x + 1) / 2 * cv.width), Math.round((1 - v.y) / 2 * cv.height)];
+      };
+      for (let z = -1.1; z <= 0.7; z += 0.1) {
+        for (let h = 0.4; h <= 1.6; h += 0.1) {
+          const X = o.x / sc + 9, Z = o.y / sc + z, k = (cam.y - y) / (cam.y - y + h - y);
+          const q = ecran(cam.x + (X - cam.x) * k, y, cam.z + (Z - cam.z) * k);
+          if (q[0] >= 0 && q[0] < cv.width && q[1] >= 0 && q[1] < cv.height) r.push(q);
+        }
+      }
+      return r;
+    }, e1.m.y);
+    const L = await page.evaluate(async function (a) {
+      const lire = async function (b) {
+        const im = new Image(); im.src = "data:image/png;base64," + b; await im.decode();
+        const c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
+        const g = c.getContext("2d"); g.drawImage(im, 0, 0);
+        return g.getImageData(0, 0, im.width, im.height);
+      };
+      const A = await lire(a[0]), B = await lire(a[1]), o = { max: 0, moy: 0 };
+      const val = function (I, q) { const i = (q[1] * I.width + q[0]) * 4; return (I.data[i] + I.data[i + 1] + I.data[i + 2]) / 3; };
+      const m = function (l) { return l.reduce(function (s, q) { return s + val(A, q) - val(B, q); }, 0) / l.length; };
+      for (let y = 0; y < A.height; y++) {
+        for (let x = 0; x < A.width; x++) { const d = Math.abs(val(A, [x, y]) - val(B, [x, y])); o.max = Math.max(o.max, d); o.moy += d; }
+      }
+      o.moy /= A.width * A.height; o.reflet = m(a[2]); o.n = a[2].length;
+      return o;
+    }, [avec, sans, pts]);
+    verifier(L.n > 50 && L.reflet > 5 && L.reflet > L.moy * 4, nom + "le pilier se voit dans l'eau, là où un miroir le mettrait", L);
+    verifier(L.max < 110 && L.moy < 4, nom + "discret", L);
+    await regler({ miroir: true, ombres: true });
+
+    // Passes : dos à l'eau, immobile, un pas ; l'eau animée redessine l'image, pas le miroir.
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await ouvrir("ultra", "structures", 2, 0, 270);
+    const passes = await page.evaluate(async function () {
+      const K = window.KtaVue3D, o = {};
+      const attendre = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+      const lire = function () { const e = K.etat(); return [e.images, e.enrichi.miroir.passes, e.enrichi.miroir.force, e.enrichi.miroir.y]; };
+      const aller = async function (x, z, cap) { const d = window.__fxP(x, z); K.placer(d.x, d.y, cap); await window.__fxImages(20); await attendre(400); };
+      o.dos = lire(); await aller(1.5, 0.5, 270); o.dos1 = lire();
+      await aller(3, 0, 90); o.face = lire(); await attendre(900); o.repos = lire();
+      await aller(3.1, 0, 90); o.pas = lire();
+      await aller(10.5, 5.2, 0); o.pres = lire();
+      await aller(8, 7.2, 90); o.deux = lire();
+      await aller(10, 8.6, 180); o.bas = lire();
+      K.basculerVue(); await window.__fxImages(30); o.haut = lire();
+      K.panner(30, 10); await window.__fxImages(20); o.haut1 = lire();
+      K.basculerVue(); await window.__fxImages(30);
+      return o;
+    });
+    verifier(passes.dos1[1] === passes.dos[1] && passes.dos1[2] === 0, nom + "dos à l'eau : aucune passe", passes);
+    verifier(passes.face[1] > passes.dos1[1] && passes.repos[1] === passes.face[1] && passes.repos[0] > passes.face[0],
+      nom + "immobile : l'eau s'anime (" + (passes.repos[0] - passes.face[0]) + " images), le miroir n'est pas refait", passes);
+    verifier(passes.pas[1] > passes.repos[1], nom + "un pas : refait", passes);
+    verifier(passes.deux[2] < passes.pres[2] * 0.9, nom + "entre deux eaux de hauteurs différentes : affaibli", [passes.pres, passes.deux]);
+    verifier(passes.bas[2] === 0 || passes.bas[3] < passes.pres[3] - 0.3, nom + "devant l'eau du bas : sa hauteur à elle", [passes.pres, passes.bas]);
+    verifier(passes.haut[2] === 0 && passes.haut1[1] === passes.haut[1], nom + "vue d'en haut : ni reflet ni passe", passes);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+
+    await ouvrir("ultra", "structures", 4.6, 0, 90);
+    const m1 = await etat();
+    const reprise = await page.evaluate(async function () {
+      const K = window.KtaVue3D, cv = document.querySelector("#kta-vue3d canvas"), attendre = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+      const gl = cv.getContext("webgl2") || cv.getContext("webgl"), x = gl && gl.getExtension("WEBGL_lose_context");
+      if (!x) return null;
+      x.loseContext(); await attendre(400);
+      x.restoreContext(); await attendre(900);
+      await window.__fxImages(30);
+      return { repris: !K.etat().perdu, m: K.etat().enrichi.miroir };
+    });
+    verifier(!reprise || (reprise.repris && reprise.m && reprise.m.passes > 0 && reprise.m.force > 0), nom + "contexte perdu puis repris : miroir refait", reprise);
+    await ouvrir("ultra", "structures", 4.6, 0, 90);
+    const m2 = await etat();
+    verifier(m1.geo === m2.geo && m1.tex === m2.tex, nom + "rouvrir ne garde rien de plus en mémoire", [m1.geo, m2.geo, m1.tex, m2.tex]);
     await page.evaluate(async function () { await window.KtaVue3D.fermer(); window.setVue3DQualite("bas"); });
     verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
   } finally { await t.ctx.close(); }
@@ -37600,14 +37757,14 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "rendu-enrichi" || SEUL === "arc-ombre" || SEUL === "qualite" ||
       SEUL === "eau-enrichie" || SEUL === "roche" || SEUL === "macon-irreguliere" || SEUL === "matieres" ||
       SEUL === "ouvrages" || SEUL === "gravats" || SEUL === "avance" || SEUL === "mesure" || SEUL === "parois-fines" ||
-      SEUL === "ombres" || SEUL === "calcite") {
+      SEUL === "ombres" || SEUL === "calcite" || SEUL === "miroir") {
       const sectionsEn = [["rendu-enrichi", sectionRenduEnrichi], ["arc-ombre", sectionArcOmbre],
         ["qualite", sectionQualite],
         ["eau-enrichie", sectionEauEnrichie], ["roche", sectionRoche],
         ["macon-irreguliere", sectionMaconIrreguliere], ["matieres", sectionMatieres],
         ["ouvrages", sectionOuvrages], ["gravats", sectionGravats], ["avance", sectionAvance],
         ["mesure", sectionMesure], ["parois-fines", sectionParoisFines], ["ombres", sectionOmbres],
-        ["calcite", sectionCalcite]].filter(function (s) { return !SEUL || SEUL === s[0]; });
+        ["calcite", sectionCalcite], ["miroir", sectionMiroir]].filter(function (s) { return !SEUL || SEUL === s[0]; });
       for (const s of sectionsEn) await s[1](nav);
       const wkEn = await lancerNavigateur.lancerMoteur("webkit");
       if (wkEn) {

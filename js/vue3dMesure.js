@@ -18,7 +18,7 @@
   "use strict";
 
   const V = window.KtaVue3DInterne;
-  const { EFFETS, ULTRA, _apresRendu, _avantRendu, _bouton, _changerQualite, _finirMacon, _gererTuiles, _gererVoisins,
+  const { EFFETS, ULTRA, _apresRendu, _avantRendu, _bouton, _changerQualite, _etatMiroir, _finirMacon, _gererTuiles, _gererVoisins,
     _placerCamera, _qualite, _redimensionner, _refaireTuiles, _reglerEnrichi, _reveiller, _t, _toast } = V;
   let _e = V._e;
   V.suivreEtat("_e", function (v) { _e = v; });
@@ -120,8 +120,10 @@
       n++;
     }
     r.ms = prec / n; r.js = js / n; r.pire = pire;
-    r.triangles = e.renderer.info.render.triangles;
-    r.appels = e.renderer.info.render.calls;
+    // La passe du miroir (vue3dMiroir.js) a ses propres compteurs, remis à zéro par le rendu de l'écran.
+    const m = _etatMiroir(), en = !!m && m.force > 0;
+    r.triangles = e.renderer.info.render.triangles + (en ? m.triangles : 0);
+    r.appels = e.renderer.info.render.calls + (en ? m.appels : 0);
     e.cap = cap;
     _dessiner(e, gl, px);
     return r;

@@ -53,6 +53,7 @@ Dix-huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'o
 | `vue3dOuvrages.js` | Métal rouillé et bois usé du rendu enrichi : échelles, grille, garde-corps, rampe, porte, cadre, outil (§ Métal et bois) | 499 | 30 |
 | `vue3dGravats.js` | Gravats du rendu enrichi : places permises au pied des parois, tirage, pierres, cases autour de soi (§ Gravats) | 429 | 23 |
 | `vue3dOmbres.js` | Lampe écartée de l'œil et ombres portées du cran Ultra (§ Lampe écartée et ombres portées) | 211 | 11 |
+| `vue3dMiroir.js` | Miroir d'eau calme du cran Ultra : passe réduite, caméra en miroir, lignes du shader de l'eau (§ Miroir d'eau calme) | 188 | 11 |
 | `vue3dAvance.js` | Matières préparées avant d'être rencontrées : shaders compilés ensemble, textures peintes à l'arrêt (§ Matières prêtes d'avance) | 213 | 10 |
 | `vue3dMesure.js` | « Mesurer la 3D » du Mode Développeur : compteur, relevé des images en marchant, mesure cran par cran et effet par effet (§ Mesurer la 3D) | 293 | 13 |
 | `vue3dApi.js` | Greffe d'un add-on, ouvrir / fermer, état relu par les checkups, liaison, `window.KtaVue3D` | 1 291 | 80 |
@@ -1952,7 +1953,7 @@ lourds (`vue3dEnrichi.js > ULTRA`), Élevé garde les autres ; personne n'y pass
   graphique d'un vrai appareil.
 - Mise au point : `KtaVue3D.reglerEnrichi({ occlusion, textures, lampe, parois, macon, eau, mouille,
   roche, eboulis, sol, ciel,
-  ouvrages, gravats, calcite, ombres, lampeA })`, effet par effet, jamais retenu ; `etat().enrichi`.
+  ouvrages, gravats, calcite, ombres, miroir, lampeA })`, effet par effet, jamais retenu ; `etat().enrichi`.
 - 🩸 **Motif peint à la demande** (`vue3dTextures.js > _habillerSiLu`, `_habillerDus`) : le motif peint de la roche et des
   tas n'est dessiné qu'au premier cran qui le lit ; en Élevé, le matériau porte une carte vide (sans elle, three.js ne
   compile ni les coordonnées de texture ni le repère de la face). C'est ce qui garde la première ouverture au temps
@@ -2214,6 +2215,25 @@ un autre cran, ni texture ni ligne de shader, et l'eau est celle de § Eau à sa
   tours) : 3,0 ms l'image au cran Élevé, 2,3 ms sans aucun effet ; avec le reflet calculé et l'éclat, c'était 4,2 ms.
   Ni appel de dessin ni triangle de plus, une texture de 256 Ko.
 - **Limite** : jamais mesuré sur la carte graphique d'un vrai appareil (§ Mesurer la 3D, pour le lire sur place).
+
+### Miroir d'eau calme (cran Ultra, à l'essai)
+
+`js/vue3dMiroir.js`, effet `miroir` : les parois, les piliers et le ciel se voient dans l'eau la plus proche. Lu par l'eau
+enrichie (`vue3dHumide.js > _enrichirEau`) : sans l'effet `eau`, rien. Un reflet calculé dans le shader a été retiré
+auparavant, trop fort et trop cher en couloir étroit ; celui-ci est une vraie image, en petite taille.
+
+- ⚠️ contrat (décision produit) : **discret** (`MIROIR.force`, `pente`) : presque nul vu d'en haut, il monte en rasant ; à
+  peine tremblé par les rides (davantage, on n'y lit plus que des volutes) ; nul à la rive et au-delà de 16 m.
+- **Passe** (`_refleter`, appelée par `scene.onBeforeRender` avant que three.js n'efface l'écran, donc à chaque façon de
+  dessiner) : moitié de l'écran, 900 px au plus ; caméra en miroir du plan d'eau, coupe oblique au ras de l'eau (d'après
+  l'exemple Reflector de three.js, licence MIT). Ni l'eau, ni les lignes au sol, ni les panneaux, ni les membres n'y sont.
+- ⚠️ contrat (décision batterie) : faite seulement si une eau est dans l'image et à portée, et si la vue ou la scène a
+  changé (`_empreinte`). Immobile, l'eau s'anime sur la même image.
+- ⚠️ contrat : **une seule hauteur d'eau** par image, celle de la plus proche ; le reflet s'éteint quand une eau d'une autre
+  hauteur est à moins de 1,5 m de plus. Rien sous l'eau, ni en vue d'en haut, ni sur une nappe qui suit un sol inégal.
+- 🩸 La cible porte `isXRRenderTarget` : three.js y garde les couleurs de l'écran, donc les mêmes programmes. Sans lui,
+  chaque matériau en aurait deux et en changerait deux fois par image.
+- Checkup § 75 (`KTA_V3D_SEUL=miroir`).
 
 ## Matières prêtes d'avance
 

@@ -292,6 +292,7 @@ const ASSETS_TO_CACHE = [
   "./js/vue3dOuvrages.js",
   "./js/vue3dGravats.js",
   "./js/vue3dOmbres.js",
+  "./js/vue3dMiroir.js",
   "./js/vue3dAvance.js",
   "./js/vue3dMesure.js",
   "./js/vue3dApi.js",
