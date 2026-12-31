@@ -5127,12 +5127,14 @@ html.kta-theme-light .kta-osm-home-loading {
     height: 256.5px !important;
     mix-blend-mode: normal;
   }
+  .kta-fond-carte img.leaflet-tile.kta-tuile-double { width: 512.5px !important; height: 512.5px !important; }
 }
 .kta-bearing-on .kta-fond-carte img.leaflet-tile {
   width: 257px !important;
   height: 257px !important;
   mix-blend-mode: normal;
 }
+.kta-bearing-on .kta-fond-carte img.leaflet-tile.kta-tuile-double { width: 513px !important; height: 513px !important; }
 
 /* App installée en fenêtre sur iPad (osmHomePreview.js > _ipadEnFenetre) : le système pose ses pastilles sur le coin haut
    gauche, sans le dire à la page (safe-area et titlebar-area restent à 0). La largeur réservée est une estimation. */
@@ -16877,6 +16879,11 @@ html.kta-theme-light .kta-osm-search-row { color: var(--kta-texte-2); }
   background: var(--kta-surface); color: var(--kta-texte); border: 1px solid var(--kta-texte-3); border-radius: 4px;
 }
 .kta-fond-choix select option { background: var(--kta-surface); color: var(--kta-texte); }
+.kta-fond-note { flex: 1 1 220px; font-size: 11.5px; line-height: 1.4; color: var(--kta-texte-3); }
+.kta-fond-note[hidden] { display: none; }
+.kta-osm-filters-fond .kta-fond-note { display: block; margin-top: 6px; }
+.kta-fond-osm-panneau .kta-fond-note { flex: none; padding: 0 4px; }
+.kta-osm-filters-fond .kta-fond-note[hidden] { display: none; }
 .kta-osm-filters-fond { margin: 0 0 10px; color: var(--kta-texte-2); }
 .kta-osm-filters-hint { font-size: 11.5px; color: var(--kta-texte-3); margin: 0 0 10px; line-height: 1.5; }
 .kta-osm-filters-add {

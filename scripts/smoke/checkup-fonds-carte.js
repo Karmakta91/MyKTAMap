@@ -9,7 +9,7 @@
 // ici (routes sur tile.openstreetmap.org et data.geopf.fr) : aucune requête ne sort vers les vrais serveurs.
 // 🩸 Service worker bloqué : sinon il fait la requête à la place de la page et page.route ne la voit pas (son refus
 // d'intercepter data.geopf.fr est prouvé à part, dans un vm : scripts/check-plan-offline.js §9).
-// V1 Vue OSM ouverte sur OSM : sélecteur du fond dans le bandeau (3 fonds, OSM par défaut), aucune requête IGN,
+// V1 Vue OSM ouverte sur OSM : sélecteur du fond dans le bandeau (4 fonds, OSM par défaut), aucune requête IGN,
 //   attribution OpenStreetMap · V2 IGN aérien : couche ORTHOPHOTOS, zoom ≤ 19, attribution IGN seule · V3 hors couverture (IGN en 404) : tuile OSM à la place,
 //   attribution OSM ajoutée · V4 choix partagé avec le fond sous le plan, dans les deux sens · V5 retour OSM : plus de
 //   requête IGN · V6 rechargement : choix retrouvé · V7 Vue OSM refusée (fond IGN choisi) : aucune
@@ -89,7 +89,9 @@ function png(rgb) {
     bloc("IDAT", zlib.deflateSync(brut)), bloc("IEND", Buffer.alloc(0))]);
 }
 const PNG_OSM = png([150, 200, 150]);
-const PNG_IGN = { "ORTHOIMAGERY.ORTHOPHOTOS": png([200, 40, 40]), "GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2": png([40, 40, 200]) };
+const PNG_IGN = { "ORTHOIMAGERY.ORTHOPHOTOS": png([200, 40, 40]), "GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2": png([40, 40, 200]),
+  // Hors du relevé LiDAR, le vrai serveur rend une tuile transparente.
+  "IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW": Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64") };
 
 async function ouvrirPage(nav, nom, opts) {
   const o = opts || {};
@@ -457,7 +459,7 @@ async function verifCreditMobile(page, sel, nomCarte, theme) {
     await ouvrirVueOsm(page);
     const v1 = await page.evaluate(lireVue);
     verif("sélecteur du fond dans le bandeau : OSM, IGN aérien, IGN plan ; OSM par défaut",
-      v1.select && v1.valeur === "osm" && v1.options.join(",") === "osm,ign-aerien,ign-plan", v1.options);
+      v1.select && v1.valeur === "osm" && v1.options.join(",") === "osm,ign-aerien,ign-plan,ign-lidar", v1.options);
     verif("OSM : tuiles OSM, aucune requête IGN, attribution OpenStreetMap",
       v1.tuilesOsm > 0 && s.etat.ign.length === 0 && /OpenStreetMap/.test(v1.attribution),
       { osm: v1.tuilesOsm, ign: s.etat.ign.length, attribution: v1.attribution });
@@ -674,7 +676,7 @@ async function verifCreditMobile(page, sel, nomCarte, theme) {
     const f0 = await page.evaluate(lireFiltresAccueil);
     const titreFiltres = await cle(page, "osm_mode.filters.title");
     verif("fenêtre des filtres : sélecteur du fond en tête, aux couleurs de la charte, sur le fond de l'appareil (OSM), titre sans « OSM »",
-      f0.select && f0.enTete && f0.charte && f0.valeur === "osm" && f0.options.join() === "osm,ign-aerien,ign-plan" &&
+      f0.select && f0.enTete && f0.charte && f0.valeur === "osm" && f0.options.join() === "osm,ign-aerien,ign-plan,ign-lidar" &&
       f0.titre === titreFiltres && !/OSM/.test(f0.titre), f0);
     await captureMobile(page, "filtres-accueil-selecteur");
     await page.selectOption("#ktaOsmFiltersFond", "ign-plan");
@@ -737,6 +739,11 @@ async function verifCreditMobile(page, sel, nomCarte, theme) {
       !!c2b && c2b.lisible && c2b.osm >= 20 && c2b.ign === 0, s2b);
     verif("briefing (hors écran, IGN en 404) : crédits IGN et OpenStreetMap", !!c2b && /IGN/.test(c2b.credit) &&
       /OpenStreetMap/.test(c2b.credit), c2b && c2b.credit);
+    s.etat.ignHors = false;
+    await page.evaluate(function () { window.KtaFondsCarte.choisir("ign-lidar"); });
+    const s2c = await briefing(page, true), c2c = s2c.find(function (c) { return c.cible === "hors-écran"; });
+    verif("briefing (hors écran, relief LiDAR hors du relevé) : la carte OSM dessous est dans l'image, les deux crédits aussi",
+      !!c2c && c2c.lisible && c2c.osm >= 20 && /MNT LiDAR HD/.test(c2c.credit) && /OpenStreetMap/.test(c2c.credit), s2c);
     s.etat.ignHors = false;
     erreurs.push.apply(erreurs, s.etat.erreurs);
     await s.ctx.close();

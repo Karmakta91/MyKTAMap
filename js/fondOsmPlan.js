@@ -51,7 +51,7 @@
   let _attrib       = null;            // { carte, textes } : crédits posés dans le contrôle d'attribution de la carte
   let _moi          = null;            // { marqueur, cercle } du dernier fix
   let _horsLigneDit = false;
-  const _images     = new Map();       // "z/x/y" → Promise<HTMLImageElement|null> (ordre = LRU)
+  const _images     = new Map();       // "z/x/y" → Promise<image | canvas | null> (ordre = LRU)
   const _enVol      = new Set();       // images réseau en cours (coupées à l'extinction)
   let _requetes     = 0;               // requêtes réseau lancées (diagnostic, lu par etat())
   let _replis       = 0;               // tuiles IGN remplacées par OSM (attribution OSM ajoutée, lu par etat())
@@ -152,7 +152,8 @@
     });
   }
   function _reseauPermis() { return _enLigne() && _osmAutorise() && !_incognito(); }
-  // Fond IGN : la tuile IGN d'abord ; absente (404 hors couverture, erreur), celle d'OSM à la place.
+  // Fond IGN : la tuile IGN d'abord ; absente (404 hors couverture, erreur), celle d'OSM à la place ; trouée (relief LiDAR au
+  // bord du relevé), celle d'OSM dessous.
   async function _imageOsm(z, x, y, gen) {
     if (!_reseauPermis()) return null;
     const F = window.KtaFondsCarte, fond = _fond();
@@ -160,12 +161,22 @@
       _requetes++;
       const ign = await _chargerImg(_urlTuile(fond.id, z, x, y));
       if (gen !== _generation) return null;
-      if (ign) return ign;
+      if (ign && !(fond.trous && F.aDesTrous(ign))) return ign;
       _replis++;
       if (_replis === 1 && _allume) _attribution(_carte, true);
+      _requetes++;
+      const osm = await _chargerImg(_urlTuile(F.OSM, z, x, y));
+      return ign && osm ? _superposer(osm, ign) : ign || osm;
     }
     _requetes++;
     return _chargerImg(_urlTuile(F.OSM, z, x, y));
+  }
+  function _superposer(dessous, dessus) {
+    const cv = document.createElement("canvas"), ctx = cv.getContext("2d");
+    cv.width = cv.height = TUILE;
+    ctx.drawImage(dessous, 0, 0, TUILE, TUILE);
+    ctx.drawImage(dessus, 0, 0, TUILE, TUILE);
+    return cv;
   }
   function _image(z, x, y) {
     const cle = z + "/" + x + "/" + y;
@@ -439,7 +450,7 @@
         '<span>' + window.ktaIcone("layers") + " " + window.ktaEsc(_t("fondscarte.choix")) + '</span>' +
         '<select data-fond-osm="fond" title="' + window.ktaEsc(_t("fondscarte.choix.title")) + '">' +
           window.KtaFondsCarte.htmlOptions() + '</select>' +
-      '</label>' +
+      '</label>' + window.KtaFondsCarte.htmlNote() +
       '<label class="kta-fond-osm-curseur">' +
         '<span>' + window.ktaIcone("blend") + " " + window.ktaEsc(_t("fondosm.transparence")) + '</span>' +
         '<input type="range" min="0" max="100" step="5" data-fond-osm="transparence">' +

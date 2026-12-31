@@ -5,13 +5,13 @@
  */
 
 // =====================================================================
-// fondsCarte.js — table UNIQUE des fonds de carte (OpenStreetMap, IGN aérien, IGN plan) et choix de l'appareil
+// fondsCarte.js — table UNIQUE des fonds de carte (OpenStreetMap ; IGN : aérien, plan, relief LiDAR) et choix de l'appareil
 // =====================================================================
 // Lue par la Vue OSM (osmView.js), la carte de l'accueil (osmHomePreview.js) et le fond sous le plan (fondOsmPlan.js) :
 // aucune URL de tuile ne s'écrit ailleurs. Choix retenu sur l'appareil (localStorage `myktamap_fond_carte_v1`),
 // partagé par les vues ; un changement émet `kta:fondCarteChange` { id }.
 // Expose : window.KtaFondsCarte = { OSM, CLE, liste, fond, courant, choisir, urlTuile, libelle, htmlOptions,
-//   htmlSelecteur, brancherSelecteur, creerCouche, montrerCredits, ATTR_OSM, LIEN_LICENCE_OUVERTE }.
+//   htmlSelecteur, htmlNote, brancherSelecteur, creerCouche, aDesTrous, montrerCredits, ATTR_OSM, LIEN_LICENCE_OUVERTE }.
 // Crédit des données : la Vue OSM et le fond sous le plan montrent le contrôle d'attribution Leaflet, sans préfixe
 //   (montrerCredits ; classe `kta-credits-carte` sur leur conteneur, le CSS global le masque partout ailleurs).
 //   ⚠️ Toujours visible : les règles d'OpenStreetMap interdisent de le cacher ou de le rendre masquable.
@@ -20,8 +20,10 @@
 // 🔒 Aucun fond ne s'enregistre pour le hors ligne : les règles du serveur de tuiles d'OpenStreetMap l'interdisent
 //   (https://operations.osmfoundation.org/policies/tiles/), et sw.js laisse toutes les tuiles au réseau. Aucune requête
 //   sans la case Vue OSM, ni en incognito : les vues appelantes gardent ces deux portes.
-// 🩸 Le serveur IGN sert la grille Web Mercator `PM` du zoom 0 au zoom 19 (GetCapabilities : PM_0_19) ; au-delà,
-//   la tuile 19 est agrandie (maxNativeZoom), comme pour OSM.
+// 🩸 Relief LiDAR (`trous`) : hors relevé, l'IGN répond 404 OU une tuile transparente (200). Une tuile qui a des trous reçoit
+//   la tuile OSM DESSOUS : le vide montrerait le fond sombre, un gris uni passerait pour un sol plat.
+// 🩸 L'IGN sert la grille Web Mercator `PM` jusqu'au zoom 19 (18 pour le relief LiDAR) : `zoomMax` de chaque fond. Au-delà,
+//   sa dernière tuile est agrandie (maxNativeZoom) : les cartes, elles, montent toutes à ZOOM_CARTE.
 // Doc : docs/architecture/vue-osm.md (Fonds de carte).
 
 (function() {
@@ -29,6 +31,7 @@
 
   const OSM = "osm";
   const CLE = "myktamap_fond_carte_v1";
+  const ZOOM_CARTE = 19;
   const IGN_WMTS = "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&STYLE=normal" +
     "&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}";
   // Chaque crédit nomme la licence des données et y mène : « © OpenStreetMap » seul ne dit pas ce qu'on a le droit d'en faire.
@@ -37,8 +40,9 @@
   const ATTR_OSM = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" ' +
     'rel="noopener noreferrer">OpenStreetMap</a> (<a href="https://opendatacommons.org/licenses/odbl/" ' +
     'target="_blank" rel="noopener noreferrer">ODbL</a>)';
-  const ATTR_IGN = '&copy; <a href="https://cartes.gouv.fr/" target="_blank" rel="noopener noreferrer">IGN</a>' +
-    ' – Géoplateforme (' + LIEN_LICENCE_OUVERTE + ')';
+  const LIEN_IGN = '&copy; <a href="https://cartes.gouv.fr/" target="_blank" rel="noopener noreferrer">IGN</a> – ';
+  const ATTR_IGN = LIEN_IGN + "Géoplateforme (" + LIEN_LICENCE_OUVERTE + ")";
+  const ATTR_LIDAR = LIEN_IGN + "MNT LiDAR HD (" + LIEN_LICENCE_OUVERTE + ")";
 
   // ⚠️ Ordre = ordre des sélecteurs. `osm` reste le premier et le défaut.
   const FONDS = [
@@ -49,7 +53,10 @@
       attribution: ATTR_IGN, domaine: "data.geopf.fr" },
     { id: "ign-plan", cle: "fondscarte.ignPlan",
       url: IGN_WMTS + "&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&FORMAT=image/png", zoomMax: 19,
-      attribution: ATTR_IGN, domaine: "data.geopf.fr" }
+      attribution: ATTR_IGN, domaine: "data.geopf.fr" },
+    { id: "ign-lidar", cle: "fondscarte.ignLidar", note: "fondscarte.ignLidar.note", trous: true,
+      url: IGN_WMTS + "&LAYER=IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW&FORMAT=image/png", zoomMax: 18,
+      attribution: ATTR_LIDAR, domaine: "data.geopf.fr" }
   ];
 
   function _copie(f) { return Object.assign({}, f); }
@@ -97,7 +104,13 @@
     const esc = window.ktaEsc;
     return '<label class="kta-fond-choix" title="' + esc(window.I18n.t("fondscarte.choix.title")) + '">' +
       window.ktaIcone("layers") + " " + esc(window.I18n.t("fondscarte.choix")) +
-      '<select id="' + esc(idSelect) + '" data-kta-fond-choix="1">' + htmlOptions() + '</select></label>';
+      '<select id="' + esc(idSelect) + '" data-kta-fond-choix="1">' + htmlOptions() + '</select></label>' + htmlNote();
+  }
+  // Ce que le fond choisi ne montre pas, en une phrase sous le sélecteur ; cachée pour les fonds qui n'en ont pas.
+  function _texteNote() { const n = courant().note; return n ? window.I18n.t(n) : ""; }
+  function htmlNote() {
+    const n = _texteNote();
+    return '<span class="kta-fond-note" data-kta-fond-note="1" role="status"' + (n ? "" : " hidden") + '>' + window.ktaEsc(n) + '</span>';
   }
   function brancherSelecteur(sel) {
     if (!sel) return;
@@ -106,6 +119,10 @@
   window.addEventListener("kta:fondCarteChange", function() {
     const id = courant().id;
     document.querySelectorAll("select[data-kta-fond-choix]").forEach(function(sel) { sel.value = id; });
+    document.querySelectorAll("[data-kta-fond-note]").forEach(function(e) {
+      e.textContent = _texteNote();
+      e.hidden = !e.textContent;
+    });
   });
 
   function urlTuile(id, z, x, y) {
@@ -116,31 +133,63 @@
     return (window.I18n && typeof window.I18n.t === "function") ? window.I18n.t(f.cle) : f.id;
   }
 
+  // L'image a-t-elle des pixels transparents (hors relevé) ? Lue en réduction. ⚠️ Image chargée en CORS, sinon illisible : non.
+  let _loupe = null;
+  function aDesTrous(img) {
+    const C = 64;
+    try {
+      if (!_loupe) {
+        const cv = document.createElement("canvas");
+        cv.width = cv.height = C;
+        _loupe = cv.getContext("2d", { willReadFrequently: true });
+      }
+      _loupe.clearRect(0, 0, C, C);
+      _loupe.drawImage(img, 0, 0, C, C);
+      const d = _loupe.getImageData(0, 0, C, C).data;
+      for (let i = 3; i < d.length; i += 4) if (d[i] < 255) return true;
+    } catch(e) { console.warn("[FondsCarte] tuile illisible :", e.message); }
+    return false;
+  }
+
   // Couche Leaflet du fond `id` (Web Mercator), son crédit en option `attribution`. Fond IGN : une tuile en erreur
   // (404 hors couverture, réseau coupé) est redemandée une fois à OSM ; le crédit OSM s'ajoute tant qu'au moins une
   // tuile remplacée est affichée (comptée à la pose, décomptée au `tileunload`).
   // ⚠️ `ktaReplis` compte tous les remplacements depuis la création (lu par le pied de l'accueil) ; le crédit, lui,
   //   suit `_ktaReplisAffiches`.
   // ⚠️ `L` est lu à l'appel : ce module se charge avant que la page ait besoin d'une carte.
-  // ⚠️ La classe `kta-fond-carte` porte le recouvrement des tuiles (style.css) : il suppose des tuiles de 256 px, donc
-  //   jamais de zoom au-delà de `maxNativeZoom`.
+  // ⚠️ La classe `kta-fond-carte` porte le recouvrement des tuiles (style.css), pour des tuiles de 256 px ; celles du dernier
+  //   zoom d'un fond qui s'arrête avant la carte en font 512 et portent `kta-tuile-double`.
   function creerCouche(id, opts) {
     const f = fond(id);
-    const o = Object.assign({ maxZoom: f.zoomMax, maxNativeZoom: f.zoomMax, attribution: f.attribution,
+    const o = Object.assign({ maxZoom: ZOOM_CARTE, maxNativeZoom: f.zoomMax, attribution: f.attribution,
                               crossOrigin: true, className: "kta-fond-carte" }, opts || {});
     if (f.id === OSM) return L.tileLayer(f.url, o);
     const Couche = L.TileLayer.extend({
       createTile: function(coords, done) {
         const tile = L.TileLayer.prototype.createTile.call(this, coords, done);
         tile._ktaCoords = coords;
+        if (this.getTileSize().x > 256) tile.classList.add("kta-tuile-double");
         return tile;
+      },
+      _ktaUrlOsm: function(tile) { return urlTuile(OSM, this._getZoomForUrl(), tile._ktaCoords.x, tile._ktaCoords.y); },
+      _ktaMarquerRepli: function(tile) {
+        tile._ktaRepli = true;
+        this.ktaReplis = (this.ktaReplis || 0) + 1;
+        this._ktaCompterRepli(1);
+      },
+      // 🩸 Tuile abandonnée au changement de zoom : Leaflet la vide (image transparente) et la détache ; elle n'a pas de trou.
+      _tileOnLoad: function(done, tile) {
+        if (f.trous && !tile._ktaRepli && tile.parentNode && aDesTrous(tile)) {
+          this._ktaMarquerRepli(tile);
+          tile.style.backgroundImage = 'url("' + this._ktaUrlOsm(tile) + '")';
+          tile.style.backgroundSize = "100% 100%";
+        }
+        L.TileLayer.prototype._tileOnLoad.call(this, done, tile);
       },
       _tileOnError: function(done, tile, e) {
         if (!tile._ktaRepli && tile._ktaCoords) {
-          tile._ktaRepli = true;
-          this.ktaReplis = (this.ktaReplis || 0) + 1;
-          this._ktaCompterRepli(1);
-          tile.src = urlTuile(OSM, this._getZoomForUrl(), tile._ktaCoords.x, tile._ktaCoords.y);
+          this._ktaMarquerRepli(tile);
+          tile.src = this._ktaUrlOsm(tile);
           return;
         }
         L.TileLayer.prototype._tileOnError.call(this, done, tile, e);
@@ -234,8 +283,10 @@
     libelle: libelle,
     htmlOptions: htmlOptions,
     htmlSelecteur: htmlSelecteur,
+    htmlNote: htmlNote,
     brancherSelecteur: brancherSelecteur,
     creerCouche: creerCouche,
+    aDesTrous: aDesTrous,
     montrerCredits: montrerCredits
   };
 })();
