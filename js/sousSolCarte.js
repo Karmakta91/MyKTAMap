@@ -64,6 +64,7 @@
     res: function () { return _res; },
     garde: function () { return _garde; },
     attente: function () { return !!_attente; },
+    progression: function () { return F.attenteRecherche(_attente.faites); },
     erreur: function () { return _erreur; },
     coches: function () { return _coches; },
     surPoints: function () { _redessiner(); _majCredit(); },
@@ -225,7 +226,7 @@
   function _messages() {
     const l = [];
     const dire = function (txt, classe) { l.push(F.ligneMessage(txt, classe)); };
-    if (_attente) { dire(_t("soussol.etat.attente"), "kta-tx-muted"); return l.join(""); }
+    if (_attente) return F.attenteRecherche(_attente.faites);
     // Ce qui bloque encore se lit sous « Chercher ici » (_majVise) : pas deux fois.
     if (_erreur) { if (_erreur !== S.raison()) dire(_texteErreur(_erreur)); return l.join(""); }
     if (!_res) return l.join("");

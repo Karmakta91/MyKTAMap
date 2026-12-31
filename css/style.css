@@ -19661,7 +19661,8 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
 }
 .kta-soussol-titre > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kta-soussol-tete .kta-btn { padding: 6px 9px; min-height: 32px; }
-.kta-soussol-bande .kta-btn:disabled {
+.kta-soussol-bande .kta-btn:disabled,
+.kta-soussol-bande .kta-btn.kta-btn-primary:disabled {
   background: var(--kta-surface-2) !important; border-color: var(--kta-bordure) !important;
   color: var(--kta-texte-3) !important; cursor: not-allowed;
 }
@@ -19695,6 +19696,32 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
   .kta-soussol-puce .kta-soussol-court { display: block; order: 1; flex: 0 0 100%; font-size: 11.5px; text-align: center; }
 }
 .kta-soussol-messages:empty { display: none; }
+/* Attente d'une demande (sousSolFiches.js > progression) : la barre suit ce qui est reçu, un reflet passe tant que rien n'arrive */
+.kta-soussol-attente { align-self: stretch; max-width: 480px; }
+.kta-soussol-messages:has(.kta-soussol-attente) { align-self: stretch; }
+.kta-soussol-barre {
+  position: relative; overflow: hidden; height: 8px; border-radius: 4px;
+  background: var(--kta-surface-2); box-shadow: inset 0 0 0 1px var(--kta-bordure-forte);
+}
+.kta-soussol-barre > i { display: block; height: 100%; min-width: 8px; border-radius: 4px; background: var(--kta-accent); transition: width 0.4s ease-out; }
+.kta-soussol-barre::after {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 35%;
+  background: linear-gradient(90deg, transparent, var(--kta-interaction), transparent);
+  animation: kta-soussol-reflet 1.4s ease-in-out infinite;
+}
+@keyframes kta-soussol-reflet { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+.kta-soussol-attente ul { display: grid; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; }
+.kta-soussol-attente li { display: flex; align-items: baseline; gap: 7px; color: var(--kta-texte-3); }
+.kta-soussol-attente li > span:first-child { flex: 0 0 auto; }
+.kta-soussol-attente li[data-etat="cours"] { color: var(--kta-texte); font-weight: 600; }
+.kta-soussol-attente li[data-etat="fait"] { color: var(--kta-texte-2); }
+.kta-soussol-attente li b { margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; }
+.kta-soussol-tourne svg { animation: kta-detect-tourne 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .kta-soussol-barre::after, .kta-soussol-tourne svg { animation: none; }
+  .kta-soussol-barre::after { display: none; }
+  .kta-soussol-barre > i { transition: none; }
+}
 /* Résumé : le plus proche, le plus profond, la liste, la coupe */
 .kta-soussol-resume { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; align-self: stretch; max-width: 480px; }
 .kta-soussol-case {

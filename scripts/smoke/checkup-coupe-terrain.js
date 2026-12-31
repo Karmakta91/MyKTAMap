@@ -1429,10 +1429,79 @@ async function ecrans(navig, fermer) {
   }
 }
 
+// Pendant la demande, l'écran dit où elle en est : étapes, forages reçus, part qui ne recule jamais.
+async function attente(navig, fermer) {
+  for (const cas of [{ nom: "390 sombre", taille: { width: 390, height: 844 } }, { nom: "ipad clair", taille: { width: 1366, height: 1024 }, ls: { myktamap_theme_v1: "light" } }]) {
+    const s = await surAccueil(navig, cas), p = s.page;
+    Object.assign(s.etat.reponse, { retard: 900, retardCouches: 700 });
+    // Recherche de forages : un pas par calque.
+    await p.click(ACCUEIL + " [data-g='ici']");
+    await p.waitForTimeout(400);
+    const r = await etatAttente(p);
+    verif(cas.nom + " : recherche de forages, barre et compte des calques", !!r && /sur 4/.test(r.texte) && r.large && r.anime !== "none", r);
+    await capture(p, "a1-recherche-" + cas.nom.replace(" ", "-"));
+    await chercheFinie(p, "KtaSousSolCarte");
+    verif(cas.nom + " : recherche finie, plus de barre", await etatAttente(p) === null);
+    // Ligne longue : plusieurs rectangles demandés au BRGM.
+    await p.evaluate(function () { window.__carte.setZoom(12, { animate: false }); });
+    await p.waitForTimeout(500);
+    await poser(p, ACCUEIL, [0.05, 0.6], [0.95, 0.35]);
+    await p.click(ACCUEIL + " [data-coupe='voir']");
+    await p.waitForTimeout(350);
+    const d = await etatAttente(p);
+    verif(cas.nom + " : relief demandé d'abord, couches en attente", !!d && d.etapes.join() === "cours,attend" && d.part < 12, d);
+    verif(cas.nom + " : « Voir la coupe » se lit éteint, pas de compte de forages avant la réponse", await p.evaluate(function (b) {
+      const e = document.querySelector(b + " [data-coupe='voir']"), o = document.querySelector(b + " [data-coupe='refaire']");
+      return e.disabled && getComputedStyle(e).backgroundColor !== "rgb(26, 95, 214)" && getComputedStyle(e).color !== getComputedStyle(o).color &&
+        !/à moins de 100/.test(document.querySelector(b).textContent);
+    }, ACCUEIL));
+    await capture(p, "a2-relief-" + cas.nom.replace(" ", "-"));
+    const suivi = [];
+    for (let i = 0; i < 80 && (await coupe(p)).attente; i++) {
+      const x = await etatAttente(p);
+      if (x) suivi.push(x);
+      if (suivi.length && !suivi.pris && x && x.part > 25) { suivi.pris = true; await capture(p, "a3-couches-" + cas.nom.replace(" ", "-")); }
+      await p.waitForTimeout(100);
+    }
+    const parts = suivi.map(function (x) { return x.part; }), fin = suivi[suivi.length - 1];
+    verif(cas.nom + " : la part avance et ne recule jamais", new Set(parts).size >= 3 && parts.every(function (v, i) { return !i || v >= parts[i - 1]; }), parts);
+    verif(cas.nom + " : relief reçu coché, forages reçus comptés", !!fin && fin.etapes.join() === "fait,cours" && /\d forages reçus/.test(fin.texte), fin);
+    verif(cas.nom + " : rien ne déborde de la bande", suivi.every(function (x) { return x.tient; }));
+    await p.waitForTimeout(500);
+    verif(cas.nom + " : la coupe s'ouvre et la barre s'en va", await vu(p, FENETRE) && await etatAttente(p) === null);
+    await fermer(s);
+  }
+  const s = await surAccueil(navig), p = s.page;
+  s.etat.reponse.retardCouches = 10500;                  // service muet : on le dit avant l'abandon
+  await poser(p, ACCUEIL, [0.05, 0.6], [0.95, 0.35]);
+  await p.click(ACCUEIL + " [data-coupe='voir']");
+  await p.waitForTimeout(3000);
+  const tot = await etatAttente(p);
+  await p.waitForTimeout(6200);
+  const tard = await etatAttente(p);
+  verif("BRGM muet : dit au bout de 8 s, pas avant", !!tot && !/lente/.test(tot.texte) && !!tard && /BRGM\)Réponse lente/.test(tard.texte) && tard.tient, [tot, tard]);
+  await capture(p, "a4-lent");
+  await attendre(p, function () { return !window.KtaSousSolCoupe.etat().attente; }, 30000);
+  await p.waitForTimeout(500);
+  verif("BRGM revenu : la coupe s'ouvre", await vu(p, FENETRE));
+  await fermer(s);
+}
+const etatAttente = function (p) {
+  return p.evaluate(function () {
+    const e = document.querySelector(".kta-soussol-attente");
+    if (!e || !e.getClientRects().length) return null;
+    const b = e.querySelector("[role='progressbar']"), r = e.getBoundingClientRect();
+    return { part: Number(b.getAttribute("aria-valuenow")), texte: e.textContent, anime: getComputedStyle(b, "::after").animationName,
+      etapes: Array.from(e.querySelectorAll("li")).map(function (l) { return l.getAttribute("data-etat"); }),
+      large: r.width >= Math.min(470, window.innerWidth - 40),
+      tient: r.right <= window.innerWidth + 1 && Array.from(e.querySelectorAll("li")).every(function (l) { return l.scrollWidth <= l.clientWidth + 1; }) };
+  });
+};
+
 async function jouer(navig) {
   const erreurs = [];
   const fermer = async function (s) { erreurs.push.apply(erreurs, s.etat.erreurs.concat(s.etat.autres)); await s.ctx.close(); };
-  for (const partie of [accueil, geologie, ensemble, refus, lidar, plan, oriente, ecrans]) {
+  for (const partie of [accueil, geologie, ensemble, refus, attente, lidar, plan, oriente, ecrans]) {
     if (process.env.PARTIE && process.env.PARTIE.split(",").indexOf(partie.name) < 0) continue;
     try { await partie(navig, fermer); } catch (e) { verif(partie.name + " interrompu : " + (e && e.stack || e), false); }
   }

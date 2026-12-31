@@ -179,6 +179,7 @@
     res: function () { return _res; },
     garde: function () { return _garde; },
     attente: function () { return !!_attente; },
+    progression: function () { return F.attenteRecherche(_attente.faites); },
     erreur: function () { return _erreur; },
     coches: function () { return _coches; },
     surPoints: function () { _redessiner(); _majCredit(); },
@@ -325,7 +326,7 @@
   function _messages() {
     const l = [];
     const dire = function (txt, classe) { l.push(F.ligneMessage(txt, classe)); };
-    if (_attente) { dire(_t("soussol.etat.attente"), "kta-tx-muted"); return l.join(""); }
+    if (_attente) return F.attenteRecherche(_attente.faites);
     if (_erreur) dire(F.texteErreur(_erreur));
     if (!_res) {
       const r = S.raison();

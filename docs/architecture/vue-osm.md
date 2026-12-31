@@ -1544,6 +1544,9 @@ galeries, point choisi). Tant qu'elle est active, `_majBande` appelle `K.remplir
 - 🔒 **Un geste.** `KtaSousSol.profil(a, b)` puis `.couches(rects)` sont appelés par « Voir la coupe » seul ; les bouts partent toujours à
   4 décimales, sans réglage ; le nombre de points se compte sur les bouts arrondis, sinon il dirait la longueur vraie. La même ligne revue ne redemande rien ; des couches en panne se redemandent sans le relief. Sur un plan, `altitude` du point choisi part avec (arrondie) ;
   en panne, la coupe s'ouvre sans galeries et le dit.
+- **Attente** : `KtaSousSolFiches.progression` (barre et étapes), mise à jour sur place par `avancer`. Sa part est ce qui est **reçu**, jamais
+  un temps deviné : `couches(rects, signal, surAvance(n, part))` compte les rectangles lus, une recherche de zone ses quatre calques.
+  Rien reçu depuis 8 s : l'étape dit que la réponse est lente (le BRGM reste parfois muet jusqu'à l'abandon, à 30 s).
 - **Pose** : le toucher est pris en **capture** sur le conteneur, ni fiche ni outil ne le voit. 🩸 Ne pas armer un « mode clic
   carte » : `mapBearing.js` redresserait la vue. Poignées de 44 px déplacées à la main (`mouseEventToLatLng` suit la rotation, le
   glissé des marqueurs de Leaflet non). Pendant le glissé, trois traits SVG bougent, ni la carte ni la bande ne se refont.
