@@ -2998,6 +2998,7 @@
   "vue3d.mesure.effet.ciel": "ceiling",
   "vue3d.mesure.effet.ouvrages": "metal and wood",
   "vue3d.mesure.effet.gravats": "loose stones",
+  "vue3d.mesure.effet.ombres": "offset lamp and cast shadows",
   "vue3d.etatSuivi": "Follow",
   "vue3d.etatLibre": "Free",
   "vue3d.itiRecalcule": "Route recalculated from your 3D position",

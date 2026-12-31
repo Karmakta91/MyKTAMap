@@ -84,6 +84,8 @@
 // « Mesurer la 3D » (§ 71, KTA_V3D_SEUL=mesure) : Mode Développeur seulement, rapport sans nom ni place, réglages
 // rendus, vue ou fenêtre fermée en route.
 // Contour relevé au trait (§ 72, KTA_V3D_SEUL=parois-fines) : parois irrégulières à la maille, à 1 cm près, même butée.
+// Ombres portées (§ 73, KTA_V3D_SEUL=ombres) : Ultra seul, sol caché de la lampe assombri, lampe jamais dans une paroi,
+// rien au repos, tout rendu.
 // Mixte par côté (pilier ou front d'un seul côté, deux côtés, structure dans l'axe : parois, pans de retour, fentes
 // cherchées par rayons, collisions) ; itinéraire en ruban plein (largeur, liseré, chevrons de sens, niveau, étape,
 // 🏁) ; ronds d'intersection de
@@ -18327,7 +18329,7 @@ async function sectionQualite(nav) {
       verifier(d.cran === q && d.menu === q && d.actives === (q !== "desactive") && d.hd === (q === "moyen" || q === "eleve" || q === "ultra") &&
         d.enrichi === (q === "eleve" || q === "ultra"), nom + q + " : textures " + d.actives + ", HD " + d.hd + ", enrichi " + d.enrichi, d);
     }
-    verifier(new Set(QUALITES.slice(0, 4).map(function (q) { return directs[q].image; })).size === 4, nom + "quatre crans, quatre images");
+    verifier(new Set(QUALITES.map(function (q) { return directs[q].image; })).size === 5, nom + "cinq crans, cinq images");
     let cran = "eleve";
     const passer = async function (q) {
       const avant = await releve();
@@ -18351,16 +18353,18 @@ async function sectionQualite(nav) {
       }
       // Moins de textures est permis : le voile, vu aux premières images d'une ouverture seulement, est seul à lire les
       // cartes peintes du sol et du ciel en « Élevé ».
-      verifier(r.geo === d.geo && r.tex <= d.tex, n + "ni géométrie ni texture de plus", [d.geo, r.geo, d.tex, r.tex]);
+      // Quitter Ultra : ses ombres ont envoyé à la carte graphique des volumes de la scène que l'œil ne voit pas.
+      verifier((cran === "ultra" ? r.geo <= Math.max(d.geo, directs.ultra.geo) : r.geo === d.geo) && r.tex <= d.tex, n + "ni géométrie ni texture de plus", [d.geo, r.geo, d.tex, r.tex]);
       if ((cran === "bas" && q === "moyen") || (cran === "moyen" && q === "bas")) {
         verifier(r.ids === avant.ids && r.ids.length > 0, n + "aucune géométrie refaite");
       }
       cran = q;
     };
-    // Parcours qui passe au moins une fois par chacun des douze passages, puis par Ultra. La fin quitte un cran pour Désactivé et y
+    // Parcours qui passe au moins une fois par chacun des vingt passages. La fin quitte un cran pour Désactivé et y
     // revient : 🩸 le programme déjà compilé ne doit pas être repris sans son grain.
     for (const q of ["ultra", "eleve", "ultra", "moyen", "ultra", "bas", "ultra", "desactive", "ultra", "eleve",
-      "desactive", "bas", "desactive", "moyen", "desactive", "eleve", "bas", "moyen", "bas", "eleve", "moyen", "eleve", "moyen", "desactive", "moyen", "eleve", "desactive", "eleve"]) {
+      "desactive", "bas", "desactive", "moyen", "desactive", "eleve", "bas", "moyen", "bas", "eleve", "moyen", "eleve",
+      "moyen", "desactive", "moyen", "eleve", "desactive", "eleve"]) {
       await passer(q);
     }
     const doublon = await page.evaluate(function () {
@@ -20806,7 +20810,7 @@ async function sectionMesure(nav) {
     }, CORPS);
     console.log("  📏 mesure entière en " + Math.round(duree / 1000) + " s, " + r.n + " lignes");
     verifier(duree < 60000 || moteur === "webkit", nom + "moins d'une minute", duree);
-    verifier(r.sans === 13 && r.n === 5 + 2 + 13 + 1 && r.ms.every(function (x) { return /^\d/.test(x); }),
+    verifier(r.sans === 13 + 1 && r.n === 5 + 2 + 13 + 1 + 1 + 1 && r.ms.every(function (x) { return /^\d/.test(x); }),
       nom + "une ligne chiffrée par cran, finesse et effet", r);
     verifier(!!r.texte && r.texte.split("\n").length >= r.n + 6 && /En bougeant \(Élevé\) : \d+ images/.test(r.texte),
       nom + "rapport copié, marche comprise", r.texte);
@@ -20924,6 +20928,243 @@ async function sectionParoisFines(nav) {
       nom + "creux de 0 à 10 cm, 1 cm au plus vers le vide", r.tirs);
     verifier(r.change && r.droit.perce === 0 && r.droit.max < 0.02, nom + "coupées : la face relevée", r.droit);
     verifier(r.butee === r.buteeDroit, nom + "butée au même endroit", [r.butee, r.buteeDroit]);
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+  } finally { await t.ctx.close(); }
+}
+
+// ── 73. Lampe écartée de l'œil et ombres portées (js/vue3dOmbres.js ; KTA_V3D_SEUL=ombres, Chromium et WebKit) ───────
+// Relevé FICTIF : un pilier isolé, un couloir de 1,2 m et sa chatière, un bassin. Exigé : l'effet n'existe qu'au cran
+// Ultra, en Mixte et Structures, et se coupe seul (Ultra sans lui : l'image d'Élevé) ; un point du sol caché de la
+// lampe s'assombrit, un point éclairé non ; la lampe n'est jamais derrière une paroi, à la main comme au casque, et ne
+// saute pas en marchant ; immobile, la carte d'ombre n'est pas refaite, même devant une eau animée ; vue d'en haut,
+// ni passe ni ombre ; tout est rendu à la fermeture et refait après une perte du contexte.
+const OMBRES_SCENE = function () {
+  const P = window.__fxP;
+  const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+  window.setStructures([rect(3, -0.9, 4.2, 0.3), rect(12, -6, 14, 6), rect(-14, 19, 14, 21.4), rect(-14, 22.6, 14, 25),
+    rect(5, 22, 6, 22.8)].map(function (r, i) { return { uid: "st_om" + i, type: "pilier-1", level: 0, points: r }; }));
+  window.setZones([{ uid: "zn_om", type: "eau", level: 0, profondeurEau: "profonde", points: rect(-14, -4, -4, 4) }]);
+  window.setEditorPoints([{ uid: "pt_om", id: "Chatière fictive", nom: "Chatière fictive", level: 0, tags: ["chatiere"],
+    updatedAt: 1000, x: P(-4, 22).x, y: P(-4, 22).y }]);
+  window.setRoads([{ uid: "tr_om", type: "principal", level: 0, points: [P(-13, 22), P(4.6, 21.7)] }]);
+};
+async function sectionOmbres(nav) {
+  const moteur = nav.browserType().name(), nom = "§ 73 " + (moteur === "webkit" ? "WebKit " : "");
+  console.log("§ 73 — lampe écartée et ombres portées (" + moteur + ")");
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-ombres", [0], { "0": -10 }, { "0": 2.5 }, OMBRES_SCENE,
+    { reducedMotion: "reduce", viewport: { width: 640, height: 440 } });
+  const page = t.page;
+  try {
+    await page.addStyleTag({ content: ".kta-vue3d > *:not(canvas) { visibility: hidden !important; }" });
+    const etat = function () {
+      return page.evaluate(function () {
+        const K = window.KtaVue3D, e = K.etat({ scene: true });
+        return { scene: JSON.stringify(e.scene), o: e.enrichi.portees, cle: e.enrichi.cle, images: e.images, geo: e.geometries, tex: e.textures };
+      });
+    };
+    const cliche = async function () {
+      await page.evaluate(async function () { await window.__fxImages(12); });
+      await page.waitForTimeout(150);
+      const b = await page.screenshot();
+      return { b64: b.toString("base64"), sha: require("crypto").createHash("sha256").update(b).digest("hex") };
+    };
+    const ouvrir = function (cran, rendu, x, z, cap) {
+      return page.evaluate(async function (a) {
+        window.setVue3DQualite(a[0]);
+        await window.__fxOuvrir(a[2], a[3], a[4], 0, a[1]);
+      }, [cran, rendu, x === undefined ? 0 : x, z || 0, cap || 95]);
+    };
+    const regler = function (o) {
+      return page.evaluate(async function (q) { window.KtaVue3D.reglerEnrichi(q); await window.__fxImages(8); }, o);
+    };
+
+    // Où l'effet existe.
+    for (const c of [["eleve", "structures"], ["moyen", "structures"], ["ultra", "galerie"]]) {
+      await ouvrir(c[0], c[1]);
+      const e = await etat();
+      verifier(e.o === null && e.cle.indexOf("ombres") < 0, nom + c.join(" ") + " : rien", e.o);
+    }
+    await ouvrir("eleve", "structures");
+    const eleve = await cliche(), eEleve = await etat();
+    await page.evaluate(async function () { window.KtaVue3D.reglerQualite("ultra"); await window.__fxImages(12); });
+    const ultra = await cliche(), eUltra = await etat();
+    verifier(!!eUltra.o && eUltra.o.carte > 0 && eUltra.o.casters > 0 && eUltra.o.passes > 0 && ultra.sha !== eleve.sha,
+      nom + "Ultra : lampe écartée, carte d'ombre faite, image changée", eUltra.o);
+    verifier(eUltra.scene === eEleve.scene, nom + "géométries d'Élevé");
+    verifier(Math.hypot(eUltra.o.ecart[0], eUltra.o.ecart[1], eUltra.o.ecart[2]) > 0.4, nom + "à la main : lampe loin de l'œil", eUltra.o);
+    await regler({ lampeA: "casque" });
+    const eCasque = await etat(), casque = await cliche();
+    verifier(eCasque.o.a === "casque" && eCasque.o.ecart[1] > 0.05 && Math.abs(eCasque.o.ecart[0]) < 0.01 && casque.sha !== ultra.sha,
+      nom + "au casque : au-dessus de l'œil, autre image", eCasque.o);
+    await regler({ lampeA: "main", ombres: false, miroir: false });
+    const sans = await cliche(), eSans = await etat();
+    verifier(eSans.o === null && sans.sha === eleve.sha, nom + "coupé seul : l'image d'Élevé, au pixel", eSans.o);
+    await regler({ ombres: true });
+
+    // Un point du sol caché de la lampe par le pilier, un point éclairé : l'œil voit les deux. Parois droites : le
+    // pilier du calcul est alors celui de l'image.
+    await regler({ parois: false });
+    const droit = await cliche();
+    const pts = await page.evaluate(function () {
+      const K = window.KtaVue3D, p = K.etat().enrichi.portees;
+      let ctx = null;
+      K.greffer({ nom: "v3d-ombres", scene: function (c) { ctx = c; } })();
+      const cam = ctx.camera.position, cv = document.querySelector("#kta-vue3d canvas").getBoundingClientRect();
+      const coin = window.__fxP(0, 0), sc = coin.x ? K.etat().pos.x / cam.x : 1, r = { cache: [], clair: [] };
+      const R = [3, -0.9, 4.2, 0.3].map(function (v, i) { return v + (i % 2 ? coin.y : coin.x) / sc; });
+      const croise = function (ax, az, bx, bz, m) {   // le segment passe à moins de m du pilier
+        for (let i = 0; i <= 200; i++) {
+          const x = ax + (bx - ax) * i / 200, z = az + (bz - az) * i / 200;
+          if (x > R[0] - m && x < R[2] + m && z > R[1] - m && z < R[3] + m) return true;
+        }
+        return false;
+      };
+      for (let x = R[0]; x < R[2] + 4; x += 0.1) {
+        for (let z = R[1] - 3; z < R[3] + 3; z += 0.1) {
+          if (croise(cam.x, cam.z, x, z, 0.03)) continue;
+          const v = new ctx.THREE.Vector3(x, 0, z).project(ctx.camera);
+          if (Math.abs(v.x) > 0.9 || Math.abs(v.y) > 0.9) continue;
+          const q = [Math.round((v.x + 1) / 2 * cv.width), Math.round((1 - v.y) / 2 * cv.height)];
+          if (!croise(p.x, p.z, x, z, 0.12)) r.clair.push(q);
+          else if (croise(p.x, p.z, x, z, -0.05)) r.cache.push(q);
+        }
+      }
+      return r;
+    });
+    const lum = async function (img) {
+      return page.evaluate(async function (a) {
+        const im = new Image(); im.src = "data:image/png;base64," + a[0]; await im.decode();
+        const c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
+        const g = c.getContext("2d"); g.drawImage(im, 0, 0);
+        const m = function (l) {
+          return l.reduce(function (s, q) { const d = g.getImageData(q[0], q[1], 1, 1).data; return s + d[0] + d[1] + d[2]; }, 0) / Math.max(1, l.length) / 3;
+        };
+        return { cache: m(a[1].cache), clair: m(a[1].clair) };
+      }, [img.b64, pts]);
+    };
+    await regler({ ombres: false, miroir: false });
+    const Lu = await lum(droit), Le = await lum(await cliche());
+    await regler({ ombres: true, miroir: true, parois: true });
+    verifier(pts.cache.length > 5 && Lu.cache < Le.cache * 0.75, nom + "sol caché de la lampe : dans l'ombre (" + pts.cache.length + " points)", [Lu, Le]);
+    verifier(pts.clair.length > 50 && Lu.clair > Le.clair * 0.7 && Lu.clair < Le.clair * 1.5,
+      nom + "sol éclairé : aussi clair qu'en Élevé", [Lu, Le]);
+    verifier(Lu.cache > 2, nom + "l'ombre n'est pas noire", Lu);
+
+    // Repos : aucune passe sans mouvement, même quand l'eau animée redessine l'image.
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await ouvrir("ultra", "structures");
+    const repos = await page.evaluate(async function () {
+      const K = window.KtaVue3D, o = {};
+      const attendre = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+      const lire = function () { const e = K.etat(); return [e.images, e.enrichi.portees.passes]; };
+      await attendre(600);
+      o.sec = lire(); await attendre(700); o.sec1 = lire();
+      const d = window.__fxP(-2.5, 0);
+      K.placer(d.x, d.y, 270); await window.__fxImages(20); await attendre(300);
+      o.eau = lire(); await attendre(900); o.eau1 = lire();
+      const p = window.__fxP(-2.4, 0);
+      K.placer(p.x, p.y, 270); await window.__fxImages(3);
+      o.pas = lire();
+      return o;
+    });
+    verifier(repos.sec[0] === repos.sec1[0] && repos.sec[1] === repos.sec1[1], nom + "immobile : ni image ni passe", repos);
+    verifier(repos.eau[1] === repos.eau1[1] && repos.eau1[0] > repos.eau[0], nom + "devant l'eau, immobile : la carte d'ombre n'est pas refaite (" +
+      (repos.eau1[0] - repos.eau[0]) + " images)", repos);
+    verifier(repos.pas[1] > repos.eau1[1], nom + "un pas : carte refaite", repos);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await ouvrir("ultra", "structures");
+
+    // La lampe jamais derrière une paroi : rien entre l'œil et elle, ni juste après elle ; pas de saut en marchant.
+    for (const place of ["main", "casque"]) {
+      await regler({ lampeA: place });
+      const m = await page.evaluate(async function () {
+        const K = window.KtaVue3D, o = { n: 0, dedans: [], saut: 0, min: 9, max: 0, rampe: 0 };
+        let av = null;
+        const juger = function (suite) {
+          const e = K.etat(), p = e.enrichi.portees, T = p.oeil;
+          const v = [p.x - T[0], p.y - T[1], p.z - T[2]], d = Math.hypot(v[0], v[1], v[2]);
+          o.n++;
+          o.min = Math.min(o.min, d); o.max = Math.max(o.max, d);
+          if (d > 0.01) {
+            const f = K.rayon(e.pos.x, e.pos.y, T[1], [v[0] / d, v[1] / d, v[2] / d]).faces[0];
+            if (f && f.dist < d + 0.02) o.dedans.push([window.__fxRel(e.pos), Math.round(e.cap), +d.toFixed(2), +f.dist.toFixed(2)]);
+          }
+          if (suite && av) o.saut = Math.max(o.saut, Math.hypot(p.ecart[0] - av[0], p.ecart[1] - av[1], p.ecart[2] - av[2]));
+          av = p.ecart;
+        };
+        // Partout où l'on peut se tenir, dans tous les sens.
+        for (const q of [[0, 0], [2.6, -0.3], [3.6, 0.7], [4.6, -0.3], [11.6, 0], [0, 21.8], [0, 22.2], [4.6, 21.7], [5.5, 21.6],
+          [-3, 22], [-4, 22], [-4.7, 22], [-9, 0], [-13, 21.7]]) {
+          for (let cap = 0; cap < 360; cap += 30) {
+            const d = window.__fxP(q[0], q[1]);
+            K.placer(d.x, d.y, cap);
+            await window.__fxImages(1);
+            juger(false);
+          }
+        }
+        // Marche : le couloir et sa chatière, puis le pilier frôlé.
+        for (const l of [[-12, 22, 4.4, 21.7, 90], [1, 0.75, 6, 0.75, 90]]) {
+          const n = 160;
+          av = null;
+          for (let i = 0; i <= n; i++) {
+            const d = window.__fxP(l[0] + (l[2] - l[0]) * i / n, l[1] + (l[3] - l[1]) * i / n);
+            K.placer(d.x, d.y, l[4]);
+            await window.__fxImages(1);
+            juger(i > 2);
+          }
+        }
+        return o;
+      });
+      verifier(m.dedans.length === 0, nom + place + " : lampe jamais dans une paroi ni derrière (" + m.n + " places)", m.dedans.slice(0, 6));
+      verifier(m.saut < 0.15, nom + place + " : aucun saut en marchant (" + m.saut.toFixed(3) + " m par pas de 10 cm)", m);
+      verifier(m.min < 0.1 && m.max > (place === "main" ? 0.4 : 0.1), nom + place + " : elle se rapproche de l'œil quand la place manque",
+        [m.min, m.max]);
+    }
+
+    // Vue d'en haut : ni passe ni ombre ; retour.
+    const haut = await page.evaluate(async function () {
+      const K = window.KtaVue3D, lire = function () { const p = K.etat().enrichi.portees; return [p.passes, p.force, p.ecart]; };
+      K.reglerEnrichi({ lampeA: "main" });
+      K.basculerVue(); await window.__fxImages(30);
+      const a = lire();
+      K.panner(40, 20); await window.__fxImages(20);
+      const b = lire();
+      K.basculerVue(); await window.__fxImages(30);
+      return [a, b, lire()];
+    });
+    verifier(haut[0][1] === 0 && haut[0][0] === haut[1][0] && haut[2][1] > 0 && haut[2][0] > haut[1][0],
+      nom + "vue d'en haut : ni passe ni ombre, elles reviennent à hauteur d'yeux", haut);
+
+    // Contexte perdu puis repris, fermeture, mémoire.
+    await ouvrir("ultra", "structures");
+    const m1 = await etat();
+    const reprise = await page.evaluate(async function () {
+      const K = window.KtaVue3D, cv = document.querySelector("#kta-vue3d canvas"), attendre = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+      const gl = cv.getContext("webgl2") || cv.getContext("webgl"), x = gl && gl.getExtension("WEBGL_lose_context");
+      if (!x) return null;
+      x.loseContext(); await attendre(400);
+      const perdu = K.etat().perdu;
+      x.restoreContext(); await attendre(900);
+      await window.__fxImages(30);
+      const p = K.etat().enrichi.portees;
+      return { perdu: perdu, o: p, repris: !K.etat().perdu };
+    });
+    verifier(!reprise || (reprise.perdu && reprise.repris && reprise.o && reprise.o.passes > 0 && reprise.o.carte > 0),
+      nom + "contexte perdu puis repris : ombres refaites", reprise);
+    await ouvrir("ultra", "structures");
+    const m2 = await etat();
+    verifier(m1.geo === m2.geo && m1.tex === m2.tex, nom + "rouvrir ne garde rien de plus en mémoire", [m1.geo, m2.geo, m1.tex, m2.tex]);
+    const tours = await page.evaluate(async function () {
+      const K = window.KtaVue3D, l = [];
+      for (let i = 0; i < 8; i++) {
+        K.reglerQualite(i % 2 ? "ultra" : "eleve"); await window.__fxImages(6);
+        const e = K.etat(); l.push([e.geometries, e.textures]);
+      }
+      return l;
+    });
+    verifier(String(tours[0]) === String(tours[6]) && String(tours[1]) === String(tours[7]) && tours[0][1] < tours[1][1],
+      nom + "Élevé rend la carte d'ombre, sans rien accumuler", tours);
+    await page.evaluate(async function () { await window.KtaVue3D.fermer(); window.setVue3DQualite("bas"); });
     verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
   } finally { await t.ctx.close(); }
 }
@@ -37220,13 +37461,14 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "eau-pentes") await sectionEauPentes(nav);
     if (!SEUL || SEUL === "rendu-enrichi" || SEUL === "arc-ombre" || SEUL === "qualite" ||
       SEUL === "eau-enrichie" || SEUL === "roche" || SEUL === "macon-irreguliere" || SEUL === "matieres" ||
-      SEUL === "ouvrages" || SEUL === "gravats" || SEUL === "avance" || SEUL === "mesure" || SEUL === "parois-fines") {
+      SEUL === "ouvrages" || SEUL === "gravats" || SEUL === "avance" || SEUL === "mesure" || SEUL === "parois-fines" ||
+      SEUL === "ombres") {
       const sectionsEn = [["rendu-enrichi", sectionRenduEnrichi], ["arc-ombre", sectionArcOmbre],
         ["qualite", sectionQualite],
         ["eau-enrichie", sectionEauEnrichie], ["roche", sectionRoche],
         ["macon-irreguliere", sectionMaconIrreguliere], ["matieres", sectionMatieres],
         ["ouvrages", sectionOuvrages], ["gravats", sectionGravats], ["avance", sectionAvance],
-        ["mesure", sectionMesure], ["parois-fines", sectionParoisFines]].filter(function (s) { return !SEUL || SEUL === s[0]; });
+        ["mesure", sectionMesure], ["parois-fines", sectionParoisFines], ["ombres", sectionOmbres]].filter(function (s) { return !SEUL || SEUL === s[0]; });
       for (const s of sectionsEn) await s[1](nav);
       const wkEn = await lancerNavigateur.lancerMoteur("webkit");
       if (wkEn) {

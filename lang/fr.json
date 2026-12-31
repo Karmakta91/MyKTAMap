@@ -2998,6 +2998,7 @@
   "vue3d.mesure.effet.ciel": "plafond",
   "vue3d.mesure.effet.ouvrages": "métal et bois",
   "vue3d.mesure.effet.gravats": "gravats",
+  "vue3d.mesure.effet.ombres": "lampe écartée et ombres portées",
   "vue3d.plongee": "Édition",
   "vue3d.fermer": "Fermer la vue 3D",
   "vue3d.avancer": "Avancer",

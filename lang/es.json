@@ -2998,6 +2998,7 @@
   "vue3d.mesure.effet.ciel": "techo",
   "vue3d.mesure.effet.ouvrages": "metal y madera",
   "vue3d.mesure.effet.gravats": "piedras sueltas",
+  "vue3d.mesure.effet.ombres": "lámpara separada y sombras proyectadas",
   "vue3d.etatSuivi": "Seguimiento",
   "vue3d.etatLibre": "Libre",
   "vue3d.itiRecalcule": "Itinerario recalculado desde tu posición 3D",

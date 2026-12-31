@@ -51,6 +51,7 @@ Dix-huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'o
 | `vue3dMacon.js` | Maçonneries du rendu enrichi : murs, parpaings, parois en pierre, blocs de pilier à bras, piédroits, margelles, bâtis après coup (§ Maçonneries irrégulières) | 691 | 41 |
 | `vue3dOuvrages.js` | Métal rouillé et bois usé du rendu enrichi : échelles, grille, garde-corps, rampe, porte, cadre, outil (§ Métal et bois) | 499 | 30 |
 | `vue3dGravats.js` | Gravats du rendu enrichi : places permises au pied des parois, tirage, pierres, cases autour de soi (§ Gravats) | 429 | 23 |
+| `vue3dOmbres.js` | Lampe écartée de l'œil et ombres portées du cran Ultra (§ Lampe écartée et ombres portées) | 211 | 11 |
 | `vue3dAvance.js` | Matières préparées avant d'être rencontrées : shaders compilés ensemble, textures peintes à l'arrêt (§ Matières prêtes d'avance) | 213 | 10 |
 | `vue3dMesure.js` | « Mesurer la 3D » du Mode Développeur : compteur, relevé des images en marchant, mesure cran par cran et effet par effet (§ Mesurer la 3D) | 293 | 13 |
 | `vue3dApi.js` | Greffe d'un add-on, ouvrir / fermer, état relu par les checkups, liaison, `window.KtaVue3D` | 1 291 | 80 |
@@ -1950,7 +1951,7 @@ lourds (`vue3dEnrichi.js > ULTRA`), Élevé garde les autres ; personne n'y pass
   graphique d'un vrai appareil.
 - Mise au point : `KtaVue3D.reglerEnrichi({ occlusion, textures, lampe, parois, macon, eau, mouille,
   roche, eboulis, sol, ciel,
-  ouvrages, gravats })`, effet par effet, jamais retenu ; `etat().enrichi`.
+  ouvrages, gravats, ombres, lampeA })`, effet par effet, jamais retenu ; `etat().enrichi`.
 - 🩸 **Motif peint à la demande** (`vue3dTextures.js > _habillerSiLu`, `_habillerDus`) : le motif peint de la roche et des
   tas n'est dessiné qu'au premier cran qui le lit ; en Élevé, le matériau porte une carte vide (sans elle, three.js ne
   compile ni les coordonnées de texture ni le repère de la face). C'est ce qui garde la première ouverture au temps
@@ -2144,6 +2145,28 @@ des parois, des piliers, des fronts et des murs du niveau affiché.
   2 à 4 ms par case en marchant.
 - **Limites** : rien au pied des talus d'une masse au sol ni d'un effondrement, qui ont leurs propres cailloux ; de loin
   l'effet ne se voit pas ; niveaux voisins sans gravats. Jamais mesuré sur la carte graphique d'un vrai appareil.
+
+### Lampe écartée et ombres portées (cran Ultra, à l'essai)
+
+`js/vue3dOmbres.js`, effet `ombres` : la lampe frontale quitte l'œil, les volumes portent leur ombre. Rien de tout cela
+n'existe à un autre cran : lampe à sa place d'origine, aucune carte d'ombre.
+
+- **Deux places** (`OMBRES.places`) : `main` (35 cm à droite, 45 cm sous l'œil, en vigueur) et `casque` (12 cm au-dessus,
+  7 cm en avant), choisies par `reglerEnrichi({ lampeA })` pour les comparer. Le faisceau recoupe l'axe du regard à 5 m.
+- ⚠️ contrat : la lampe n'est **jamais dans un mur** (`_ecarter`) : son écart se réduit à la distance de la tête à ce qui
+  l'entoure (parois, volumes de passage, flancs de masse au sol) moins 15 cm, à la hauteur libre, et revient à l'œil en
+  rampant ; toutes ces distances varient sans saut. Dans l'eau, elle reste du côté de la surface où est l'œil.
+- **Ombres** : une seule lumière en porte (la lampe), carte de 1 024 px, volumes à 20 m, force 0,85 (l'ambiante et la
+  lumière renvoyée y restent : une ombre noire rend le plan illisible). Portent : les volumes opaques du niveau actif ;
+  reçoivent : tous. Ni les plats, ni l'eau, ni les niveaux voisins, ni les membres, ni la greffe d'un add-on n'en portent.
+- 🩸 La carte dessine les **faces arrière** (`shadowSide` pour une paroi à deux côtés) : une face éclairée ne s'ombre pas
+  elle-même. Les gravats rapetissent de loin dans leur shader : leur matériau d'ombre refait le même calcul depuis l'œil
+  (`_matGravats`), sinon l'ombre d'une pierre absente reste.
+- ⚠️ contrat (décision batterie) : la passe ne part que si la lampe ou un volume a changé (`_suivreOmbres`, signature).
+  Immobile, même devant l'eau animée, elle n'est pas refaite ; vue d'en haut, ni passe ni ombre.
+- 🩸 Le nombre de lumières à ombre entre dans les programmes de three.js : `castShadow` ne change qu'avec l'effet, la vue
+  d'en haut met la force à 0.
+- Checkup § 73 (`KTA_V3D_SEUL=ombres`).
 
 ### Eau et roche mouillée
 

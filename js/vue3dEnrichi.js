@@ -39,6 +39,8 @@
   V.aLier.push(function () { ({ _etatOuvrages, _libererOuvrages } = V); });
   let _etatGravats, _gererGravats, _libererGravats, _majGravats;   // vue3dGravats.js
   V.aLier.push(function () { ({ _etatGravats, _gererGravats, _libererGravats, _majGravats } = V); });
+  let _allumerOmbres, _eteindreOmbres, _etatOmbres, _suivreOmbres;   // vue3dOmbres.js
+  V.aLier.push(function () { ({ _allumerOmbres, _eteindreOmbres, _etatOmbres, _suivreOmbres } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _e = V._e;
@@ -57,8 +59,8 @@
   // lumière renvoyée (part de la lampe, portée m, distance m au plus).
   const LUMIERE = { carte: 256, force: 1.5, penombre: 0.15, renvoi: 0.075, renvoiPortee: 7, renvoiMax: 6 };
   const EFFETS = ["occlusion", "textures", "lampe", "parois", "macon", "eau", "mouille", "roche", "eboulis", "sol",
-    "ciel", "ouvrages", "gravats"];
-  const ULTRA = [];   // effets du seul cran « Ultra » : les plus lourds
+    "ciel", "ouvrages", "gravats", "ombres"];
+  const ULTRA = ["ombres"];   // effets du seul cran « Ultra » : les plus lourds
   const TACHES = ["occlusion", "textures", "eau", "mouille", "roche", "eboulis", "sol", "ciel"];   // lisent le bruit
 
   // ── État ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -95,6 +97,7 @@
     if (cle !== avant) {
       if (TACHES.some(change)) _recompilerEnrichis();
       if (change("lampe")) { if (_a(cle, "lampe")) _allumer(q); else _eteindre(q); }
+      if (change("ombres")) { if (_a(cle, "ombres")) _allumerOmbres(q); else _eteindreOmbres(q); }
       if (!_a(cle, "occlusion")) _libererOmbres(q);
       if (!_a(cle, "eau") && !_a(cle, "mouille")) _libererHumide(q);
       _habillerDus();
@@ -128,6 +131,7 @@
     const e = _e, q = e && e.enrichi;
     if (!q) return;
     _libererOmbres(q);
+    _eteindreOmbres(q);
     _eteindre(q);
     _libererHumide(q);
     _libererRoche(q);
@@ -141,12 +145,14 @@
   }
 
   // Effets un à un (checkup, planches de comparaison), jamais retenus : { occlusion, textures, lampe, parois, macon,
-  // eau, mouille, roche, eboulis, sol, ciel, ouvrages, gravats }.
+  // eau, mouille, roche, eboulis, sol, ciel, ouvrages, gravats, ombres } ; `lampeA` : "main" ou "casque", place de la
+  // lampe quand `ombres` est allumé.
   function _reglerEnrichi(effets) {
     const e = _e;
     if (!e || !e.mats) return null;
     const q = _enrichi();
     EFFETS.forEach(function (k) { if (effets && typeof effets[k] === "boolean") q.effets[k] = effets[k]; });
+    if (effets && effets.lampeA) q.lampeA = effets.lampeA;
     _apresEnrichi();
     return Object.assign({}, q.effets);
   }
@@ -176,7 +182,7 @@
     }).filter(Boolean);
     let ombres = 0;
     if (q.ombres) q.ombres.cases.forEach(function (c) { if (c) ombres++; });
-    return { actif: q.actif, effets: Object.assign({}, q.effets), cle: q.cle, ombres: ombres, lampe: !!q.lampe,
+    return { actif: q.actif, effets: Object.assign({}, q.effets), cle: q.cle, portees: _etatOmbres(), ombres: ombres, lampe: !!q.lampe,
       parois: e.paroisIrregulieres || 0, triangles: e.trianglesIrreguliers || 0,
       macon: _etatMacon(),
       msOmbres: +(q.msOmbres || 0).toFixed(1),
@@ -879,6 +885,7 @@
     _suivreHumide();
     _suivreRoche();
     _suivrePassage();
+    _suivreOmbres();
     const l = q.lampe;
     if (!l || !e.vus) return;
     const haut = e.vue === "plongee", T = e.tete.position, M = LUMIERE.renvoiMax;
