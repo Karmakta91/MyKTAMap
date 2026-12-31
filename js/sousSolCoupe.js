@@ -33,8 +33,8 @@
   let _a = null, _b = null;     // LatLng de la carte servie
   let _ecart = 100;
   let _groupe = null, _traits = null, _poignees = {}, _repere = null;
-  let _profil = null;           // { cle, l: [{ t, z }], date }
-  let _sol = null;              // { cle, z, erreur } : altitude du sol au point choisi
+  let _profil = null;           // { cle, source, l: [{ t, z }], date } : KtaSousSol.profil pour cette ligne
+  let _sol = null;              // { cle, source, z, erreur } : altitude du sol au point choisi, dans le même relief que la ligne
   let _couches = null;          // { cle, forages, date, tronque, erreur } : KtaSousSol.couches pour cette ligne
   let _recus = 0;               // forages reçus pendant la demande
   let _ctrl = null;             // demande en cours
@@ -412,7 +412,7 @@
   function _corpsPret() {
     const res = _h.res(), long = _longueur(), court = long < C.LONG_MIN, g = _etatGaleries();
     // Une ligne déjà demandée se revoit sans réseau ; le point du sol changé depuis, lui, repartirait.
-    const c = _couchesIci(), dejaVue = !!_profil && _profil.cle === _cle(_gps()) && !!c && !c.erreur && (!g || !g.ok || (!!_sol && !_sol.erreur && _sol.cle === _cleSol()));
+    const c = _couchesIci(), dejaVue = !!_profil && _profil.cle === _cle(_gps()) && !!c && !c.erreur && (!g || !g.ok || (_solConnu() && !_sol.erreur));
     const bloque = dejaVue ? null : S.raison();
     return '<div><b class="kta-coupe-longueur">' + esc(_t("ligne", { m: _m(long) })) + "</b>" +
         (res || c ? " · " + esc(_t("compte", { n: F.nb(_proches().forages.length), m: _m(_ecart) })) : "") + "</div>" +
@@ -471,6 +471,14 @@
   // ── Demande ──────────
   function _annuler() { if (_ctrl) { _ctrl.abort(); _ctrl = null; } }
   function _cleSol() { const p = _h.versGps(_h.plan.point()); return p.lat.toFixed(4) + "," + p.lon.toFixed(4); }
+  // Altitude au point choisi, dans le relief de la ligne : l'épaisseur de terrain compare les deux. ⚠️ LiDAR HD absent à ce point
+  // seulement : la ligne se redemande au RGE ALTI, jamais deux reliefs dans une coupe. → { z, profil? (celui qui remplace la ligne) }
+  async function _memeRelief(g, p, signal) {
+    const lire = function (source) { return S.altitude(p.lat, p.lon, signal, 4, source); }, r = await lire(_profil.source);
+    if (r.z !== null || _profil.source === "rge") return r;
+    const q = await lire("rge");
+    return q.z === null ? q : { z: q.z, profil: await S.profil(g.a, g.b, signal, "rge") };
+  }
   async function _voir() {
     const g = _gps(), h = _h;
     if (!g || _ctrl || C.axe(g.a, g.b).L < C.LONG_MIN) return;
@@ -482,9 +490,9 @@
     try {
       // Relief d'abord : sans lui il n'y a pas de coupe, et les couches pèsent bien plus.
       if (!_profil || _profil.cle !== cle) {
-        const l = await S.profil(g.a, g.b, ctrl.signal);
+        const r = await S.profil(g.a, g.b, ctrl.signal);
         if (_ctrl !== ctrl) return;
-        _profil = { cle: cle, l: l, date: new Date().toISOString() };
+        _profil = Object.assign(r, { cle: cle, date: new Date().toISOString() });
         h.surAltitude();
       }
       if ((!_couchesIci() || _couches.erreur) && _profil.l.some(function (x) { return x.z !== null; })) {
@@ -497,13 +505,13 @@
         if (_ctrl !== ctrl) return;
         _couches = Object.assign(r, { cle: cle });
       }
-      if (avecSol && (!_sol || _sol.erreur || _sol.cle !== _cleSol())) {
+      if (avecSol && (!_solConnu() || _sol.erreur)) {
         const p = h.versGps(h.plan.point()), k = _cleSol();
         // Le relief est là : ce point en panne, la coupe s'ouvre quand même, sans galeries, et le dit.
-        const sol = await S.altitude(p.lat, p.lon, ctrl.signal, 4).then(function (z) { return { cle: k, z: z }; },
-          function (x) { return { cle: k, z: null, erreur: x.code || "reseau" }; });
+        const r = await _memeRelief(g, p, ctrl.signal).catch(function (x) { return { z: null, erreur: x.code || "reseau" }; });
         if (_ctrl !== ctrl) return;
-        _sol = sol;
+        if (r.profil) _profil = Object.assign(r.profil, { cle: cle, date: new Date().toISOString() });
+        _sol = { cle: k, source: _profil.source, z: r.z, erreur: r.erreur };
       }
       _ctrl = null;
       if (_profil.l.every(function (x) { return x.z === null; })) _message = _t("solInconnu");
@@ -545,8 +553,8 @@
     return { fond: fond && fond.some(function (q) { return q.c.some(function (x, k) { return k && x && x.t - x.b > 0.3; }); }) ? fond : null,
       exclus: exclus, decrits: montres.filter(function (f) { return f.passes; }).length };
   }
-  // Altitude du sol au point choisi, déjà demandée ?
-  function _solConnu() { return !!_sol && _sol.cle === _cleSol(); }
+  // Altitude du sol au point choisi, déjà demandée, dans le relief de la ligne ?
+  function _solConnu() { return !!_sol && !!_profil && _sol.cle === _cleSol() && _sol.source === _profil.source; }
   function _niveaux(x) {
     const plan = _h.plan, p0 = plan.px(_a), p1 = plan.px(_b);
     return C.niveaux(plan.sols().map(function (n, i) {
@@ -579,7 +587,7 @@
     V.montrer(bande, { L: x.L, profil: x.profil, forages: coches.forages ? x.forages : [], points: x.points.filter(function (p) { return coches[p.o.c]; }),
       niveaux: sol && _sol.z !== null ? _niveaux(x) : [], fond: x.K.fond, exclus: x.K.exclus }, {
       ecart: _ecart, multi: !!plan && plan.multi(), plan: !!plan, notes: notes, auSol: r.textes, cherche: coches.forages && (!!res || (!!c && !c.erreur)),
-      dateIgn: _profil.date, dateBrgm: c && c.forages.length ? c.date : res ? res.date : "", dateSol: res ? res.date : "",
+      relief: _profil.source, dateIgn: _profil.date, dateBrgm: c && c.forages.length ? c.date : res ? res.date : "", dateSol: res ? res.date : "",
       reglages: _pucesHtml(x) + r.html + _ecartHtml(), galeries: gal && !gal.ok ? _galeriesHtml(gal) : "", avert: _avertHtml(),
       surRepere: _surRepere, surChoix: _surChoix
     });

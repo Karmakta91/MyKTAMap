@@ -159,9 +159,9 @@
       e.preventDefault(); e.stopPropagation();
       b.disabled = true;
       b.innerHTML = _ico("loader-circle") + " " + esc(_t("soussol.alti.attente"));
-      S.altitude(lat, lon, undefined, vue.decimales).then(function (z) {
+      S.altitude(lat, lon, undefined, vue.decimales).then(function (r) {
         vue.surAltitude();
-        b.parentNode.innerHTML = _ligne("sol", z === null ? _t("soussol.alti.aucune") : _t("soussol.alti.valeur", { z: _alti(z) }));
+        b.parentNode.innerHTML = _ligne("sol", r.z === null ? _t("soussol.alti.aucune") : _t("soussol.alti.valeur", { z: _alti(r.z), relief: _t("coupeterrain.relief." + r.source) }));
       }, function (x) { b.disabled = false; b.textContent = _texteErreur(x.code || "reseau"); });
     });
   }

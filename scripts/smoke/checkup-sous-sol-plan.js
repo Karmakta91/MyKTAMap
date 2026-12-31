@@ -348,7 +348,7 @@ async function pointsEtFiches(navig, fermer) {
   const q = new URL(s.etat.ign[0] || "http://x/").searchParams;
   verif("altitude : quatre décimales envoyées, la ligne prend la place du bouton, crédit IGN", !await vu(p, "[data-soussol-alti]") &&
     s.etat.ign.length === 1 && /^-?\d+\.\d{4}$/.test(q.get("lon")) && /^\d+\.\d{4}$/.test(q.get("lat")) &&
-    /Altitude du sol : 111,9 m \(IGN\)/.test(await texte(p, ".kta-popup-point")) && /IGN/.test(await texte(p, "#map .leaflet-control-attribution")), s.etat.ign);
+    /Altitude du sol : 111,9 m \(IGN, LiDAR HD, 50 cm\)/.test(await texte(p, ".kta-popup-point")) && /IGN/.test(await texte(p, "#map .leaflet-control-attribution")), s.etat.ign);
   await p.evaluate(function () { window.map.closePopup(); });
   await cocher(p, "forages");
   await p.waitForTimeout(400);

@@ -8,12 +8,13 @@
 //   couche ou point touché, légende, réserves, liste, image à enregistrer.
 // Expose window.KtaCoupeVue : montrer(cadre, D, o), forme(changer, geste), choisir(o), perimer(oui), fermer(), btn(geste, html, classe, off), etat().
 //   D = { L, profil, forages, points, niveaux, fond, exclus } (sousSolCoupeCalcul.js, sousSolCouches.js ; un forage décrit : sousSolCoupeDessin.js).
-//   o = { ecart, multi, plan, notes [texte], cherche (les forages ont été reçus et sont montrés), dateIgn, dateBrgm, dateSol, HTML déjà
+//   o = { ecart, multi, plan, notes [texte], cherche (les forages ont été reçus et sont montrés), relief ("lidar" | "rge"), dateIgn, dateBrgm, dateSol, HTML déjà
 //   sûr : reglages (calques, écart, ce qu'une recherche apporterait), galeries, avert ; auSol [texte] : les manques de la recherche, pour
 //   l'image ; surRepere(d), surChoix(objet | null, poser) }.
 // UN SEUL nœud pour toutes les formes (à côté de la carte, plein écran, carte entière) : changer de forme pose une classe (sousSolCoupe.js),
 //   rien n'est refait, donc ni le forage lu, ni la couche, ni le défilement ne se perdent. `montrer` rappelé refait le contenu et les garde aussi.
-// ⚠️ contrat (décision produit) : la réserve est toujours là, à l'écran comme sur l'image. Fond montré, elle dit SUPPOSÉ, et
+// ⚠️ contrat (décision produit) : la réserve est toujours là, à l'écran comme sur l'image, et la source du relief se lit à côté du
+//   trait du sol comme au pied ; au LiDAR HD, elle dit qu'il ne voit que la surface. Fond montré, elle dit SUPPOSÉ, et
 //   qu'une faille, un fontis ou une carrière entre deux forages n'y paraît pas ; le grossissement affiché est celui du dessin fait.
 // 🔒 L'image ne porte ni nom de plan ni coordonnées ; sur un plan, la coupe dit quand même ce qu'elle montre.
 // 🩸 Le repère et le cadre de ce qui est choisi sont posés par-dessus le canvas : les suivre ne redessine rien.
@@ -63,7 +64,7 @@
   }
   function _legende(c, o) {
     const nus = c.forages.filter(function (f) { return !f.passes; }), decrits = c.forages.filter(function (f) { return f.passes; });
-    const sansProf = nus.filter(function (f) { return !f.prof; }).length, l = [{ forme: "trait", jeton: "sol", texte: _t("leg.sol") }];
+    const sansProf = nus.filter(function (f) { return !f.prof; }).length, l = [{ forme: "trait", jeton: "sol", texte: _t("leg.sol", { relief: _t("relief." + o.relief) }) }];
     if (decrits.some(function (f) { return f.rangs.indexOf(null) >= 0; })) l.push({ forme: "sans", jeton: "sans", texte: _t("leg.sansFormation") });
     if (decrits.some(function (f) { return f.marques.some(Boolean); })) l.push({ forme: "vide", jeton: "vide", texte: _t("leg.vide") });
     if (_fondVu(c)) l.push({ forme: "uni", jeton: "terre", texte: _t("leg.inconnu") });
@@ -88,11 +89,13 @@
     const dire = function (v) { return F.nb(v >= 10 ? Math.round(v) : Math.round(v * 10) / 10); };
     return k >= 1.05 ? _t("grossies", { k: dire(k) }) : k > 0.95 ? _t("vraies") : _t("reduites", { k: dire(1 / k) });
   }
-  function _reserve(c) { return _t(_fondVu(c) ? "reserveCouches" : "reserve") + (c.niveaux.length ? " " + _t("reservePlan") : ""); }
+  function _reserve(c, o) {
+    return _t(_fondVu(c) ? "reserveCouches" : "reserve") + (c.niveaux.length ? " " + _t("reservePlan") : "") + (o.relief === "lidar" ? " " + _t("reserveLidar") : "");
+  }
   function _textes(c, o) {
     return {
       titre: _t("titreAB"), legende: _legende(c, o), formations: _formations(c), notes: _notes(c, o),
-      sources: [_t("source.ign", { date: F.jour(o.dateIgn) })].concat(o.dateBrgm ? _t("source.brgm", { date: F.jour(o.dateBrgm) }) : [],
+      sources: [_t("source.ign." + o.relief, { date: F.jour(o.dateIgn) })].concat(o.dateBrgm ? _t("source.brgm", { date: F.jour(o.dateBrgm) }) : [],
         c.points.length ? _t("source.brgmSol", { date: F.jour(o.dateSol) }) : []),
       axe: function (k) { return _m(c.L) + " · " + _grossissement(k); },
       alti: function (z, unite) { return F.nb(Math.round(z * 10) / 10 || 0) + (unite ? " m" : ""); },
@@ -143,7 +146,7 @@
         '"><canvas aria-hidden="true"></canvas><i class="kta-coupe-curseur"><b hidden></b></i><i class="kta-coupe-marque" hidden></i></div>' +
       '<p class="kta-coupe-lecture" aria-live="polite"></p>' +
       (c.forages.length || c.points.length || c.fond ? '<div class="kta-coupe-passe" role="status"></div>' : "") + o.reglages +
-      '<p class="kta-coupe-reserve">' + esc(_reserve(c)) + "</p>" +
+      '<p class="kta-coupe-reserve">' + esc(_reserve(c, o)) + "</p>" +
       (c.fond ? '<label class="kta-coupe-fond-choix"><input type="checkbox" name="kta-coupe-fond"' + (_montrerFond ? " checked" : "") + "><span>" +
         esc(_t("fond")) + '<small class="kta-tx-muted">' + esc(_t("fondAide")) + "</small></span></label>" : "") +
       '<div class="kta-coupe-legendes">' + _legendesHtml(T) + "</div>" + T.notes.map(function (x) { return F.ligneMessage(x); }).join("") + o.galeries +
@@ -326,7 +329,7 @@
     v.T = _textes(v.D, v.o);
     if (v.choix && v.choix.k !== undefined) v.choix = null;
     v.racine.querySelector(".kta-coupe-legendes").innerHTML = _legendesHtml(v.T);
-    v.racine.querySelector(".kta-coupe-reserve").textContent = _reserve(v.D);
+    v.racine.querySelector(".kta-coupe-reserve").textContent = _reserve(v.D, v.o);
     _direChoix(v);
     _peindre(v);
     _placerRepere(v);
@@ -451,7 +454,7 @@
   function _enregistrer(b, v) {
     b.disabled = true;
     const fond = _fondVu(v.D);
-    D.image(v.D, Object.assign({}, v.T, { notes: v.T.notes.concat(v.o.auSol, _reserve(v.D)), sources: v.T.sources.concat(_t("source.licence")) }), { fond: fond }).then(function (blob) {
+    D.image(v.D, Object.assign({}, v.T, { notes: v.T.notes.concat(v.o.auSol, _reserve(v.D, v.o)), sources: v.T.sources.concat(_t("source.licence")) }), { fond: fond }).then(function (blob) {
       window.ktaEnregistrerFichier(blob, "MyKTAMap_Coupe_" + v.o.dateIgn.slice(0, 10) + ".png", function () { F.toast(_t("imageOk"), "success"); });
     }).catch(function (x) {
       console.warn("[Coupe] image :", x);

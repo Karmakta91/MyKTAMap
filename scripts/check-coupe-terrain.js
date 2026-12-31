@@ -14,7 +14,8 @@
 //   4. galeries : morceaux coupés par la ligne, sens des pièces indifférent, joints réunis ;
 //   5. altitude des niveaux et épaisseur jusqu'au PLAFOND, niveau qui sort du sol ;
 //   6. échelle : la valeur annoncée est celle du dessin, un forage très profond est coupé ;
-//   7. demande : porte de l'outil, bouts toujours arrondis, un seul envoi, réponse incomplète ;
+//   7. demande : porte de l'outil, bouts toujours arrondis, une seule source par ligne (LiDAR HD, sinon RGE ALTI partout),
+//      429 attendu puis dit, jamais deux demandes à la fois, réponse incomplète ;
 //   8. réserve et grossissement toujours montrés, rien du plan dans l'image, aucune requête en dehors du geste « Voir la
 //      coupe ». Couches géologiques : check-coupe-couches.js.
 "use strict";
@@ -102,21 +103,29 @@ t("terrain plat : trente mètres montrés au moins, pas une falaise", ras.zHaut 
 // Le vrai utils.js > ktaStockageLocal, exécuté avec le moteur : il lit et écrit la case de l'outil.
 const STOCKAGE = lire("js/utils.js").replace(/^[\s\S]*?(?=\/\/ ── window\.ktaStockageLocal)/, "") + "\n";
 function moteur(o) {
-  const urls = [], ls = o.cle === undefined ? {} : { myktamap_sous_sol_opt_in_v1: o.cle };
+  const urls = [], pauses = [], ls = o.cle === undefined ? {} : { myktamap_sous_sol_opt_in_v1: o.cle };
+  let enVol = 0, ensemble = 0;
   const win = { DevMode: { isActive: function () { return false; } }, IncognitoMode: { isActive: function () { return !!o.incognito; } },
     addEventListener: function () {}, dispatchEvent: function () {} };
   const ctx = { window: win, document: { addEventListener: function () {} }, navigator: { onLine: !o.horsLigne },
     localStorage: { getItem: function (k) { return k in ls ? ls[k] : null; }, setItem: function () {} }, CustomEvent: function () {},
     fetch: function (url) {
       urls.push(url);
-      const corps = Buffer.from(JSON.stringify(o.reponse ? o.reponse(new URL(url).searchParams) : {}));
-      return Promise.resolve({ ok: true, status: 200, headers: { get: function () { return "application/json"; } },
-        arrayBuffer: function () { return Promise.resolve(corps.buffer.slice(corps.byteOffset, corps.byteOffset + corps.length)); } });
+      ensemble = Math.max(ensemble, ++enVol);
+      const q = new URL(url).searchParams, statut = o.statut ? o.statut(q, urls.length) : 200;
+      const corps = Buffer.from(JSON.stringify(o.reponse && statut === 200 ? o.reponse(q) : {}));
+      return new Promise(function (fin) { setImmediate(fin); }).then(function () {
+        enVol--;
+        return { ok: statut === 200, status: statut, headers: { get: function () { return "application/json"; } },
+          arrayBuffer: function () { return Promise.resolve(corps.buffer.slice(corps.byteOffset, corps.byteOffset + corps.length)); } };
+      });
     },
-    AbortController: AbortController, TextDecoder: TextDecoder, TextEncoder: TextEncoder, URL: URL, Blob: Blob, setTimeout: setTimeout, clearTimeout: clearTimeout,
+    // Les attentes d'un 429 (5 s au plus) passent tout de suite et se comptent ; les délais de garde restent vrais.
+    setTimeout: function (f, ms) { if (ms > 5000) return setTimeout(f, ms); pauses.push(ms); if (o.surPause) o.surPause(ls); return setTimeout(f, 0); },
+    AbortController: AbortController, TextDecoder: TextDecoder, TextEncoder: TextEncoder, URL: URL, Blob: Blob, clearTimeout: clearTimeout,
     console: { warn: function () {}, log: function () {} } };
   vm.runInNewContext(STOCKAGE + MOTEUR, ctx);
-  return { S: win.KtaSousSol, urls: urls };
+  return { S: win.KtaSousSol, urls: urls, pauses: pauses, ensemble: function () { return ensemble; } };
 }
 const PA = { lat: 46.123456, lon: 2.123456 }, PB = { lat: 46.126789, lon: 2.129876 };
 const reponse = function (z) {
@@ -134,48 +143,109 @@ const reponse = function (z) {
     const m = moteur(c[1]), r = await essayer(m);
     t("relief, " + c[0] + " : zéro requête", m.urls.length === 0 && r === c[2], { r: r, urls: m.urls });
   }
-  let m = moteur({ reponse: reponse(function (k) { return k > 0.5 ? -99999 : 100 + k; }) });
-  const l = await m.S.profil(PA, PB), q = new URL(m.urls[0]).searchParams;
-  t("une seule requête, au service d'altitude de l'IGN", m.urls.length === 1 && /^https:\/\/data\.geopf\.fr\/altimetrie\/.*elevationLine\.json\?/.test(m.urls[0]), m.urls);
+  // Sources demandées, dans l'ordre : « lidar » ou « rge ».
+  const LIDAR = /^ign_lidar_hd_mnt_mono_wld$/, estLidar = function (x) { return LIDAR.test(x.get("resource")); };
+  const sources = function (x) { return x.urls.map(function (u) { const r = new URL(u).searchParams.get("resource"); return LIDAR.test(r) ? "lidar" : r === "ign_rge_alti_wld" ? "rge" : r; }).join(); };
+  const selon = function (lidar, rge) { return function (x) { return reponse(estLidar(x) ? lidar : rge)(x); }; };
+  let m = moteur({ reponse: reponse(function (k) { return 100 + k; }) });
+  let r = await m.S.profil(PA, PB), q = new URL(m.urls[0]).searchParams;
+  t("LiDAR HD sur toute la ligne : une seule requête, au service d'altitude de l'IGN, source rendue", m.urls.length === 1 && sources(m) === "lidar" && r.source === "lidar" &&
+    r.l[0].z === 100 && r.l[r.l.length - 1].z === 101 && /^https:\/\/data\.geopf\.fr\/altimetrie\/.*elevationLine\.json\?/.test(m.urls[0]), m.urls);
   t("bouts arrondis à quatre décimales (~10 m), et rien d'autre de la ligne", q.get("lon") === "2.1235|2.1299" && q.get("lat") === "46.1235|46.1268" &&
     Array.from(q.keys()).sort().join() === "lat,lon,profile_mode,resource,sampling", m.urls[0]);
-  t("aucun réglage ne permet d'envoyer plus fin", /const DECIMALES_LIGNE = 4;/.test(MOTEUR) && /async function profil\(a, b, signal\)/.test(MOTEUR));
+  t("aucun réglage ne permet d'envoyer plus fin", /const DECIMALES_LIGNE = 4;/.test(MOTEUR) && /function profil\(a, b, signal, source\)/.test(MOTEUR));
+  m = moteur({ reponse: reponse(function () { return 10; }) });
+  await m.S.profil(PA, PB);
+  await m.S.profil({ lat: 46.12354, lon: 2.12354 }, { lat: 46.12676, lon: 2.12986 });
+  t("le nombre de points ne dit pas la longueur vraie : compté sur les bouts arrondis", m.urls[0] === m.urls[1], m.urls);
+  // Trous vus au service : -99999, -9999, et valeurs mêlées au bord d'une dalle.
+  for (const c of [["-99999", -99999], ["-9999", -9999], ["bord de dalle, -352,8", -352.8], ["bord de dalle, -4999,3", -4999.3], ["sans nombre", null]]) {
+    m = moteur({ reponse: selon(function (k) { return k > 0.4 && k < 0.6 ? c[1] : 500; }, function () { return 100; }) });
+    r = await m.S.profil(PA, PB);
+    t("LiDAR HD absent sur une partie (" + c[0] + ") : toute la ligne au RGE ALTI, aucun mélange", sources(m) === "lidar,rge" && r.source === "rge" && r.l.every(function (p) { return p.z === 100; }), { s: sources(m), r: r.source });
+  }
+  m = moteur({ reponse: function (x) { const y = reponse(function () { return 10; })(x); if (estLidar(x)) y.elevations = y.elevations.slice(0, 30); return y; } });
+  r = await m.S.profil(PA, PB);
+  t("LiDAR HD coupé en route : toute la ligne au RGE ALTI", sources(m) === "lidar,rge" && r.source === "rge" && r.l[r.l.length - 1].t === 1, sources(m));
+  for (const s of [404, 500]) {
+    m = moteur({ statut: function (x) { return estLidar(x) ? s : 200; }, reponse: reponse(function () { return 100; }) });
+    r = await m.S.profil(PA, PB);
+    t("LiDAR HD en erreur " + s + " : RGE ALTI, deux demandes au plus", sources(m) === "lidar,rge" && r.source === "rge", sources(m));
+  }
+  // Trop de demandes (429).
+  m = moteur({ statut: function (x, i) { return i < 3 ? 429 : 200; }, reponse: reponse(function () { return 100; }) });
+  r = await m.S.profil(PA, PB);
+  t("429 passager : attendu puis redemandé, l'utilisateur ne voit rien", r.source === "lidar" && sources(m) === "lidar,lidar,lidar" && m.pauses.length === 2 && m.pauses[1] > m.pauses[0], { s: sources(m), p: m.pauses });
+  m = moteur({ statut: function () { return 429; } });
+  t("429 qui dure : panne dite après trois attentes, sans essayer l'autre relief", await essayer(m) === "http" && sources(m) === "lidar,lidar,lidar,lidar" && m.pauses.length === 3, { s: sources(m), p: m.pauses });
+  m = moteur({ statut: function () { return 429; }, surPause: function (ls) { ls.myktamap_sous_sol_opt_in_v1 = "0"; } });
+  t("case décochée pendant l'attente : plus rien ne part", await essayer(m) === "coupe" && m.urls.length === 1, m.urls);
+  m = moteur({ statut: function () { return 429; } });
+  const ab = new AbortController();
+  setImmediate(function () { ab.abort(); });
+  t("demande abandonnée : rien ne repart", await m.S.profil(PA, PB, ab.signal).then(function () { return "ok"; }, function (x) { return x.code; }) === "annule" && m.urls.length <= 2, m.urls.length);
+  m = moteur({ reponse: function (x) { return x.get("sampling") ? reponse(function () { return 100; })(x) : { elevations: [100] }; } });
+  await Promise.all([m.S.profil(PA, PB), m.S.altitude(46.1, 2.1), m.S.altitude(46.2, 2.2), m.S.profil(PB, PA)]);
+  t("jamais deux demandes d'altitude à la fois", m.urls.length === 4 && m.ensemble() === 1, m.ensemble && m.ensemble());
+  // Altitude d'un point.
+  for (const c of [["LiDAR HD", 81.55, 80, "lidar", 81.55, "lidar"], ["hors LiDAR HD (-99999)", -99999, 80, "rge", 80, "lidar,rge"], ["hors LiDAR HD (-9999)", -9999, 80, "rge", 80, "lidar,rge"],
+    ["hors de tout relief", -99999, -99999.02, "rge", null, "lidar,rge"], ["sous le niveau de la mer, mais plausible", -2.4, 5, "lidar", -2.4, "lidar"]]) {
+    m = moteur({ reponse: function (x) { return { elevations: [estLidar(x) ? c[1] : c[2]] }; } });
+    r = await m.S.altitude(46.1, 2.1);
+    t("altitude d'un point, " + c[0], r.source === c[3] && r.z === c[4] && sources(m) === c[5], { r: r, s: sources(m) });
+  }
+  m = moteur({ reponse: function () { return { elevations: [80] }; } });
+  r = await m.S.altitude(46.1, 2.1, undefined, 4, "rge");
+  t("altitude demandée dans un relief précis : celui-là seulement", r.source === "rge" && sources(m) === "rge", sources(m));
+  m = moteur({ reponse: reponse(function (k) { return k > 0.5 ? -99999 : 100 + k; }) });
+  r = await m.S.profil(PA, PB);
+  const l = r.l;
+  t("trou dans les deux reliefs (mer, étranger) : RGE ALTI, le trou est gardé", r.source === "rge" && sources(m) === "lidar,rge");
   t("relief rangé de A à B, valeur « sans donnée » de l'IGN rendue inconnue", l[0].t === 0 && l[l.length - 1].t === 1 && l[0].z === 100 && l[l.length - 1].z === null &&
     l.every(function (p) { return p.z === null || p.z > 0; }), [l[0], l[l.length - 1]]);
   m = moteur({ reponse: reponse(function () { return 10; }) });
   await m.S.profil({ lat: 46, lon: 2 }, { lat: 46.08, lon: 2 });
   const nMax = Number(new URL(m.urls[0]).searchParams.get("sampling"));
-  await m.S.profil({ lat: 46, lon: 2 }, { lat: 46.0005, lon: 2 });
-  t("nombre de points demandés borné (20 à 400)", nMax === 400 && Number(new URL(m.urls[1]).searchParams.get("sampling")) === 20, nMax);
+  await m.S.profil({ lat: 46, lon: 2 }, { lat: 46.004, lon: 2 });
+  const nLidar = Number(new URL(m.urls[1]).searchParams.get("sampling"));
+  t("LiDAR HD : un point tous les deux mètres environ", nLidar > 200 && nLidar < 250, nLidar);
+  await m.S.profil({ lat: 46, lon: 2 }, { lat: 46.0003, lon: 2 });
+  t("nombre de points demandés borné (20 à 400)", nMax === 400 && Number(new URL(m.urls[2]).searchParams.get("sampling")) === 20, nMax);
   m = moteur({ reponse: function (x) { const r = reponse(function () { return 10; })(x); r.elevations = r.elevations.slice(0, 10); return r; } });
   const court = await m.S.profil(PA, PB);
-  t("réponse coupée en route : elle ne s'étire pas jusqu'à B", court[court.length - 1].t < 0.5, court[court.length - 1]);
+  t("réponse coupée en route : elle ne s'étire pas jusqu'à B", court.l[court.l.length - 1].t < 0.5, court.l[court.l.length - 1]);
   m = moteur({ reponse: function () { return { elevations: [] }; } });
   t("réponse vide : panne dite, pas une coupe plate", await essayer(m) === "reponse");
 
   // ── 8. Ce que l'écran et l'image promettent ──────────
   const c = code(COUPE), v = code(VUE), d = code(DESSIN);
-  t("relief et altitude demandés par « Voir la coupe » seulement", (c.match(/S\.profil\(/g) || []).length === 1 && (c.match(/S\.altitude\(/g) || []).length === 1 &&
-    /async function _voir\(\) \{[\s\S]*?S\.profil\([\s\S]*?S\.altitude\([\s\S]*?\n {2}\}/.test(c) && (c.match(/_voir\(\)/g) || []).length === 2 && /quoi === "voir"\) _voir\(\);/.test(c) &&
+  // Le point choisi : une seule porte (_memeRelief), dans le relief de la ligne, qui redemande la ligne s'il lui en faut un autre.
+  const meme = (c.match(/async function _memeRelief\([\s\S]*?\n {2}\}/) || [""])[0];
+  t("relief et altitude demandés par « Voir la coupe » seulement", (c.match(/S\.profil\(/g) || []).length === 2 && (c.match(/S\.altitude\(/g) || []).length === 1 &&
+    /S\.altitude\([\s\S]*S\.profil\(/.test(meme) && (c.match(/_memeRelief\(/g) || []).length === 2 &&
+    /async function _voir\(\) \{[\s\S]*?S\.profil\([\s\S]*?_memeRelief\([\s\S]*?\n {2}\}/.test(c) && (c.match(/_voir\(\)/g) || []).length === 2 && /quoi === "voir"\) _voir\(\);/.test(c) &&
     !/S\.(profil|altitude|chercher)\(/.test(v + d));
   // Un objet du sol n'a pas de profondeur connue : son dessin ne lit que l'altitude du terrain.
   const formeSol = (d.match(/function _formeSol\([\s\S]*?\n {2}\}/) || [""])[0];
   t("carrières, cavités, mouvements : dessinés au sol, jamais à une profondeur", formeSol.length > 0 && !/\.prof|passes/.test(formeSol) && /ySol/.test(d), formeSol);
-  t("altitude du point choisi demandée arrondie", /S\.altitude\(p\.lat, p\.lon, ctrl\.signal, 4\)/.test(c));
+  t("altitude du point choisi demandée arrondie", /S\.altitude\(p\.lat, p\.lon, signal, 4, source\)/.test(meme));
   t("aucun dégradé ni motif dans le terrain : rien ne passe pour une couche", !/createLinearGradient|createRadialGradient|createPattern/.test(d));
-  t("réserve montrée à l'écran et portée par l'image", /esc\(_reserve\(c\)\)/.test(v) && /notes: v\.T\.notes\.concat\(v\.o\.auSol, _reserve\(v\.D\)\)/.test(v));
+  t("réserve montrée à l'écran et portée par l'image", /esc\(_reserve\(c, o\)\)/.test(v) && /notes: v\.T\.notes\.concat\(v\.o\.auSol, _reserve\(v\.D, v\.o\)\)/.test(v));
+  t("relief utilisé dit à l'écran et dans l'image : légende, source datée, limite du LiDAR", /"relief\." \+ /.test(v) && /"source\.ign\." \+ /.test(v) && /reserveLidar/.test(v) && /relief: _profil\.source/.test(c));
   t("grossissement écrit sous le dessin, valeur calculée", /T\.axe\(ech\.grossissement\)/.test(d));
   t("rien du plan dans la fenêtre ni dans l'image : ni son nom, ni son id, ni une position", !/PLAN_CONFIG|_currentLoadedPlanId|formatGpsCoords|\.lat\b|\.lon\b/.test(v + d));
   t("image enregistrée par la fonction commune", /window\.ktaEnregistrerFichier\(blob, "MyKTAMap_Coupe_" \+ v\.o\.dateIgn\.slice\(0, 10\) \+ "\.png"/.test(v));
   t("le point choisi reste sur l'appareil", /PLAN_PREFS_APPAREIL = \[[^\]]*"pointSol"/.test(lire("js/profileExportImport.js")));
   // Textes : les clés composées échappent à check-i18n.js, et la réserve ne doit pas se perdre à la traduction.
   const cles = ["poserA", "poserB", "poserpoint", "envoi", "envoiPoint", "envoiFait", "sansRecherche", "horsZone", "liste.titre", "liste.titreTous", "leg.auSol", "choix.auSol", "choix.forage", "choix.forageSans",
-    "carte", "fiche", "carteEntiere", "agrandir", "reduire", "retour", "perimee", "deplacee", "sol.sansRecherche", "sol.horsZone", "sol.panne", "sol.tronque"].concat(
+    "carte", "fiche", "carteEntiere", "agrandir", "reduire", "retour", "perimee", "deplacee", "sol.sansRecherche", "sol.horsZone", "sol.panne", "sol.tronque", "relief.lidar", "relief.rge", "source.ign.lidar", "source.ign.rge"].concat(
     Array.from((COUPE + VUE + CALCUL).matchAll(/_t\("([\w.]+)"[,)]/g), function (x) { return x[1]; }));
   ["fr", "en", "es"].forEach(function (lg) {
     const dico = JSON.parse(lire("lang/" + lg + ".json")), x = function (k) { return dico["coupeterrain." + k] || ""; };
     const manque = cles.filter(function (k) { return !x(k); });
     t(lg + " : tous les textes de la coupe existent", !manque.length, manque);
+    t(lg + " : la légende et la source nomment le relief ; ce que le LiDAR ne voit pas est dit", /\{relief\}/.test(x("leg.sol")) && /LiDAR HD/.test(x("source.ign.lidar")) &&
+      /RGE ALTI/.test(x("source.ign.rge")) && /galerie|gallery|galería/.test(x("reserveLidar")) && /fontis|sinkhole|hundimiento/.test(x("reserveLidar")));
     t(lg + " : la légende dit que la profondeur d'une carrière n'est pas donnée", /profondeur|depth|profundidad/.test(x("leg.auSol")), x("leg.auSol"));
     t(lg + " : ce qui part à l'IGN est dit arrondi, domaine cité ; sans couches, la réserve dit qu'on ne les connaît pas, et pas de solidité", [x("envoi"), x("envoiPoint")].every(function (s) {
       return /\{ign\}/.test(s) && /arrondis|rounded|redondeados/.test(s);

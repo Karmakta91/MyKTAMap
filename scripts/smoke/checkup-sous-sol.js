@@ -353,7 +353,7 @@ async function envoiEtResultats(navig, fermer) {
   await p.evaluate(function () { document.querySelector("[data-soussol-alti]").click(); });
   await p.waitForTimeout(500);
   verif("altitude demandée : une requête IGN, la ligne prend la place du bouton", s.n() === avant + 1 && !await vu(p, "[data-soussol-alti]") &&
-    /Altitude du sol : 111,9 m \(IGN\)/.test(await texte(p, ".kta-popup-point")), await texte(p, ".kta-popup-point"));
+    /Altitude du sol : 111,9 m \(IGN, LiDAR HD, 50 cm\)/.test(await texte(p, ".kta-popup-point")), await texte(p, ".kta-popup-point"));
   await capture(p, "s3-altitude");
   await p.evaluate(function () { document.querySelector(".kta-osm-popup .leaflet-popup-close-button").click(); });
   await p.waitForTimeout(400);
