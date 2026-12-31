@@ -39,6 +39,8 @@
   V.aLier.push(function () { ({ _etatOuvrages, _libererOuvrages } = V); });
   let _etatGravats, _gererGravats, _libererGravats, _majGravats;   // vue3dGravats.js
   V.aLier.push(function () { ({ _etatGravats, _gererGravats, _libererGravats, _majGravats } = V); });
+  let _etatCalcite, _libererCalcite;   // vue3dCalcite.js
+  V.aLier.push(function () { ({ _etatCalcite, _libererCalcite } = V); });
   let _allumerOmbres, _eteindreOmbres, _etatOmbres, _suivreOmbres;   // vue3dOmbres.js
   V.aLier.push(function () { ({ _allumerOmbres, _eteindreOmbres, _etatOmbres, _suivreOmbres } = V); });
   let THREE = V.THREE;
@@ -59,9 +61,9 @@
   // lumière renvoyée (part de la lampe, portée m, distance m au plus).
   const LUMIERE = { carte: 256, force: 1.5, penombre: 0.15, renvoi: 0.075, renvoiPortee: 7, renvoiMax: 6 };
   const EFFETS = ["occlusion", "textures", "lampe", "parois", "macon", "eau", "mouille", "roche", "eboulis", "sol",
-    "ciel", "ouvrages", "gravats", "ombres"];
+    "ciel", "ouvrages", "gravats", "calcite", "ombres"];
   const ULTRA = ["ombres"];   // effets du seul cran « Ultra » : les plus lourds
-  const TACHES = ["occlusion", "textures", "eau", "mouille", "roche", "eboulis", "sol", "ciel"];   // lisent le bruit
+  const TACHES = ["occlusion", "textures", "eau", "mouille", "roche", "eboulis", "sol", "ciel", "calcite"];   // lisent le bruit
 
   // ── État ──────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -104,6 +106,7 @@
       if (!_a(cle, "ouvrages")) _libererOuvrages(q);
       if (!_a(cle, "gravats")) _libererGravats(q);
       if (!_a(cle, "roche")) _libererRoche(q);
+      if (!_a(cle, "roche") || !_a(cle, "calcite")) _libererCalcite(q);
       // Un effet s'allume : les cartes peintes sont rendues ; celles encore lues remontent d'elles-mêmes à l'image
       // suivante, les autres (sol, ciel, tas et roche redessinés, grain HD) ne restent pas en mémoire.
       if (EFFETS.some(function (k) { return !_a(avant, k) && _a(cle, k); })) {
@@ -135,6 +138,7 @@
     _eteindre(q);
     _libererHumide(q);
     _libererRoche(q);
+    _libererCalcite(q);
     _libererOuvrages(q);
     _libererGravats(q);
     q.cle = "";
@@ -145,7 +149,7 @@
   }
 
   // Effets un à un (checkup, planches de comparaison), jamais retenus : { occlusion, textures, lampe, parois, macon,
-  // eau, mouille, roche, eboulis, sol, ciel, ouvrages, gravats, ombres } ; `lampeA` : "main" ou "casque", place de la
+  // eau, mouille, roche, eboulis, sol, ciel, ouvrages, gravats, calcite, ombres } ; `lampeA` : "main" ou "casque", place de la
   // lampe quand `ombres` est allumé.
   function _reglerEnrichi(effets) {
     const e = _e;
@@ -187,7 +191,7 @@
       macon: _etatMacon(),
       msOmbres: +(q.msOmbres || 0).toFixed(1),
       humide: q.humide ? { faites: q.humide.faites, ms: +q.humide.ms.toFixed(1) } : null,
-      roche: _etatRoche(), matieres: _etatMatieres(), ouvrages: _etatOuvrages(),
+      roche: _etatRoche(), calcite: _etatCalcite(), matieres: _etatMatieres(), ouvrages: _etatOuvrages(),
       gravats: _etatGravats(gravats),
       programmes: programmes.length,
       programmesRoche: programmes.filter(function (k) { return /kta-enrichi-roche(-voisin|[-a-z]*-r)\b/.test(k); }) };
@@ -334,7 +338,7 @@
     const t = _montre("textures") && genre !== "masse", h = _montre("mouille") && genre !== "ciel";
     const o = _montre("occlusion") && (genre === "roche" || genre === "macon"), r = _montre("roche") && genre === "roche";
     if (!genre || (!t && !o && !h && !r && !s)) return "";
-    return "kta-enrichi-" + genre + (t ? "-t" : "") + (o ? "-o" : "") + (h ? "-h" : "") + (r ? "-r" : "") + (s ? "-s" : "");
+    return "kta-enrichi-" + genre + (t ? "-t" : "") + (o ? "-o" : "") + (h ? "-h" : "") + (r ? "-r" + (_montre("calcite") ? "-c" : "") : "") + (s ? "-s" : "");
   }
 
   // Sol ou ciel redessiné (vue3dMatieres.js) pour ce genre → « sol », « ciel », ou null.

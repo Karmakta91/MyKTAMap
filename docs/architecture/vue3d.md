@@ -47,6 +47,7 @@ Dix-huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'o
 | `vue3dEnrichi.js` | Rendu enrichi (crans Élevé et Ultra) : ombres aux raccords, shaders des textures sans répétition, lampe, parois irrégulières (§ Qualité graphique) | 862 | 46 |
 | `vue3dHumide.js` | Eau et roche mouillée du rendu enrichi : carte d'humidité, rive, teinte, pierre assombrie (§ Eau et roche mouillée) | 259 | 16 |
 | `vue3dRoche.js` | Roche redessinée du rendu enrichi : textures des bancs, du grain et des formes (coups, fissures, silex), shader qui les pose, origine d'un contour (§ Roche redessinée) | 365 | 20 |
+| `vue3dCalcite.js` | Coulées de calcite et traînées humides posées par la roche redessinée : planche, lignes de shader (§ Calcite et traînées humides) | 134 | 9 |
 | `vue3dMatieres.js` | Effondrement, remblai, sol et ciel du rendu enrichi : planches de tuiles, carte de passage, shaders (§ Sol, ciel, effondrement et remblai) | 468 | 30 |
 | `vue3dMacon.js` | Maçonneries du rendu enrichi : murs, parpaings, parois en pierre, blocs de pilier à bras, piédroits, margelles, bâtis après coup (§ Maçonneries irrégulières) | 691 | 41 |
 | `vue3dOuvrages.js` | Métal rouillé et bois usé du rendu enrichi : échelles, grille, garde-corps, rampe, porte, cadre, outil (§ Métal et bois) | 499 | 30 |
@@ -1951,7 +1952,7 @@ lourds (`vue3dEnrichi.js > ULTRA`), Élevé garde les autres ; personne n'y pass
   graphique d'un vrai appareil.
 - Mise au point : `KtaVue3D.reglerEnrichi({ occlusion, textures, lampe, parois, macon, eau, mouille,
   roche, eboulis, sol, ciel,
-  ouvrages, gravats, ombres, lampeA })`, effet par effet, jamais retenu ; `etat().enrichi`.
+  ouvrages, gravats, calcite, ombres, lampeA })`, effet par effet, jamais retenu ; `etat().enrichi`.
 - 🩸 **Motif peint à la demande** (`vue3dTextures.js > _habillerSiLu`, `_habillerDus`) : le motif peint de la roche et des
   tas n'est dessiné qu'au premier cran qui le lit ; en Élevé, le matériau porte une carte vide (sans elle, three.js ne
   compile ni les coordonnées de texture ni le repère de la face). C'est ce qui garde la première ouverture au temps
@@ -2000,6 +2001,21 @@ pilier à bras en calcaire exploité à la main ; maçonnerie, sol et plafond ne
   4 Mo de textures, contre celles de la carte peinte ; le grain sert aussi aux matières ci-dessous.
 - **Limites** : un banc n'a ni pendage ni épaisseur qui change le long du plan ; un front en deux morceaux y a deux
   tirages de coups. Jamais mesuré sur la carte graphique d'un vrai appareil.
+
+### Calcite et traînées humides (à l'essai)
+
+`js/vue3dCalcite.js`, effet `calcite` (Élevé et Ultra) : par endroits, un voile de calcite descend du ciel sur la roche, avec
+sa traînée humide. Posé par le shader de la roche redessinée (`_poserCalcite`, appelé par `_enrichirRoche`) : sans l'effet
+`roche`, rien ; ni sol, ni ciel, ni maçonnerie, ni bloc de pilier à bras, ni roche d'un niveau voisin estompé.
+
+- **Planche** (`_dessinCoulees`, `COULEES`) : quatre tuiles de 2,2 × 2,8 m, comptées **depuis le ciel** du niveau ; pente,
+  épaisseur, humidité. Un voile qui s'élargit, strié de haut en bas, bords fondus, bout effrangé. 🩸 Des filets séparés au
+  bout rond se lisent comme de la cire.
+- ⚠️ contrat (décision produit) : **rare et jamais régulier**. Une case sur deux au plus en porte, tirée au sort, et
+  seulement là où une tache de 17 m le permet ; tuile, miroir, largeur et longueur tirés par case. **Mate** : calcite épaisse
+  à peine plus claire que la pierre, mince et tachée d'ocre ; l'humidité assombrit, sans éclat.
+- **Coût** : une lecture de texture de plus sur la roche, 2,7 Mo sur la carte graphique, planche dessinée une fois par page.
+- Checkup § 74 (`KTA_V3D_SEUL=calcite`).
 
 ### Sol, ciel, effondrement et remblai
 

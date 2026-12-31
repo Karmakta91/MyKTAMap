@@ -9,7 +9,7 @@
 // d'outil, fissures rares et longues, silex par endroits ; mate partout. Remplace le motif peint (_rocheBrute).
 // ⚠️ contrat (décision produit) : rien de reconnaissable ne se répète. Les formes sortent d'une planche de huit tuiles ;
 // la face est découpée en cases décalées, chacune tire sa tuile, son miroir et ses silex, et les taches la déforment.
-// ⚠️ contrat (décision batterie) : trois lectures de texture par pixel, pas de boucle ni d'éclat. Une forme de plus se
+// ⚠️ contrat (décision batterie) : trois lectures de texture par pixel (une de plus avec la calcite), pas de boucle ni d'éclat. Une forme de plus se
 // dessine dans la planche (_planche), jamais dans le shader : calculées par pixel, elles coûtaient un quart de l'image.
 // ⚠️ contrat : du dessin seulement, et rien sans l'effet — ni texture, ni ligne de shader, ni clé de programme.
 // 🩸 Tirages par fract() de petits nombres, jamais sin() : sur un téléphone, sin() d'un grand nombre casse les motifs.
@@ -23,6 +23,8 @@
 
   const V = window.KtaVue3DInterne;
   const { LIRE, ROCHE, _aleaGraine, _champBoucle, _montre, _poserTaches } = V;
+  let _poserCalcite;   // vue3dCalcite.js
+  V.aLier.push(function () { ({ _poserCalcite } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _e = V._e;
@@ -344,8 +346,10 @@
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying float vKtaRoMur;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvKtaRoMur = 1.0 - abs( normal.y );");
     const appel = "vec3 ktaRoC;\nvec2 ktaRoG;\n" +
-      "ktaRoche( vec2( vMapUv.x, mod( vMapUv.y, " + f(BLOC) + " ) ) * " + f(ROCHE.m) + ", vKtaEn, step( 0.5, vKtaRoMur ), " +
-      "step( " + f(BLOC / 2) + ", vMapUv.y ), ktaEnA, ktaEnB, ktaRoC, ktaRoG );\ndiffuseColor.rgb *= ktaRoC;\n";
+      "vec2 ktaRoU = vec2( vMapUv.x, mod( vMapUv.y, " + f(BLOC) + " ) ) * " + f(ROCHE.m) + ";\n" +
+      "float ktaRoM = step( 0.5, vKtaRoMur ), ktaRoB = step( " + f(BLOC / 2) + ", vMapUv.y );\n" +
+      "ktaRoche( ktaRoU, vKtaEn, ktaRoM, ktaRoB, ktaEnA, ktaEnB, ktaRoC, ktaRoG );\n" +
+      (!plat && _montre("calcite") ? _poserCalcite(sh, "ktaRoU", "ktaRoM", "ktaRoB") : "") + "diffuseColor.rgb *= ktaRoC;\n";
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>",
       "#include <common>\nvarying float vKtaRoMur;\n" + _GLSL)
       .replace("#include <map_fragment>", appel);
