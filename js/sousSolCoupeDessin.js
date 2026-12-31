@@ -176,11 +176,16 @@
   // Dessine la coupe dans `cadre` { x, y, l, h } et rend { x(d), y(z), d(px), ySol(d), haut, bas, ech, dessines, points, large } pour le repère du
   // doigt ; `ySol` : centre du repère d'un point posé au sol.
   function tracer(ctx, cadre, D, T, t, vue) {
-    const x0 = cadre.x + MARGE.gauche, x1 = cadre.x + cadre.l - MARGE.droite, y0 = cadre.y + MARGE.haut, y1 = cadre.y + cadre.h - MARGE.bas;
-    const ech = C.echelle(D, x1 - x0, y1 - y0);
+    const x1 = cadre.x + cadre.l - MARGE.droite, y0 = cadre.y + MARGE.haut, y1 = cadre.y + cadre.h - MARGE.bas;
+    let x0 = cadre.x + MARGE.gauche, ech = C.echelle(D, x1 - x0, y1 - y0);
+    const police = function (px, gras) { ctx.font = (gras ? "700 " : "") + px + "px " + POLICE; };
+    const alti = function (z, i) { return T.alti(z, i === ech.graduations.length - 1); };
+    // Marge élargie si un nombre n'y tient pas (« 1 200 m » se lirait « 200 m »).
+    police(11);
+    const besoin = Math.ceil(Math.max.apply(null, ech.graduations.map(function (z, i) { return ctx.measureText(alti(z, i)).width; }))) + 7;
+    if (besoin > MARGE.gauche) { x0 = cadre.x + besoin; ech = C.echelle(D, x1 - x0, y1 - y0); }
     const X = function (d) { return x0 + d / D.L * (x1 - x0); };
     const Y = function (z) { return y0 + (ech.zHaut - z) / (ech.zHaut - ech.zBas) * (y1 - y0); };
-    const police = function (px, gras) { ctx.font = (gras ? "700 " : "") + px + "px " + POLICE; };
 
     const large = Math.round(Math.max(9, Math.min(16, (x1 - x0) / 45))), dabord = vue && vue.dabord;
     const dessines = _choisir(D, X, large, dabord), points = _choisirSol(D, X, dabord);
@@ -212,7 +217,7 @@
     ech.graduations.forEach(function (z, i) {
       const y = Y(z);
       ctx.strokeStyle = t.grille; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
-      ctx.fillStyle = t.texte2; ctx.fillText(T.alti(z, i === ech.graduations.length - 1), x0 - 5, y);
+      ctx.fillStyle = t.texte2; ctx.fillText(alti(z, i), x0 - 5, y);
     });
     ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.strokeStyle = t.sol; ctx.lineWidth = 2.5;
     morceaux.forEach(function (l) { ctx.beginPath(); suivre(l); ctx.stroke(); });

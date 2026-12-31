@@ -1098,6 +1098,27 @@ async function lidar(navig, fermer) {
   verif("LiDAR HD sur toute la ligne : une requête, source, pas et limite lisibles", sources() === "lidar" && /Surface du sol \(IGN, LiDAR HD, 50 cm\)/.test(t) && /LiDAR HD au pas de 50 cm/.test(t) &&
     /ni galerie ni vide/.test(t) && /pas forcément un fontis/.test(t) && !/RGE ALTI/.test(t) && l.length > 100 && Math.abs(l[0].z - 100) < 0.01, { s: sources(), t: t, n: l.length });
   await capture(p, "l1-lidar");
+  // Graduations relues sur un vrai canevas, le même relief à deux altitudes : le bord gauche de chaque nombre, dans le cadre.
+  const bords = await p.evaluate(function () {
+    const D = window.KtaCoupeVue.etat().D, N = window.KtaCoupeDessin;
+    const T = new Proxy({}, { get: function (_, k) {
+      return k === "alti" ? function (z, m) { return z.toLocaleString("fr-FR") + (m ? " m" : ""); } : function () { return ""; };
+    } });
+    return [0, 1100].map(function (plus) {
+      const ctx = document.createElement("canvas").getContext("2d"), l = [], ecrire = ctx.fillText;
+      ctx.canvas.width = 390; ctx.canvas.height = 260;
+      ctx.fillText = function (x, a) {
+        if (ctx.textAlign === "right" && / m$|^\d[\d\s]*$/.test(x)) l.push([x, a - ctx.measureText(x).width]);
+        return ecrire.apply(ctx, arguments);
+      };
+      const r = N.tracer(ctx, { x: 0, y: 0, l: 390, h: 260 }, Object.assign({}, D, { forages: [], points: [], niveaux: [], fond: null,
+        profil: D.profil.map(function (q) { return { d: q.d, z: q.z === null ? null : q.z + plus }; }) }), T, N.teintes(), null);
+      return { l: l, x0: r.x(0) };
+    });
+  });
+  verif("altitudes de plus de 1 000 m : aucun chiffre coupé à gauche ; en dessous, la marge ne bouge pas", bords.every(function (b) {
+    return b.l.length >= 2 && b.l.every(function (x) { return x[1] >= 0; });
+  }) && /^1\s\d{3} m$/.test(bords[1].l[bords[1].l.length - 1][0]) && bords[0].x0 === 38, bords);
   let img = await image(p, "l1-image-lidar");
   verif("image : même source, même limite", /LiDAR HD au pas de 50 cm/.test(img.textes) && /LiDAR HD, 50 cm/.test(img.textes) && /ni galerie ni vide/.test(img.textes.replace(/\s+/g, " ")), img.textes);
   await fermerVue(p);
