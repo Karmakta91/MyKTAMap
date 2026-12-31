@@ -6,7 +6,7 @@
 
 // sousSolDonnees.js — moteur de l'outil « Sous-sol » : données publiques du BRGM autour d'un point, sans interface.
 // Expose window.KtaSousSol : enService, autorise, definirAutorise, raison, lirePoint,
-//   chercherVille, centreVille, chercher, annuler, altitude, profil, couloir, couches, passesDe, zoneAutour, couvre, zones { lister,
+//   chercherVille, centreVille, chercher, annuler, altitude, profil, relief, photo, couloir, couches, passesDe, zoneAutour, couvre, zones { lister,
 //   lire, garder, supprimer, couvrant }, COUCHES, DOMAINES, RAYONS… Une zone = un cercle { lat, lon, rayonKm } ou un rectangle
 //   { lat, lon, emprise }. ⚠️ COUCHES = les quatre calques de points ; `couches` = les couches géologiques lues par les forages.
 // Aucune dépendance à Leaflet ni au plan : positions en { lat, lon } WGS84, à convertir par l'appelant.
@@ -14,7 +14,7 @@
 //   échapperait à la case de Configuration, au mode incognito et à l'interrupteur OUVERT_A_TOUS (check-sous-sol.js).
 // 🔒 Case tri-état (localStorage CLE), comme la Vue carte : absente = allumé, "1" = allumé, "0" = refus, jamais réécrasé.
 //   En contrepartie, chaque interface dit ce qui part et à qui AVANT la recherche ; ouvrir l'outil n'envoie rien.
-// 🔒 Zone d'un plan : `zoneAutour`, jamais son emprise (élargie puis calée sur une grille fixe).
+// 🔒 Zone d'un plan : `zoneAutour`, jamais son emprise (élargie puis calée sur une grille fixe) ; `relief` et `photo` l'appliquent eux-mêmes.
 // 🩸 BRGM : 1 000 objets au plus par réponse quel que soit COUNT, sans total (numberMatched plafonne aussi) : pages
 //   par STARTINDEX. PROPERTYNAME est ignoré en GeoJSON : ~4 ko par forage, tous les champs reviennent.
 // 🩸 Couche sans objet dans l'emprise : réponse 200 en JSON, corps VIDE (zéro octet). C'est un zéro, pas une panne.
@@ -57,8 +57,8 @@
   // ⚠️ contrat (décision produit) : une ligne n'a qu'UNE source. Le LiDAR HD manque quelque part sur la ligne : toute la ligne
   //   vient du RGE ALTI ; les mêler dessinerait une marche qui n'existe pas.
   const RELIEFS = {
-    lidar: { ressource: "ign_lidar_hd_mnt_mono_wld", pas: 2, delai: 15000 },
-    rge: { ressource: "ign_rge_alti_wld", pas: 10, delai: DELAI_MS }
+    lidar: { ressource: "ign_lidar_hd_mnt_mono_wld", pas: 2, delai: 15000, grille: "IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.WGS84G" },
+    rge: { ressource: "ign_rge_alti_wld", pas: 10, delai: DELAI_MS, grille: "ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES" }
   };
   const ALTI_MIN = -50, ALTI_MAX = 5000;
   const PAUSES_429 = [1000, 2500, 5000];
@@ -264,8 +264,8 @@
       return defaut;
     }
   }
-  // Demandes d'altitude l'une après l'autre ; un 429 s'attend (PAUSES_429) avant d'être une panne. La porte est relue à chaque
-  // essai : case décochée pendant l'attente, rien ne repart.
+  // Demandes de relief à l'IGN (altitudes, grille, photo) l'une après l'autre ; un 429 s'attend (PAUSES_429) avant d'être une
+  // panne. La porte est relue à chaque essai : case décochée pendant l'attente, rien ne repart.
   let _tourAlti = Promise.resolve();
   function _pause(ms, signal) {
     return new Promise(function (fin) {
@@ -273,19 +273,22 @@
       if (signal) signal.addEventListener("abort", function () { clearTimeout(m); fin(); }, { once: true });
     });
   }
-  async function _essaisAlti(chemin, source, signal) {
-    const x = RELIEFS[source], url = URL_IGN + "altimetrie/1.0/calcul/alti/rest/" + chemin + "&resource=" + x.ressource;
+  async function _essais(url, delai, signal) {
     for (let i = 0; ; i++) {
-      try { return _json(await _requete(url, signal, x.delai)); } catch (e) {
+      try { return await _requete(url, signal, delai); } catch (e) {
         if (e.statut !== 429 || i >= PAUSES_429.length) throw e;
         await _pause(PAUSES_429[i], signal);
       }
     }
   }
-  function _altimetrie(chemin, source, signal) {
-    const r = _tourAlti.then(function () { return _essaisAlti(chemin, source, signal); });
+  function _aSonTour(url, delai, signal) {
+    const r = _tourAlti.then(function () { return _essais(url, delai, signal); });
     _tourAlti = r.catch(function () { /* dite par `r` : la demande suivante part quand même */ });
     return r;
+  }
+  function _altimetrie(chemin, source, signal) {
+    const x = RELIEFS[source];
+    return _aSonTour(URL_IGN + "altimetrie/1.0/calcul/alti/rest/" + chemin + "&resource=" + x.ressource, x.delai, signal).then(_json);
   }
   // `lire(source)` au LiDAR HD, puis au RGE ALTI s'il manque (`complet` faux) ou ne répond pas : deux demandes au plus. Un 429 qui
   // dure, une porte fermée ou un abandon vaudraient aussi pour la seconde : ils remontent. `source` : celle-là seulement.
@@ -338,6 +341,45 @@
       const t = ((p.lon - A.lon) * vx + (p.lat - A.lat) * vy) / (vx * vx + vy * vy);
       return { t: Math.max(0, Math.min(1, t)), z: _altiRecue(p.z) };
     }).sort(function (p, q) { return p.t - q.t; });
+  }
+
+  // ── IGN : relief et photo d'un rectangle (bloc de terrain) ──────────
+  // 🔒 Toujours le rectangle de zoneAutour(boite), jamais `boite` : elle situerait le réseau. `relief` et `photo` d'une même boîte
+  // demandent le même rectangle.
+  // 🩸 Relief en BIL 32 bits : des flottants bruts, ligne du nord d'abord. Une erreur du service arrive en XML, parfois en 200 : la
+  // taille reçue la trahit. Hors couverture, mêmes valeurs que les altitudes : gardées telles quelles, à lire par `altiRecue`.
+  const COUCHE_PHOTO = "HR.ORTHOIMAGERY.ORTHOPHOTOS";
+  const RELIEF_PIXELS = 1e6;            // ~4 Mo ; un point tous les 3,7 m environ pour le plus petit rectangle
+  const PHOTO_COTE = 3500;              // px du grand côté : ~1,3 m par pixel pour le plus petit rectangle
+  function _imageIgn(z, couche, format, l, h) {
+    const e = z.emprise;
+    return URL_IGN + "wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&STYLES=&CRS=EPSG:4326&LAYERS=" + couche + "&FORMAT=" + encodeURIComponent(format) +
+      "&BBOX=" + [e.sud, e.ouest, e.nord, e.est].map(function (v) { return v.toFixed(3); }).join(",") + "&WIDTH=" + l + "&HEIGHT=" + h;
+  }
+  // Largeur et hauteur en mètres du rectangle envoyé.
+  function _metres(z) {
+    const e = z.emprise;
+    return { l: distanceM({ lat: z.lat, lon: e.ouest }, { lat: z.lat, lon: e.est }), h: distanceM({ lat: e.sud, lon: e.ouest }, { lat: e.nord, lon: e.ouest }) };
+  }
+  // → { source, emprise, l, h, z: Float32Array } ; `complet(r)` faux au LiDAR HD : tout le rectangle est redemandé au RGE ALTI.
+  function relief(boite, signal, source, complet) {
+    const zone = zoneAutour(boite);
+    if (!zone) return Promise.reject(_err("reponse", "rectangle"));
+    const m = _metres(zone), pas = Math.sqrt(m.l * m.h / RELIEF_PIXELS), l = Math.round(m.l / pas), h = Math.round(m.h / pas);
+    return _auMieux(source, async function (src) {
+      const corps = await _aSonTour(_imageIgn(zone, RELIEFS[src].grille, "image/x-bil;bits=32", l, h), DELAI_MS, signal);
+      if (corps.byteLength !== l * h * 4) throw _err("reponse", "relief de " + corps.byteLength + " octets");
+      return { source: src, emprise: zone.emprise, l: l, h: h, z: new Float32Array(corps) };
+    }, complet);
+  }
+  // Photo aérienne → { emprise, l, h, blob }.
+  async function photo(boite, signal) {
+    const zone = zoneAutour(boite);
+    if (!zone) throw _err("reponse", "rectangle");
+    const m = _metres(zone), k = PHOTO_COTE / Math.max(m.l, m.h), l = Math.round(m.l * k), h = Math.round(m.h * k);
+    const corps = await _aSonTour(_imageIgn(zone, COUCHE_PHOTO, "image/jpeg", l, h), DELAI_MS, signal), o = new Uint8Array(corps);
+    if (o[0] !== 0xFF || o[1] !== 0xD8) throw _err("reponse", "photo");
+    return { emprise: zone.emprise, l: l, h: h, blob: new Blob([corps], { type: "image/jpeg" }) };
   }
 
   // ── Conversion d'un objet ──────────
@@ -647,6 +689,9 @@
     annuler: annuler,
     altitude: altitude,
     profil: profil,
+    relief: relief,
+    photo: photo,
+    altiRecue: _altiRecue,
     couloir: couloir,
     carreau: carreau,
     couches: couches,
