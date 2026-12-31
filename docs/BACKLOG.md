@@ -133,6 +133,11 @@
 
 ## Entrant
 
+- **Bloc de terrain (coupe en 3D) : essai sur appareil** — la coupe d'un plan calé s'ouvre en bloc 3D (`docs/ETUDE_SOUS_SOL.md` § Bloc de terrain).
+  Jamais vu sur un vrai iPad ni iPhone : fluidité sur un plan dense, gestes à deux doigts, lecture au téléphone.
+  `qui: KARMA · action: sur iPad puis iPhone, tracer une coupe sur un plan calé, « Voir en 3D », tourner, toucher une galerie, mettre la photo
+  · fini: validé sur appareil ou défauts listés · depuis: 31/12/2026 · taille: S · id: bloc-terrain-appareil`
+
 - **App en fenêtre sur iPad : pastilles du système** — la carte de l'accueil en grand réserve 88 px à gauche de son
   titre (place estimée, aucune API ne la donne) et les lignes entre les tuiles ne se voient plus sous WebKit de bureau.
   🔬 à voir sur un vrai iPad ; les autres écrans à en-tête (plan ouvert, fenêtres) ne réservent rien.

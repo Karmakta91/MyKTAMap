@@ -109,6 +109,7 @@ envoyé** (réponse : aucune de tes données ; pour l'outil Sous-sol, l'endroit 
 | `https://data.geopf.fr/geocodage/search?q=mairie&index=poi&citycode=…&limit=10` | `GET` | **Outil Sous-sol seulement**, juste après la ligne précédente, pour la ville retenue | Centrer la recherche sur la mairie plutôt que sur le milieu de la commune | **Le code de la commune trouvée** |
 | `https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json?lon=…&lat=…` | `GET` | **Outil Sous-sol seulement**, quand tu touches « Altitude du sol » dans une fiche (le bouton n'est là que si le BRGM ne donne pas l'altitude) | Donner l'altitude du sol à ce point | **Le point touché** (5 décimales, environ 1 m ; sur un plan, 4 décimales, une dizaine de mètres). Même demande une seconde fois au relief RGE ALTI (`resource=`) si le LiDAR HD ne couvre pas ce point |
 | `https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevationLine.json?lon=…&lat=…&sampling=…` | `GET` | **Outil Sous-sol seulement**, quand tu touches « Voir la coupe » (Coupe du terrain). Sur un plan dont les niveaux ont une profondeur, une requête `elevation.json` de plus, pour le point que tu as choisi | Donner le relief le long de la ligne A-B | **Les deux bouts de la ligne**, toujours arrondis à 4 décimales (une dizaine de mètres), et le point choisi, arrondi de même. Ni les galeries, ni leur profondeur, ni rien d'autre du plan. La même ligne revue ne redemande rien. Même ligne demandée une seconde fois au relief RGE ALTI (`resource=`) si le LiDAR HD ne la couvre pas entière |
+| `https://data.geopf.fr/wms-r/wms?SERVICE=WMS&…&LAYERS=…&BBOX=…` | `GET` | **Outil Sous-sol seulement**, sur un plan calé, quand tu touches « Voir en 3D » dans une coupe du terrain (relief, 4 Mo environ), puis « Photo aérienne » si tu la veux (1 à 3 Mo) | Donner le relief, ou la photo aérienne, du bloc de terrain autour de la coupe | **Un rectangle élargi et arrondi à environ 2 km**, comme pour une recherche depuis un plan : jamais la ligne, les galeries ni l'emprise du plan. La même ligne revue ne redemande rien. Même rectangle demandé une seconde fois au relief RGE ALTI si le LiDAR HD ne couvre pas tout le bloc |
 | `blob:<origin>/<uuid>` | `GET` | Chargement des tuiles V2 d'un plan tuilé | Déréférencer une tuile JPEG depuis le ZIP **déjà en mémoire** dans le navigateur | **Aucune** (blob URL = référence locale au navigateur, ne sort pas) |
 | `data:<mime>;base64,...` | `GET` | Icônes SVG inline, certains exports | Déréférencer une donnée encodée en base64 **dans le code de l'app** | **Aucune** (data URL = pas de fetch réseau réel) |
 
@@ -350,6 +351,8 @@ Il marche sans plan calé, et même sans plan.
   quand tu touches le bouton (arrondi à une dizaine de mètres sur un plan) ; les deux bouts de la ligne d'une coupe du
   terrain, quand tu touches « Voir la coupe », toujours arrondis à une dizaine de mètres. Ils disent où passe ta ligne :
   si l'endroit doit rester secret, ne demande pas de coupe. Sur un plan, le point choisi pour tes galeries part avec.
+  **« Voir en 3D »** (bloc de terrain) demande le relief d'un rectangle élargi et arrondi à environ 2 km, le même que pour une recherche
+  depuis un plan : ni la ligne, ni les galeries, ni leur profondeur. « Photo aérienne » envoie ce même rectangle, à son propre bouton.
   L'altitude est demandée au relief LiDAR HD, puis, s'il ne couvre pas l'endroit, une seconde fois au relief RGE ALTI :
   même service, mêmes points arrondis. Trop de demandes (réponse 429) : l'app attend et réessaie trois fois, pas plus.
 - **Aux deux, comme pour toute requête** : ton adresse IP, l'en-tête standard du navigateur et l'adresse du site
@@ -699,7 +702,7 @@ Sinon, la mise en production est bloquée.
 
 L'app ne télécharge aucune librairie pendant que tu l'utilises. Les
 quelques librairies qu'elle embarque (Leaflet, JSZip, jsPDF, html2canvas,
-three.js pour la vue 3D) sont copiées dans le dépôt, avec leur version et un lien vers leurs avis de
+three.js pour la vue 3D et le bloc de terrain) sont copiées dans le dépôt, avec leur version et un lien vers leurs avis de
 sécurité. Les polices aussi : la police des emoji (Twemoji réduit aux emoji de l'app,
 `fonts/kta-emoji.woff2` et `css/kta-emoji.css`) et celle des plaques de la vue 3D (Bodoni Moda,
 `lib/bodoni-moda/`) sont des fichiers du site, gardés hors ligne : aucune police n'est demandée à un

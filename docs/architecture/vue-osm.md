@@ -1434,6 +1434,9 @@ consultation, sur la carte de l'accueil en plein écran et sur un plan calé. D�
 | `sousSolCoupeDessin.js` (`window.KtaCoupeDessin`) | coupe, dessin sur canvas : le même pour l'écran et pour l'image enregistrée |
 | `sousSolCoupeVue.js` (`window.KtaCoupeVue`) | coupe, contenu à l'écran, le même à côté de la carte et en grand : dessin, repère, objet choisi, légende, réserve, liste, image |
 | `sousSolCoupe.js` (`window.KtaSousSolCoupe`) | coupe, sur les cartes : poser et déplacer la ligne A-B, demande du relief et des couches, trois formes d'écran, forages de la coupe posés sur la carte, objet choisi entouré |
+| `sousSolBlocCalcul.js` (`window.KtaBlocCalcul`) | bloc de terrain (la coupe en 3D), calcul pur : terrain à montrer, grille, face de coupe, galeries à plat, colonnes des forages |
+| `sousSolBlocScene.js` (`window.KtaBlocScene`) | bloc, scène three.js : terrain ouvert à la coupe, gestes, toucher, une image à la demande |
+| `sousSolBloc.js` (`window.KtaSousSolBloc`) | bloc, fenêtre : bouton et ce qui part, demande du relief et de la photo, réglages, étiquettes, coupe 2D dessous |
 | `sousSolCalage.js` (`window.KtaSousSolCalage`) | profondeur des niveaux calée sur un forage : galerie sous le point, calcul, fenêtre |
 | `sousSolPlan.js` (`window.KtaSousSolPlan`) | carte du plan ; ouvert par le panneau du fond de carte (`fondOsmPlan.js`) |
 
@@ -1589,6 +1592,35 @@ galeries, point choisi). Tant qu'elle est active, `_majBande` appelle `K.remplir
   légende, réserve et image changent ensemble (`_changerFond`).
 
 🛡️ `check-coupe-terrain.js`, `check-coupe-couches.js` (calcul et demande exécutés) · `checkup-coupe-terrain.js`, Chromium et WebKit, réponses fabriquées.
+
+### Bloc de terrain (`js/sousSolBloc*.js`)
+
+« Voir en 3D » dans une coupe posée sur un plan calé : le terrain en bloc, ouvert le long de A-B, galeries dessous. Il aide à comprendre le réseau
+sous le relief ; il ne cherche pas de creux et ne dit rien de la solidité. Consultation seule, rien n'en sort. Décisions : `docs/ETUDE_SOUS_SOL.md`.
+
+- **Repère** : `d` le long de la ligne depuis A, `e` à gauche de A vers B ; scène x = d, y = altitude − bas du bloc, z = −e. Le côté retiré (`e` plus petit
+  que la coupe) est celui de l'œil, A à gauche comme en 2D. Le côté retiré n'est pas recalculé : un plan de découpe le cache, la face est refaite.
+- **Terrain montré** (`KtaBlocCalcul.cadre`) : la ligne et tout le réseau avec une marge, 4 km de côté au plus (ou la longueur de la ligne) ; une galerie
+  plus loin n'est pas montrée, et c'est dit.
+- **🔒 Demande** (`KtaSousSol.relief`, `.photo`) : un WMS de la Géoplateforme (`wms-r`), une image de flottants (BIL 32 bits, ~4 Mo) ou un JPEG (1 à 3 Mo), à son tour dans la
+  même file que les altitudes (429 compris). Le rectangle est celui du mode plan (`zoneAutour`), appliqué dans le moteur : impossible d'envoyer
+  le cadre du réseau. Sa taille est écrite sous le bouton. Photo : à son propre bouton, même rectangle.
+- 🩸 Une erreur de ce service arrive en XML, parfois en HTTP 200 : la taille reçue (relief) ou l'entête (JPEG) la trahit.
+- **Un seul relief à l'écran** : LiDAR HD, ou RGE ALTI pour le bloc ET la coupe dès qu'il manque un point du bloc au LiDAR (`auRge` de l'hôte redemande la ligne et le
+  point choisi ; rien ne change si l'un des deux manque). ⚠️ Même source, échantillonnage différent : la grille a un point tous les 4 m environ, la coupe un tous les 2 m.
+  En pente l'écart est de quelques décimètres, de plusieurs mètres au ras d'une falaise ; l'écran dit le pas du bloc.
+- **Coupe sous le bloc** : à « A-B », exactement celle de la carte ; à côté, `sousSolCoupe.js > _coupeA` la recalcule sur le relief déjà reçu, sans requête, avec le même
+  dessin (`KtaCoupeDessin.tracer`). Couches supposées redessinées au lâcher du curseur.
+- **Réglages** : place de la coupe, transparence (la face et les flancs suivent), hauteurs de ×1 (vraies proportions, au départ) à ×5, ouvrir ou non, photo. Au téléphone,
+  derrière « Réglages ».
+- **Toucher** : analytique, sans lancer de rayon sur les triangles ; les niveaux sont plats, le doigt coupe leur plan en un point. L'épaisseur lue va du sol au plafond du niveau.
+- **Coût** : aucune boucle, une image par geste. De loin, le dessus des galeries seul (`setDrawRange`), élargi par le shader pour rester lisible (`LARGE_MIN_PX`).
+  🩸 `liberer` rend le contexte WebGL (`forceContextLoss`) ; sans cela iOS refuse un nouveau contexte après quelques ouvertures. Contexte perdu : « Relancer » refait la
+  scène avec les mêmes réglages, sans rien redemander. Le relief reçu, réduit à sa grille, reste tant que la ligne ne change pas.
+- **three.js** : le fichier de la vue 3D, chargé au premier bloc. Aucun partage avec `js/vue3d*.js` : ni l'échelle ni la lumière ne sont les mêmes.
+- 🩸 Le WebKit de Playwright sous Windows n'affiche plus un canvas WebGL redimensionné : le checkup lit les pixels dans l'image, pas sur une capture.
+
+🛡️ `check-bloc-terrain.js` (calcul et demande exécutés) · `checkup-bloc-terrain.js`, Chromium et WebKit, réponses fabriquées.
 
 ### Profondeur calée sur un forage
 

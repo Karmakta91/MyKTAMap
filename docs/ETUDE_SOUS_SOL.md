@@ -51,7 +51,7 @@ ou de l'endroit affiché, **sans avoir de plan calé, ni même de plan**.
   sont écrits à l'écran avant l'envoi. Ce que cela ne cache pas : le secteur.
 - **Points posés sur le plan**, quel que soit le niveau ouvert : ils sont en surface, l'outil ne les rattache à aucun
   niveau. Leur place dépend du calage, l'avertissement le dit.
-- **Consultation seule** : rien dans la session, les exports, l'itinéraire ni la 3D ; tout s'oublie en quittant le plan.
+- **Consultation seule** : rien dans la session, les exports, l'itinéraire ni la vue 3D du plan ; tout s'oublie en quittant le plan.
 - **Le fichier ne situe pas le plan** : il contient tous les points du secteur demandé, sans distance ni nom de plan.
   Les seuls points « sur le plan », ou leur distance à son centre, en dessineraient l'emprise. La fenêtre le dit.
 - **Sous terre** : une zone gardée qui couvre le plan se rouvre d'elle-même, sans réseau, avec sa date.
@@ -60,7 +60,8 @@ ou de l'endroit affiché, **sans avoir de plan calé, ni même de plan**.
 
 Décisions des 27, 28 et 29/12/2026 :
 
-1. **Ligne droite à deux points**, posés au doigt puis déplaçables ; pas de ligne brisée. Vue de profil, à plat, sans bloc 3D.
+1. **Ligne droite à deux points**, posés au doigt puis déplaçables ; pas de ligne brisée. Vue de profil, à plat ; sur un plan calé, elle s'ouvre
+   aussi en bloc 3D (§ Bloc de terrain, 31/12/2026).
 2. **Surface = relief de l'IGN**, le long de la ligne : LiDAR HD (sol nu, 50 cm) quand il la couvre entière, sinon RGE ALTI d'un bout à
    l'autre, jamais les deux (31/12/2026). La source se lit à l'écran et dans l'image, avec ce que le LiDAR ne voit pas. La ligne part arrondie et l'écran le dit avant l'envoi ; rien ne part
    sans « Voir la coupe ».
@@ -81,6 +82,21 @@ Décisions des 27, 28 et 29/12/2026 :
 Choix de réalisation : bouts arrondis à 4 décimales partout (~10 m), accueil compris ; ligne de 50 m à 10 km (le diamètre de la plus grande zone), bornée et dite ; un
 forage hors des deux bouts n'est pas montré ; un forage bien plus profond que le reste est coupé par une flèche ; l'épaisseur
 s'arrête au plafond de la galerie (son sol plus la hauteur du niveau).
+
+### Bloc de terrain
+
+Décisions du 31/12/2026, sur maquette validée. But : comprendre le réseau sous le relief, pas repérer des creux.
+
+1. **« Voir en 3D » dans la coupe**, sur un plan calé dont les profondeurs sont saisies et le point choisi ; sinon une phrase dit ce qui manque.
+2. **Relief ombré d'office**, photo aérienne en option. Vraies proportions au départ, curseurs de hauteur et de transparence.
+3. **Une couleur par niveau**, celles de la coupe ; galeries visibles du côté ouvert. Toucher une galerie donne son niveau et l'épaisseur approximative de terrain.
+4. **Niveaux posés à plat, à la profondeur saisie**, et c'est écrit sur la scène.
+5. **Forages en colonnes**, avec leurs vraies couches. Jamais de couche supposée en volume : elle passerait pour vraie.
+6. **La coupe 2D reste sous le bloc**, repliable.
+7. **Un seul relief** pour le bloc et la coupe ; le rectangle envoyé est celui du mode plan, élargi et arrondi.
+
+Écartés : carte d'épaisseur en couleurs, détection automatique de creux, entrées du plan sur le bloc (leur altitude n'est pas connue, un niveau à plat les poserait
+faux), export d'image.
 
 ### Couches géologiques
 
@@ -147,6 +163,8 @@ Tous sans clé, en CORS ouvert, interrogés depuis le navigateur. Vérifiés à 
 | Cavités | `https://geoservices.brgm.fr/risques` | `CAVITE_LOCALISEE` |
 | Position d'une ville | `https://data.geopf.fr/geocodage/search` | communes, puis la mairie du même nom (le point d'une commune est le centre de son contour, parfois à 3 km du bourg) |
 | Altitude du sol | `https://data.geopf.fr/altimetrie/…/elevation.json` | `ign_lidar_hd_mnt_mono_wld`, sinon `ign_rge_alti_wld` |
+| Relief d'un rectangle (bloc de terrain) | `https://data.geopf.fr/wms-r/wms` | `IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.WGS84G`, sinon `ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES`, en `image/x-bil;bits=32` |
+| Photo d'un rectangle (bloc de terrain) | `https://data.geopf.fr/wms-r/wms` | `HR.ORTHOIMAGERY.ORTHOPHOTOS`, en JPEG |
 | Relief le long d'une ligne | `https://data.geopf.fr/altimetrie/…/elevationLine.json` | les deux mêmes, 20 à 400 points ; hors couverture -99999, -9999 ou une valeur absurde au bord d'une dalle |
 
 LiDAR HD (essais à la main du 31/12/2026, lieux publics) : la ressource `mono` couvre la métropole, la Corse et La Réunion ; `multi` répond « sans donnée »
@@ -155,7 +173,7 @@ LiDAR HD (essais à la main du 31/12/2026, lieux publics) : la ressource `mono` 
 Le site InfoTerre, l'API Géorisques et les fiches d'ouvrage du BRGM ne répondaient pas : aucun lien n'y mène.
 Ce qui part : un rectangle arrondi à ~100 m vers l'extérieur (BRGM), celui d'un plan bien plus largement (§ Mode plan) ; pour les
 couches, un couloir autour de la ligne, 400 m au moins de chaque côté, ou la zone arrondie du plan ;
-le nom de ville tapé, le point touché ou les deux bouts arrondis d'une coupe (IGN).
+le nom de ville tapé, le point touché, les deux bouts arrondis d'une coupe, ou, pour le bloc de terrain, le rectangle du mode plan (IGN).
 Jamais la position de l'appareil ni un contenu de plan.
 
 ## Licences
@@ -190,6 +208,7 @@ Ces licences s'affichent au pied de la carte et dans la fenêtre « En savoir pl
 - Essai sur appareil, accueil et mode plan : fluidité après une grosse recherche surtout.
 - **Coupe du terrain** : essai sur appareil (carte et coupe ensemble au téléphone, glissé d'un bout, lisibilité au soleil et sous terre) ; relecture de la table des formations
   par un géologue ; formations d'autres régions.
+- **Bloc de terrain** : essai sur appareil (iPad, iPhone, téléphone modeste) : fluidité, mémoire, gestes à deux doigts, lecture au soleil.
 - **Lien vers la fiche d'un forage** : à poser quand le nouvel InfoTerre aura une adresse par ouvrage ; la phrase « site fermé » part avec.
 - **Profondeur d'un plan à un seul niveau** : le Générateur ne la propose pas, elle reste sur l'appareil. Question ouverte : la faire lire par le KMZ, dont
   les objets d'un tel plan n'ont pas tous un niveau.
