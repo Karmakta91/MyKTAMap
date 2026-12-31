@@ -1933,7 +1933,14 @@ dans ce document, s'y affiche « Couleurs de la légende ». ⚠️ contrat (dé
   au plafond et près de ce qui touche la paroi (`_ancresDe` : plaques, portails, passages, autres structures, parois
   de tube, bassins), donc aucun jour aux raccords. Un front est maillé d'un seul tenant (`_rubansLigne`). Maille de
   40 cm, élargie au-delà de 6 000 triangles par contour. Structure en pente ou prise dans un
-  débouché : droite.
+  débouché : droite. **Contour allégé** (`_contourAllege`, à l'essai) : un contour relevé au trait porte un sommet tous
+  les quelques centimètres, et chacun ferait sa colonne de triangles de tout le haut du mur ; ceux dont la maille n'a pas
+  besoin sont sautés, sans que la face s'écarte du contour de plus de 2,5 cm vers la roche ni de 1 cm vers le vide.
+  Sommets proches de ce qui touche la paroi gardés, motif de la pierre laissé à sa place (longueurs du contour
+  d'origine) ; le pas lit toujours le contour relevé. Les mailles sont indexées (`Lot.mailler`, `vue3d.js`) : un sommet
+  sert à tous ses triangles ; qui relit une géométrie passe par `_deplie`. Mesuré (relevé fictif de 121 piliers,
+  un sommet tous les 2 cm, carte graphique d'un PC, 402 × 812 ×2) : 359 000 → 24 000 triangles à l'image, 1,3 → 0,4 ms.
+  Checkup § 72 (`KTA_V3D_SEUL=parois-fines`).
 - **Coût** (relevé fictif de 13 700 structures, éteint / allumé alternés, carte graphique d'un PC, processeur ×4) :
   ouverture 725 → 1 016 ms, tuiles 64 → 311 ms, image 2,9 → 6,2 ms, appels de dessin 29 → 42, triangles à l'image
   3 300 → 14 100, moins de 1 Mo de textures en plus à hauteur d'yeux. En rendu logiciel, l'image prend ~ + 40 % : c'est

@@ -48,7 +48,8 @@
   // `epaisseur` : part de l'épaisseur de roche qu'un creux peut prendre au plus (pilier mince), `bord` : hauteur sur
   // laquelle le creux s'éteint au sol et au plafond, `ancre` : distance sur laquelle il s'éteint près de ce qui touche
   // la paroi, `sombre` : assombrissement au fond du plus grand creux.
-  const PAROI = { creux: 0.1, maille: 0.4, triangles: 6000, epaisseur: 0.3, bord: 0.28, ancre: 0.45, sombre: 0.22 };
+  const PAROI = { creux: 0.1, maille: 0.4, triangles: 6000, epaisseur: 0.3, bord: 0.28, ancre: 0.45, sombre: 0.22,
+    rentre: 0.025, sort: 0.01 };
   // Ombre au sol et au plafond : carrés de `cote` m, `px` texels, portée `portee` m, force au contact, rayon tenu à
   // hauteur d'yeux et vu d'en haut (m ; plus loin, l'ombre ne se voit plus). Peu de carrés : chacun se dessine à part.
   const OMBRE = { cote: 32, px: 256, portee: 0.6, sol: 0.62, plafond: 0.55, rayon: 24, rayonHaut: 64, parImage: 1 };
@@ -565,16 +566,48 @@
       : [_anneau(s.points, e.sc)]).filter(function (r) { return r.length > 2; });
     if (!droits.length) return false;
     const rings = ligne ? _rubansLigne(s.points, e.sc, ep) : droits;
-    const ancres = _ancresDe(droits), avant = lot.p.length;
-    rings.forEach(function (ring) {
-      const fond = _fondPied(ring) || 0;
+    const ancres = _ancresDe(droits), avant = lot.triangles();
+    rings.forEach(function (brut) {
+      const fond = _fondPied(brut) || 0, ring = _contourAllege(brut, ancres);
       if (fond) e.piedsMasse = (e.piedsMasse || 0) + 1;
       _prismeRoche(lot, ring, fond, h, col, m, ancres);
       _dessus(lot, ring, h, col, m);
     });
     e.paroisIrregulieres = (e.paroisIrregulieres || 0) + 1;
-    e.trianglesIrreguliers = (e.trianglesIrreguliers || 0) + (lot.p.length - avant) / 9;
+    e.trianglesIrreguliers = (e.trianglesIrreguliers || 0) + lot.triangles() - avant;
     return true;
+  }
+
+  // Contour `ring` (m, sens positif) sans les sommets plus serrés que la maille n'en a besoin : un contour relevé au
+  // trait en porte un tous les quelques centimètres, et chacun ferait sa colonne de triangles de tout le haut du mur.
+  // ⚠️ contrat : dessin seulement (le pas lit le contour d'origine) ; la face s'écarte du contour de PAROI.rentre au
+  // plus vers la roche, PAROI.sort au plus vers le vide ; premier sommet gardé (_origineMotif), sommets proches de ce
+  // qui touche la paroi gardés aussi. `longs` : longueur du contour d'origine sous chaque côté, le motif de la pierre
+  // reste à sa place.
+  function _contourAllege(ring, ancres) {
+    const N = ring.length;
+    if (N < 5) return ring;
+    const garde = ring.map(function (p, i) { return i === 0 || _libreDe(ancres, p[0], p[1]) < 0.999; }), out = [];
+    const tient = function (i, j) {   // corde i → j : tous les sommets sautés dans la tolérance
+      const a = ring[i], b = ring[j % N], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
+      if (l < 1e-6) return false;
+      for (let k = i + 1; k < j; k++) {
+        const px = ring[k][0] - a[0], pz = ring[k][1] - a[1], t = (px * dx + pz * dz) / l;
+        const d = (px * dz - pz * dx) / l;   // > 0 : sommet du côté du vide, la corde rentre dans la roche
+        if (d > PAROI.rentre || d < -PAROI.sort || t < -0.02 || t > l + 0.02) return false;
+      }
+      return true;
+    };
+    out.longs = [];
+    for (let i = 0; i < N;) {
+      out.push(ring[i]);
+      let j = i + 1, l = 0;
+      while (j < N && !garde[j] && j - i < 400 && tient(i, j + 1)) j++;
+      for (let k = i; k < j; k++) l += Math.hypot(ring[(k + 1) % N][0] - ring[k][0], ring[(k + 1) % N][1] - ring[k][1]);
+      out.longs.push(l);
+      i = j;
+    }
+    return out.length > 3 ? out : ring;
   }
 
   // Contours d'une ligne d'épaisseur `ep` (m) : d'un seul tenant d'un coude à l'autre, au lieu d'un pavé par segment.
@@ -691,13 +724,13 @@
     const permis = ys.map(function (y) { return _doux((y - y0) / PAROI.bord) * _doux((y1 - y) / PAROI.bord); });
     const force = lot.ombre ? OMBRE_CONTACT.force : 1, faces = [], R = ys.length;
     let cumul = _origineMotif(ring, m);
-    cotes.forEach(function (c4) {
-      const l = Math.hypot(c4[2] - c4[0], c4[3] - c4[1]);
+    cotes.forEach(function (c4, i) {
+      const l = Math.hypot(c4[2] - c4[0], c4[3] - c4[1]), long = ring.longs ? ring.longs[i] : l;
       if (l < 1e-6) return;
-      const f = { x: c4[0], z: c4[1], l: l, ux: (c4[2] - c4[0]) / l, uz: (c4[3] - c4[1]) / l, cols: [], pans: [] };
+      const f = { x: c4[0], z: c4[1], l: l, ux: (c4[2] - c4[0]) / l, uz: (c4[3] - c4[1]) / l, k: long / l, cols: [], pans: [] };
       const pans = l > BRISE.long * m && !_montre("roche") ? _pansFace([c4[0], c4[1]], [c4[2], c4[3]], y0, y1, m).pans
         : [[l, cumul / m, 0, 1]];
-      cumul += l;
+      cumul += long;
       let s = 0;
       pans.forEach(function (t) {
         const n = Math.max(1, Math.round(t[0] / maille));
@@ -738,14 +771,16 @@
         lot.uv.push(u, ys[r] / m + dv);
       };
       f.pans.forEach(function (t) {
-        for (let j = 0; j < t.n; j++) {
-          const c = t.c0 + j, ua = t.u + t.sens * (f.cols[c] - t.s) / m, ub = t.u + t.sens * (f.cols[c + 1] - t.s) / m;
-          for (let r = 0; r + 1 < R; r++) {
-            const a = c * R + r, b = (c + 1) * R + r;
-            poser(a, r, ua, t.dv); poser(b + 1, r + 1, ub, t.dv); poser(b, r, ub, t.dv);
-            poser(a, r, ua, t.dv); poser(a + 1, r + 1, ua, t.dv); poser(b + 1, r + 1, ub, t.dv);
+        const de = lot.p.length / 3, index = [];
+        for (let j = 0; j <= t.n; j++) {
+          const c = t.c0 + j, u = t.u + t.sens * (f.cols[c] - t.s) * f.k / m;
+          for (let r = 0; r < R; r++) {
+            poser(c * R + r, r, u, t.dv);
+            const a = j * R + r, b = a + R;
+            if (j < t.n && r + 1 < R) index.push(a, b + 1, b, a, a + 1, b + 1);
           }
         }
+        lot.mailler(de, index);
       });
     });
   }

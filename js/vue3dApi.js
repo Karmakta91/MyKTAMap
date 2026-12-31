@@ -31,7 +31,7 @@
     _appareilsMs, _armerReveil, _reveiller, _veille,
     _appliquerGreffeReglages, _appliquerMiniCarte, _appliquerVue, _arreterSurvol, _balayage, _boucle, _brancher,
     _centreScene, _chargerCss, _chargerPolicePlaques, _chargerThree, _coince,
-    _commandesVoulues, _contour, _couleursIti, _degager, _densiteCible, _ecartTuiles, _echelle, _empreinteDonnees, _enChute,
+    _commandesVoulues, _contour, _couleursIti, _degager, _densiteCible, _deplie, _ecartTuiles, _echelle, _empreinteDonnees, _enChute,
     _etatArcs, _etatCacheNiveaux, _etatDessin, _etatMiniCarte, _etatSurvol, _etatVoisins, _fermerFiche, _fichesObjets,
     _fige, _fin, _fmtNiveau, _gererTuiles, _gererVoisins, _guidageMontre, _hachage, _hauteurDuNiveau, _hdActif,
     _itiSession, _juger, _lacherStick, _lampeEnVigueur, _lampeVoulue, _libererChevrons, _libererMiniCarte,
@@ -1410,7 +1410,7 @@
         const nom = Object.keys(mats).filter(function (k) { return mats[k] && me.material === mats[k]; })[0];
         if (!nom || !me.geometry) return;
         r.maillages[nom] = (r.maillages[nom] || 0) + 1;
-        const g = me.geometry, p = g.attributes.position.array, uv = g.attributes.uv && g.attributes.uv.array;
+        const g = _deplie(me.geometry), p = g.attributes.position.array, uv = g.attributes.uv && g.attributes.uv.array;
         // Couleurs des sommets : `couleurs` des maillages unis, `teintes` des texturés qui en tiennent compte (roche).
         if (!uv || me.material.vertexColors) {
           const c = g.attributes.color.array, table = uv ? r.teintes : r.couleurs;

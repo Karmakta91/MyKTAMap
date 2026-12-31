@@ -83,6 +83,7 @@
 // rien de peint en marche, repos, aucune matière refaite d'une image à l'autre.
 // « Mesurer la 3D » (§ 71, KTA_V3D_SEUL=mesure) : Mode Développeur seulement, rapport sans nom ni place, réglages
 // rendus, vue ou fenêtre fermée en route.
+// Contour relevé au trait (§ 72, KTA_V3D_SEUL=parois-fines) : parois irrégulières à la maille, à 1 cm près, même butée.
 // Mixte par côté (pilier ou front d'un seul côté, deux côtés, structure dans l'axe : parois, pans de retour, fentes
 // cherchées par rayons, collisions) ; itinéraire en ruban plein (largeur, liseré, chevrons de sens, niveau, étape,
 // 🏁) ; ronds d'intersection de
@@ -20861,6 +20862,72 @@ async function sectionMesure(nav) {
   } finally { await t.ctx.close(); }
 }
 
+// ── 72. Parois irrégulières d'un contour relevé au trait (vue3dEnrichi.js > _contourAllege, vue3d.js > Lot.mailler ;
+// KTA_V3D_SEUL=parois-fines, Chromium et WebKit) ─────────────────────────────────────────────────────────────────────
+// Relevé FICTIF : un pilier au contour ondulé, un sommet tous les 2 cm. Exigé : autant de colonnes que la maille en
+// demande, pas une par sommet ; la face reste à moins de 1 cm du contour vers le vide, à moins du creux et de la
+// tolérance vers la roche ; aucun rayon ne la traverse ; butée au même endroit ; coupé, la scène d'avant.
+const PAROIS_FINES_SCENE = function () {
+  const P = window.__fxP, pts = [];
+  window.__pfRayon = function (t) {
+    const c = Math.abs(Math.cos(t)) / 2.4, s = Math.abs(Math.sin(t)) / 1.9;
+    return Math.pow(Math.pow(c, 5) + Math.pow(s, 5), -0.2) * (1 + 0.03 * Math.sin(5 * t) + 0.008 * Math.sin(19 * t));
+  };
+  for (let k = 0; k < 700; k++) {
+    const t = k / 700 * 2 * Math.PI, r = window.__pfRayon(t);
+    pts.push(P(6 + Math.cos(t) * r, Math.sin(t) * r));
+  }
+  window.setStructures([{ uid: "st_pf", type: "pilier-1", level: 0, points: pts }]);
+  window.setRoads([{ uid: "tr_pf", type: "principal", level: 0, points: [P(-20, 5), P(20, 5)] }]);
+};
+async function sectionParoisFines(nav) {
+  const moteur = nav.browserType().name(), nom = "§ 72 " + (moteur === "webkit" ? "WebKit " : "");
+  console.log("§ 72 — parois irrégulières d'un contour relevé au trait (" + moteur + ")");
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-parois-fines", [0], { "0": -10 }, { "0": 2.5 }, PAROIS_FINES_SCENE,
+    { reducedMotion: "reduce", viewport: { width: 640, height: 440 } });
+  try {
+    const r = await t.page.evaluate(async function () {
+      const K = window.KtaVue3D, YS = [0.02, 0.4, 0.9, 1.4, 1.9, 2.3];
+      window.setVue3DQualite("eleve");
+      await window.__fxOuvrir(1, 0, 90, 0, "structures");
+      const tirs = function () {   // écart (m) au contour relevé, > 0 : vers la roche
+        const o = { l: [], perce: 0 };
+        for (let i = 0; i < 180; i++) {
+          const a = i / 180 * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a), p = window.__fxP(6 + c * 4.5, s * 4.5);
+          YS.forEach(function (y) {
+            const v = K.rayon(p.x, p.y, y, [-c, 0, -s]).faces[0];
+            if (!v || v.dist > 4) o.perce++; else o.l.push(v.dist - (4.5 - window.__pfRayon(a)));
+          });
+        }
+        return { perce: o.perce, min: Math.min.apply(null, o.l), max: Math.max.apply(null, o.l) };
+      };
+      const butee = async function () {
+        const p = window.__fxP(1, 0.3);
+        K.placer(p.x, p.y, 90);
+        for (let i = 0; i < 40; i++) K.avancer(0.1);
+        await window.__fxImages(3);
+        return JSON.stringify(window.__fxRel(K.etat().pos));
+      };
+      const out = { triangles: K.etat().enrichi.triangles, tirs: tirs(), butee: await butee() };
+      const s1 = JSON.stringify(K.etat({ scene: true }).scene);
+      K.reglerEnrichi({ parois: false });
+      await window.__fxImages(20);
+      out.droit = tirs();
+      out.buteeDroit = await butee();
+      out.change = JSON.stringify(K.etat({ scene: true }).scene) !== s1;
+      return out;
+    });
+    // Écarts lus vers le centre : à un angle, le rayon arrive de biais et l'allonge un peu.
+    // 13 m de contour : une quarantaine de colonnes de douze triangles, au lieu de sept cents.
+    verifier(r.triangles > 150 && r.triangles < 1500, nom + "colonnes à la maille, pas une par sommet relevé", r.triangles);
+    verifier(r.tirs.perce === 0 && r.tirs.min > -0.012 && r.tirs.max > 0.04 && r.tirs.max < 0.16,
+      nom + "creux de 0 à 10 cm, 1 cm au plus vers le vide", r.tirs);
+    verifier(r.change && r.droit.perce === 0 && r.droit.max < 0.02, nom + "coupées : la face relevée", r.droit);
+    verifier(r.butee === r.buteeDroit, nom + "butée au même endroit", [r.butee, r.buteeDroit]);
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+  } finally { await t.ctx.close(); }
+}
+
 // ── 61 quattuordecies. Pentes posées à la main sur une eau (vue3dEau.js > _pentesEau, _partFond, _cielBassin,
 // _remonteePic ; KTA_V3D_SEUL=eau-pentes, Chromium) ──────────────────────────────────────────────────────────────────
 // Relevé FICTIF en mémoire, une galerie est-ouest, niveau de 2,5 m. Deux profondes identiques, l'une sans champ
@@ -30534,7 +30601,8 @@ async function sectionCapture(nav) {
       SEUL === "niveau-noye-3d" || SEUL === "ciel-eau" || SEUL === "eau-sol-abaisse" || SEUL === "eau-pentes" ||
       SEUL === "eau-creux-bord" || SEUL === "eau-decoupe" || SEUL === "rendu-enrichi" || SEUL === "arc-ombre" ||
       SEUL === "qualite" || SEUL === "eau-enrichie" || SEUL === "roche" || SEUL === "macon-irreguliere" || SEUL === "matieres" || SEUL === "ouvrages" ||
-      SEUL === "gravats" || SEUL === "avance" || SEUL === "mesure" ||
+      SEUL === "gravats" || SEUL === "avance" || SEUL === "mesure" || SEUL === "parois-fines" || SEUL === "ombres" ||
+      SEUL === "calcite" || SEUL === "miroir" ||
       SEUL === "remonter-mixte" || SEUL === "colimacon-trou" || SEUL === "colimacon-saut" || SEUL === "restes-trou" ||
       SEUL === "entremeles" || SEUL === "dalle" || SEUL === "dalle-dessus" || SEUL === "dalle-epaisseur" ||
       SEUL === "plafond-debouche" || SEUL === "tranche-puits" || SEUL === "margelle" || SEUL === "zonejonction" ||
@@ -37152,13 +37220,13 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "eau-pentes") await sectionEauPentes(nav);
     if (!SEUL || SEUL === "rendu-enrichi" || SEUL === "arc-ombre" || SEUL === "qualite" ||
       SEUL === "eau-enrichie" || SEUL === "roche" || SEUL === "macon-irreguliere" || SEUL === "matieres" ||
-      SEUL === "ouvrages" || SEUL === "gravats" || SEUL === "avance" || SEUL === "mesure") {
+      SEUL === "ouvrages" || SEUL === "gravats" || SEUL === "avance" || SEUL === "mesure" || SEUL === "parois-fines") {
       const sectionsEn = [["rendu-enrichi", sectionRenduEnrichi], ["arc-ombre", sectionArcOmbre],
         ["qualite", sectionQualite],
         ["eau-enrichie", sectionEauEnrichie], ["roche", sectionRoche],
         ["macon-irreguliere", sectionMaconIrreguliere], ["matieres", sectionMatieres],
         ["ouvrages", sectionOuvrages], ["gravats", sectionGravats], ["avance", sectionAvance],
-        ["mesure", sectionMesure]].filter(function (s) { return !SEUL || SEUL === s[0]; });
+        ["mesure", sectionMesure], ["parois-fines", sectionParoisFines]].filter(function (s) { return !SEUL || SEUL === s[0]; });
       for (const s of sectionsEn) await s[1](nav);
       const wkEn = await lancerNavigateur.lancerMoteur("webkit");
       if (wkEn) {
@@ -37169,7 +37237,7 @@ async function sectionCapture(nav) {
           return c;
         };
         try { for (const s of sectionsEn) await s[1](wkEn); } finally { await wkEn.close(); }
-      } else console.log("  ℹ️ WebKit absent : § 62 à § 71 jouées sous Chromium seul");
+      } else console.log("  ℹ️ WebKit absent : § 62 et suivantes jouées sous Chromium seul");
     }
     if (!SEUL || SEUL === "restes-trou" || SEUL === "remonter-mixte") await sectionRemonterMixte(nav);
     if (!SEUL || SEUL === "restes-trou" || SEUL === "colimacon-trou") await sectionColimaconTrou(nav);
