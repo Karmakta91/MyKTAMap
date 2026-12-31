@@ -21313,8 +21313,8 @@ async function sectionCalcite(nav) {
 // ── 75. Miroir d'eau calme (js/vue3dMiroir.js ; KTA_V3D_SEUL=miroir, Chromium et WebKit) ────────────────────────────
 // Relevé FICTIF : un bassin avec un pilier dedans, un second bassin au fond d'un sol abaissé. Exigé : au cran Ultra
 // seulement, en Mixte et Structures, coupable seul (géométries inchangées) ; le pilier se voit dans l'eau à la place où un
-// miroir le mettrait ; discret, plus faible de près que de loin ; aucune passe dos à l'eau, vue d'en haut, ni immobile
-// devant l'eau animée ; il s'éteint entre deux eaux de hauteurs différentes ; tout est rendu, contexte perdu compris.
+// miroir le mettrait ; discret, plus faible de près que de loin et sous une lampe au-delà de 100 % ; aucune passe dos à
+// l'eau, vue d'en haut, ni immobile devant l'eau animée ; il s'éteint entre deux eaux de hauteurs différentes ; tout est rendu, contexte perdu compris.
 const MIROIR_SCENE = function () {
   const P = window.__fxP;
   const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
@@ -21398,7 +21398,7 @@ async function sectionMiroir(nav) {
       }
       return r;
     }, e1.m.y);
-    const L = await page.evaluate(async function (a) {
+    const comparer = function (avec, sans, pts) { return page.evaluate(async function (a) {
       const lire = async function (b) {
         const im = new Image(); im.src = "data:image/png;base64," + b; await im.decode();
         const c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
@@ -21413,9 +21413,29 @@ async function sectionMiroir(nav) {
       }
       o.moy /= A.width * A.height; o.reflet = m(a[2]); o.n = a[2].length;
       return o;
-    }, [avec, sans, pts]);
+    }, [avec, sans, pts]); };
+    const L = await comparer(avec, sans, pts);
     verifier(L.n > 50 && L.reflet > 5 && L.reflet > L.moy * 4, nom + "le pilier se voit dans l'eau, là où un miroir le mettrait", L);
     verifier(L.max < 110 && L.moy < 4, nom + "discret", L);
+    // Lampe au-delà de 100 % : la force baisse, le reflet d'une paroi très éclairée reste discret.
+    await regler({ miroir: true });
+    const forces = await page.evaluate(async function () {
+      const K = window.KtaVue3D, r = [];
+      for (const p of [60, 100, 150, 200, 300, 100]) {
+        K.reglerLampe(p); await window.__fxImages(12);
+        r.push(K.etat().enrichi.miroir.force);
+      }
+      K.reglerLampe(300); await window.__fxImages(12);
+      return r;
+    });
+    const fort = await cliche();
+    await regler({ miroir: false });
+    const L3 = await comparer(fort, await cliche(), pts);
+    await page.evaluate(function () { window.KtaVue3D.reglerLampe(100); });
+    verifier(forces[0] === forces[1] && forces[5] === forces[1] && Math.abs(forces[1] - e1.m.force) < 1e-6, nom + "jusqu'à 100 % de lampe : même force", forces);
+    verifier(forces[2] < forces[1] * 0.5 && forces[3] < forces[2] && forces[4] < forces[1] * 0.12 && forces[4] > 0,
+      nom + "au-delà : la force baisse avec le carré de la lampe", forces);
+    verifier(L3.reflet < L.reflet, nom + "lampe à 300 % : reflet plus faible qu'à 100 %", [L.reflet, L3.reflet, L3.moy]);
     await regler({ miroir: true, ombres: true });
 
     // Passes : dos à l'eau, immobile, un pas ; l'eau animée redessine l'image, pas le miroir.
