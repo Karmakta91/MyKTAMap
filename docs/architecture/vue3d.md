@@ -29,7 +29,7 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
 
 ## Fichiers de la vue 3D
 
-Dix-huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre de `interface.js > VUE3D_FICHIERS`
+Vingt et un fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre de `interface.js > VUE3D_FICHIERS`
 (téléchargés en parallèle, exécutés dans l'ordre : `async = false`). Un fichier en échec : rien n'est gardé
 (`KtaVue3D` retiré, scripts ôtés), le toucher suivant recharge le tout. Même liste dans `sw.js` et le `README.md`
 (`scripts/check-vue3d-fichiers.js`). Lignes et Ko : état du découpage (phase 1).
@@ -44,13 +44,16 @@ Dix-huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'o
 | `vue3dDeplacement.js` | Geste d'un passage, rendu mixte / structures / galerie, caméra plongeante, 🛡️ portée, lampe, pas, jamais coincé, changement de niveau | 1 561 | 82 |
 | `vue3dInterface.js` | Menus du haut, fiches, recherche, place montrée à l'équipe, DOM et écouteurs, tuile ⚙️, hauteur, fenêtres de l'app, clavier | 1 774 | 94 |
 | `vue3dOutils.js` | Visée et dessin en vue d'édition, ajuster, plan au sol, guidage, survol, mini-carte, capture PNG, joystick | 3 375 | 184 |
-| `vue3dEnrichi.js` | Rendu enrichi (cran Élevé) : ombres aux raccords, shaders des textures sans répétition, lampe, parois irrégulières (§ Qualité graphique) | 862 | 46 |
+| `vue3dEnrichi.js` | Rendu enrichi (crans Élevé et Ultra) : ombres aux raccords, shaders des textures sans répétition, lampe, parois irrégulières (§ Qualité graphique) | 862 | 46 |
 | `vue3dHumide.js` | Eau et roche mouillée du rendu enrichi : carte d'humidité, rive, teinte, pierre assombrie (§ Eau et roche mouillée) | 259 | 16 |
 | `vue3dRoche.js` | Roche redessinée du rendu enrichi : textures des bancs, du grain et des formes (coups, fissures, silex), shader qui les pose, origine d'un contour (§ Roche redessinée) | 365 | 20 |
+| `vue3dCalcite.js` | Coulées de calcite et traînées humides posées par la roche redessinée : planche, lignes de shader (§ Calcite et traînées humides) | 138 | 10 |
 | `vue3dMatieres.js` | Effondrement, remblai, sol et ciel du rendu enrichi : planches de tuiles, carte de passage, shaders (§ Sol, ciel, effondrement et remblai) | 468 | 30 |
 | `vue3dMacon.js` | Maçonneries du rendu enrichi : murs, parpaings, parois en pierre, blocs de pilier à bras, piédroits, margelles, bâtis après coup (§ Maçonneries irrégulières) | 691 | 41 |
 | `vue3dOuvrages.js` | Métal rouillé et bois usé du rendu enrichi : échelles, grille, garde-corps, rampe, porte, cadre, outil (§ Métal et bois) | 499 | 30 |
 | `vue3dGravats.js` | Gravats du rendu enrichi : places permises au pied des parois, tirage, pierres, cases autour de soi (§ Gravats) | 429 | 23 |
+| `vue3dOmbres.js` | Lampe écartée de l'œil et ombres portées du cran Ultra (§ Lampe écartée et ombres portées) | 200 | 11 |
+| `vue3dMiroir.js` | Miroir d'eau calme du cran Ultra : passe réduite, caméra en miroir, lignes du shader de l'eau (§ Miroir d'eau calme) | 197 | 11 |
 | `vue3dAvance.js` | Matières préparées avant d'être rencontrées : shaders compilés ensemble, textures peintes à l'arrêt (§ Matières prêtes d'avance) | 213 | 10 |
 | `vue3dMesure.js` | « Mesurer la 3D » du Mode Développeur : compteur, relevé des images en marchant, mesure cran par cran et effet par effet (§ Mesurer la 3D) | 293 | 13 |
 | `vue3dApi.js` | Greffe d'un add-on, ouvrir / fermer, état relu par les checkups, liaison, `window.KtaVue3D` | 1 291 | 80 |
@@ -1879,8 +1882,10 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
 ## Qualité graphique (un seul réglage, tuile ⚙️)
 
 Menu déroulant **Textures** sous Rendu (`#kta-v3d-qualite`, UI : `ui.md` § Vue 3D) ; le cran `desactive`, « Désactivé »
-dans ce document, s'y affiche « Couleurs de la légende ». ⚠️ contrat (décision produit) : quatre crans
-(`config.js > V3D_QUALITES`), chacun contient le précédent.
+dans ce document, s'y affiche « Couleurs de la légende ». ⚠️ contrat (décision produit) : cinq crans
+(`config.js > V3D_QUALITES`), chacun contient le précédent. **Ultra** porte les effets les plus lourds
+(`vue3dEnrichi.js > ULTRA`), Élevé garde les autres ; il n'est le réglage d'usine d'aucun appareil, personne n'y passe
+sans l'avoir choisi.
 
 | Cran | `e.textures` (🧱) | `e.hd` | Enrichi | Par défaut |
 |---|---|---|---|---|
@@ -1888,6 +1893,7 @@ dans ce document, s'y affiche « Couleurs de la légende ». ⚠️ contrat (dé
 | `bas` | oui | non | non | au doigt (`ktaAppareilTactile`) |
 | `moyen` | oui | oui | non | au pointeur fin |
 | `eleve` | oui | oui | oui (Mixte et Structures) | jamais |
+| `ultra` | oui | oui | oui, plus les effets d'`ULTRA` (Galerie : comme Élevé) | jamais |
 
 - **Réglage de l'appareil** : `getVue3DQualite` / `setVue3DQualite`, clé `myktamap_v3d_qualite_v1` (stockage plein :
   `_ecrireReglageV3D`, le choix tient pour la page). ⚠️ contrat : trois anciens réglages (`V3D_QUALITE_AVANT` :
@@ -1905,7 +1911,7 @@ dans ce document, s'y affiche « Couleurs de la légende ». ⚠️ contrat (dé
   seul reprend l'ancien, avec les uniformes de l'autre cran (grain perdu au retour à Moyen). `dispose()` les rend. Les
   copies d'un niveau estompé (`e.matsEstompes`) suivent leur original.
 
-### Rendu enrichi (cran Élevé)
+### Rendu enrichi (crans Élevé et Ultra)
 
 `js/vue3dEnrichi.js`.
 
@@ -1933,7 +1939,14 @@ dans ce document, s'y affiche « Couleurs de la légende ». ⚠️ contrat (dé
   au plafond et près de ce qui touche la paroi (`_ancresDe` : plaques, portails, passages, autres structures, parois
   de tube, bassins), donc aucun jour aux raccords. Un front est maillé d'un seul tenant (`_rubansLigne`). Maille de
   40 cm, élargie au-delà de 6 000 triangles par contour. Structure en pente ou prise dans un
-  débouché : droite.
+  débouché : droite. **Contour allégé** (`_contourAllege`) : un contour relevé au trait porte un sommet tous
+  les quelques centimètres, et chacun ferait sa colonne de triangles de tout le haut du mur ; ceux dont la maille n'a pas
+  besoin sont sautés, sans que la face s'écarte du contour de plus de 2,5 cm vers la roche ni de 1 cm vers le vide.
+  Sommets proches de ce qui touche la paroi gardés, motif de la pierre laissé à sa place (longueurs du contour
+  d'origine) ; le pas lit toujours le contour relevé. Les mailles sont indexées (`Lot.mailler`, `vue3d.js`) : un sommet
+  sert à tous ses triangles ; qui relit une géométrie passe par `_deplie`. Mesuré (relevé fictif de 121 piliers,
+  un sommet tous les 2 cm, carte graphique d'un PC, 402 × 812 ×2) : 359 000 → 24 000 triangles à l'image, 1,3 → 0,4 ms.
+  Checkup § 72 (`KTA_V3D_SEUL=parois-fines`).
 - **Coût** (relevé fictif de 13 700 structures, éteint / allumé alternés, carte graphique d'un PC, processeur ×4) :
   ouverture 725 → 1 016 ms, tuiles 64 → 311 ms, image 2,9 → 6,2 ms, appels de dessin 29 → 42, triangles à l'image
   3 300 → 14 100, moins de 1 Mo de textures en plus à hauteur d'yeux. En rendu logiciel, l'image prend ~ + 40 % : c'est
@@ -1941,7 +1954,7 @@ dans ce document, s'y affiche « Couleurs de la légende ». ⚠️ contrat (dé
   graphique d'un vrai appareil.
 - Mise au point : `KtaVue3D.reglerEnrichi({ occlusion, textures, lampe, parois, macon, eau, mouille,
   roche, eboulis, sol, ciel,
-  ouvrages, gravats })`, effet par effet, jamais retenu ; `etat().enrichi`.
+  ouvrages, gravats, calcite, ombres, miroir })`, effet par effet, jamais retenu ; `etat().enrichi`.
 - 🩸 **Motif peint à la demande** (`vue3dTextures.js > _habillerSiLu`, `_habillerDus`) : le motif peint de la roche et des
   tas n'est dessiné qu'au premier cran qui le lit ; en Élevé, le matériau porte une carte vide (sans elle, three.js ne
   compile ni les coordonnées de texture ni le repère de la face). C'est ce qui garde la première ouverture au temps
@@ -1990,6 +2003,21 @@ pilier à bras en calcaire exploité à la main ; maçonnerie, sol et plafond ne
   4 Mo de textures, contre celles de la carte peinte ; le grain sert aussi aux matières ci-dessous.
 - **Limites** : un banc n'a ni pendage ni épaisseur qui change le long du plan ; un front en deux morceaux y a deux
   tirages de coups. Jamais mesuré sur la carte graphique d'un vrai appareil.
+
+### Calcite et traînées humides
+
+`js/vue3dCalcite.js`, effet `calcite` (Élevé et Ultra) : par endroits, un voile de calcite descend du ciel sur la roche, avec
+sa traînée humide. Posé par le shader de la roche redessinée (`_poserCalcite`, appelé par `_enrichirRoche`) : sans l'effet
+`roche`, rien ; ni sol, ni ciel, ni maçonnerie, ni bloc de pilier à bras, ni roche d'un niveau voisin estompé.
+
+- **Planche** (`_dessinCoulees`, `COULEES`) : huit tuiles de 2,2 × 2,8 m, jamais deux fois la même côte à côte, comptées **depuis le ciel** du niveau ; pente,
+  épaisseur, humidité. Un voile qui s'élargit, strié de haut en bas, bords fondus, bout effrangé. 🩸 Des filets séparés au
+  bout rond se lisent comme de la cire.
+- ⚠️ contrat (décision produit) : **rare et jamais régulier**. Une case sur deux au plus en porte, tirée au sort, et
+  seulement là où une tache de 17 m le permet ; tuile, miroir, largeur et longueur tirés par case. **Mate** : calcite épaisse
+  à peine plus claire que la pierre, mince et tachée d'ocre ; l'humidité assombrit, sans éclat.
+- **Coût** : une lecture de texture de plus sur la roche, 2,2 Mo sur la carte graphique, planche dessinée une fois par page.
+- Checkup § 74 (`KTA_V3D_SEUL=calcite`).
 
 ### Sol, ciel, effondrement et remblai
 
@@ -2136,6 +2164,29 @@ des parois, des piliers, des fronts et des murs du niveau affiché.
 - **Limites** : rien au pied des talus d'une masse au sol ni d'un effondrement, qui ont leurs propres cailloux ; de loin
   l'effet ne se voit pas ; niveaux voisins sans gravats. Jamais mesuré sur la carte graphique d'un vrai appareil.
 
+### Lampe écartée et ombres portées (cran Ultra)
+
+`js/vue3dOmbres.js`, effet `ombres` : la lampe frontale quitte l'œil, les volumes portent leur ombre. Rien de tout cela
+n'existe à un autre cran : lampe à sa place d'origine, aucune carte d'ombre.
+
+- **Place** (`OMBRES.place`, décision produit) : lampe tenue **à la main**, 35 cm à droite et 45 cm sous l'œil ; le faisceau
+  recoupe l'axe du regard à 5 m. Plus près de l'œil (au front), l'ombre se cache derrière ce qui la porte : même coût,
+  presque rien à voir.
+- ⚠️ contrat : la lampe n'est **jamais dans un mur** (`_ecarter`) : son écart se réduit à la distance de la tête à ce qui
+  l'entoure (parois, volumes de passage, flancs de masse au sol) moins 15 cm, à la hauteur libre, et revient à l'œil en
+  rampant ; toutes ces distances varient sans saut. L'œil hors de l'eau, elle y reste aussi.
+- **Ombres** : une seule lumière en porte (la lampe), carte de 1 024 px, volumes à 20 m, force 0,85 (l'ambiante et la
+  lumière renvoyée y restent : une ombre noire rend le plan illisible). Portent : les volumes opaques du niveau actif ;
+  reçoivent : tous. Ni les plats, ni l'eau, ni les niveaux voisins, ni les membres, ni la greffe d'un add-on n'en portent.
+- 🩸 La carte dessine les **faces arrière** (`shadowSide` pour une paroi à deux côtés) : une face éclairée ne s'ombre pas
+  elle-même. Les gravats rapetissent de loin dans leur shader : leur matériau d'ombre refait le même calcul depuis l'œil
+  (`_matGravats`), sinon l'ombre d'une pierre absente reste.
+- ⚠️ contrat (décision batterie) : la passe ne part que si la lampe ou un volume a changé (`_suivreOmbres`, signature).
+  Immobile, même devant l'eau animée, elle n'est pas refaite ; vue d'en haut, ni passe ni ombre.
+- 🩸 Le nombre de lumières à ombre entre dans les programmes de three.js : `castShadow` ne change qu'avec l'effet, la vue
+  d'en haut met la force à 0.
+- Checkup § 73 (`KTA_V3D_SEUL=ombres`).
+
 ### Eau et roche mouillée
 
 `js/vue3dHumide.js`, effets `eau` et `mouille` du rendu enrichi : mêmes contrats (dessin seulement ; en galerie ou à
@@ -2149,9 +2200,9 @@ un autre cran, ni texture ni ligne de shader, et l'eau est celle de § Eau à sa
 - **Eau** (`_enrichirEau`, `_eclairerFond`) : teinte et opacité suivent l'épaisseur d'eau traversée — le fond d'une
   flaque se voit, celui d'une profonde se perd ; de loin et à plat, l'eau devient opaque et garde sa couleur, plus
   sourde, sous un **voile de la lampe** (bleu gris uni, plus fort en rasant : sans lui elle est noire au bout d'un
-  couloir) ; quelques éclats de la lampe sur les rides, près de soi. ⚠️ contrat (décision produit) : **la roche ne se
-  reflète pas** dans l'eau — au téléphone, dans un couloir étroit, un reflet calculé se voyait trop, et c'était
-  l'effet le plus coûteux du cran. La rive se fond sur quelques centimètres d'eau ; le fond reprend la pierre du sol du
+  couloir) ; quelques éclats de la lampe sur les rides, près de soi. ⚠️ contrat (décision produit) : en Élevé, **la
+  roche ne se reflète pas** dans l'eau — au téléphone, dans un couloir étroit, un reflet calculé se voyait trop, et
+  c'était l'effet le plus coûteux du cran ; au cran Ultra, § Miroir d'eau calme. La rive se fond sur quelques centimètres d'eau ; le fond reprend la pierre du sol du
   niveau, sans teinte au bord. Les nappes (eau sans bassin : `transp`, `eauGalerie`) ont le même dessin, rides
   **figées** : rien n'anime une nappe.
 - 🩸 `faceDirection` ne dit pas de quel côté on regarde la surface : three.js dessine un transparent à deux faces en
@@ -2166,6 +2217,29 @@ un autre cran, ni texture ni ligne de shader, et l'eau est celle de § Eau à sa
   tours) : 3,0 ms l'image au cran Élevé, 2,3 ms sans aucun effet ; avec le reflet calculé et l'éclat, c'était 4,2 ms.
   Ni appel de dessin ni triangle de plus, une texture de 256 Ko.
 - **Limite** : jamais mesuré sur la carte graphique d'un vrai appareil (§ Mesurer la 3D, pour le lire sur place).
+
+### Miroir d'eau calme (cran Ultra)
+
+`js/vue3dMiroir.js`, effet `miroir` : les parois, les piliers et le ciel se voient dans l'eau la plus proche. Lu par l'eau
+enrichie (`vue3dHumide.js > _enrichirEau`) : sans l'effet `eau`, rien. Un reflet calculé dans le shader a été retiré
+auparavant, trop fort et trop cher en couloir étroit ; celui-ci est une vraie image, en petite taille.
+
+- ⚠️ contrat (décision produit) : **discret** (`MIROIR.force`, `pente`) : presque nul vu d'en haut, il monte en rasant ; à
+  peine tremblé par les rides (davantage, on n'y lit plus que des volutes) ; nul à la rive et au-delà de 16 m.
+- ⚠️ contrat (décision produit) : **au-delà de 100 % de lampe, la force est divisée par le carré de la lampe**
+  (`_douceur` : 150 % → 0,44, 200 % → 0,25, 300 % → 0,11). Les parois s'éclaircissent avec la lampe, l'eau moins : sans
+  cette règle, dans un couloir inondé à 300 %, leur reflet couvrait l'eau de bandes jaunes. Jusqu'à 100 % (réglage
+  d'usine), rien ne change ; la passe, elle, se fait toujours.
+- **Passe** (`_refleter`, appelée par `scene.onBeforeRender` avant que three.js n'efface l'écran, donc à chaque façon de
+  dessiner) : moitié de l'écran, 900 px au plus ; caméra en miroir du plan d'eau, coupe oblique au ras de l'eau (d'après
+  l'exemple Reflector de three.js, licence MIT). Ni l'eau, ni les lignes au sol, ni les panneaux, ni les membres n'y sont.
+- ⚠️ contrat (décision batterie) : faite seulement si une eau est dans l'image et à portée, et si la vue ou la scène a
+  changé (`_empreinte`). Immobile, l'eau s'anime sur la même image.
+- ⚠️ contrat : **une seule hauteur d'eau** par image, celle de la plus proche ; le reflet s'éteint quand une eau d'une autre
+  hauteur est à moins de 1,5 m de plus. Rien sous l'eau, ni en vue d'en haut, ni sur une nappe qui suit un sol inégal.
+- 🩸 La cible porte `isXRRenderTarget` : three.js y garde les couleurs de l'écran, donc les mêmes programmes. Sans lui,
+  chaque matériau en aurait deux et en changerait deux fois par image.
+- Checkup § 75 (`KTA_V3D_SEUL=miroir`).
 
 ## Matières prêtes d'avance
 
@@ -2203,9 +2277,11 @@ un PC, le couloir de test donnait des images de 100 à 380 ms en marchant, alors
 allumé), pour savoir ce que coûtent les crans et les effets **sur l'appareil qu'on tient**.
 
 - **Sur place**, en moins d'une minute (`MESURE.msTotal` : au-delà, les effets restants sont sautés et le rapport le dit) :
-  les quatre crans, Élevé aux finesses ×1,5 et ×1,25, chaque effet enrichi retiré seul (aucun en rendu Galerie), puis Élevé
-  relu — son écart avec la première lecture dit ce que vaut une petite différence ; l'écart de chaque effet se
-  compte depuis la moyenne des deux.
+  les cinq crans, Élevé aux finesses ×1,5 et ×1,25, chaque effet d'Élevé retiré seul à ce cran, puis Élevé relu ; de même
+  les effets d'Ultra, retirés à Ultra, puis Ultra relu (aucun effet en rendu Galerie). L'écart entre les deux lectures
+  d'un cran dit ce que vaut une petite différence ; celui d'un effet se compte depuis leur moyenne.
+- **Cadence au repos autour de 30 images par seconde** (24 à 36) : une ligne dit que le mode économie d'énergie est
+  sans doute actif, sinon le relevé « en bougeant » passe pour de la lenteur.
 - 🩸 L'écart entre deux images ne descend jamais sous la période de l'écran : chaque image de la mesure finit par la
   **lecture d'un pixel**, qui attend le GPU. Moyenne de l'étape, pas médiane : l'horloge de Safari est à 1 ms près.
   Par étape : temps d'une image, la pire, la première après le changement (shaders, textures, géométries), la

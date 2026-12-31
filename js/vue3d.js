@@ -10,7 +10,7 @@
 // (lib/three/) n'est importé qu'à la première ouverture. Tout est précaché par sw.js (la 3D sert sous terre).
 // Expose : window.KtaVue3D = { ouvrir(opts) → Promise<bool>, fermer(opts) → Promise<bool recalé>, etat(o), parois(),
 //   textures(), mesurer(opts), basculerVue(), basculerSuivi(), basculerRendu(),
-//   reglerQualite("desactive" | "bas" | "moyen" | "eleve"), incliner(deg), zoomer(facteur), panner(dx, dz),
+//   reglerQualite("desactive" | "bas" | "moyen" | "eleve" | "ultra"), incliner(deg), zoomer(facteur), panner(dx, dz),
 //   surPlace(), niveauEdition(sens), reglerPortee(m), reglerPoints(m), reglerLampe(%), reglerFaisceau(°),
 //   reglerPleinJour(bool), reglerNiveauxVus("voisins" | "tous" | "mien"), reglerEstomper(bool),
 //   changerNiveau(sens), avancer(m), tourner(deg), suivre(), placer(x, y, cap), reglerHauteur(m), origineItineraire(),
@@ -2434,6 +2434,35 @@
     return out;
   };
 
+  // Sommets posés depuis `de` (rang du premier dans le lot) tenus pour une maille : `i`, trois rangs par triangle,
+  // comptés depuis `de`. Un sommet y sert à tous ses triangles ; le reste du lot garde trois sommets par triangle.
+  // ⚠️ contrat : la géométrie porte alors un index, geometry.attributes seul ne dit plus les triangles (V._deplie).
+  Lot.prototype.mailler = function (de, i) {
+    (this.mailles || (this.mailles = [])).push({ de: de, n: this.p.length / 3 - de, i: i });
+  };
+
+  Lot.prototype.triangles = function () {
+    return (this.mailles || []).reduce(function (s, q) { return s + (q.i.length - q.n) / 3; }, this.p.length / 9);
+  };
+
+  Lot.prototype._index = function (n) {   // n : sommets de la géométrie, morceaux compris
+    const M = this.morceaux || [], Q = this.mailles, out = new Uint32Array(Q.reduce(function (s, q) {
+      return s + q.i.length - q.n; }, n));
+    let v = 0, o = 0, k = 0, dec = 0;
+    Q.forEach(function (q) {
+      for (; k < M.length && M[k].p / 3 <= q.de; k++) dec += M[k].g.p.length / 3;
+      const de = q.de + dec;
+      while (v < de) out[o++] = v++;
+      for (let j = 0; j < q.i.length; j++) out[o++] = de + q.i[j];
+      v = de + q.n;
+    });
+    while (v < n) out[o++] = v++;
+    return out;
+  };
+
+  // Géométrie sans index : trois sommets par triangle, pour qui lit ses tableaux (relevés).
+  function _deplie(g) { return g.index ? g.toNonIndexed() : g; }
+
   Lot.prototype.geometrie = function () {
     if (!this.plein()) return null;
     const g = new THREE.BufferGeometry();
@@ -2449,6 +2478,7 @@
       g.setAttribute("color", new THREE.BufferAttribute(new Uint8Array(this.c), 3, true));
       if (this.uv.length) g.setAttribute("uv", new THREE.Float32BufferAttribute(this.uv, 2));
     }
+    if (this.mailles) g.setIndex(new THREE.BufferAttribute(this._index(g.attributes.position.count), 1));
     g.computeBoundingSphere();
     return g;
   };
@@ -3438,7 +3468,7 @@
     _chargerCss, _chargerPolicePlaques, _chargerThree, _colimaconEn, _collecter, _couleur, _croisement, _dansCage,
     _bitsPlansDe, _dansDebouche, _deboucheOuvert, _debouchesEmpruntes, _polysPerces, _toitDebouche, _caseDe,
     _decouperCase, _grilleMasse, _maillageMasse, _masseDe, _masseSous, _trisCase, _zoneSurNiveau,
-    _densiteCible, _dessus, _echelle, _empreinteDonnees, _epaisseurLigne, _estLigne, _etendueDebouche, _faceOmbree,
+    _densiteCible, _deplie, _dessus, _echelle, _empreinteDonnees, _epaisseurLigne, _estLigne, _etendueDebouche, _faceOmbree,
     _filtrer, _fmtNiveau, _fondPied, _heliceDe, _horsDebouchesActifs, _image, _indexer, _itiDuNiveau, _masseBloque,
     _basculeDebouche, _masseDebouche, _masseSol, _moellons, _monteIci, _murLigne, _murLigneMemo, _niveauCourant,
     _oeilMasse, _origineMotif, _pansFace,

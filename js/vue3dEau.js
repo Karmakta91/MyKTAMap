@@ -12,7 +12,7 @@
 // Expose (espace partagé) : EAU, _bassinsDuNiveau, _casesAnneau, _solBassin, _cielBassin, _eauCreusee, _paroiSousEau,
 // _fondSous, _fondEauNiveau, _passageOuvert, _nappe, _poserEau, _majEau, _planifierEau, _arreterEau, _teteSousEau,
 // _lisserOeilEau, _cielIci, _majSousEau, _brumeEau, _etatEau, _eauCouvre, _eauDecoupe, _bordEau, _eauxSousDebouche,
-// _solHorsEaux, _portionsPan, _cotesBord, _poseEau, _horsEaux, _plongerDansEau, _niveauNoye, _eauNoyeePassage,
+// _solHorsEaux, _portionsPan, _cotesBord, _poseEau, _horsEaux, _plongerDansEau, _surfaceIci, _niveauNoye, _eauNoyeePassage,
 // _eauNoyeeDebouche, _majCielEau, reglerCielEau.
 // 🩸 Le sol sous les pieds vient de la FORMULE (_solBassin), jamais du maillage : le fond dessiné l'échantillonne
 // à la maille de la masse au sol. 🩸 Les matériaux de l'eau vivent dans e.mats (refaits avec la scène) : un
@@ -2156,6 +2156,13 @@
     _appliquerPortee();
   }
 
+  // Surface (m, repère du niveau) de l'eau qui porte la place de l'œil (x, z) m ; null à sec.
+  function _surfaceIci(x, z) {
+    const D = _e.dansEau;
+    if (D && D.eau) return (D.eau.plein ? _hautNoye(x, z) : D.eau.base || 0) - EAU.surface;
+    return _niveauNoye(_e.niveau) ? _hautNoye(x, z) - EAU.surface : null;
+  }
+
   // Sous l'eau → { couleur (THREE.Color : le bleu du bassin assombri de EAU.sombre), near, far (m) } du brouillard ;
   // null à l'air.
   function _brumeEau() {
@@ -2205,6 +2212,6 @@
     _eauCreusee, _eauDecoupe, _eauNoyeeDebouche, _eauNoyeePassage, _eauxDuNiveau, _eauxSousDebouche,
     _etatEau, _cielIci,
     _fondEauNiveau, _horsEaux, _lisserOeilEau, _niveauNoye, _solHorsEaux,
-    _lotsEau, _majEau, _majSousEau, _paroiSousEau, _passageOuvert, _fondSous, _nappe, _planifierEau, _plongerDansEau,
+    _lotsEau, _majEau, _majSousEau, _paroiSousEau, _passageOuvert, _fondSous, _nappe, _planifierEau, _plongerDansEau, _surfaceIci,
     _majCielEau, _matsEau, _poserEau, _solBassin, _teteSousEau, reglerCielEau });
 })();

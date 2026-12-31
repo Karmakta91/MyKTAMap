@@ -22,6 +22,8 @@
   const { HOULE, _centreScene, _eauxDuNiveau, _montre, _texBruit } = V;
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
+  let _brancherMiroir;   // vue3dMiroir.js
+  V.aLier.push(function () { ({ _brancherMiroir } = V); });
   let _e = V._e;
   V.suivreEtat("_e", function (v) { _e = v; });
 
@@ -170,7 +172,7 @@
       ", ktaHuW );\n";
   }
 
-  function _cleEauEnrichie() { return _montre("eau") ? "-kta-enrichi-eau" : ""; }
+  function _cleEauEnrichie() { return _montre("eau") ? "-kta-enrichi-eau" + (_montre("miroir") ? "-m" : "") : ""; }
 
   // Surface d'une eau (vue3dEau.js > _matSurface, onBeforeCompile ; `nappe` : eau sans profondeur, _matNappe). Vue du
   // dessus à hauteur d'yeux : corps de l'eau plus opaque quand la lumière en traverse davantage et en rasant, rive
@@ -178,12 +180,13 @@
   function _enrichirEau(sh, nappe) {
     if (!_montre("eau")) return;
     _brancher(sh);
+    const M = _brancherMiroir(sh);
     sh.uniforms.ktaEnBruit = { value: _texBruit() };
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vKtaHuP;\n" +
       "varying float vKtaHuY;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\n" +
         "vKtaHuP = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\nvKtaHuY = vKtaHuP.y - transformed.y;");
-    let f = sh.fragmentShader.replace("#include <lights_pars_begin>", "#include <lights_pars_begin>\n" + _LIRE +
+    let f = sh.fragmentShader.replace("#include <lights_pars_begin>", "#include <lights_pars_begin>\n" + _LIRE + M.declare +
       "uniform sampler2D ktaEnBruit;\nvarying vec3 vKtaHuP;\nvarying float vKtaHuY;");
     const prof = nappe ? "0.12" : "vKtaEauProf";
     const rive = nappe ? "smoothstep( 0.0, 0.10 + 0.45 * ktaHuB, -ktaHuQ.x )"
@@ -209,7 +212,7 @@
       // loin) : une lueur unie, jamais l'image des parois.
       "  vec3 k = outgoingLight * 0.4 * f + l;\n" +
       "#if NUM_SPOT_LIGHTS > 0\n  k += s.color * vec3( 0.42, 0.56, 0.68 ) * 0.007 * pow( 1.0 - c, 3.0 );\n#endif\n" +
-      "  float t = 1.0 - ( 1.0 - f ) * ( 1.0 - a );\n" +
+      M.lignes + "  float t = 1.0 - ( 1.0 - f ) * ( 1.0 - a );\n" +
       "  outgoingLight = ( k + ( 1.0 - f ) * a * outgoingLight * 0.5 ) / max( t, 0.01 );\n" +
       "  diffuseColor.a = t * ktaHuRive;\n} else {\n";
     if (!nappe) f = f.replace("float ktaFres = ", corps + "float ktaFres = ");

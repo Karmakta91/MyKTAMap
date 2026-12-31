@@ -4,8 +4,8 @@
  * Usage commercial interdit sans accord ecrit prealable. Voir LICENSE.
  */
 
-// vue3dEnrichi.js — cran « Élevé » de la qualité graphique de la vue 3D (config.js > getVue3DQualite), avec les
-// textures HD : le rendu enrichi. Treize effets : occlusion précalculée (pied et tête des parois, ombre au sol et au
+// vue3dEnrichi.js — crans « Élevé » et « Ultra » de la qualité graphique de la vue 3D (config.js > getVue3DQualite),
+// avec les textures HD : le rendu enrichi. Ses effets : occlusion précalculée (pied et tête des parois, ombre au sol et au
 // plafond le long des structures), textures sans répétition visible (taches, bas de murs humides), lampe (point chaud,
 // bord doux, lumière renvoyée), parois irrégulières des piliers et des fronts, maçonneries (vue3dMacon.js), eau et
 // roche mouillée (vue3dHumide.js), roche des piliers et des fronts redessinée (vue3dRoche.js), effondrement et remblai, sol,
@@ -39,6 +39,12 @@
   V.aLier.push(function () { ({ _etatOuvrages, _libererOuvrages } = V); });
   let _etatGravats, _gererGravats, _libererGravats, _majGravats;   // vue3dGravats.js
   V.aLier.push(function () { ({ _etatGravats, _gererGravats, _libererGravats, _majGravats } = V); });
+  let _allumerMiroir, _etatMiroir, _eteindreMiroir;   // vue3dMiroir.js
+  V.aLier.push(function () { ({ _allumerMiroir, _etatMiroir, _eteindreMiroir } = V); });
+  let _etatCalcite, _libererCalcite;   // vue3dCalcite.js
+  V.aLier.push(function () { ({ _etatCalcite, _libererCalcite } = V); });
+  let _allumerOmbres, _eteindreOmbres, _etatOmbres, _suivreOmbres;   // vue3dOmbres.js
+  V.aLier.push(function () { ({ _allumerOmbres, _eteindreOmbres, _etatOmbres, _suivreOmbres } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _e = V._e;
@@ -48,7 +54,8 @@
   // `epaisseur` : part de l'épaisseur de roche qu'un creux peut prendre au plus (pilier mince), `bord` : hauteur sur
   // laquelle le creux s'éteint au sol et au plafond, `ancre` : distance sur laquelle il s'éteint près de ce qui touche
   // la paroi, `sombre` : assombrissement au fond du plus grand creux.
-  const PAROI = { creux: 0.1, maille: 0.4, triangles: 6000, epaisseur: 0.3, bord: 0.28, ancre: 0.45, sombre: 0.22 };
+  const PAROI = { creux: 0.1, maille: 0.4, triangles: 6000, epaisseur: 0.3, bord: 0.28, ancre: 0.45, sombre: 0.22,
+    rentre: 0.025, sort: 0.01 };
   // Ombre au sol et au plafond : carrés de `cote` m, `px` texels, portée `portee` m, force au contact, rayon tenu à
   // hauteur d'yeux et vu d'en haut (m ; plus loin, l'ombre ne se voit plus). Peu de carrés : chacun se dessine à part.
   const OMBRE = { cote: 32, px: 256, portee: 0.6, sol: 0.62, plafond: 0.55, rayon: 24, rayonHaut: 64, parImage: 1 };
@@ -56,8 +63,9 @@
   // lumière renvoyée (part de la lampe, portée m, distance m au plus).
   const LUMIERE = { carte: 256, force: 1.5, penombre: 0.15, renvoi: 0.075, renvoiPortee: 7, renvoiMax: 6 };
   const EFFETS = ["occlusion", "textures", "lampe", "parois", "macon", "eau", "mouille", "roche", "eboulis", "sol",
-    "ciel", "ouvrages", "gravats"];
-  const TACHES = ["occlusion", "textures", "eau", "mouille", "roche", "eboulis", "sol", "ciel"];   // lisent le bruit
+    "ciel", "ouvrages", "gravats", "calcite", "ombres", "miroir"];
+  const ULTRA = ["ombres", "miroir"];   // effets du seul cran « Ultra » : les plus lourds
+  const TACHES = ["occlusion", "textures", "eau", "mouille", "roche", "eboulis", "sol", "ciel", "calcite"];   // lisent le bruit
 
   // ── État ──────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -83,19 +91,25 @@
   function _majEnrichi() {
     const e = _e;
     if (!e || !e.mats) return;
-    const q = _enrichi(), actif = e.qualite === "eleve" && !!e.rendu && e.rendu !== "galerie";
-    const cle = actif ? EFFETS.filter(function (k) { return q.effets[k]; }).join("+") : "", avant = q.cle;
+    const q = _enrichi(), ultra = e.qualite === "ultra";
+    const actif = (ultra || e.qualite === "eleve") && !!e.rendu && e.rendu !== "galerie";
+    const cle = actif ? EFFETS.filter(function (k) {
+      return q.effets[k] && (ultra || ULTRA.indexOf(k) < 0);
+    }).join("+") : "", avant = q.cle;
     const change = function (k) { return _a(avant, k) !== _a(cle, k); };
     q.actif = actif; q.cle = cle;
     if (cle !== avant) {
-      if (TACHES.some(change)) _recompilerEnrichis();
+      if (change("miroir")) { if (_a(cle, "miroir")) _allumerMiroir(q); else _eteindreMiroir(q); }
+      if (TACHES.some(change) || change("miroir")) _recompilerEnrichis();
       if (change("lampe")) { if (_a(cle, "lampe")) _allumer(q); else _eteindre(q); }
+      if (change("ombres")) { if (_a(cle, "ombres")) _allumerOmbres(q); else _eteindreOmbres(q); }
       if (!_a(cle, "occlusion")) _libererOmbres(q);
       if (!_a(cle, "eau") && !_a(cle, "mouille")) _libererHumide(q);
       _habillerDus();
       if (!_a(cle, "ouvrages")) _libererOuvrages(q);
       if (!_a(cle, "gravats")) _libererGravats(q);
       if (!_a(cle, "roche")) _libererRoche(q);
+      if (!_a(cle, "roche") || !_a(cle, "calcite")) _libererCalcite(q);
       // Un effet s'allume : les cartes peintes sont rendues ; celles encore lues remontent d'elles-mêmes à l'image
       // suivante, les autres (sol, ciel, tas et roche redessinés, grain HD) ne restent pas en mémoire.
       if (EFFETS.some(function (k) { return !_a(avant, k) && _a(cle, k); })) {
@@ -123,9 +137,12 @@
     const e = _e, q = e && e.enrichi;
     if (!q) return;
     _libererOmbres(q);
+    _eteindreOmbres(q);
+    _eteindreMiroir(q);
     _eteindre(q);
     _libererHumide(q);
     _libererRoche(q);
+    _libererCalcite(q);
     _libererOuvrages(q);
     _libererGravats(q);
     q.cle = "";
@@ -136,7 +153,7 @@
   }
 
   // Effets un à un (checkup, planches de comparaison), jamais retenus : { occlusion, textures, lampe, parois, macon,
-  // eau, mouille, roche, eboulis, sol, ciel, ouvrages, gravats }.
+  // eau, mouille, roche, eboulis, sol, ciel, ouvrages, gravats, calcite, ombres, miroir }.
   function _reglerEnrichi(effets) {
     const e = _e;
     if (!e || !e.mats) return null;
@@ -171,12 +188,12 @@
     }).filter(Boolean);
     let ombres = 0;
     if (q.ombres) q.ombres.cases.forEach(function (c) { if (c) ombres++; });
-    return { actif: q.actif, effets: Object.assign({}, q.effets), ombres: ombres, lampe: !!q.lampe,
+    return { actif: q.actif, effets: Object.assign({}, q.effets), cle: q.cle, portees: _etatOmbres(), miroir: _etatMiroir(), ombres: ombres, lampe: !!q.lampe,
       parois: e.paroisIrregulieres || 0, triangles: e.trianglesIrreguliers || 0,
       macon: _etatMacon(),
       msOmbres: +(q.msOmbres || 0).toFixed(1),
       humide: q.humide ? { faites: q.humide.faites, ms: +q.humide.ms.toFixed(1) } : null,
-      roche: _etatRoche(), matieres: _etatMatieres(), ouvrages: _etatOuvrages(),
+      roche: _etatRoche(), calcite: _etatCalcite(), matieres: _etatMatieres(), ouvrages: _etatOuvrages(),
       gravats: _etatGravats(gravats),
       programmes: programmes.length,
       programmesRoche: programmes.filter(function (k) { return /kta-enrichi-roche(-voisin|[-a-z]*-r)\b/.test(k); }) };
@@ -323,7 +340,7 @@
     const t = _montre("textures") && genre !== "masse", h = _montre("mouille") && genre !== "ciel";
     const o = _montre("occlusion") && (genre === "roche" || genre === "macon"), r = _montre("roche") && genre === "roche";
     if (!genre || (!t && !o && !h && !r && !s)) return "";
-    return "kta-enrichi-" + genre + (t ? "-t" : "") + (o ? "-o" : "") + (h ? "-h" : "") + (r ? "-r" : "") + (s ? "-s" : "");
+    return "kta-enrichi-" + genre + (t ? "-t" : "") + (o ? "-o" : "") + (h ? "-h" : "") + (r ? "-r" + (_montre("calcite") ? "-c" : "") : "") + (s ? "-s" : "");
   }
 
   // Sol ou ciel redessiné (vue3dMatieres.js) pour ce genre → « sol », « ciel », ou null.
@@ -565,16 +582,48 @@
       : [_anneau(s.points, e.sc)]).filter(function (r) { return r.length > 2; });
     if (!droits.length) return false;
     const rings = ligne ? _rubansLigne(s.points, e.sc, ep) : droits;
-    const ancres = _ancresDe(droits), avant = lot.p.length;
-    rings.forEach(function (ring) {
-      const fond = _fondPied(ring) || 0;
+    const ancres = _ancresDe(droits), avant = lot.triangles();
+    rings.forEach(function (brut) {
+      const fond = _fondPied(brut) || 0, ring = _contourAllege(brut, ancres);
       if (fond) e.piedsMasse = (e.piedsMasse || 0) + 1;
       _prismeRoche(lot, ring, fond, h, col, m, ancres);
       _dessus(lot, ring, h, col, m);
     });
     e.paroisIrregulieres = (e.paroisIrregulieres || 0) + 1;
-    e.trianglesIrreguliers = (e.trianglesIrreguliers || 0) + (lot.p.length - avant) / 9;
+    e.trianglesIrreguliers = (e.trianglesIrreguliers || 0) + lot.triangles() - avant;
     return true;
+  }
+
+  // Contour `ring` (m, sens positif) sans les sommets plus serrés que la maille n'en a besoin : un contour relevé au
+  // trait en porte un tous les quelques centimètres, et chacun ferait sa colonne de triangles de tout le haut du mur.
+  // ⚠️ contrat : dessin seulement (le pas lit le contour d'origine) ; la face s'écarte du contour de PAROI.rentre au
+  // plus vers la roche, PAROI.sort au plus vers le vide ; premier sommet gardé (_origineMotif), sommets proches de ce
+  // qui touche la paroi gardés aussi. `longs` : longueur du contour d'origine sous chaque côté, le motif de la pierre
+  // reste à sa place.
+  function _contourAllege(ring, ancres) {
+    const N = ring.length;
+    if (N < 5) return ring;
+    const garde = ring.map(function (p, i) { return i === 0 || _libreDe(ancres, p[0], p[1]) < 0.999; }), out = [];
+    const tient = function (i, j) {   // corde i → j : tous les sommets sautés dans la tolérance
+      const a = ring[i], b = ring[j % N], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
+      if (l < 1e-6) return false;
+      for (let k = i + 1; k < j; k++) {
+        const px = ring[k][0] - a[0], pz = ring[k][1] - a[1], t = (px * dx + pz * dz) / l;
+        const d = (px * dz - pz * dx) / l;   // > 0 : sommet du côté du vide, la corde rentre dans la roche
+        if (d > PAROI.rentre || d < -PAROI.sort || t < -0.02 || t > l + 0.02) return false;
+      }
+      return true;
+    };
+    out.longs = [];
+    for (let i = 0; i < N;) {
+      out.push(ring[i]);
+      let j = i + 1, l = 0;
+      while (j < N && !garde[j] && j - i < 400 && tient(i, j + 1)) j++;
+      for (let k = i; k < j; k++) l += Math.hypot(ring[(k + 1) % N][0] - ring[k][0], ring[(k + 1) % N][1] - ring[k][1]);
+      out.longs.push(l);
+      i = j;
+    }
+    return out.length > 3 ? out : ring;
   }
 
   // Contours d'une ligne d'épaisseur `ep` (m) : d'un seul tenant d'un coude à l'autre, au lieu d'un pavé par segment.
@@ -691,13 +740,13 @@
     const permis = ys.map(function (y) { return _doux((y - y0) / PAROI.bord) * _doux((y1 - y) / PAROI.bord); });
     const force = lot.ombre ? OMBRE_CONTACT.force : 1, faces = [], R = ys.length;
     let cumul = _origineMotif(ring, m);
-    cotes.forEach(function (c4) {
-      const l = Math.hypot(c4[2] - c4[0], c4[3] - c4[1]);
+    cotes.forEach(function (c4, i) {
+      const l = Math.hypot(c4[2] - c4[0], c4[3] - c4[1]), long = ring.longs ? ring.longs[i] : l;
       if (l < 1e-6) return;
-      const f = { x: c4[0], z: c4[1], l: l, ux: (c4[2] - c4[0]) / l, uz: (c4[3] - c4[1]) / l, cols: [], pans: [] };
+      const f = { x: c4[0], z: c4[1], l: l, ux: (c4[2] - c4[0]) / l, uz: (c4[3] - c4[1]) / l, k: long / l, cols: [], pans: [] };
       const pans = l > BRISE.long * m && !_montre("roche") ? _pansFace([c4[0], c4[1]], [c4[2], c4[3]], y0, y1, m).pans
         : [[l, cumul / m, 0, 1]];
-      cumul += l;
+      cumul += long;
       let s = 0;
       pans.forEach(function (t) {
         const n = Math.max(1, Math.round(t[0] / maille));
@@ -738,14 +787,16 @@
         lot.uv.push(u, ys[r] / m + dv);
       };
       f.pans.forEach(function (t) {
-        for (let j = 0; j < t.n; j++) {
-          const c = t.c0 + j, ua = t.u + t.sens * (f.cols[c] - t.s) / m, ub = t.u + t.sens * (f.cols[c + 1] - t.s) / m;
-          for (let r = 0; r + 1 < R; r++) {
-            const a = c * R + r, b = (c + 1) * R + r;
-            poser(a, r, ua, t.dv); poser(b + 1, r + 1, ub, t.dv); poser(b, r, ub, t.dv);
-            poser(a, r, ua, t.dv); poser(a + 1, r + 1, ua, t.dv); poser(b + 1, r + 1, ub, t.dv);
+        const de = lot.p.length / 3, index = [];
+        for (let j = 0; j <= t.n; j++) {
+          const c = t.c0 + j, u = t.u + t.sens * (f.cols[c] - t.s) * f.k / m;
+          for (let r = 0; r < R; r++) {
+            poser(c * R + r, r, u, t.dv);
+            const a = j * R + r, b = a + R;
+            if (j < t.n && r + 1 < R) index.push(a, b + 1, b, a, a + 1, b + 1);
           }
         }
+        lot.mailler(de, index);
       });
     });
   }
@@ -840,6 +891,7 @@
     _suivreHumide();
     _suivreRoche();
     _suivrePassage();
+    _suivreOmbres();
     const l = q.lampe;
     if (!l || !e.vus) return;
     const haut = e.vue === "plongee", T = e.tete.position, M = LUMIERE.renvoiMax;
@@ -861,7 +913,7 @@
     l.renvoi.intensity = haut ? 0 : e.lampe.intensity * LUMIERE.renvoi / (1 + 0.12 * d * d);
   }
 
-  Object.assign(V, { EFFETS, LIRE, _ancresDe, _apresEnrichi, _bruit3, _cleEau, _cleEnrichi, _demonterEnrichi, _doux,
+  Object.assign(V, { EFFETS, LIRE, ULTRA, _ancresDe, _apresEnrichi, _bruit3, _cleEau, _cleEnrichi, _demonterEnrichi, _doux,
     _eauSansRenvoi, _enrichirShader, _etatEnrichi, _gererOmbres, _jusquA, _lampeEnrichie, _libreDe, _majEnrichi, _montre,
     _mouillable, _paroisDans, _paroisIrregulieres, _poserTaches, _reglerEnrichi, _rubansLigne, _suivreEnrichi, _texBruit });
 })();

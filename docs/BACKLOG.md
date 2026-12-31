@@ -34,11 +34,11 @@
 
 ## Maintenant
 
-- **Vue 3D : cran Élevé à juger sur iPhone et iPad** — ajoutés depuis l'essai sur iPhone du 26/12/2026, jamais vus sur
-  appareil : piliers, murs pierre par pierre, effondrement, remblai, sol, ciel, métal et bois, gravats (`vue3d.md`
-  § Qualité graphique). Mode Développeur, « Images par seconde en 3D », puis « Mesurer la 3D » dans la vue.
-  `qui: KARMA · action: marcher une minute en Élevé, compteur allumé, dire si ça scintille ou saccade encore, puis envoyer le rapport de « Mesurer la 3D »
-  · fini: Élevé validé ou réglages demandés · depuis: 26/12/2026 · taille: S · id: vue3d-rendu-enrichi`
+- **Vue 3D : crans Élevé et Ultra à juger sur iPhone et iPad** — Élevé mesuré en v2.44.0 (iPad 4,8 ms, iPhone 7,8 ms) ;
+  depuis, parois allégées, calcite, et le cran Ultra (lampe à la main et ombres, miroir de l'eau calme), jamais vus sur
+  appareil (`vue3d.md` § Qualité graphique). Mode Développeur, « Images par seconde en 3D », puis « Mesurer la 3D ».
+  `qui: KARMA · action: marcher une minute en Élevé puis en Ultra, dire si ça scintille ou saccade, et envoyer le rapport de « Mesurer la 3D » (un seul couvre tous les crans)
+  · fini: Élevé et Ultra validés ou réglages demandés · depuis: 26/12/2026 · taille: S · id: vue3d-rendu-enrichi`
 
 - **Outil « Sous-sol » (données publiques BRGM, altitude IGN)** — livré en v2.43.0 ; en v2.44.0 : coupe du terrain avec
   ses couches (Île-de-France), à côté de la carte ou en plein écran, profondeur d'un niveau calée sur un forage. Jamais

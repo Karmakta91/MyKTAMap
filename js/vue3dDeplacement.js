@@ -379,6 +379,7 @@
     // Dans l'eau, la hauteur d'yeux est lissée (berge raide d'une zone courte : vue3dEau.js > _lisserOeilEau).
     dy = _lisserOeilEau(x, z, e.oeil + dy, sol + (e.dy || 0) + 0.3, (e.dy || 0) + _cielIci(x, z) - 0.1, e.dy) - e.oeil;
     _majSousEau(e.oeil + dy);
+    e.solTete = sol + (e.dy || 0);   // sol sous la tête : vue3dOmbres.js
     e.tete.position.set(x, e.oeil + dy, z);
     e.tete.rotation.set(e.tangage, -cap, 0);
     e.sol.position.set(c.x, 0, c.z);

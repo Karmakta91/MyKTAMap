@@ -18,7 +18,7 @@
   "use strict";
 
   const V = window.KtaVue3DInterne;
-  const { EFFETS, _apresRendu, _avantRendu, _bouton, _changerQualite, _finirMacon, _gererTuiles, _gererVoisins,
+  const { EFFETS, ULTRA, _apresRendu, _avantRendu, _bouton, _changerQualite, _etatMiroir, _finirMacon, _gererTuiles, _gererVoisins,
     _placerCamera, _qualite, _redimensionner, _refaireTuiles, _reglerEnrichi, _reveiller, _t, _toast } = V;
   let _e = V._e;
   V.suivreEtat("_e", function (v) { _e = v; });
@@ -120,15 +120,18 @@
       n++;
     }
     r.ms = prec / n; r.js = js / n; r.pire = pire;
-    r.triangles = e.renderer.info.render.triangles;
-    r.appels = e.renderer.info.render.calls;
+    // La passe du miroir (vue3dMiroir.js) a ses propres compteurs, remis à zéro par le rendu de l'écran.
+    const m = _etatMiroir(), en = !!m && m.force > 0;
+    r.triangles = e.renderer.info.render.triangles + (en ? m.triangles : 0);
+    r.appels = e.renderer.info.render.calls + (en ? m.appels : 0);
     e.cap = cap;
     _dessiner(e, gl, px);
     return r;
   }
 
-  // Étapes, dans l'ordre : { nom, regler(), tuiles, effet }. La dernière relit Élevé : son écart avec la première dit
-  // ce que vaut une petite différence (l'appareil chauffe, le GPU change de fréquence).
+  // Étapes, dans l'ordre : { nom, regler(), tuiles, cran, effet, relu }. Un effet est retiré au cran qui le porte (`cran`),
+  // puis ce cran est relu : son écart avec la première lecture dit ce que vaut une petite différence (l'appareil
+  // chauffe, le GPU change de fréquence).
   function _etapes(e) {
     const l = [], tous = {}, sans = function (k) {
       const o = Object.assign({}, tous);
@@ -136,29 +139,31 @@
       return o;
     };
     EFFETS.forEach(function (k) { tous[k] = true; });
-    const nomEleve = _t("vue3d.qualite.eleve");
+    const plein = e.densiteMax, nom = function (q) { return _t("vue3d.qualite." + q); };
+    const mettre = function (q, dens, effets) {
+      return function () {
+        e.densiteMax = dens;
+        _reglerEnrichi(effets);
+        if (_qualite() !== q) _changerQualite(q);
+      };
+    };
     (window.V3D_QUALITES || []).forEach(function (q) {
-      l.push({ nom: _t("vue3d.qualite." + q), tuiles: true, regler: function () {
-        _reglerEnrichi(tous);
-        _changerQualite(q);
-      } });
+      l.push({ nom: nom(q), tuiles: true, cran: q, regler: mettre(q, plein, tous) });
     });
     MESURE.finesses.forEach(function (d) {
-      if (Math.min(window.devicePixelRatio || 1, e.densiteMax) <= d) return;
-      l.push({ nom: _t("vue3d.mesure.finesse", { cran: nomEleve, dens: _nombre(d) }),
-        regler: function () { e.densiteMax = d; } });
+      if (Math.min(window.devicePixelRatio || 1, plein) <= d) return;
+      l.push({ nom: _t("vue3d.mesure.finesse", { cran: nom("eleve"), dens: _nombre(d) }), regler: mettre("eleve", d, tous) });
     });
-    const plein = e.densiteMax;
-    if (e.rendu !== "galerie") {
-      EFFETS.forEach(function (k) {
-        l.push({ nom: _t("vue3d.mesure.sans", { effet: _t("vue3d.mesure.effet." + k) }), effet: true,
-          regler: function () { e.densiteMax = plein; _reglerEnrichi(sans(k)); } });
+    ["eleve", "ultra"].forEach(function (q) {
+      const siens = e.rendu === "galerie" ? [] : EFFETS.filter(function (k) { return (ULTRA.indexOf(k) >= 0) === (q === "ultra"); });
+      siens.forEach(function (k) {
+        l.push({ nom: _t("vue3d.mesure.sans", { effet: _t("vue3d.mesure.effet." + k) }), effet: true, cran: q,
+          regler: mettre(q, plein, sans(k)) });
       });
-    }
-    l.push({ nom: _t("vue3d.mesure.relu", { cran: nomEleve }), relu: true, regler: function () {
-      e.densiteMax = plein;
-      _reglerEnrichi(tous);
-    } });
+      if (q === "eleve" || siens.length) {
+        l.push({ nom: _t("vue3d.mesure.relu", { cran: nom(q) }), relu: true, cran: q, regler: mettre(q, plein, tous) });
+      }
+    });
     return l;
   }
 
@@ -201,7 +206,7 @@
         _avancement(fen, i, etapes.length, s.nom);
         await pause();
         if (!vivant()) break;
-        lignes.push(Object.assign({ nom: s.nom, effet: !!s.effet, relu: !!s.relu }, _etape(e, s.regler, s.tuiles)));
+        lignes.push(Object.assign({ nom: s.nom, effet: !!s.effet, relu: !!s.relu, cran: s.cran }, _etape(e, s.regler, s.tuiles)));
       }
     } catch (err) {
       panne = true;
@@ -236,7 +241,7 @@
 
   function _rapport(e, lignes, o) {
     const gl = e.renderer.getContext(), nue = gl.getExtension("WEBGL_debug_renderer_info");
-    const eleve = lignes[(window.V3D_QUALITES || []).indexOf("eleve")], m = e.marche;
+    const m = e.marche;
     const mode = _t("vue3d.mode" + e.rendu.charAt(0).toUpperCase() + e.rendu.slice(1));
     const cran = function (q) { return _t("vue3d.qualite." + q); };
     const tete = [
@@ -247,18 +252,23 @@
       _t("vue3d.mesure.rendu", { rendu: mode, cran: cran(o.avant.cran) }),
       m && m.n > 30 ? _t("vue3d.mesure.marche", { cran: cran(m.cran), n: m.n, med: _part(m, 0.5),
         p95: _part(m, 0.95), pire: Math.round(m.pire), lentes: m.lentes }) : _t("vue3d.mesure.sansMarche")];
+    if (o.cadence >= 24 && o.cadence <= 36) tete.push(_t("vue3d.mesure.economie"));
     if (e.msDebut) tete.push(_t("vue3d.mesure.ouverture", { ms: Math.round(e.msDebut) }));
     const cols = ["reglage", "image", "pire", "premiere", "tuile"].map(function (k) {
       return _t("vue3d.mesure.col." + k);
     });
-    // Référence des écarts : moyenne des deux lectures d'Élevé, les effets sont mesurés entre elles.
-    const relu = lignes.find(function (l) { return l.relu; }) || eleve;
+    // Référence des écarts : moyenne des deux lectures du cran qui porte l'effet, mesuré entre elles.
+    const lus = function (q) { return lignes.filter(function (l) { return l.cran === q && !l.effet; }); };
     const rangs = lignes.map(function (l) {
-      const d = l.effet && eleve ? l.ms - (eleve.ms + relu.ms) / 2 : null;
+      const ref = l.effet ? lus(l.cran) : [];
+      const d = ref.length ? l.ms - ref.reduce(function (s, r) { return s + r.ms; }, 0) / ref.length : null;
       return [l.nom, _ms(l.ms) + _ecart(d), _ms(l.pire), _ms(l.premiere), _ms(l.tuile)];
     });
     const pied = [_t("vue3d.mesure.legende")];
-    if (eleve) pied.push(_t("vue3d.mesure.detail", { js: _ms(eleve.js), tri: eleve.triangles, appels: eleve.appels }));
+    ["eleve", "ultra"].forEach(function (q) {
+      const r = lus(q)[0];
+      if (r) pied.push(_t("vue3d.mesure.detail", { cran: cran(q), js: _ms(r.js), tri: r.triangles, appels: r.appels }));
+    });
     if (o.ecourtee) pied.push(_t("vue3d.mesure.ecourtee"));
     return { tete: tete, cols: cols, rangs: rangs, pied: pied,
       texte: tete.concat([cols.join(" | ")], rangs.map(function (r) { return r.join(" | "); }), pied).join("\n") };

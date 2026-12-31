@@ -237,7 +237,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ---
 
-## 🟢 L'application : modules JS (206 modules)
+## 🟢 L'application : modules JS (209 modules)
 
 > Chargés par `index.html`, ou à la demande pour quelques-uns. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
@@ -523,13 +523,16 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `vue3dDeplacement.js` | Vue 3D : geste d'un passage, rendu mixte / structures / galerie, caméra plongeante, 🛡️ portée, lampe, pas, jamais coincé, changement de niveau — chargé avec `vue3d.js` |
 | `vue3dInterface.js` | Vue 3D : menus du haut, fiches, recherche, place montrée à l'équipe, DOM et écouteurs, tuile ⚙️, fenêtres de l'app et clavier — chargé avec `vue3d.js` |
 | `vue3dOutils.js` | Vue 3D : dessin en vue d'édition, guidage, survol de l'itinéraire, mini-carte, capture PNG, joystick — chargé avec `vue3d.js` |
-| `vue3dEnrichi.js` | Vue 3D : rendu enrichi (⚙️ Textures › Élevé ; Mixte et Structures) — ombres aux raccords, textures sans répétition, lampe, roche irrégulière — chargé avec `vue3d.js` |
+| `vue3dEnrichi.js` | Vue 3D : rendu enrichi (⚙️ Textures › Élevé et Ultra ; Mixte et Structures) — ombres aux raccords, textures sans répétition, lampe, roche irrégulière — chargé avec `vue3d.js` |
 | `vue3dHumide.js` | Vue 3D : eau et roche mouillée du rendu enrichi (Élevé) — carte d'humidité qui suit la vue, rive fondue, teinte selon la profondeur, pierre plus sombre au bord de l'eau — chargé avec `vue3d.js` |
 | `vue3dRoche.js` | Vue 3D : roche redessinée du rendu enrichi (Élevé) — piliers et fronts en calcaire exploité à la main : bancs à l'altitude du monde, traces d'outil, fissures rares et silex tirés d'une planche de tuiles, case par case — chargé avec `vue3d.js` |
+| `vue3dCalcite.js` | Vue 3D : coulées de calcite et traînées humides du rendu enrichi (Élevé) — par endroits sur la roche, mates, jamais régulières — chargé avec `vue3d.js` |
 | `vue3dMatieres.js` | Vue 3D : effondrement, remblai, sol et ciel du rendu enrichi (Élevé) — blocs enchevêtrés, terre et cailloux à moitié enfouis, sol lissé et creusé le long des tracés, ciel bombé aux fissures rares, tirés de planches de tuiles, case par case — chargé avec `vue3d.js` |
 | `vue3dMacon.js` | Vue 3D : maçonneries du rendu enrichi (Élevé) — murs, parpaings, parois de galerie, puits, pilier à bras, arc et margelles bâtis pierre par pierre, quelques images après l'ouverture — chargé avec `vue3d.js` |
 | `vue3dOuvrages.js` | Vue 3D : métal rouillé et bois usé du rendu enrichi (Élevé) — échelles, grille, garde-corps, rampe, portes de cavage, outil de carrier — chargé avec `vue3d.js` |
 | `vue3dGravats.js` | Vue 3D : gravats du rendu enrichi (Élevé) — petits cailloux et éclats de calcaire au pied des parois, jamais sur un tracé ni dans un passage — chargé avec `vue3d.js` |
+| `vue3dOmbres.js` | Vue 3D : lampe tenue à la main et ombres portées du rendu enrichi (Ultra) — jamais dans une paroi, carte d'ombre refaite seulement si la vue bouge — chargé avec `vue3d.js` |
+| `vue3dMiroir.js` | Vue 3D : miroir d'eau calme du rendu enrichi (Ultra) — discret, plus encore sous une lampe forte, passe réduite, seulement si une eau est en vue et que la vue bouge — chargé avec `vue3d.js` |
 | `vue3dAvance.js` | Vue 3D : matières préparées avant d'être rencontrées (shaders compilés ensemble, textures peintes à l'arrêt), pour ne plus figer en marchant — chargé avec `vue3d.js` |
 | `vue3dMesure.js` | Vue 3D : « Mesurer la 3D » du Mode Développeur (temps d'image par cran et par effet, images en marchant, rapport à copier) — chargé avec `vue3d.js` |
 | `vue3dApi.js` | Vue 3D, dernier fichier : greffe d'un add-on, ouvrir / fermer, état relu par les checkups, `window.KtaVue3D` — chargé avec `vue3d.js` |

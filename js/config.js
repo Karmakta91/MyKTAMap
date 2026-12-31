@@ -1907,14 +1907,15 @@ try { localStorage.removeItem("myktamap_v3d_guidage_v1"); } catch (e) { /* stock
 // ── Qualité graphique de la vue 3D, réglage de CET appareil ───────────────────────────────────────────────────────
 // localStorage["myktamap_v3d_qualite_v1"] = un cran de V3D_QUALITES, chacun contenant le précédent : "desactive"
 // (couleurs exactes de la légende, sol et plafond noirs), "bas" (textures), "moyen" (textures HD : 512 px et grain de
-// détail de près), "eleve" (rendu enrichi, vue3dEnrichi.js : Mixte et Structures). Réglé dans la tuile ⚙️ de la vue
-// (vue3dOutils.js > reglerQualite).
+// détail de près), "eleve" (rendu enrichi, vue3dEnrichi.js : Mixte et Structures), "ultra" (le même et ses effets les
+// plus lourds, vue3dEnrichi.js > ULTRA). Réglé dans la tuile ⚙️ de la vue (vue3dOutils.js > reglerQualite).
 // Absent → les trois réglages d'avant (V3D_QUALITE_AVANT), relus sans rien écrire et retirés au premier choix retenu ;
 // aucun touché → défaut selon l'appareil (décision produit) : "bas" au doigt (window.ktaAppareilTactile : en HD,
 // quatre fois plus de pixels à dessiner à l'ouverture et à garder en mémoire), "moyen" au pointeur fin.
-// ⚠️ contrat (décision produit) : "eleve" n'est le défaut d'aucun appareil.
+// ⚠️ contrat (décision produit) : "eleve" et "ultra" ne sont le défaut d'aucun appareil ; un "eleve" retenu, ou un ancien
+// réglage repris, ne devient jamais "ultra" tout seul.
 const V3D_QUALITE_CLE = "myktamap_v3d_qualite_v1";
-const V3D_QUALITES = ["desactive", "bas", "moyen", "eleve"];
+const V3D_QUALITES = ["desactive", "bas", "moyen", "eleve", "ultra"];
 const V3D_QUALITE_AVANT = { textures: "myktamap_v3d_textures_v1", hd: "myktamap_v3d_textures_hd_v1",
   enrichi: "myktamap_v3d_rendu_enrichi_v1" };
 function getVue3DQualite() {

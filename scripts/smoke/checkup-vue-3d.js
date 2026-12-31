@@ -83,6 +83,11 @@
 // rien de peint en marche, repos, aucune matière refaite d'une image à l'autre.
 // « Mesurer la 3D » (§ 71, KTA_V3D_SEUL=mesure) : Mode Développeur seulement, rapport sans nom ni place, réglages
 // rendus, vue ou fenêtre fermée en route.
+// Contour relevé au trait (§ 72, KTA_V3D_SEUL=parois-fines) : parois irrégulières à la maille, à 1 cm près, même butée.
+// Ombres portées (§ 73, KTA_V3D_SEUL=ombres) : Ultra seul, sol caché de la lampe assombri, lampe jamais dans une paroi,
+// rien au repos, tout rendu.
+// Calcite (§ 74, KTA_V3D_SEUL=calcite) : par endroits sur la roche seule, mate, écarts inégaux, coupable seule.
+// Miroir d'eau calme (§ 75, KTA_V3D_SEUL=miroir) : Ultra seul, à sa place, discret, aucune passe au repos ni dos à l'eau.
 // Mixte par côté (pilier ou front d'un seul côté, deux côtés, structure dans l'axe : parois, pans de retour, fentes
 // cherchées par rayons, collisions) ; itinéraire en ruban plein (largeur, liseré, chevrons de sens, niveau, étape,
 // 🏁) ; ronds d'intersection de
@@ -17912,9 +17917,10 @@ async function sectionRenduEnrichi(nav) {
       return page.evaluate(async function (o) { window.KtaVue3D.reglerEnrichi(o); await window.__fxImages(12); }, q);
     };
     const TOUS = { occlusion: true, textures: true, lampe: true, parois: true, macon: true, eau: true, mouille: true,
-      roche: true, eboulis: true, sol: true, ciel: true, ouvrages: true, gravats: true };
+      roche: true, eboulis: true, sol: true, ciel: true, ouvrages: true, gravats: true, calcite: true };
     const RIEN = { occlusion: false, textures: false, lampe: false, parois: false, macon: false, eau: false,
-      mouille: false, roche: false, eboulis: false, sol: false, ciel: false, ouvrages: false, gravats: false };
+      mouille: false, roche: false, eboulis: false, sol: false, ciel: false, ouvrages: false, gravats: false,
+      calcite: false };
 
     for (const rendu of ["galerie", "mixte", "structures"]) {
       const n = nom + rendu + " : ";
@@ -17940,7 +17946,8 @@ async function sectionRenduEnrichi(nav) {
           // Relevé sans eau ni tas : `eau`, `mouille` et `eboulis` n'y changent aucun point (§ 64, § 67) ; ni métal ni bois
           // (`ouvrages` : § 68). Structures : les murs sont derrière le regard (§ 66 : devant eux) ; en Mixte, les parois
           // du tube sont bâties.
-          const vu = ["eau", "mouille", "eboulis", "ouvrages"].indexOf(k) < 0 && !(k === "macon" && rendu === "structures");
+          // `calcite` : posée par le shader de la roche redessinée, rien sans elle (§ 74).
+          const vu = ["eau", "mouille", "eboulis", "ouvrages", "calcite"].indexOf(k) < 0 && !(k === "macon" && rendu === "structures");
           verifier((seul.image !== avant.image) === vu, n + "effet « " + k + " » seul " +
             (vu ? "visible" : "sans effet là où rien ne le porte"), seul.enrichi);
           // `roche` : mêmes points, mais les faces de roche gardent des coordonnées de texture d'un seul tenant.
@@ -18170,7 +18177,7 @@ async function sectionArcOmbre(nav) {
 // image et mémoire (géométries, textures) d'une ouverture directe à ce cran ; Bas ↔ Moyen ne refait aucune géométrie.
 // Clavier : les flèches choisissent, les lettres marchent ; choisi au pointeur, le focus revient à la vue. Au
 // téléphone, sur tablette et au PC, en sombre et en clair : menu ≥ 44 px, lisible (pixels), dans l'écran, tuile ouverte.
-const QUALITES = ["desactive", "bas", "moyen", "eleve"];
+const QUALITES = ["desactive", "bas", "moyen", "eleve", "ultra"];
 async function sectionQualite(nav) {
   const moteur = nav.browserType().name(), nom = "§ 63 " + (moteur === "webkit" ? "WebKit " : "");
   console.log("§ 63 — qualité graphique (" + moteur + ")");
@@ -18276,9 +18283,9 @@ async function sectionQualite(nav) {
       o.choix = image();
       poser(A[2], "1");
       o.gagne = window.getVue3DQualite();
-      localStorage.setItem(CLE, "ultra");
+      localStorage.setItem(CLE, "extreme");
       o.inconnu = window.getVue3DQualite();
-      o.refuse = window.setVue3DQualite("ultra");
+      o.refuse = window.setVue3DQualite("extreme");
       A.forEach(function (k) { localStorage.removeItem(k); });
       localStorage.removeItem(CLE);
       o.usine = [window.getVue3DQualite(), window.ktaAppareilTactile()];
@@ -18323,10 +18330,10 @@ async function sectionQualite(nav) {
         await window.__fxOuvrir(1, 0.4, 100, 0, "mixte");
       }, q);
       const d = directs[q] = await releve();
-      verifier(d.cran === q && d.menu === q && d.actives === (q !== "desactive") && d.hd === (q === "moyen" || q === "eleve") &&
-        d.enrichi === (q === "eleve"), nom + q + " : textures " + d.actives + ", HD " + d.hd + ", enrichi " + d.enrichi, d);
+      verifier(d.cran === q && d.menu === q && d.actives === (q !== "desactive") && d.hd === (q === "moyen" || q === "eleve" || q === "ultra") &&
+        d.enrichi === (q === "eleve" || q === "ultra"), nom + q + " : textures " + d.actives + ", HD " + d.hd + ", enrichi " + d.enrichi, d);
     }
-    verifier(new Set(QUALITES.map(function (q) { return directs[q].image; })).size === 4, nom + "quatre crans, quatre images");
+    verifier(new Set(QUALITES.map(function (q) { return directs[q].image; })).size === 5, nom + "cinq crans, cinq images");
     let cran = "eleve";
     const passer = async function (q) {
       const avant = await releve();
@@ -18350,21 +18357,23 @@ async function sectionQualite(nav) {
       }
       // Moins de textures est permis : le voile, vu aux premières images d'une ouverture seulement, est seul à lire les
       // cartes peintes du sol et du ciel en « Élevé ».
-      verifier(r.geo === d.geo && r.tex <= d.tex, n + "ni géométrie ni texture de plus", [d.geo, r.geo, d.tex, r.tex]);
+      // Quitter Ultra : ses ombres ont envoyé à la carte graphique des volumes de la scène que l'œil ne voit pas.
+      verifier((cran === "ultra" ? r.geo <= Math.max(d.geo, directs.ultra.geo) : r.geo === d.geo) && r.tex <= d.tex, n + "ni géométrie ni texture de plus", [d.geo, r.geo, d.tex, r.tex]);
       if ((cran === "bas" && q === "moyen") || (cran === "moyen" && q === "bas")) {
         verifier(r.ids === avant.ids && r.ids.length > 0, n + "aucune géométrie refaite");
       }
       cran = q;
     };
-    // Parcours qui passe au moins une fois par chacun des douze passages. La fin quitte un cran pour Désactivé et y
+    // Parcours qui passe au moins une fois par chacun des vingt passages. La fin quitte un cran pour Désactivé et y
     // revient : 🩸 le programme déjà compilé ne doit pas être repris sans son grain.
-    for (const q of ["desactive", "bas", "desactive", "moyen", "desactive", "eleve", "bas", "moyen", "bas", "eleve", "moyen", "eleve",
+    for (const q of ["ultra", "eleve", "ultra", "moyen", "ultra", "bas", "ultra", "desactive", "ultra", "eleve",
+      "desactive", "bas", "desactive", "moyen", "desactive", "eleve", "bas", "moyen", "bas", "eleve", "moyen", "eleve",
       "moyen", "desactive", "moyen", "eleve", "desactive", "eleve"]) {
       await passer(q);
     }
     const doublon = await page.evaluate(function () {
       const K = window.KtaVue3D;
-      return [K.reglerQualite("eleve"), K.reglerQualite("ultra"), window.getVue3DQualite()];
+      return [K.reglerQualite("eleve"), K.reglerQualite("extreme"), window.getVue3DQualite()];
     });
     verifier(doublon.join() === "eleve,eleve,eleve", nom + "même cran ou cran inconnu : rien ne change", doublon);
 
@@ -18441,7 +18450,7 @@ async function sectionQualite(nav) {
         // Au milieu de la tuile : en bas, le dégradé de l'indice de suite passerait sur le menu.
         await sel.evaluate(function (s) { s.scrollIntoView({ block: "center" }); });
         const m = [];
-        for (const q of ["eleve", "bas", "desactive"]) {
+        for (const q of ["ultra", "eleve", "bas", "desactive"]) {
           await sel.selectOption(q);
           await u.page.waitForTimeout(150);
           m.push(await u.page.evaluate(function () {
@@ -18457,7 +18466,7 @@ async function sectionQualite(nav) {
         }
         const png = await sel.screenshot();
         const c = await u.page.evaluate(contrastes, png.toString("base64"));
-        verifier(m[0].cran === "eleve" && m[1].cran === "bas" && m[0].aide !== m[1].aide && m[0].aide.length > 20,
+        verifier(m[0].cran === "ultra" && m[1].cran === "eleve" && m[2].cran === "bas" && m[0].aide !== m[1].aide && m[0].aide.length > 20,
           n + "le menu change de cran, l'aide suit", m);
         verifier(m.every(function (x) { return x.h >= 44 && x.touche && x.ouvert; }), n + "cible ≥ 44 px, tuile ouverte", m);
         verifier(m.every(function (x) { return x.ecran && x.nom && x.defile && x.large === m[0].large; }),
@@ -18465,7 +18474,7 @@ async function sectionQualite(nav) {
         verifier(c.texte.ratio >= 4.5 && c.fleche.ratio >= 3, n + "cran lisible (" + c.texte.ratio + ":1), flèche visible (" +
           c.fleche.ratio + ":1)", c);
         if (CAPTURES) {
-          for (const q of ["desactive", "eleve"]) {
+          for (const q of ["desactive", "eleve", "ultra"]) {
             await sel.selectOption(q);
             await u.page.waitForTimeout(600);
             await u.page.screenshot({ path: path.join(CAPTURES,
@@ -19190,10 +19199,16 @@ async function sectionRoche(nav) {
     verifier(redessinee.part < 0.15, nom + "coups et fissures ne se répètent pas le long d'un front", redessinee);
 
     // 3. Bancs : à la même hauteur sur deux piliers, à l'altitude du niveau (4 m plus haut : d'autres bancs).
+    // Sans la calcite : une coulée tombée dans le cadre d'un seul pilier fausserait le profil des lits.
+    const calcite = function (oui) {
+      return page.evaluate(async function (o) { window.KtaVue3D.reglerEnrichi({ calcite: o }); await window.__fxImages(8); }, oui);
+    };
+    await calcite(false);
     for (let i = 0; i < 2; i++) { await aller(PILIER[i]); await image("e" + i); }
     const teintes = await page.evaluate(function (r) { return window.__ro.moyenne("e0", r); }, CADRE);
     const alt0 = (await etat()).enrichi.roche;
     await ouvrir("structures", PILIER[0], 1);
+    await calcite(false);
     await image("n1");
     const alt1 = (await etat()).enrichi.roche;
     const profil = function (b) {
@@ -19208,6 +19223,7 @@ async function sectionRoche(nav) {
 
     // 4. Teinte, maçonnerie, butée, stabilité.
     await ouvrir("structures", PILIER[0]);
+    await calcite(false);
     await image("s");
     verifier(await ecart("s", "e0") <= 1, nom + "même image à la réouverture", await ecart("s", "e0"));
     await effet(false);
@@ -19215,6 +19231,7 @@ async function sectionRoche(nav) {
     const T0 = await page.evaluate(function (r) { return window.__ro.moyenne("v", r); }, CADRE);
     verifier(teintes.every(function (v, i) { return v > 0.8 * T0[i] && v < 1.25 * T0[i]; }),
       nom + "clarté et couleur moyennes de la roche peinte gardées", [T0, teintes]);
+    await calcite(true);
     const butee = function () {
       return page.evaluate(async function () {
         const K = window.KtaVue3D, l = [];
@@ -20805,7 +20822,7 @@ async function sectionMesure(nav) {
     }, CORPS);
     console.log("  📏 mesure entière en " + Math.round(duree / 1000) + " s, " + r.n + " lignes");
     verifier(duree < 60000 || moteur === "webkit", nom + "moins d'une minute", duree);
-    verifier(r.sans === 13 && r.n === 4 + 2 + 13 + 1 && r.ms.every(function (x) { return /^\d/.test(x); }),
+    verifier(r.sans === 14 + 2 && r.n === 5 + 2 + 14 + 1 + 2 + 1 && r.ms.every(function (x) { return /^\d/.test(x); }),
       nom + "une ligne chiffrée par cran, finesse et effet", r);
     verifier(!!r.texte && r.texte.split("\n").length >= r.n + 6 && /En bougeant \(Élevé\) : \d+ images/.test(r.texte),
       nom + "rapport copié, marche comprise", r.texte);
@@ -20854,8 +20871,616 @@ async function sectionMesure(nav) {
     await page.click(".kta-v3d-mesurer");
     await page.waitForSelector("#kta-v3d-mesure-copier", { timeout: 120000 });
     const gal = await page.evaluate(function (sel) { return document.querySelectorAll(sel + " tbody tr").length; }, CORPS);
-    verifier(gal === 4 + 2 + 1, nom + "Galerie : crans et finesses seulement", gal);
+    verifier(gal === 5 + 2 + 1, nom + "Galerie : crans et finesses seulement", gal);
     await page.keyboard.press("Escape");
+    await page.evaluate(async function () { await window.KtaVue3D.fermer(); window.setVue3DQualite("bas"); });
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+  } finally { await t.ctx.close(); }
+}
+
+// ── 72. Parois irrégulières d'un contour relevé au trait (vue3dEnrichi.js > _contourAllege, vue3d.js > Lot.mailler ;
+// KTA_V3D_SEUL=parois-fines, Chromium et WebKit) ─────────────────────────────────────────────────────────────────────
+// Relevé FICTIF : un pilier au contour ondulé, un sommet tous les 2 cm. Exigé : autant de colonnes que la maille en
+// demande, pas une par sommet ; la face reste à moins de 1 cm du contour vers le vide, à moins du creux et de la
+// tolérance vers la roche ; aucun rayon ne la traverse ; butée au même endroit ; coupé, la scène d'avant.
+const PAROIS_FINES_SCENE = function () {
+  const P = window.__fxP, pts = [];
+  window.__pfRayon = function (t) {
+    const c = Math.abs(Math.cos(t)) / 2.4, s = Math.abs(Math.sin(t)) / 1.9;
+    return Math.pow(Math.pow(c, 5) + Math.pow(s, 5), -0.2) * (1 + 0.03 * Math.sin(5 * t) + 0.008 * Math.sin(19 * t));
+  };
+  for (let k = 0; k < 700; k++) {
+    const t = k / 700 * 2 * Math.PI, r = window.__pfRayon(t);
+    pts.push(P(6 + Math.cos(t) * r, Math.sin(t) * r));
+  }
+  window.setStructures([{ uid: "st_pf", type: "pilier-1", level: 0, points: pts }]);
+  window.setRoads([{ uid: "tr_pf", type: "principal", level: 0, points: [P(-20, 5), P(20, 5)] }]);
+};
+async function sectionParoisFines(nav) {
+  const moteur = nav.browserType().name(), nom = "§ 72 " + (moteur === "webkit" ? "WebKit " : "");
+  console.log("§ 72 — parois irrégulières d'un contour relevé au trait (" + moteur + ")");
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-parois-fines", [0], { "0": -10 }, { "0": 2.5 }, PAROIS_FINES_SCENE,
+    { reducedMotion: "reduce", viewport: { width: 640, height: 440 } });
+  try {
+    const r = await t.page.evaluate(async function () {
+      const K = window.KtaVue3D, YS = [0.02, 0.4, 0.9, 1.4, 1.9, 2.3];
+      window.setVue3DQualite("eleve");
+      await window.__fxOuvrir(1, 0, 90, 0, "structures");
+      const tirs = function () {   // écart (m) au contour relevé, > 0 : vers la roche
+        const o = { l: [], perce: 0 };
+        for (let i = 0; i < 180; i++) {
+          const a = i / 180 * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a), p = window.__fxP(6 + c * 4.5, s * 4.5);
+          YS.forEach(function (y) {
+            const v = K.rayon(p.x, p.y, y, [-c, 0, -s]).faces[0];
+            if (!v || v.dist > 4) o.perce++; else o.l.push(v.dist - (4.5 - window.__pfRayon(a)));
+          });
+        }
+        return { perce: o.perce, min: Math.min.apply(null, o.l), max: Math.max.apply(null, o.l) };
+      };
+      const butee = async function () {
+        const p = window.__fxP(1, 0.3);
+        K.placer(p.x, p.y, 90);
+        for (let i = 0; i < 40; i++) K.avancer(0.1);
+        await window.__fxImages(3);
+        return JSON.stringify(window.__fxRel(K.etat().pos));
+      };
+      const out = { triangles: K.etat().enrichi.triangles, tirs: tirs(), butee: await butee() };
+      const s1 = JSON.stringify(K.etat({ scene: true }).scene);
+      K.reglerEnrichi({ parois: false });
+      await window.__fxImages(20);
+      out.droit = tirs();
+      out.buteeDroit = await butee();
+      out.change = JSON.stringify(K.etat({ scene: true }).scene) !== s1;
+      return out;
+    });
+    // Écarts lus vers le centre : à un angle, le rayon arrive de biais et l'allonge un peu.
+    // 13 m de contour : une quarantaine de colonnes de douze triangles, au lieu de sept cents.
+    verifier(r.triangles > 150 && r.triangles < 1500, nom + "colonnes à la maille, pas une par sommet relevé", r.triangles);
+    verifier(r.tirs.perce === 0 && r.tirs.min > -0.012 && r.tirs.max > 0.04 && r.tirs.max < 0.16,
+      nom + "creux de 0 à 10 cm, 1 cm au plus vers le vide", r.tirs);
+    verifier(r.change && r.droit.perce === 0 && r.droit.max < 0.02, nom + "coupées : la face relevée", r.droit);
+    verifier(r.butee === r.buteeDroit, nom + "butée au même endroit", [r.butee, r.buteeDroit]);
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+  } finally { await t.ctx.close(); }
+}
+
+// ── 73. Lampe écartée de l'œil et ombres portées (js/vue3dOmbres.js ; KTA_V3D_SEUL=ombres, Chromium et WebKit) ───────
+// Relevé FICTIF : un pilier isolé, un couloir de 1,2 m et sa chatière, un bassin. Exigé : l'effet n'existe qu'au cran
+// Ultra, en Mixte et Structures, et se coupe seul (Ultra sans lui : l'image d'Élevé) ; un point du sol caché de la
+// lampe s'assombrit, un point éclairé non ; la lampe, tenue à la main, n'est jamais derrière une paroi et ne
+// saute pas en marchant ; immobile, la carte d'ombre n'est pas refaite, même devant une eau animée ; vue d'en haut,
+// ni passe ni ombre ; tout est rendu à la fermeture et refait après une perte du contexte.
+const OMBRES_SCENE = function () {
+  const P = window.__fxP;
+  const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+  window.setStructures([rect(3, -0.9, 4.2, 0.3), rect(12, -6, 14, 6), rect(-14, 19, 14, 21.4), rect(-14, 22.6, 14, 25),
+    rect(5, 22, 6, 22.8)].map(function (r, i) { return { uid: "st_om" + i, type: "pilier-1", level: 0, points: r }; }));
+  window.setZones([{ uid: "zn_om", type: "eau", level: 0, profondeurEau: "profonde", points: rect(-14, -4, -4, 4) }]);
+  window.setEditorPoints([{ uid: "pt_om", id: "Chatière fictive", nom: "Chatière fictive", level: 0, tags: ["chatiere"],
+    updatedAt: 1000, x: P(-4, 22).x, y: P(-4, 22).y }]);
+  window.setRoads([{ uid: "tr_om", type: "principal", level: 0, points: [P(-13, 22), P(4.6, 21.7)] }]);
+};
+async function sectionOmbres(nav) {
+  const moteur = nav.browserType().name(), nom = "§ 73 " + (moteur === "webkit" ? "WebKit " : "");
+  console.log("§ 73 — lampe écartée et ombres portées (" + moteur + ")");
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-ombres", [0], { "0": -10 }, { "0": 2.5 }, OMBRES_SCENE,
+    { reducedMotion: "reduce", viewport: { width: 640, height: 440 } });
+  const page = t.page;
+  try {
+    await page.addStyleTag({ content: ".kta-vue3d > *:not(canvas) { visibility: hidden !important; }" });
+    const etat = function () {
+      return page.evaluate(function () {
+        const K = window.KtaVue3D, e = K.etat({ scene: true });
+        return { scene: JSON.stringify(e.scene), o: e.enrichi.portees, cle: e.enrichi.cle, images: e.images, geo: e.geometries, tex: e.textures };
+      });
+    };
+    const cliche = async function () {
+      await page.evaluate(async function () { await window.__fxImages(12); });
+      await page.waitForTimeout(150);
+      const b = await page.screenshot();
+      return { b64: b.toString("base64"), sha: require("crypto").createHash("sha256").update(b).digest("hex") };
+    };
+    const ouvrir = function (cran, rendu, x, z, cap) {
+      return page.evaluate(async function (a) {
+        window.setVue3DQualite(a[0]);
+        await window.__fxOuvrir(a[2], a[3], a[4], 0, a[1]);
+      }, [cran, rendu, x === undefined ? 0 : x, z || 0, cap || 95]);
+    };
+    const regler = function (o) {
+      return page.evaluate(async function (q) { window.KtaVue3D.reglerEnrichi(q); await window.__fxImages(8); }, o);
+    };
+
+    // Où l'effet existe.
+    for (const c of [["eleve", "structures"], ["moyen", "structures"], ["ultra", "galerie"]]) {
+      await ouvrir(c[0], c[1]);
+      const e = await etat();
+      verifier(e.o === null && e.cle.indexOf("ombres") < 0, nom + c.join(" ") + " : rien", e.o);
+    }
+    await ouvrir("eleve", "structures");
+    const eleve = await cliche(), eEleve = await etat();
+    await page.evaluate(async function () { window.KtaVue3D.reglerQualite("ultra"); await window.__fxImages(12); });
+    const ultra = await cliche(), eUltra = await etat();
+    verifier(!!eUltra.o && eUltra.o.carte > 0 && eUltra.o.casters > 0 && eUltra.o.passes > 0 && ultra.sha !== eleve.sha,
+      nom + "Ultra : lampe écartée, carte d'ombre faite, image changée", eUltra.o);
+    verifier(eUltra.scene === eEleve.scene, nom + "géométries d'Élevé");
+    verifier(Math.hypot(eUltra.o.ecart[0], eUltra.o.ecart[1], eUltra.o.ecart[2]) > 0.4, nom + "à la main : lampe loin de l'œil", eUltra.o);
+    await regler({ ombres: false, miroir: false });
+    const sans = await cliche(), eSans = await etat();
+    verifier(eSans.o === null && sans.sha === eleve.sha, nom + "coupé seul : l'image d'Élevé, au pixel", eSans.o);
+    await regler({ ombres: true });
+
+    // Un point du sol caché de la lampe par le pilier, un point éclairé : l'œil voit les deux. Parois droites : le
+    // pilier du calcul est alors celui de l'image.
+    await regler({ parois: false });
+    const droit = await cliche();
+    const pts = await page.evaluate(function () {
+      const K = window.KtaVue3D, p = K.etat().enrichi.portees;
+      let ctx = null;
+      K.greffer({ nom: "v3d-ombres", scene: function (c) { ctx = c; } })();
+      const cam = ctx.camera.position, cv = document.querySelector("#kta-vue3d canvas").getBoundingClientRect();
+      const coin = window.__fxP(0, 0), sc = coin.x ? K.etat().pos.x / cam.x : 1, r = { cache: [], clair: [] };
+      const R = [3, -0.9, 4.2, 0.3].map(function (v, i) { return v + (i % 2 ? coin.y : coin.x) / sc; });
+      const croise = function (ax, az, bx, bz, m) {   // le segment passe à moins de m du pilier
+        for (let i = 0; i <= 200; i++) {
+          const x = ax + (bx - ax) * i / 200, z = az + (bz - az) * i / 200;
+          if (x > R[0] - m && x < R[2] + m && z > R[1] - m && z < R[3] + m) return true;
+        }
+        return false;
+      };
+      for (let x = R[0]; x < R[2] + 4; x += 0.1) {
+        for (let z = R[1] - 3; z < R[3] + 3; z += 0.1) {
+          if (croise(cam.x, cam.z, x, z, 0.03)) continue;
+          const v = new ctx.THREE.Vector3(x, 0, z).project(ctx.camera);
+          if (Math.abs(v.x) > 0.9 || Math.abs(v.y) > 0.9) continue;
+          const q = [Math.round((v.x + 1) / 2 * cv.width), Math.round((1 - v.y) / 2 * cv.height)];
+          if (!croise(p.x, p.z, x, z, 0.12)) r.clair.push(q);
+          else if (croise(p.x, p.z, x, z, -0.05)) r.cache.push(q);
+        }
+      }
+      return r;
+    });
+    const lum = async function (img) {
+      return page.evaluate(async function (a) {
+        const im = new Image(); im.src = "data:image/png;base64," + a[0]; await im.decode();
+        const c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
+        const g = c.getContext("2d"); g.drawImage(im, 0, 0);
+        const m = function (l) {
+          return l.reduce(function (s, q) { const d = g.getImageData(q[0], q[1], 1, 1).data; return s + d[0] + d[1] + d[2]; }, 0) / Math.max(1, l.length) / 3;
+        };
+        return { cache: m(a[1].cache), clair: m(a[1].clair) };
+      }, [img.b64, pts]);
+    };
+    await regler({ ombres: false, miroir: false });
+    const Lu = await lum(droit), Le = await lum(await cliche());
+    await regler({ ombres: true, miroir: true, parois: true });
+    verifier(pts.cache.length > 5 && Lu.cache < Le.cache * 0.75, nom + "sol caché de la lampe : dans l'ombre (" + pts.cache.length + " points)", [Lu, Le]);
+    verifier(pts.clair.length > 50 && Lu.clair > Le.clair * 0.7 && Lu.clair < Le.clair * 1.5,
+      nom + "sol éclairé : aussi clair qu'en Élevé", [Lu, Le]);
+    verifier(Lu.cache > 2, nom + "l'ombre n'est pas noire", Lu);
+
+    // Repos : aucune passe sans mouvement, même quand l'eau animée redessine l'image.
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await ouvrir("ultra", "structures");
+    const repos = await page.evaluate(async function () {
+      const K = window.KtaVue3D, o = {};
+      const attendre = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+      const lire = function () { const e = K.etat(); return [e.images, e.enrichi.portees.passes]; };
+      await attendre(600);
+      o.sec = lire(); await attendre(700); o.sec1 = lire();
+      const d = window.__fxP(-2.5, 0);
+      K.placer(d.x, d.y, 270); await window.__fxImages(20); await attendre(300);
+      o.eau = lire(); await attendre(900); o.eau1 = lire();
+      const p = window.__fxP(-2.4, 0);
+      K.placer(p.x, p.y, 270); await window.__fxImages(3);
+      o.pas = lire();
+      return o;
+    });
+    verifier(repos.sec[0] === repos.sec1[0] && repos.sec[1] === repos.sec1[1], nom + "immobile : ni image ni passe", repos);
+    verifier(repos.eau[1] === repos.eau1[1] && repos.eau1[0] > repos.eau[0], nom + "devant l'eau, immobile : la carte d'ombre n'est pas refaite (" +
+      (repos.eau1[0] - repos.eau[0]) + " images)", repos);
+    verifier(repos.pas[1] > repos.eau1[1], nom + "un pas : carte refaite", repos);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await ouvrir("ultra", "structures");
+
+    // La lampe jamais derrière une paroi : rien entre l'œil et elle, ni juste après elle ; pas de saut en marchant.
+    {
+      const m = await page.evaluate(async function () {
+        const K = window.KtaVue3D, o = { n: 0, dedans: [], saut: 0, min: 9, max: 0, rampe: 0 };
+        let av = null;
+        const juger = function (suite) {
+          const e = K.etat(), p = e.enrichi.portees, T = p.oeil;
+          const v = [p.x - T[0], p.y - T[1], p.z - T[2]], d = Math.hypot(v[0], v[1], v[2]);
+          o.n++;
+          o.min = Math.min(o.min, d); o.max = Math.max(o.max, d);
+          if (d > 0.01) {
+            const f = K.rayon(e.pos.x, e.pos.y, T[1], [v[0] / d, v[1] / d, v[2] / d]).faces[0];
+            if (f && f.dist < d + 0.02) o.dedans.push([window.__fxRel(e.pos), Math.round(e.cap), +d.toFixed(2), +f.dist.toFixed(2)]);
+          }
+          if (suite && av) o.saut = Math.max(o.saut, Math.hypot(p.ecart[0] - av[0], p.ecart[1] - av[1], p.ecart[2] - av[2]));
+          av = p.ecart;
+        };
+        // Partout où l'on peut se tenir, dans tous les sens.
+        for (const q of [[0, 0], [2.6, -0.3], [3.6, 0.7], [4.6, -0.3], [11.6, 0], [0, 21.8], [0, 22.2], [4.6, 21.7], [5.5, 21.6],
+          [-3, 22], [-4, 22], [-4.7, 22], [-9, 0], [-13, 21.7]]) {
+          for (let cap = 0; cap < 360; cap += 30) {
+            const d = window.__fxP(q[0], q[1]);
+            K.placer(d.x, d.y, cap);
+            await window.__fxImages(1);
+            juger(false);
+          }
+        }
+        // Marche : le couloir et sa chatière, puis le pilier frôlé.
+        for (const l of [[-12, 22, 4.4, 21.7, 90], [1, 0.75, 6, 0.75, 90]]) {
+          const n = 160;
+          av = null;
+          for (let i = 0; i <= n; i++) {
+            const d = window.__fxP(l[0] + (l[2] - l[0]) * i / n, l[1] + (l[3] - l[1]) * i / n);
+            K.placer(d.x, d.y, l[4]);
+            await window.__fxImages(1);
+            juger(i > 2);
+          }
+        }
+        return o;
+      });
+      verifier(m.dedans.length === 0, nom + "lampe jamais dans une paroi ni derrière (" + m.n + " places)", m.dedans.slice(0, 6));
+      verifier(m.saut < 0.15, nom + "lampe : aucun saut en marchant (" + m.saut.toFixed(3) + " m par pas de 10 cm)", m);
+      verifier(m.min < 0.1 && m.max > 0.4, nom + "lampe : elle se rapproche de l'œil quand la place manque",
+        [m.min, m.max]);
+    }
+
+    // Vue d'en haut : ni passe ni ombre ; retour.
+    const haut = await page.evaluate(async function () {
+      const K = window.KtaVue3D, lire = function () { const p = K.etat().enrichi.portees; return [p.passes, p.force, p.ecart]; };
+      K.basculerVue(); await window.__fxImages(30);
+      const a = lire();
+      K.panner(40, 20); await window.__fxImages(20);
+      const b = lire();
+      K.basculerVue(); await window.__fxImages(30);
+      return [a, b, lire()];
+    });
+    verifier(haut[0][1] === 0 && haut[0][0] === haut[1][0] && haut[2][1] > 0 && haut[2][0] > haut[1][0],
+      nom + "vue d'en haut : ni passe ni ombre, elles reviennent à hauteur d'yeux", haut);
+
+    // Contexte perdu puis repris, fermeture, mémoire.
+    await ouvrir("ultra", "structures");
+    const m1 = await etat();
+    const reprise = await page.evaluate(async function () {
+      const K = window.KtaVue3D, cv = document.querySelector("#kta-vue3d canvas"), attendre = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+      const gl = cv.getContext("webgl2") || cv.getContext("webgl"), x = gl && gl.getExtension("WEBGL_lose_context");
+      if (!x) return null;
+      x.loseContext(); await attendre(400);
+      const perdu = K.etat().perdu;
+      x.restoreContext(); await attendre(900);
+      await window.__fxImages(30);
+      const p = K.etat().enrichi.portees;
+      return { perdu: perdu, o: p, repris: !K.etat().perdu };
+    });
+    verifier(!reprise || (reprise.perdu && reprise.repris && reprise.o && reprise.o.passes > 0 && reprise.o.carte > 0),
+      nom + "contexte perdu puis repris : ombres refaites", reprise);
+    await ouvrir("ultra", "structures");
+    const m2 = await etat();
+    verifier(m1.geo === m2.geo && m1.tex === m2.tex, nom + "rouvrir ne garde rien de plus en mémoire", [m1.geo, m2.geo, m1.tex, m2.tex]);
+    const tours = await page.evaluate(async function () {
+      const K = window.KtaVue3D, l = [];
+      for (let i = 0; i < 8; i++) {
+        K.reglerQualite(i % 2 ? "ultra" : "eleve"); await window.__fxImages(6);
+        const e = K.etat(); l.push([e.geometries, e.textures]);
+      }
+      return l;
+    });
+    verifier(String(tours[0]) === String(tours[6]) && String(tours[1]) === String(tours[7]) && tours[0][1] < tours[1][1],
+      nom + "Élevé rend la carte d'ombre, sans rien accumuler", tours);
+    await page.evaluate(async function () { await window.KtaVue3D.fermer(); window.setVue3DQualite("bas"); });
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+  } finally { await t.ctx.close(); }
+}
+
+// ── 74. Calcite et traînées humides (js/vue3dCalcite.js ; KTA_V3D_SEUL=calcite, Chromium et WebKit) ─────────────────
+// Relevé FICTIF : deux longues parois de roche à 5 m, un mur maçonné. Exigé, aux crans Élevé et Ultra seulement : des
+// coulées par endroits, à écarts inégaux, jamais partout ; la roche seule en porte (ni sol, ni ciel, ni maçonnerie) ;
+// mate : à peine plus claire que la pierre, aucun pixel blanc de plus la lampe à fond ; géométries inchangées ; coupée
+// seule, l'image d'avant et sa texture rendue ; sans la roche redessinée, rien.
+const CALCITE_SCENE = function () {
+  const P = window.__fxP;
+  const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+  window.setStructures([rect(-48, 2.5, 48, 8), rect(-48, -8, 48, -2.5)].map(function (r, i) {
+    return { uid: "st_ca" + i, type: "pilier-1", level: 0, points: r };
+  }).concat([{ uid: "st_cam", type: "mur-ligne", level: 0, points: [P(-30, 14), P(-10, 14)] }]));
+};
+async function sectionCalcite(nav) {
+  const moteur = nav.browserType().name(), nom = "§ 74 " + (moteur === "webkit" ? "WebKit " : "");
+  console.log("§ 74 — calcite et traînées humides (" + moteur + ")");
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-calcite", [0], { "0": -10 }, { "0": 2.4 }, CALCITE_SCENE,
+    { reducedMotion: "reduce", viewport: { width: 360, height: 260 } });
+  const page = t.page;
+  try {
+    await page.addStyleTag({ content: ".kta-vue3d > *:not(canvas) { visibility: hidden !important; }" });
+    const ouvrir = function (cran, rendu) {
+      return page.evaluate(async function (a) {
+        window.setVue3DQualite(a[0]);
+        await window.__fxOuvrir(-40, 0, 180, 0, a[1]);
+      }, [cran, rendu]);
+    };
+    const regler = function (o) {
+      return page.evaluate(async function (q) { window.KtaVue3D.reglerEnrichi(q); await window.__fxImages(8); }, o);
+    };
+    const etat = function () {
+      return page.evaluate(function () {
+        const e = window.KtaVue3D.etat({ scene: true });
+        return { scene: JSON.stringify(e.scene), cle: e.enrichi.cle, c: e.enrichi.calcite, tex: e.textures,
+          prog: (e.enrichi.programmesRoche || []).join() };
+      });
+    };
+    const cliche = async function (x, z, cap) {
+      await page.evaluate(async function (a) {
+        const d = window.__fxP(a[0], a[1]);
+        window.KtaVue3D.placer(d.x, d.y, a[2]);
+        await window.__fxImages(3);
+      }, [x, z, cap]);
+      return (await page.screenshot()).toString("base64");
+    };
+    // Écart entre deux suites d'images : part de pixels changés, clarté des pixels changés avec / sans, blancs, bas et haut.
+    const comparer = function (avec, sans) {
+      return page.evaluate(async function (a) {
+        const lire = async function (b) {
+          const im = new Image(); im.src = "data:image/png;base64," + b; await im.decode();
+          const c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
+          const g = c.getContext("2d"); g.drawImage(im, 0, 0);
+          return g.getImageData(0, 0, im.width, im.height);
+        };
+        const out = [];
+        for (let i = 0; i < a[0].length; i++) {
+          const p = await lire(a[0][i]), q = await lire(a[1][i]), A = p.data, B = q.data, W = p.width, H = p.height;
+          const r = { n: 0, plus: 0, blancs: 0, bord: 0, a: 0, b: 0 };
+          for (let k = 0; k < A.length; k += 4) {
+            const u = A[k] + A[k + 1] + A[k + 2], v = B[k] + B[k + 1] + B[k + 2], y = Math.trunc(k / 4 / W);
+            r.blancs += (Math.min(A[k], A[k + 1], A[k + 2]) > 249) - (Math.min(B[k], B[k + 1], B[k + 2]) > 249);
+            if (Math.abs(u - v) < 9) continue;
+            r.n++; r.a += u; r.b += v;
+            if (y > H * 0.93 || y < H * 0.05) r.bord++;
+          }
+          out.push({ part: r.n / (W * H), clair: r.b ? r.a / r.b : 1, blancs: r.blancs, bord: r.bord });
+        }
+        return out;
+      }, [avec, sans]);
+    };
+
+    for (const c of [["moyen", "structures"], ["eleve", "galerie"]]) {
+      await ouvrir(c[0], c[1]);
+      const e = await etat();
+      verifier(e.c === null && e.cle.indexOf("calcite") < 0, nom + c.join(" ") + " : rien", [e.cle, e.c]);
+    }
+    await ouvrir("ultra", "structures");
+    const eU = await etat();
+    verifier(!!eU.c, nom + "Ultra : en vigueur", eU.c);
+    await ouvrir("eleve", "structures");
+    const e1 = await etat();
+    verifier(!!e1.c && /-r-c/.test(e1.prog), nom + "Élevé : en vigueur, shader de la roche", [e1.c, e1.prog]);
+
+    // Le long des deux parois, un regard tous les 2 m.
+    const places = [];
+    for (let x = -42; x <= 42; x += 3) { places.push([x, -1, 180]); places.push([x, 1, 0]); }
+    const serie = async function () { const l = []; for (const p of places) l.push(await cliche(p[0], p[1], p[2])); return l; };
+    await cliche(places[0][0], places[0][1], places[0][2]);   // la première place finit de se construire
+    await page.waitForTimeout(500);
+    const avec = await serie();
+    await regler({ calcite: false });
+    const e0 = await etat(), sans = await serie();
+    await regler({ calcite: true });
+    const e2 = await etat();
+    await cliche(places[0][0], places[0][1], places[0][2]);
+    await page.waitForTimeout(500);   // les ombres au sol de cette place reviennent, une par image
+    const encore = await cliche(places[0][0], places[0][1], places[0][2]);
+    verifier(e0.c === null && e0.tex < e1.tex && e0.scene === e1.scene, nom + "coupée seule : texture rendue, géométries inchangées",
+      [e0.tex, e1.tex]);
+    const memes = (await comparer([encore], [avec[0]]))[0];
+    verifier(!!e2.c && memes.part < 0.001, nom + "rallumée : la même au même endroit", [e2.c, memes]);
+    const r = await comparer(avec, sans), vues = r.filter(function (x) { return x.part > 0.01; }).length;
+    verifier(vues >= places.length * 0.15 && vues <= places.length * 0.85, nom + "par endroits, ni nulle part ni partout (" + vues +
+      " vues sur " + places.length + ")", r.map(function (x) { return +x.part.toFixed(3); }));
+    const forts = r.filter(function (x) { return x.part > 0.01; });
+    verifier(forts.every(function (x) { return x.clair < 1.35 && x.clair > 0.6; }), nom + "à peine plus claire que la pierre, traînées un peu plus sombres",
+      forts.map(function (x) { return +x.clair.toFixed(2); }));
+    verifier(r.every(function (x) { return x.bord === 0; }), nom + "ni le sol ni le ciel ne changent", r.map(function (x) { return x.bord; }));
+    // Écarts entre deux coulées le long d'une paroi : inégaux.
+    const rang = r.filter(function (x, i) { return i % 2 === 0; }).map(function (x) { return x.part > 0.004; });
+    const suites = [];
+    rang.forEach(function (v, i) { if (i && v === rang[i - 1]) suites[suites.length - 1]++; else suites.push(1); });
+    verifier(new Set(suites).size >= 2, nom + "aucune cadence le long d'une paroi", suites);
+
+    // Lampe à fond, au plus près de la vue la plus chargée : aucun blanc de plus (mate).
+    const i = r.reduce(function (m, x, k) { return x.part > r[m].part ? k : m; }, 0), pl = places[i];
+    await page.evaluate(function () { window.KtaVue3D.reglerLampe(300); });
+    const f1 = [], f0 = [], pres = [[pl[0], pl[2] ? 1.2 : -1.2, pl[2]], [pl[0] - 1.5, pl[2] ? 1.7 : -1.7, pl[2] ? 110 : 70]];
+    for (const p of pres) f1.push(await cliche(p[0], p[1], p[2]));
+    await regler({ calcite: false });
+    for (const p of pres) f0.push(await cliche(p[0], p[1], p[2]));
+    const fort = await comparer(f1, f0);
+    verifier(fort.every(function (x) { return x.blancs <= 360 * 260 * 0.01; }), nom + "lampe à 300 %, de près et en rasant : pas d'éclat blanc",
+      fort);
+    await regler({ calcite: true, roche: false });
+    verifier((await etat()).c === null, nom + "sans la roche redessinée : rien");
+    await regler({ roche: true });
+    const mur1 = await cliche(-20, 11.6, 180);
+    await regler({ calcite: false });
+    const mur0 = await cliche(-20, 11.6, 180);
+    verifier(mur1 === mur0, nom + "un mur maçonné n'en porte pas");
+    await page.evaluate(async function () { await window.KtaVue3D.fermer(); window.setVue3DQualite("bas"); });
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+  } finally { await t.ctx.close(); }
+}
+
+// ── 75. Miroir d'eau calme (js/vue3dMiroir.js ; KTA_V3D_SEUL=miroir, Chromium et WebKit) ────────────────────────────
+// Relevé FICTIF : un bassin avec un pilier dedans, un second bassin au fond d'un sol abaissé. Exigé : au cran Ultra
+// seulement, en Mixte et Structures, coupable seul (géométries inchangées) ; le pilier se voit dans l'eau à la place où un
+// miroir le mettrait ; discret, plus faible de près que de loin et sous une lampe au-delà de 100 % ; aucune passe dos à
+// l'eau, vue d'en haut, ni immobile devant l'eau animée ; il s'éteint entre deux eaux de hauteurs différentes ; tout est rendu, contexte perdu compris.
+const MIROIR_SCENE = function () {
+  const P = window.__fxP;
+  const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+  window.setStructures([rect(9, -1.4, 10.4, 1), rect(18, -8, 20, 6), rect(2, -9, 18, -6)].map(function (r, i) {
+    return { uid: "st_mi" + i, type: "pilier-1", level: 0, points: r };
+  }));
+  window.setZones([{ uid: "zn_mi_a", type: "eau", level: 0, profondeurEau: "genoux", points: rect(4, -5, 17, 5) },
+    { uid: "zn_mi_s", type: "masse-sol", level: 0, comble: -0.5, points: rect(4, 8, 17, 18) },
+    { uid: "zn_mi_b", type: "eau", level: 0, profondeurEau: "genoux", points: rect(6, 9, 15, 16) }]);
+};
+async function sectionMiroir(nav) {
+  const moteur = nav.browserType().name(), nom = "§ 75 " + (moteur === "webkit" ? "WebKit " : "");
+  console.log("§ 75 — miroir d'eau calme (" + moteur + ")");
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-miroir", [0], { "0": -10 }, { "0": 2.5 }, MIROIR_SCENE,
+    { reducedMotion: "reduce", viewport: { width: 640, height: 440 } });
+  const page = t.page;
+  try {
+    await page.addStyleTag({ content: ".kta-vue3d > *:not(canvas) { visibility: hidden !important; }" });
+    const ouvrir = function (cran, rendu, x, z, cap) {
+      return page.evaluate(async function (a) {
+        window.setVue3DQualite(a[0]);
+        await window.__fxOuvrir(a[2], a[3], a[4], 0, a[1]);
+      }, [cran, rendu, x, z, cap]);
+    };
+    const regler = function (o) {
+      return page.evaluate(async function (q) { window.KtaVue3D.reglerEnrichi(q); await window.__fxImages(8); }, o);
+    };
+    const etat = function () {
+      return page.evaluate(function () {
+        const e = window.KtaVue3D.etat({ scene: true });
+        return { scene: JSON.stringify(e.scene), m: e.enrichi.miroir, cle: e.enrichi.cle, geo: e.geometries, tex: e.textures };
+      });
+    };
+    const cliche = async function () {
+      await page.evaluate(async function () { await window.__fxImages(12); });
+      await page.waitForTimeout(150);
+      return (await page.screenshot()).toString("base64");
+    };
+    for (const c of [["moyen", "structures"], ["eleve", "structures"], ["ultra", "galerie"]]) {
+      await ouvrir(c[0], c[1], 2, 0, 90);
+      const e = await etat();
+      verifier(e.m === null && e.cle.indexOf("miroir") < 0, nom + c.join(" ") + " : rien", [e.cle, e.m]);
+    }
+    await ouvrir("ultra", "structures", 4.6, 0, 90);
+    await regler({ ombres: false });
+    const avec = await cliche(), e1 = await etat();
+    verifier(!!e1.m && e1.m.passes > 0 && e1.m.force > 0.1 && e1.m.l <= 320 && e1.m.triangles > 0, nom + "Ultra devant l'eau : miroir fait, passe réduite", e1.m);
+    await regler({ miroir: false });
+    const sans = await cliche(), e2 = await etat();
+    verifier(e2.m === null && e2.scene === e1.scene && e2.tex < e1.tex, nom + "coupé seul : cible rendue, géométries inchangées", [e2.m, e1.tex, e2.tex]);
+    // Dos à l'eau : son animation suit l'horloge, deux images devant elle ne sont jamais les mêmes.
+    const tourner = function (cap, cran) {
+      return page.evaluate(async function (a) {
+        const K = window.KtaVue3D, d = K.etat().pos;
+        K.placer(d.x, d.y, a[0]);
+        K.reglerQualite(a[1]);
+        await window.__fxImages(12);
+      }, [cap, cran]);
+    };
+    await tourner(270, "ultra");
+    const dosUltra = await cliche();
+    await tourner(270, "eleve");
+    verifier(dosUltra === await cliche(), nom + "sans lui ni les ombres : l'image d'Élevé, au pixel");
+    await tourner(90, "ultra");
+    // Points de l'eau où un miroir met la face du pilier.
+    const pts = await page.evaluate(function (y) {
+      let ctx = null;
+      window.KtaVue3D.greffer({ nom: "v3d-miroir", scene: function (c) { ctx = c; } })();
+      const cam = ctx.camera.position, cv = document.querySelector("#kta-vue3d canvas").getBoundingClientRect();
+      const o = window.__fxP(0, 0), sc = window.KtaVue3D.etat().pos.x / cam.x, r = [];
+      const ecran = function (x, yy, z) {
+        const v = new ctx.THREE.Vector3(x, yy, z).project(ctx.camera);
+        return [Math.round((v.x + 1) / 2 * cv.width), Math.round((1 - v.y) / 2 * cv.height)];
+      };
+      for (let z = -1.1; z <= 0.7; z += 0.1) {
+        for (let h = 0.4; h <= 1.6; h += 0.1) {
+          const X = o.x / sc + 9, Z = o.y / sc + z, k = (cam.y - y) / (cam.y - y + h - y);
+          const q = ecran(cam.x + (X - cam.x) * k, y, cam.z + (Z - cam.z) * k);
+          if (q[0] >= 0 && q[0] < cv.width && q[1] >= 0 && q[1] < cv.height) r.push(q);
+        }
+      }
+      return r;
+    }, e1.m.y);
+    const comparer = function (avec, sans, pts) { return page.evaluate(async function (a) {
+      const lire = async function (b) {
+        const im = new Image(); im.src = "data:image/png;base64," + b; await im.decode();
+        const c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
+        const g = c.getContext("2d"); g.drawImage(im, 0, 0);
+        return g.getImageData(0, 0, im.width, im.height);
+      };
+      const A = await lire(a[0]), B = await lire(a[1]), o = { max: 0, moy: 0 };
+      const val = function (I, q) { const i = (q[1] * I.width + q[0]) * 4; return (I.data[i] + I.data[i + 1] + I.data[i + 2]) / 3; };
+      const m = function (l) { return l.reduce(function (s, q) { return s + val(A, q) - val(B, q); }, 0) / l.length; };
+      for (let y = 0; y < A.height; y++) {
+        for (let x = 0; x < A.width; x++) { const d = Math.abs(val(A, [x, y]) - val(B, [x, y])); o.max = Math.max(o.max, d); o.moy += d; }
+      }
+      o.moy /= A.width * A.height; o.reflet = m(a[2]); o.n = a[2].length;
+      return o;
+    }, [avec, sans, pts]); };
+    const L = await comparer(avec, sans, pts);
+    verifier(L.n > 50 && L.reflet > 5 && L.reflet > L.moy * 4, nom + "le pilier se voit dans l'eau, là où un miroir le mettrait", L);
+    verifier(L.max < 110 && L.moy < 4, nom + "discret", L);
+    // Lampe au-delà de 100 % : la force baisse, le reflet d'une paroi très éclairée reste discret.
+    await regler({ miroir: true });
+    const forces = await page.evaluate(async function () {
+      const K = window.KtaVue3D, r = [];
+      for (const p of [60, 100, 150, 200, 300, 100]) {
+        K.reglerLampe(p); await window.__fxImages(12);
+        r.push(K.etat().enrichi.miroir.force);
+      }
+      K.reglerLampe(300); await window.__fxImages(12);
+      return r;
+    });
+    const fort = await cliche();
+    await regler({ miroir: false });
+    const L3 = await comparer(fort, await cliche(), pts);
+    await page.evaluate(function () { window.KtaVue3D.reglerLampe(100); });
+    verifier(forces[0] === forces[1] && forces[5] === forces[1] && Math.abs(forces[1] - e1.m.force) < 1e-6, nom + "jusqu'à 100 % de lampe : même force", forces);
+    verifier(forces[2] < forces[1] * 0.5 && forces[3] < forces[2] && forces[4] < forces[1] * 0.12 && forces[4] > 0,
+      nom + "au-delà : la force baisse avec le carré de la lampe", forces);
+    verifier(L3.reflet < L.reflet, nom + "lampe à 300 % : reflet plus faible qu'à 100 %", [L.reflet, L3.reflet, L3.moy]);
+    await regler({ miroir: true, ombres: true });
+
+    // Passes : dos à l'eau, immobile, un pas ; l'eau animée redessine l'image, pas le miroir.
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await ouvrir("ultra", "structures", 2, 0, 270);
+    const passes = await page.evaluate(async function () {
+      const K = window.KtaVue3D, o = {};
+      const attendre = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+      const lire = function () { const e = K.etat(); return [e.images, e.enrichi.miroir.passes, e.enrichi.miroir.force, e.enrichi.miroir.y]; };
+      const aller = async function (x, z, cap) { const d = window.__fxP(x, z); K.placer(d.x, d.y, cap); await window.__fxImages(20); await attendre(400); };
+      o.dos = lire(); await aller(1.5, 0.5, 270); o.dos1 = lire();
+      await aller(3, 0, 90); o.face = lire(); await attendre(900); o.repos = lire();
+      await aller(3.1, 0, 90); o.pas = lire();
+      await aller(10.5, 5.2, 0); o.pres = lire();
+      await aller(8, 7.2, 90); o.deux = lire();
+      await aller(10, 8.6, 180); o.bas = lire();
+      K.basculerVue(); await window.__fxImages(30); o.haut = lire();
+      K.panner(30, 10); await window.__fxImages(20); o.haut1 = lire();
+      K.basculerVue(); await window.__fxImages(30);
+      return o;
+    });
+    verifier(passes.dos1[1] === passes.dos[1] && passes.dos1[2] === 0, nom + "dos à l'eau : aucune passe", passes);
+    verifier(passes.face[1] > passes.dos1[1] && passes.repos[1] === passes.face[1] && passes.repos[0] > passes.face[0],
+      nom + "immobile : l'eau s'anime (" + (passes.repos[0] - passes.face[0]) + " images), le miroir n'est pas refait", passes);
+    verifier(passes.pas[1] > passes.repos[1], nom + "un pas : refait", passes);
+    verifier(passes.deux[2] < passes.pres[2] * 0.9, nom + "entre deux eaux de hauteurs différentes : affaibli", [passes.pres, passes.deux]);
+    verifier(passes.bas[2] === 0 || passes.bas[3] < passes.pres[3] - 0.3, nom + "devant l'eau du bas : sa hauteur à elle", [passes.pres, passes.bas]);
+    verifier(passes.haut[2] === 0 && passes.haut1[1] === passes.haut[1], nom + "vue d'en haut : ni reflet ni passe", passes);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+
+    await ouvrir("ultra", "structures", 4.6, 0, 90);
+    const m1 = await etat();
+    const reprise = await page.evaluate(async function () {
+      const K = window.KtaVue3D, cv = document.querySelector("#kta-vue3d canvas"), attendre = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+      const gl = cv.getContext("webgl2") || cv.getContext("webgl"), x = gl && gl.getExtension("WEBGL_lose_context");
+      if (!x) return null;
+      x.loseContext(); await attendre(400);
+      x.restoreContext(); await attendre(900);
+      await window.__fxImages(30);
+      return { repris: !K.etat().perdu, m: K.etat().enrichi.miroir };
+    });
+    verifier(!reprise || (reprise.repris && reprise.m && reprise.m.passes > 0 && reprise.m.force > 0), nom + "contexte perdu puis repris : miroir refait", reprise);
+    await ouvrir("ultra", "structures", 4.6, 0, 90);
+    const m2 = await etat();
+    verifier(m1.geo === m2.geo && m1.tex === m2.tex, nom + "rouvrir ne garde rien de plus en mémoire", [m1.geo, m2.geo, m1.tex, m2.tex]);
     await page.evaluate(async function () { await window.KtaVue3D.fermer(); window.setVue3DQualite("bas"); });
     verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
   } finally { await t.ctx.close(); }
@@ -30534,7 +31159,8 @@ async function sectionCapture(nav) {
       SEUL === "niveau-noye-3d" || SEUL === "ciel-eau" || SEUL === "eau-sol-abaisse" || SEUL === "eau-pentes" ||
       SEUL === "eau-creux-bord" || SEUL === "eau-decoupe" || SEUL === "rendu-enrichi" || SEUL === "arc-ombre" ||
       SEUL === "qualite" || SEUL === "eau-enrichie" || SEUL === "roche" || SEUL === "macon-irreguliere" || SEUL === "matieres" || SEUL === "ouvrages" ||
-      SEUL === "gravats" || SEUL === "avance" || SEUL === "mesure" ||
+      SEUL === "gravats" || SEUL === "avance" || SEUL === "mesure" || SEUL === "parois-fines" || SEUL === "ombres" ||
+      SEUL === "calcite" || SEUL === "miroir" ||
       SEUL === "remonter-mixte" || SEUL === "colimacon-trou" || SEUL === "colimacon-saut" || SEUL === "restes-trou" ||
       SEUL === "entremeles" || SEUL === "dalle" || SEUL === "dalle-dessus" || SEUL === "dalle-epaisseur" ||
       SEUL === "plafond-debouche" || SEUL === "tranche-puits" || SEUL === "margelle" || SEUL === "zonejonction" ||
@@ -37152,13 +37778,15 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "eau-pentes") await sectionEauPentes(nav);
     if (!SEUL || SEUL === "rendu-enrichi" || SEUL === "arc-ombre" || SEUL === "qualite" ||
       SEUL === "eau-enrichie" || SEUL === "roche" || SEUL === "macon-irreguliere" || SEUL === "matieres" ||
-      SEUL === "ouvrages" || SEUL === "gravats" || SEUL === "avance" || SEUL === "mesure") {
+      SEUL === "ouvrages" || SEUL === "gravats" || SEUL === "avance" || SEUL === "mesure" || SEUL === "parois-fines" ||
+      SEUL === "ombres" || SEUL === "calcite" || SEUL === "miroir") {
       const sectionsEn = [["rendu-enrichi", sectionRenduEnrichi], ["arc-ombre", sectionArcOmbre],
         ["qualite", sectionQualite],
         ["eau-enrichie", sectionEauEnrichie], ["roche", sectionRoche],
         ["macon-irreguliere", sectionMaconIrreguliere], ["matieres", sectionMatieres],
         ["ouvrages", sectionOuvrages], ["gravats", sectionGravats], ["avance", sectionAvance],
-        ["mesure", sectionMesure]].filter(function (s) { return !SEUL || SEUL === s[0]; });
+        ["mesure", sectionMesure], ["parois-fines", sectionParoisFines], ["ombres", sectionOmbres],
+        ["calcite", sectionCalcite], ["miroir", sectionMiroir]].filter(function (s) { return !SEUL || SEUL === s[0]; });
       for (const s of sectionsEn) await s[1](nav);
       const wkEn = await lancerNavigateur.lancerMoteur("webkit");
       if (wkEn) {
@@ -37169,7 +37797,7 @@ async function sectionCapture(nav) {
           return c;
         };
         try { for (const s of sectionsEn) await s[1](wkEn); } finally { await wkEn.close(); }
-      } else console.log("  ℹ️ WebKit absent : § 62 à § 71 jouées sous Chromium seul");
+      } else console.log("  ℹ️ WebKit absent : § 62 et suivantes jouées sous Chromium seul");
     }
     if (!SEUL || SEUL === "restes-trou" || SEUL === "remonter-mixte") await sectionRemonterMixte(nav);
     if (!SEUL || SEUL === "restes-trou" || SEUL === "colimacon-trou") await sectionColimaconTrou(nav);
