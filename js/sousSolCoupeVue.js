@@ -6,10 +6,11 @@
 
 // sousSolCoupeVue.js — « Coupe du terrain » (outil Sous-sol) : la coupe telle qu'elle se lit. Dessin, repère qui suit le doigt, forage,
 //   couche ou point touché, légende, réserves, liste, image à enregistrer.
-// Expose window.KtaCoupeVue : montrer(cadre, D, o), forme(changer, geste), choisir(o), perimer(oui), fermer(), btn(geste, html, classe, off), etat().
+// Expose window.KtaCoupeVue : montrer(cadre, D, o), forme(changer, geste), choisir(o), perimer(oui), fermer(), btn(geste, html, classe, off),
+//   textes(D, o) → { T, fond } (de quoi redessiner cette coupe ailleurs : sousSolBloc.js), nomFormation(rang), etat().
 //   D = { L, profil, forages, points, niveaux, fond, exclus } (sousSolCoupeCalcul.js, sousSolCouches.js ; un forage décrit : sousSolCoupeDessin.js).
 //   o = { ecart, multi, plan, notes [texte], cherche (les forages ont été reçus et sont montrés), relief ("lidar" | "rge"), dateIgn, dateBrgm, dateSol, HTML déjà
-//   sûr : reglages (calques, écart, ce qu'une recherche apporterait), galeries, avert ; auSol [texte] : les manques de la recherche, pour
+//   sûr : bloc (la vue en 3D), reglages (calques, écart, ce qu'une recherche apporterait), galeries, avert ; auSol [texte] : les manques de la recherche, pour
 //   l'image ; surRepere(d), surChoix(objet | null, poser) }.
 // UN SEUL nœud pour toutes les formes (à côté de la carte, plein écran, carte entière) : changer de forme pose une classe (sousSolCoupe.js),
 //   rien n'est refait, donc ni le forage lu, ni la couche, ni le défilement ne se perdent. `montrer` rappelé refait le contenu et les garde aussi.
@@ -145,7 +146,7 @@
     return '<div class="kta-coupe-vue" role="slider" tabindex="0" aria-label="' + esc(_t("repere")) + '" aria-valuemin="0" aria-valuemax="' + Math.round(c.L) +
         '"><canvas aria-hidden="true"></canvas><i class="kta-coupe-curseur"><b hidden></b></i><i class="kta-coupe-marque" hidden></i></div>' +
       '<p class="kta-coupe-lecture" aria-live="polite"></p>' +
-      (c.forages.length || c.points.length || c.fond ? '<div class="kta-coupe-passe" role="status"></div>' : "") + o.reglages +
+      (c.forages.length || c.points.length || c.fond ? '<div class="kta-coupe-passe" role="status"></div>' : "") + o.bloc + o.reglages +
       '<p class="kta-coupe-reserve">' + esc(_reserve(c, o)) + "</p>" +
       (c.fond ? '<label class="kta-coupe-fond-choix"><input type="checkbox" name="kta-coupe-fond"' + (_montrerFond ? " checked" : "") + "><span>" +
         esc(_t("fond")) + '<small class="kta-tx-muted">' + esc(_t("fondAide")) + "</small></span></label>" : "") +
@@ -463,7 +464,8 @@
   }
 
   window.KtaCoupeVue = {
-    montrer: montrer, forme: forme, choisir: choisir, perimer: perimer, fermer: fermer, btn: btn,
+    montrer: montrer, forme: forme, choisir: choisir, perimer: perimer, fermer: fermer, btn: btn, nomFormation: nomFormation,
+    textes: function (c, o) { return { T: _textes(c, o), fond: _fondVu(c) }; },
     // Lecture pour le harnais : jamais une voie d'écriture.
     etat: function () { return _vue ? { D: _vue.D, T: _vue.T, d: _vue.d, choix: _vue.choix, objet: _objet(_vue.choix) && _objet(_vue.choix).o, fond: _fondVu(_vue.D), geo: _vue.geo, grossissement: _vue.geo ? _vue.geo.ech.grossissement : null } : null; }
   };

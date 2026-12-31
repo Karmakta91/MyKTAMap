@@ -169,6 +169,7 @@
   // ⚠️ `pieces` : les galeries comme la vue 3D les bâtit, à leur largeur en mètres ; null sans échelle.
   // 🔒 La zone cherchée reste _zone() : la place de la ligne n'y change rien.
   function _multi() { return window.APP_CONFIG.multiLevel === true; }
+  const _pieces = new WeakMap();
   const _pourCoupe = {
     get map() { return _map; },
     get bande() { return _bande; },
@@ -192,10 +193,13 @@
     plan: {
       sols: _solsDesNiveaux,
       multi: _multi,
+      // Même modèle, même tableau rendu : l'appelant y reconnaît un réseau inchangé.
       pieces: function (n) {
         const m = window.KtaGalerie ? window.KtaGalerie.modele(_multi() ? n : null) : null;
-        return m ? m.pieces.map(function (p) { return p.pts; }) : null;
+        if (m && !_pieces.has(m)) _pieces.set(m, m.pieces.map(function (p) { return p.pts; }));
+        return m ? _pieces.get(m) : null;
       },
+      gps: function (x, y) { return _versGps({ lat: _hauteur() - y, lng: x }); },
       px: function (ll) { return { x: ll.lng, y: _hauteur() - ll.lat }; },
       point: function () {
         const p = window.getPlanPointSol();

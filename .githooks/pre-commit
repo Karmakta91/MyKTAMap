@@ -298,6 +298,9 @@ node scripts/check-sous-sol.js || exit $?
 # Coupe du terrain (outil Sous-sol) : calcul execute, ligne envoyee arrondie et au geste seul.
 node scripts/check-coupe-terrain.js || exit $?
 
+# Bloc de terrain (la coupe en 3D) : calcul execute, rectangle elargi et arrondi, un seul relief, contexte rendu, reserves ecrites.
+node scripts/check-bloc-terrain.js || exit $?
+
 # Couches geologiques de la coupe : une couleur = une formation, jamais croisees, encadrees par des forages, dites supposees.
 node scripts/check-coupe-couches.js || exit $?
 

@@ -221,8 +221,8 @@ const reponse = function (z) {
   const c = code(COUPE), v = code(VUE), d = code(DESSIN);
   // Le point choisi : une seule porte (_memeRelief), dans le relief de la ligne, qui redemande la ligne s'il lui en faut un autre.
   const meme = (c.match(/async function _memeRelief\([\s\S]*?\n {2}\}/) || [""])[0];
-  t("relief et altitude demandés par « Voir la coupe » seulement", (c.match(/S\.profil\(/g) || []).length === 2 && (c.match(/S\.altitude\(/g) || []).length === 1 &&
-    /S\.altitude\([\s\S]*S\.profil\(/.test(meme) && (c.match(/_memeRelief\(/g) || []).length === 2 &&
+  t("relief et altitude demandés par « Voir la coupe », ou par le bloc 3D qui passe au RGE ALTI, seulement", (c.match(/S\.profil\(/g) || []).length === 2 && (c.match(/S\.altitude\(/g) || []).length === 1 &&
+    /S\.altitude\([\s\S]*S\.profil\(/.test(meme) && (c.match(/_memeRelief\(/g) || []).length === 3 && /auRge: async function \(signal\) \{[^}]*_memeRelief\(g, [^}]*, signal, true\);/.test(c) &&
     /async function _voir\(\) \{[\s\S]*?S\.profil\([\s\S]*?_memeRelief\([\s\S]*?\n {2}\}/.test(c) && (c.match(/_voir\(\)/g) || []).length === 2 && /quoi === "voir"\) _voir\(\);/.test(c) &&
     !/S\.(profil|altitude|chercher)\(/.test(v + d));
   // Un objet du sol n'a pas de profondeur connue : son dessin ne lit que l'altitude du terrain.

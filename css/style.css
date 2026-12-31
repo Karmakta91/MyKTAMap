@@ -57,6 +57,10 @@
   --kta-couche-15:      #eeeaff;
   --kta-couche-sans:    #a9adb8;   /* hachure d'une passe sans formation */
   --kta-couche-trait:   #e8eaf0;
+  --kta-bloc-relief:    #e6decb;   /* bloc de terrain en 3D : matières éclairées, les mêmes dans les deux thèmes */
+  --kta-bloc-flanc:     #94795a;
+  --kta-bloc-face:      #a98a63;
+  --kta-bloc-lignes:    #e8d8b8;
   --kta-info-fond:      rgba(140, 180, 255, 0.06);
   --kta-info-bord:      rgba(140, 180, 255, 0.18);
   --kta-info-bord-fort: rgba(140, 180, 255, 0.40);
@@ -13046,6 +13050,7 @@ body.kta-theme-light {
   --kta-coupe-niv-4:    #5b3fb0;
   --kta-couche-sans:    #6b6f7b;
   --kta-couche-trait:   #2a2f3d;
+  --kta-bloc-lignes:    #4a3a22;
   --kta-info-fond:      rgba(30, 95, 153, 0.08);
   --kta-info-bord:      rgba(30, 95, 153, 0.30);
   --kta-info-bord-fort: rgba(70, 110, 200, 0.50);
@@ -20209,4 +20214,154 @@ body.kta-coupe-en-plein .kta-coupe-racine {
   .kta-coupe-en-deux .kta-soussol-bande-plan,
   .kta-coupe-en-plein .kta-soussol-bande-plan,
   body.kta-coupe-en-plein .kta-coupe-racine { top: var(--kta-guid-sous, calc(36px + env(safe-area-inset-top, 0px))); }
+}
+
+/* ── Bloc de terrain en 3D (sousSolBloc.js) : la scène prend la place, la coupe et les réglages dessous ── */
+.kta-bloc-entree { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin: 8px 0; }
+.kta-bloc-entree .kta-btn { flex: 0 0 auto; min-height: 44px; }
+.kta-bloc-entree small { flex: 1 1 220px; min-width: 0; font-size: 12px; line-height: 1.45; }
+.kta-bloc-manque { display: flex; gap: 8px; margin: 8px 0; font-size: 13px; line-height: 1.45; }
+.kta-bloc-manque .kta-ico { flex: 0 0 auto; margin-top: 2px; }
+.kta-readme-modal-boite.kta-bloc-boite { height: 94vh; height: 94dvh; max-height: 94vh; max-height: 94dvh; }
+.kta-readme-modal-corps.kta-bloc-corps { display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; }
+.kta-bloc-scene { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: var(--kta-fond); }
+.kta-bloc-vue { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.kta-bloc-vue:active { cursor: grabbing; }
+.kta-bloc-vue:focus-visible { outline: 2px solid var(--kta-focus); outline-offset: -3px; }
+.kta-bloc-etiquettes { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.kta-bloc-etiquette {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--kta-texte);
+  text-shadow: 0 0 3px var(--kta-fond), 0 0 3px var(--kta-fond), 0 1px 4px var(--kta-fond);
+}
+.kta-bloc-bout {
+  padding: 0 7px;
+  border: 1px solid var(--kta-texte);
+  border-radius: 10px;
+  background: var(--kta-surface);
+  font-size: 13px;
+  line-height: 1.45;
+  text-shadow: none;
+}
+.kta-bloc-nord { font-size: 14px; color: var(--kta-interaction); }
+.kta-bloc-bulle {
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(320px, 86%);
+  padding: 7px 11px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border: 1.5px solid var(--kta-accent);
+  border-radius: 8px;
+  background: var(--kta-surface);
+  font-size: 13.5px;
+  line-height: 1.35;
+  text-shadow: none;
+}
+.kta-bloc-legende {
+  position: absolute;
+  top: 10px;
+  right: calc(12px + env(safe-area-inset-right, 0px));
+  max-width: 45%;
+  max-height: 40%;
+  overflow: hidden;
+  margin: 0;
+  padding: 2px 8px;
+  list-style: none;
+  pointer-events: none;
+  border-radius: 6px;
+  background: var(--kta-fond);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--kta-texte);
+}
+.kta-bloc-legende li { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.kta-bloc-legende .kta-coupe-cle { width: 20px; border-radius: 3px; }
+.kta-bloc-reserve {
+  position: absolute;
+  left: calc(12px + env(safe-area-inset-left, 0px));
+  right: 64px;
+  bottom: 8px;
+  width: fit-content;
+  margin: 0;
+  padding: 2px 6px;
+  pointer-events: none;
+  border-radius: 6px;
+  background: var(--kta-fond);
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--kta-texte);
+}
+.kta-bloc-recadrer {
+  position: absolute;
+  right: calc(10px + env(safe-area-inset-right, 0px));
+  bottom: 10px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: var(--kta-surface);
+}
+.kta-bloc-etat {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 20px;
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--kta-texte);
+  background: var(--kta-fond);
+}
+.kta-bloc-etat:empty { display: none; }
+.kta-bloc-etat .kta-btn { min-height: 44px; }
+.kta-bloc-bas {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  max-height: 56%;
+  overflow-y: auto;
+  padding: 8px calc(16px + env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px));
+  border-top: 1px solid var(--kta-bordure);
+}
+.kta-bloc-barre { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.kta-bloc-barre .kta-btn { min-height: 44px; }
+.kta-bloc-compte { flex: 1 1 auto; text-align: right; font-size: 13px; }
+.kta-bloc-coupe { display: block; width: 100%; height: clamp(120px, 19vh, 220px); margin-top: 4px; }
+.kta-bloc-curseurs { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 0 24px; margin-top: 4px; }
+.kta-bloc-curseur { display: grid; grid-template-columns: 96px 1fr 62px; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; color: var(--kta-texte); }
+.kta-bloc-curseur input { width: 100%; min-width: 0; height: 32px; margin: 0; accent-color: var(--kta-interaction); cursor: pointer; }
+.kta-bloc-curseur input:disabled { cursor: not-allowed; }
+.kta-bloc-curseur output { text-align: right; font-variant-numeric: tabular-nums; }
+.kta-bloc-boutons { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.kta-bloc-boutons .kta-btn { min-height: 44px; }
+.kta-bloc-boutons small { flex: 1 1 240px; min-width: 0; font-size: 12px; line-height: 1.4; }
+.kta-bloc-boutons small[hidden], .kta-bloc-bas[hidden], .kta-bloc-coupe[hidden], .kta-bloc-recadrer[hidden] { display: none; }
+.kta-btn.kta-bloc-bascule[aria-pressed="true"] { background: var(--kta-primaire); border-color: var(--kta-primaire); color: var(--kta-sur-primaire); }
+.kta-bloc-notes { margin-top: 8px; font-size: 13px; }
+.kta-bloc-notes .kta-soussol-source { margin-top: 6px; }
+@media (min-width: 701px) and (min-height: 501px) { .kta-bloc-voir-reglages { display: none; } }
+@media (max-width: 700px), (max-height: 500px) {
+  .kta-readme-modal-overlay.kta-bloc-overlay { padding: 0; }
+  .kta-readme-modal-boite.kta-bloc-boite { width: 100%; height: 100vh; height: 100dvh; max-height: 100vh; max-height: 100dvh; border: 0; border-radius: 0; }
+  .kta-bloc-bas { padding-left: calc(12px + env(safe-area-inset-left, 0px)); padding-right: calc(12px + env(safe-area-inset-right, 0px)); }
+  .kta-bloc-reglages { display: none; }
+  .kta-bloc-regle .kta-bloc-reglages { display: block; }
+  .kta-bloc-coupe { height: clamp(110px, 17vh, 150px); }
+}
+/* Téléphone couché : la scène à gauche, la coupe et les réglages à droite */
+@media (max-height: 500px) and (orientation: landscape) {
+  .kta-readme-modal-corps.kta-bloc-corps { flex-direction: row; }
+  .kta-bloc-bas { width: 42%; max-height: none; border-top: 0; border-left: 1px solid var(--kta-bordure); }
+  .kta-bloc-compte { text-align: left; }
 }

@@ -11,7 +11,7 @@
 //   hote = { map, bande, ecran, versGps(ll), versCarte({ lat, lon }), res(), garde(), attente(), erreur(), coches(), replie(), refaire(),
 //   surPoints() (repères et crédit), remesurer(), zone(centre, m) → zone à chercher, chercher(zone), envoi(zone) → texte, fiche(o),
 //   surAltitude(), plan? }. `plan` (carte d'un plan calé) = { sols() → [{ niveau, sol }], multi(), pieces(niveau) → [[[x, y]…]] | null
-//   sans échelle, px(ll), point() → LatLng | null, definirPoint(ll) }.
+//   sans échelle (même réseau, même tableau), px(ll), gps(x, y), point() → LatLng | null, definirPoint(ll) }.
 // Trois formes, une classe sur `ecran` (CSS) : "deux" (à côté de la carte), "plein" (coupe seule), "carte" (carte entière).
 // Aucune requête ici : KtaSousSol.profil, .altitude et .couches, derrière sa porte. 🔒 Rien ne part avant « Voir la coupe » ;
 //   ce qui part, arrondi, est écrit juste dessous. La même ligne revue, une autre forme, un forage touché ne redemandent rien.
@@ -23,8 +23,8 @@
 (function () {
   "use strict";
 
-  const S = window.KtaSousSol, F = window.KtaSousSolFiches, C = window.KtaCoupeCalcul, V = window.KtaCoupeVue, G = window.KtaCouches;
-  if (!S || !F || !C || !V || !G) { console.warn("[Coupe] module absent : coupe du terrain indisponible"); return; }
+  const S = window.KtaSousSol, F = window.KtaSousSolFiches, C = window.KtaCoupeCalcul, V = window.KtaCoupeVue, G = window.KtaCouches, B = window.KtaSousSolBloc;
+  if (!S || !F || !C || !V || !G || !B) { console.warn("[Coupe] module absent : coupe du terrain indisponible"); return; }
 
   const PANE = "ktaCoupe";
 
@@ -289,6 +289,7 @@
     _ouverte = false;
     _forme = "deux";
     V.fermer();
+    B.fermer();
     [_anneau, _suiveur].forEach(function (m) { if (m) _groupe.removeLayer(m); });
     _anneau = _suiveur = null;
     _poserForme();
@@ -357,15 +358,15 @@
   function bouton() {
     return '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small" data-g="coupe">' + F.ico("m-sol-relief") + " " + esc(_t("titre")) + "</button>";
   }
-  // Où en sont les galeries d'un plan → { texte, geste?, bouton?, ok? } | null (carte de l'accueil).
+  // Où en sont les galeries d'un plan → { texte, geste?, bouton?, ok?, manque? } | null (carte de l'accueil).
   function _etatGaleries() {
     const p = _h.plan;
     if (!p) return null;
     const sols = p.sols();
-    if (!sols.length) return { texte: _t(p.multi() ? "gal.sansProfondeur" : "gal.sansProfondeurMono"), geste: "profondeurs", bouton: _t("gal.saisir") };
-    if (p.pieces(sols[0].niveau) === null) return { texte: _t("gal.sansEchelle") };
+    if (!sols.length) return { texte: _t(p.multi() ? "gal.sansProfondeur" : "gal.sansProfondeurMono"), geste: "profondeurs", bouton: _t("gal.saisir"), manque: p.multi() ? "profondeur" : "profondeurMono" };
+    if (p.pieces(sols[0].niveau) === null) return { texte: _t("gal.sansEchelle"), manque: "echelle" };
     return p.point() ? { ok: true, texte: _t("gal.ok"), geste: "point", bouton: _t("gal.changer") }
-      : { texte: _t("gal.sansPoint"), geste: "point", bouton: _t("gal.choisir") };
+      : { texte: _t("gal.sansPoint"), geste: "point", bouton: _t("gal.choisir"), manque: "point" };
   }
   function _galeriesHtml(g) {
     return g ? '<div class="kta-coupe-galeries"><span>' + esc(g.texte) + "</span>" +
@@ -445,6 +446,7 @@
     else if (quoi === "refaire") _refaire();
     else if (quoi === "rallumer") S.definirAutorise(true);
     else if (quoi === "chercher") _h.chercher(_zoneLigne());
+    else if (quoi === "bloc") B.ouvrir(_hoteBloc());
     else if (quoi === "point") { _annuler(); _changerPhase("point"); }
     else if (quoi === "annulerPoint") _changerPhase("pret");
     else if (quoi === "profondeurs") {
@@ -472,10 +474,13 @@
   function _annuler() { if (_ctrl) { _ctrl.abort(); _ctrl = null; } }
   function _cleSol() { const p = _h.versGps(_h.plan.point()); return p.lat.toFixed(4) + "," + p.lon.toFixed(4); }
   // Altitude au point choisi, dans le relief de la ligne : l'épaisseur de terrain compare les deux. ⚠️ LiDAR HD absent à ce point
-  // seulement : la ligne se redemande au RGE ALTI, jamais deux reliefs dans une coupe. → { z, profil? (celui qui remplace la ligne) }
-  async function _memeRelief(g, p, signal) {
-    const lire = function (source) { return S.altitude(p.lat, p.lon, signal, 4, source); }, r = await lire(_profil.source);
-    if (r.z !== null || _profil.source === "rge") return r;
+  // seulement, ou dans le bloc 3D (`auRge`) : la ligne se redemande au RGE ALTI, jamais deux reliefs. → { z, profil? (celui qui remplace la ligne) }
+  async function _memeRelief(g, p, signal, auRge) {
+    const lire = function (source) { return S.altitude(p.lat, p.lon, signal, 4, source); };
+    if (!auRge) {
+      const r = await lire(_profil.source);
+      if (r.z !== null || _profil.source === "rge") return r;
+    }
     const q = await lire("rge");
     return q.z === null ? q : { z: q.z, profil: await S.profil(g.a, g.b, signal, "rge") };
   }
@@ -555,8 +560,8 @@
   }
   // Altitude du sol au point choisi, déjà demandée, dans le relief de la ligne ?
   function _solConnu() { return !!_sol && !!_profil && _sol.cle === _cleSol() && _sol.source === _profil.source; }
-  function _niveaux(x) {
-    const plan = _h.plan, p0 = plan.px(_a), p1 = plan.px(_b);
+  function _niveaux(x, a, b) {
+    const plan = _h.plan, p0 = plan.px(a || _a), p1 = plan.px(b || _b);
     return C.niveaux(plan.sols().map(function (n, i) {
       return { niveau: n.niveau, rang: i, sol: n.sol, hauteur: window.getNiveauVertical(n.niveau).hauteurM,
         segments: C.intervalles(plan.pieces(n.niveau), p0, p1, x.L) };
@@ -580,17 +585,81 @@
       return e ? { n: x.points.filter(function (p) { return p.o.c === id; }).length, tronque: e.tronque, erreur: e.erreur } : null;
     }, res || attente ? null : ["forages"]) + "</div>";
   }
-  function _montrer(bande) {
+  // La coupe à l'écran → { D, o } (sousSolCoupeVue.js).
+  function _contenu() {
     const x = _calcul(), plan = _h.plan, res = _h.res(), c = _couchesIci(), coches = _h.coches(), gal = _etatGaleries(), r = _recherche();
     const sol = !!gal && !!gal.ok && _solConnu(), notes = _notesCouches(x.K);
     if (sol && _sol.z === null) notes.push(_sol.erreur ? _t("gal.solErreur") + " " + F.texteErreur(_sol.erreur) : _t("gal.solInconnu"));
-    V.montrer(bande, { L: x.L, profil: x.profil, forages: coches.forages ? x.forages : [], points: x.points.filter(function (p) { return coches[p.o.c]; }),
-      niveaux: sol && _sol.z !== null ? _niveaux(x) : [], fond: x.K.fond, exclus: x.K.exclus }, {
+    return { D: { L: x.L, profil: x.profil, forages: coches.forages ? x.forages : [], points: x.points.filter(function (p) { return coches[p.o.c]; }),
+      niveaux: sol && _sol.z !== null ? _niveaux(x) : [], fond: x.K.fond, exclus: x.K.exclus }, o: {
       ecart: _ecart, multi: !!plan && plan.multi(), plan: !!plan, notes: notes, auSol: r.textes, cherche: coches.forages && (!!res || (!!c && !c.erreur)),
       relief: _profil.source, dateIgn: _profil.date, dateBrgm: c && c.forages.length ? c.date : res ? res.date : "", dateSol: res ? res.date : "",
       reglages: _pucesHtml(x) + r.html + _ecartHtml(), galeries: gal && !gal.ok ? _galeriesHtml(gal) : "", avert: _avertHtml(),
-      surRepere: _surRepere, surChoix: _surChoix
+      bloc: B.panneauHtml(_hoteBloc()), surRepere: _surRepere, surChoix: _surChoix
+    } };
+  }
+  function _montrer(bande) { const x = _contenu(); V.montrer(bande, x.D, x.o); }
+
+  // ── Bloc de terrain (sousSolBloc.js) ──────────
+  let _reseau = null;           // { a, b, par: Map(pièces du plan → pièces dans le repère de la ligne) }
+  function _piecesLigne(X, niveau) {
+    if (!_reseau || _reseau.a !== _a || _reseau.b !== _b) _reseau = { a: _a, b: _b, par: new WeakMap() };
+    const l = _h.plan.pieces(niveau), vers = function (p) { const q = X.projeter(_h.plan.gps(p[0], p[1])); return [q.d, q.e]; };
+    if (!_reseau.par.has(l)) _reseau.par.set(l, l.map(function (pts) { return pts.map(vers); }));
+    return _reseau.par.get(l);
+  }
+  function _manqueBloc() {
+    const g = _etatGaleries();
+    if (!g) return "plan";
+    if (!g.ok) return g.manque;
+    if (!_solConnu() || _sol.z === null) return "sol";
+    return _h.plan.sols().some(function (n) { return _h.plan.pieces(n.niveau).length; }) ? null : "galeries";
+  }
+  // Tous les forages reçus, dans le repère de la ligne ; aucun si leur calque est masqué.
+  function _foragesBloc(X) {
+    if (!_h.coches().forages) return [];
+    return _tousForages().filter(function (o) { return o.c === "forages"; }).map(function (o) {
+      const p = X.projeter(o), passes = o.passes && o.passes.length ? o.passes : null;
+      return { o: o, d: p.d, e: p.e, prof: o.prof > 0 ? o.prof : null, sol: Number.isFinite(o.sol) ? o.sol : null, passes: passes,
+        rangs: passes && passes.map(function (x) { return G.rang(x.code); }) };
     });
+  }
+  // La coupe `e` mètres à côté de la ligne, sur le relief déjà reçu du bloc ; `entier` : couches supposées comprises. À 0, celle de l'écran.
+  function _coupeA(base, X, e, profil, entier) {
+    const x = { D: base.D, o: base.o }, c = _couchesIci(), coches = _h.coches();
+    if (e) {
+      const g = { a: X.point(0, e), b: X.point(X.L, e) }, l = _tousForages(), pr = profil(), f = C.forages(l, g.a, g.b, _ecart);
+      const q = c ? _couchesDeLaCoupe(g, pr, f, c.forages) : { fond: null, exclus: {} }, vers = function (p) { return L.latLng(_h.versCarte(p)); };
+      x.D = { L: X.L, profil: pr, forages: coches.forages ? f : [], points: C.auSol(l, g.a, g.b, _ecart).filter(function (p) { return coches[p.o.c]; }),
+        niveaux: _niveaux({ L: X.L, profil: pr }, vers(g.a), vers(g.b)), fond: entier ? q.fond : null, exclus: q.exclus };
+    }
+    return Object.assign({ D: x.D }, V.textes(x.D, x.o));
+  }
+  function _hoteBloc() {
+    const h = _h, X = _axe(), g = _gps(), manque = _manqueBloc();
+    let base = null, lu = null;       // la coupe à l'écran, relue quand le relief change
+    return { cle: _cle(g), X: X, manque: manque,
+      get relief() { return _profil.source; },
+      dateIgn: function () { return _profil.date; },
+      niveaux: function () { return _niveaux(_calcul()); },
+      pieces: function (n) { return _piecesLigne(X, n); },
+      forages: function () { return _foragesBloc(X); },
+      nom: function (n) { const s = h.plan.multi() ? _t("niveau", { n: (n > 0 ? "+" : "") + n }) : _t("galeries"); return s.charAt(0).toUpperCase() + s.slice(1); },
+      coupe: function (e, profil, entier) {
+        if (lu !== _profil) { lu = _profil; base = _contenu(); }
+        return _coupeA(base, X, e, profil, entier);
+      },
+      // Demande la ligne et le point choisi au RGE ALTI ; la coupe ne change qu'à l'appel de la fonction rendue.
+      auRge: async function (signal) {
+        const k = _cleSol(), r = await _memeRelief(g, h.versGps(h.plan.point()), signal, true);
+        if (r.z === null) throw Object.assign(new Error("[Coupe] altitude inconnue au point choisi"), { code: "reponse" });
+        return function () {
+          _profil = Object.assign(r.profil, { cle: _cle(g), date: new Date().toISOString() });
+          _sol = { cle: k, source: "rge", z: r.z };
+          _toutRefaire();
+        };
+      }
+    };
   }
 
   // ── Ouvrir, fermer ──────────
@@ -628,9 +697,10 @@
     h.bande.removeEventListener("change", _surEcart);
     window.removeEventListener("keydown", _surTouche, true);
     window.removeEventListener("resize", _surTaille);
+    B.oublier();
     _groupe.remove();
     _traits.svg.remove();
-    _h = _phase = _a = _b = _groupe = _traits = _repere = _profil = _sol = _couches = _appui = _calc = null;
+    _h = _phase = _a = _b = _groupe = _traits = _repere = _profil = _sol = _couches = _appui = _calc = _reseau = null;
     _poignees = {}; _message = "";
   }
   // Calage du plan modifié : la ligne garde sa place sur l'image, sa place au sol change.
@@ -638,7 +708,8 @@
     if (!_h) return;
     _annuler();
     _fermerVue();
-    _profil = _sol = _couches = null;
+    _profil = _sol = _couches = _reseau = null;
+    B.oublier();
     _tracerLigne();
   }
 

@@ -32,7 +32,7 @@ const code = function (s) { return s.replace(/^[ \t]*\/\/.*$/gm, "").replace(/\/
 
 const MOTEUR = lire("js/sousSolDonnees.js"), CARTE = lire("js/sousSolCarte.js"), FICHES = lire("js/sousSolFiches.js"), PLAN = lire("js/sousSolPlan.js"),
   RESULTATS = lire("js/sousSolResultats.js"),
-  COUPE = ["CoupeCalcul", "CoupeDessin", "CoupeVue", "Coupe", "Couches", "Calage"].map(function (x) { return lire("js/sousSol" + x + ".js"); }).join("\n");   // détail : check-coupe-terrain.js
+  COUPE = ["CoupeCalcul", "CoupeDessin", "CoupeVue", "Coupe", "Couches", "Calage", "BlocCalcul", "BlocScene", "Bloc"].map(function (x) { return lire("js/sousSol" + x + ".js"); }).join("\n");   // détail : check-coupe-terrain.js
 const CONSTANTE = /const OUVERT_A_TOUS = (true|false);/;
 const OUVERT = MOTEUR.replace(CONSTANTE, "const OUVERT_A_TOUS = true;"), RESERVE = MOTEUR.replace(CONSTANTE, "const OUVERT_A_TOUS = false;");
 const DOMAINES = ["geoservices.brgm.fr", "data.geopf.fr", "data.geoscience.fr"];
