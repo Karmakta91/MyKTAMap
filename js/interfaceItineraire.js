@@ -460,7 +460,7 @@ function _setItiPauseEnabled(enabled) {
   window.ktaStockageLocal.ecrire(ITI_PAUSE_ENABLED_STORAGE_KEY, enabled ? "1" : "0");
 }
 function _getItiPauseMinutes() {
-  const v = parseFloat(window.ktaStockageLocal.lire(ITI_PAUSE_MINUTES_STORAGE_KEY));
+  const v = Number.parseFloat(window.ktaStockageLocal.lire(ITI_PAUSE_MINUTES_STORAGE_KEY));
   if (!isFinite(v) || v < 0) return TEMPS_PAUSE_PAR_POINT_MIN_DEFAULT;
   return Math.min(120, v);   // cap dur 2h (anti-doigt qui glisse sur l'input)
 }

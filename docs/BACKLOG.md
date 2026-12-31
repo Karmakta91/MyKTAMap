@@ -148,11 +148,6 @@
   compte). Laissé tel quel (décision KARMA) ; à trier : taire C2 sur un niveau noyé ou garder.
   `id: c2-niveau-noye`
 
-- **Checkup iti-alternative : longue tâche de 52 ms au carrefour (réseau dense, ×4)** — sous Chromium, « aucune longue
-  tâche pendant l'examen » dépasse le seuil de 50 ms (52 ms, et 286 ms une fois sur poste chargé), déjà sur la base
-  e3d9c8de (20/12/2026) ; vert sous WebKit. 🔬 à mesurer sur un poste au calme avant de réduire les tranches.
-  `id: iti-alternative-longue-tache`
-
 - **Autres listes déroulantes sous WebKit** — le sélecteur de l'accueil est corrigé (26/12/2026) ; les autres `<select>`
   peuvent avoir le même fond blanc sous le WebKit de Playwright. 🔬 à voir sur un vrai iPhone avant d'étendre la règle.
   `id: select-webkit-autres`

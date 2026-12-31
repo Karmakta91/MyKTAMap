@@ -82,7 +82,7 @@
   // « 35 », « 35,5 », « 35.5 m » → mètres ; NaN sinon.
   function lireMetres(txt) {
     const m = /^(\d{1,4}(?:[.,]\d{1,2})?)\s*m?$/i.exec(String(txt).trim()), v = m ? Number(m[1].replace(",", ".")) : 0;
-    return v > 0 ? v : NaN;
+    return v > 0 ? v : Number.NaN;
   }
 
   // Vides décrits dans les couches d'un forage → { l: [{ toit, sol, sorte }] proposables, choix: rang de celui dont le sol est le

@@ -59,6 +59,11 @@ t("deux formations n'ont jamais des couleurs proches", !proches.length, proches)
 const v = function (texte, a, b) { return K.vides({ passes: [{ a: a || 10, b: b || 14, code: "", texte: texte }] }).map(function (x) { return [x.toit, x.sol, x.sorte].join(); }).join(";"); };
 t("la passe est le vide : ses cotes sont celles du vide", v("Vide") === "10,14,vide" && v("Grand vide de carrière") === "10,14,carriere", [v("Vide"), v("Grand vide de carrière")]);
 t("cotes écrites dans le texte : elles gagnent", v("Calcaire, vide de 11,20 à 12,5 m") === "11.2,12.5,vide", v("Calcaire, vide de 11,20 à 12,5 m"));
+t("cotes « 11 m à 12 m », « entre 11 et 12 m », « 11-12 m » : lues", ["vide 11 m à 12 m", "vide entre 11 et 12 m", "vide 11-12 m"]
+  .every(function (x) { return v("Calcaire, " + x) === "11,12,vide"; }));
+// Le texte vient du service : une expression au temps quadratique figeait la page 2 s sur ce cas (0,2 ms attendues).
+const t0 = performance.now(), lent = v("Calcaire, vide 12" + " ".repeat(20000) + "x"), duree = performance.now() - t0;
+t("texte mal formé (20 000 espaces) : lu en moins de 200 ms", lent === "" && duree < 200, Math.round(duree) + " ms");
 t("cotes hors de la passe : ignorées", v("Calcaire, vide de 40 à 42 m") === "", v("Calcaire, vide de 40 à 42 m"));
 t("« avec vides » sans cote : signalé, aucune profondeur inventée", v("Calcaire dur avec vides") === "" && K.vide({ a: 10, texte: "Calcaire dur avec vides" }) === "vide");
 t("absence de vide, vide comblé, carrière à ciel ouvert : pas un vide", ["Calcaire sans vide", "Ancien vide, vides remplis de sable", "Remblai de carrière à ciel ouvert", "Calcaire évidé", ""]

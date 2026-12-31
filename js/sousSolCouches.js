@@ -69,7 +69,8 @@
 
   const NEGATIF = /(sans|aucune?|pas de|plus de|à) vides?\b/i;
   const METRES = "(\\d{1,3}(?:[.,]\\d{1,2})?)";
-  const ENTRE = new RegExp("(?:de|entre|à)?\\s*" + METRES + "\\s*m?\\s*(?:à|et|-)\\s*" + METRES + "\\s*m(?![a-zà-ÿ])", "gi");
+  // 🩸 Jamais deux `\s*` qui se touchent (« \s*m?\s* ») : le temps croît au carré des espaces, 2 s sur un texte mal formé.
+  const ENTRE = new RegExp(METRES + "\\s*(?:m\\s*)?(?:à|et|-)\\s*" + METRES + "\\s*m(?![a-zà-ÿ])", "gi");
   // Ce que le texte d'une passe dit d'un vide → "vide" | "carriere" | "". Une carrière à ciel ouvert, ou qui part du sol, n'est
   // pas souterraine ; une cavité comblée ou une roche « caverneuse » n'est pas un vide.
   function vide(p) {
