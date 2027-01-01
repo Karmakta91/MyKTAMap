@@ -1892,8 +1892,8 @@ sans l'avoir choisi.
 | `desactive` | non | non | non | — |
 | `bas` | oui | non | non | au doigt (`ktaAppareilTactile`) |
 | `moyen` | oui | oui | non | au pointeur fin |
-| `eleve` | oui | oui | oui (Mixte et Structures) | jamais |
-| `ultra` | oui | oui | oui, plus les effets d'`ULTRA` (Galerie : comme Élevé) | jamais |
+| `eleve` | oui | oui | oui, dans les trois rendus | jamais |
+| `ultra` | oui | oui | oui, plus les effets d'`ULTRA` | jamais |
 
 - **Réglage de l'appareil** : `getVue3DQualite` / `setVue3DQualite`, clé `myktamap_v3d_qualite_v1` (stockage plein :
   `_ecrireReglageV3D`, le choix tient pour la page). ⚠️ contrat : trois anciens réglages (`V3D_QUALITE_AVANT` :
@@ -1915,9 +1915,18 @@ sans l'avoir choisi.
 
 `js/vue3dEnrichi.js`.
 
-- ⚠️ contrat (décision produit) : actif en rendu **Mixte et Structures** seulement (`_majEnrichi`, relu avant toute
-  construction de tuiles). En galerie (même dessin que Moyen), ou à un autre cran, rien n'existe : ni maillage, ni
-  lumière, ni texture, ni ligne de shader ; la clé de programme des matériaux est vide (`_cleEnrichi`, `_cleEau`).
+- ⚠️ contrat (décision produit) : actif dans les **trois rendus** (`_majEnrichi`, relu avant toute construction de
+  tuiles). À un autre cran, rien n'existe : ni maillage, ni lumière, ni texture, ni ligne de shader ; la clé de programme
+  des matériaux est vide (`_cleEnrichi`, `_cleEau`).
+- ⚠️ contrat (décision produit) : **rendu Galeries = les tubes du Mixte**, au même cran : mêmes pierres, même sol, même
+  ciel, même eau (§ 76 compare les images). `_tubes()` rend le modèle des tubes des deux rendus, `_planchersVus()` dit si
+  le sol et le ciel se voient (en Galeries ce sont des pièces, `solGalerie` et `plafondGalerie`, pas les deux plans).
+  Différences voulues : `parois` n'y a pas d'objet (ni pilier ni front) ; `roche` et `calcite` n'y touchent que les
+  passages taillés et les masses non exploitées ; hors des tubes, le fond reste noir, donc l'ombre au sol s'arrête à la
+  paroi (`_oterHorsTubes`), sinon elle assombrirait un niveau du dessous vu d'en haut. Coût : autant de pierres qu'en
+  Mixte (bâties à moins de 30 m), et plus d'appels de dessin, parce que le sol et le ciel sont découpés par tuile, à
+  tous les crans. PC, image de 3 800 px de large : galerie inondée, Élevé 1,1 ms (Mixte 1,3), Ultra 1,7 ; grille dense de
+  4 704 tronçons, Élevé 1,6 ms (Mixte 1,4), Ultra 1,9 (l'écart avec le Mixte y est déjà à Moyen : 1,1 contre 0,9).
 - ⚠️ contrat : **du dessin seulement**. Collisions, itinéraire, mesures et rayons de la règle du pas lisent les données
   du plan ; une paroi irrégulière se creuse vers l'intérieur de la roche, la caméra n'y entre donc jamais.
 - **Ombres aux raccords** (`_gererOmbres`, `_caseOmbre`, `OMBRE`) : précalculées, sans passe de rendu en plus. Par carré
@@ -1962,7 +1971,7 @@ sans l'avoir choisi.
 
 ### Roche redessinée
 
-`js/vue3dRoche.js`, effet `roche` du rendu enrichi : mêmes contrats (dessin seulement ; en galerie ou à un autre cran,
+`js/vue3dRoche.js`, effet `roche` du rendu enrichi : mêmes contrats (dessin seulement ; à un autre cran,
 ni texture ni ligne de shader, et la roche est la carte peinte). Piliers, fronts, masse non exploitée et blocs d'un
 pilier à bras en calcaire exploité à la main ; maçonnerie, sol et plafond ne changent pas.
 
@@ -2022,7 +2031,7 @@ sa traînée humide. Posé par le shader de la roche redessinée (`_poserCalcite
 ### Sol, ciel, effondrement et remblai
 
 `js/vue3dMatieres.js`, effets `eboulis` (effondrement et remblai), `sol` et `ciel` du rendu enrichi : mêmes contrats que
-la roche (dessin seulement ; en galerie ou à un autre cran, ni texture ni ligne de shader, et les motifs peints).
+la roche (dessin seulement ; à un autre cran, ni texture ni ligne de shader, et les motifs peints).
 
 - **Planches** : `_plancheTas` (quatre tuiles d'effondrement de 2,1 m, quatre de remblai de 1,7 m), `_plancheSemis`
   (quatre tuiles de ciel : fissures et coups de pic ; quatre de sol : cailloux), `_bosses` (grandes ondulations, 8,3 m).
@@ -2141,7 +2150,7 @@ des parois, des piliers, des fronts et des murs du niveau affiché.
 - ⚠️ contrat : aucune pierre (`_permis`, marges dans `MARGE`, portée de la pierre comprise) sur un tracé du niveau, même
   masqué par un filtre, ni sur l'itinéraire ; dans une porte, une bouche, un escalier, une échelle, un véhicule, sous un
   arc, contre un POI ; dans ou au bord d'une zone (toutes : effondrement, Comblé, masse au sol, inaccessible, type
-  personnalisé), à moins de 90 cm d'une eau ; sur une galerie inclinée ; hors des galeries et des chambres en Mixte ;
+  personnalisé), à moins de 90 cm d'une eau ; sur une galerie inclinée ; hors des galeries (et des chambres en Mixte) ;
   sur un niveau noyé. Niveau actif seul.
 - **Tirage** (`_tirer`) : par carré de 40 cm du monde, graine liée à sa place ; amas d'un mètre environ et longues
   portions nues (deux bruits), pierres serrées contre la paroi. Rayon de 9 à 50 mm, surtout petit, deux sur cent jusqu'à
@@ -2189,7 +2198,7 @@ n'existe à un autre cran : lampe à sa place d'origine, aucune carte d'ombre.
 
 ### Eau et roche mouillée
 
-`js/vue3dHumide.js`, effets `eau` et `mouille` du rendu enrichi : mêmes contrats (dessin seulement ; en galerie ou à
+`js/vue3dHumide.js`, effets `eau` et `mouille` du rendu enrichi : mêmes contrats (dessin seulement ; à
 un autre cran, ni texture ni ligne de shader, et l'eau est celle de § Eau à sa profondeur).
 
 - **Carte d'humidité** (`CARTE`, `_suivreHumide`) : une texture de 256 px qui suit la vue (48 m de côté à hauteur
@@ -2276,7 +2285,7 @@ allumé), pour savoir ce que coûtent les crans et les effets **sur l'appareil q
 
 - **Sur place**, en moins d'une minute (`MESURE.msTotal` : au-delà, les effets restants sont sautés et le rapport le dit) :
   les cinq crans, Élevé aux finesses ×1,5 et ×1,25, chaque effet d'Élevé retiré seul à ce cran, puis Élevé relu ; de même
-  les effets d'Ultra, retirés à Ultra, puis Ultra relu (aucun effet en rendu Galerie). L'écart entre les deux lectures
+  les effets d'Ultra, retirés à Ultra, puis Ultra relu (en rendu Galeries, sans la ligne des piliers et fronts). L'écart entre les deux lectures
   d'un cran dit ce que vaut une petite différence ; celui d'un effet se compte depuis leur moyenne.
 - **Cadence au repos autour de 30 images par seconde** (24 à 36) : une ligne dit que le mode économie d'énergie est
   sans doute actif, sinon le relevé « en bougeant » passe pour de la lenteur.
@@ -3206,31 +3215,34 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   3D → une validation, « terrain ». Plan au sol par niveau (§ 34, `=solniveaux`) : 🗺️ visible et dessiné au −1 (plan
   de base) et au +1 (calque image fictif du niveau), pixels lus ; niveau changé vue ouverte → redessiné.
   Rendu enrichi (§ 62, `KTA_V3D_SEUL=rendu-enrichi`, Chromium et WebKit) : image et scène identiques
-  avant et après Élevé, galerie identique, ni poussière ni images par seconde par défaut, chaque effet présent en mixte et en structures,
+  avant et après Élevé, ni poussière ni images par seconde par défaut, chaque effet présent dans les trois rendus,
   creux bornés et vers l'intérieur, collisions et caméra inchangées, plaque et porte en place, aucun jour aux
   raccords, mémoire rendue après bascules et réouvertures. Qualité graphique (§ 63, `KTA_V3D_SEUL=qualite`, Chromium et
   WebKit) : reprise des anciens réglages (27 combinaisons), stockage plein, douze passages entre crans vue ouverte
   (image, scène et mémoire d'une ouverture directe, place et greffe gardées), clavier, menu lisible et ≥ 44 px au
   téléphone, sur tablette et au PC, deux thèmes.
-  Roche redessinée (§ 65, `KTA_V3D_SEUL=roche`, Chromium et WebKit) : Moyen et galerie identiques ; répétition mesurée
+  Roche redessinée (§ 65, `KTA_V3D_SEUL=roche`, Chromium et WebKit) : Moyen identique ; répétition mesurée
   (ressemblance du morceau de paroi le plus répété le long d'un front) ; bancs à la même hauteur sur deux piliers, 4 m
   plus haut au niveau du dessus ; teinte moyenne gardée, parpaing, butées et marche inchangés ; scintillement en
   marchant ; voisin en transparence ; mémoire rendue.
-  Sol, ciel, effondrement et remblai (§ 67, `KTA_V3D_SEUL=matieres`, Chromium et WebKit) : Moyen et galerie identiques ;
+  Sol, ciel, effondrement et remblai (§ 67, `KTA_V3D_SEUL=matieres`, Chromium et WebKit) : Moyen identique ;
   chaque effet visible chez lui et nulle part ailleurs, géométries, butées et hauteur des yeux inchangées ; répétition
   mesurée sur les quatre matières ; parois d'une galerie différentes ; effondrement et remblai distincts ; sol lissé le
   long du tracé seulement ; carte de passage refaite au loin, jamais au repos ; scintillement ; mémoire rendue.
-  Métal et bois (§ 68, `KTA_V3D_SEUL=ouvrages`, Chromium et WebKit) : Moyen et galerie identiques ; dimensions, butée et
+  Métal et bois (§ 68, `KTA_V3D_SEUL=ouvrages`, Chromium et WebKit) : Moyen identique ; dimensions, butée et
   sol inchangés ; deux portes et deux échelles distinctes, les mêmes à chaque ouverture ; aucun motif répété, aucun éclat
   blanc ; rien de refait au repos ; mémoire rendue.
-  Gravats (§ 69, `KTA_V3D_SEUL=gravats`, Chromium et WebKit) : Moyen et galerie identiques ; chaque pierre relue dans la
+  Gravats (§ 69, `KTA_V3D_SEUL=gravats`, Chromium et WebKit) : Moyen identique ; chaque pierre relue dans la
   géométrie, aucune sur un tracé (même masqué par un filtre), l'itinéraire, un passage, une zone, une pente ou un arc,
   toutes au pied d'une paroi (règles retirées du fichier servi : chaque faute est vue) ; amas et trous ; les mêmes à
   chaque ouverture ; posées avant d'être vues en marchant ; butée et visée inchangées ; aucun éclat blanc ; repos, triangles bornés, mémoire rendue.
-  Eau et roche mouillée (§ 64, `KTA_V3D_SEUL=eau-enrichie`, Chromium et WebKit) : Moyen et galerie identiques, eau
+  Eau et roche mouillée (§ 64, `KTA_V3D_SEUL=eau-enrichie`, Chromium et WebKit) : Moyen identique, eau
   comprise ; bassin, flaque, profonde, Noyée, creux, nappe en pente, tube : chaque effet visible, géométries
   inchangées, rive adoucie, aucune tache rose ; pierre mouillée jamais plus claire que sèche, dessous de la surface clair, rien loin de l'eau ;
   marche inchangée ; ni image ni carte d'humidité de plus au repos ; mémoire rendue.
+  Rendu Galeries enrichi (§ 76, `KTA_V3D_SEUL=galerie-enrichie`, Chromium et WebKit) : cinq vues comparées au Mixte en
+  Élevé et en Ultra, mêmes effets et mêmes pierres, miroir et ombres, aucune ombre hors du tube vue d'en haut,
+  Désactivé, Bas et Moyen inchangés après un passage par Élevé et Ultra, même butée.
   `KTA_V3D_PERF=galerie` : réseau synthétique de 3 120 tronçons ; `KTA_V3D_PERF=mixte` : ce réseau sur le plan dense
   gardé à l'est (tubes à l'ouest, chambres à l'est).
   `smoke.js` : rien de la 3D au démarrage.

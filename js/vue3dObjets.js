@@ -841,6 +841,9 @@
     const rubans = new Lot(), paroisUnies = new Lot(), rubansFond = new Lot();
     const eau = new Lot(), hachSol = new Lot(), hachRideau = new Lot(), remblais = new Lot(), eboulis = new Lot();
     if (e.textures === true) parois.ombre = { sol: 0, plafond: h };   // ombre de contact (OMBRE_CONTACT)
+    // Rendu enrichi : parois bâties pierre par pierre quelques images plus tard (vue3dMacon.js), comme les tubes du Mixte.
+    parois.macon = _faconDe(null);
+    if (parois.macon) parois.finir = [];
     t.parois = []; t.paroisY = [];
     const trous = {};
     for (let i = 0; i < t.g.length; i++) {
@@ -870,6 +873,7 @@
     // 🧱 : remblais et effondrement texturés (_zoneGalerie), le lot du remblais prend alors le matériau `remblais`.
     const tx = e.textures === true;
     const solCreux = new Lot(), solMasse = new Lot(), rocheMasse = new Lot();
+    if (_montre("roche")) rocheMasse.ombre = parois.ombre;
     const eaux = _lotsEau(trous);
     const lots = { trous: trous, solCreux: solCreux, solMasse: solMasse, rocheMasse: rocheMasse, opaque: opaque, eau: eau,
       eaux: eaux,
@@ -896,6 +900,7 @@
       me.matrixAutoUpdate = false;
       me.userData.famille = famille;
       if (_vuSousPlafond(famille)) me.visible = e.vue !== "plongee";
+      if (lot.finir && lot.finir.length) (t.finir || (t.finir = [])).push({ lot: lot, mesh: me, i: 0 });
       groupe.add(me);
     };
     ajouter(sol, e.mats.solGalerie, ORDRE_SOL, "sol");

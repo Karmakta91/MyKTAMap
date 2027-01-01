@@ -3078,7 +3078,7 @@
   "vue3d.qualite.aide.desactive": "No textures, black floor.",
   "vue3d.qualite.aide.bas": "Textures: stone, rock, concrete block, earth and rubble.",
   "vue3d.qualite.aide.moyen": "Finer textures, with grain up close. Heavier for a phone.",
-  "vue3d.qualite.aide.eleve": "Fine textures, shadows in the corners, uneven rock and walls, more realistic lamp: in Mixed and Structures, not in Tunnels. Heavy.",
+  "vue3d.qualite.aide.eleve": "Fine textures, shadows in the corners, uneven rock and walls, more realistic lamp. Heavy.",
   "vue3d.qualite.aide.ultra": "High, plus the lamp held in your hand, with cast shadows, and reflections on still water. For powerful devices.",
   "vue3d.lignesSolNom": "Floor lines",
   "vue3d.lignesSolMontrer": "Paths on the floor, tunnel centre lines and intersection rings in 3D; off: bare floor, the route stays, the 2D map is unchanged (this device)",

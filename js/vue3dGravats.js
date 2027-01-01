@@ -22,7 +22,7 @@
 
   const V = window.KtaVue3DInterne;
   const { ARC, _aleaGraine, _anneau, _bruit3, _centreScene, _dansRing, _doux, _grainPierre, _itiDuNiveau, _jusquA,
-    _masseSous, _montre, _niveauNoye, _paroisDans, _surNiveau, _surPente, _tab } = V;
+    _masseSous, _montre, _niveauNoye, _paroisDans, _planchersVus, _surNiveau, _surPente, _tab, _tubes } = V;
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _e = V._e;
@@ -153,7 +153,8 @@
     if (l.pleins.some(function (a) {
       return x > a.x0 && x < a.x1 && z > a.z0 && z < a.z1 && _dansRing(a.ring, x, z);
     })) return false;
-    if (e.mixte && !e.mixte.dedans(x * sc, z * sc) && !e.mixte.enChambre(x * sc, z * sc)) return false;
+    const T = _tubes();
+    if (T && !T.dedans(x * sc, z * sc) && !(e.mixte && T.enChambre(x * sc, z * sc))) return false;
     return !_surPente(x, z, 0.3) && !_masseSous(x, z).m;
   }
 
@@ -388,7 +389,7 @@
   function _majGravats() {
     const e = _e, g = e.enrichi.gravats;
     if (!g) return;
-    const T = e.camera.position, montre = e.sol.visible && e.vue !== "plongee";
+    const T = e.camera.position, montre = _planchersVus().sol && e.vue !== "plongee";
     g.cases.forEach(function (c) {
       if (!c.m) return;
       const dx = Math.max(c.b.min.x - T.x, 0, T.x - c.b.max.x), dz = Math.max(c.b.min.z - T.z, 0, T.z - c.b.max.z);

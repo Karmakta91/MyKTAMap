@@ -3078,7 +3078,7 @@
   "vue3d.qualite.aide.desactive": "Sin texturas, suelo negro.",
   "vue3d.qualite.aide.bas": "Texturas: piedra, roca, bloque de hormigón, tierra y piedras.",
   "vue3d.qualite.aide.moyen": "Texturas más finas, con grano de cerca. Más pesado para un teléfono.",
-  "vue3d.qualite.aide.eleve": "Texturas finas, sombras en las uniones, roca y muros irregulares, lámpara más real: en Mixto y Estructuras, no en Galería. Pesado.",
+  "vue3d.qualite.aide.eleve": "Texturas finas, sombras en las uniones, roca y muros irregulares, lámpara más real. Pesado.",
   "vue3d.qualite.aide.ultra": "Alta, más la lámpara en la mano, con sombras proyectadas, y el reflejo del agua en calma. Para aparatos potentes.",
   "vue3d.lignesSolNom": "Líneas en el suelo",
   "vue3d.lignesSolMontrer": "Trazados en el suelo, línea central de las galerías y círculos de intersección en 3D; desactivado: suelo limpio, el itinerario se mantiene, el mapa 2D no cambia (este dispositivo)",

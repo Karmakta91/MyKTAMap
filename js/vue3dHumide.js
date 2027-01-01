@@ -85,9 +85,9 @@
     return l;
   }
 
-  // fn(texel, x, z) sur chaque texel dont le centre est dans le contour `r` (m).
-  function _remplir(r, x0, z0, pas, fn) {
-    const n = CARTE.px, borne = function (v) { return Math.max(0, Math.min(n, v)); };
+  // fn(texel, x, z) sur chaque texel (carré de n × n, au coin x0, z0) dont le centre est dans le contour `r` (m).
+  function _remplir(r, x0, z0, pas, n, fn) {
+    const borne = function (v) { return Math.max(0, Math.min(n, v)); };
     let xa = Infinity, xb = -Infinity, za = Infinity, zb = -Infinity;
     for (let i = 0; i < r.length; i++) {
       xa = Math.min(xa, r[i][0]); xb = Math.max(xb, r[i][0]); za = Math.min(za, r[i][1]); zb = Math.max(zb, r[i][1]);
@@ -111,7 +111,7 @@
   function _tracerEau(w, x0, z0, pas, rive, niveau, dedans) {
     const n = CARTE.px, R = CARTE.rive, r = w.ring, borne = function (v) { return Math.max(0, Math.min(n, v)); };
     const plat = typeof w.y === "number";
-    _remplir(r, x0, z0, pas, function (k, x, z) { dedans[k] = 1; niveau[k] = plat ? w.y : w.y(x, z); });
+    _remplir(r, x0, z0, pas, n, function (k, x, z) { dedans[k] = 1; niveau[k] = plat ? w.y : w.y(x, z); });
     for (let s = 0; s < r.length; s++) {
       const a = r[s], b = r[(s + 1) % r.length], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
       const i1 = borne(Math.ceil((Math.max(a[0], b[0]) + R - x0) / pas));
@@ -262,5 +262,5 @@
   }
 
   Object.assign(V, { _cleEauEnrichie, _eclairerFond, _enrichirEau, _libererHumide, _mouiller, _nappeEnrichie,
-    _suivreHumide });
+    _remplir, _suivreHumide });
 })();

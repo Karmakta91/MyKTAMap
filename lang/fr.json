@@ -3048,7 +3048,7 @@
   "vue3d.qualite.aide.desactive": "Sans textures, sol noir.",
   "vue3d.qualite.aide.bas": "Textures : pierre, roche, parpaing, terre et cailloux.",
   "vue3d.qualite.aide.moyen": "Textures plus fines, avec du grain de près. Plus lourd pour un téléphone.",
-  "vue3d.qualite.aide.eleve": "Textures fines, ombres aux raccords, roche et murs irréguliers, lampe plus réelle : en Mixte et Structures, pas en Galerie. Lourd.",
+  "vue3d.qualite.aide.eleve": "Textures fines, ombres aux raccords, roche et murs irréguliers, lampe plus réelle. Lourd.",
   "vue3d.qualite.aide.ultra": "Élevé, plus la lampe tenue à la main, avec ses ombres portées, et le reflet de l'eau calme. Pour les appareils puissants.",
   "vue3d.lignesSolNom": "Lignes au sol",
   "vue3d.lignesSolMontrer": "Tracés au sol, liseré des galeries et ronds d'intersection en 3D ; coupé : sol nu, l'itinéraire reste, la carte 2D ne change pas (cet appareil)",

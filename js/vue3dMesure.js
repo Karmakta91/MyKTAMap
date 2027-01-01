@@ -155,7 +155,10 @@
       l.push({ nom: _t("vue3d.mesure.finesse", { cran: nom("eleve"), dens: _nombre(d) }), regler: mettre("eleve", d, tous) });
     });
     ["eleve", "ultra"].forEach(function (q) {
-      const siens = e.rendu === "galerie" ? [] : EFFETS.filter(function (k) { return (ULTRA.indexOf(k) >= 0) === (q === "ultra"); });
+      // `parois` : piliers et fronts seulement, que le rendu Galerie ne dessine pas.
+      const siens = EFFETS.filter(function (k) {
+        return (ULTRA.indexOf(k) >= 0) === (q === "ultra") && !(k === "parois" && e.rendu === "galerie");
+      });
       siens.forEach(function (k) {
         l.push({ nom: _t("vue3d.mesure.sans", { effet: _t("vue3d.mesure.effet." + k) }), effet: true, cran: q,
           regler: mettre(q, plein, sans(k)) });

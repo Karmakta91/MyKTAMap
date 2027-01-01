@@ -24,7 +24,7 @@
   const V = window.KtaVue3DInterne;
   const { Lot, MUR_PIERRE, OMBRE_CONTACT, PARPAING, PIERRE, _ancresDe, _anneau, _assisesParpaing, _assisesPierre,
     _bruit3, _dessus, _doux, _epaisseurLigne, _estLigne, _fondPied, _jusquA, _libreDe, _origineMotif, _pavesLigne, _px,
-    _rubansLigne } = V;
+    _rubansLigne, _tubes } = V;
   let _centreScene, _distTuile;   // vue3dDeplacement.js
   V.aLier.push(function () { ({ _centreScene, _distTuile } = V); });
   let THREE = V.THREE;
@@ -472,9 +472,9 @@
     return { feuilles: 1, pierres: o.n };
   }
 
-  // Parois des tubes (mixte) près de la paroi p-q → [[x0, z0, x1, z1]] ; null sans tube.
+  // Parois des tubes près de la paroi p-q → [[x0, z0, x1, z1]] ; null sans tube.
   function _tubesPres(p, q) {
-    const m = _e.mixte, sc = _e.sc, out = [];
+    const m = _tubes(), sc = _e.sc, out = [];
     if (!m) return null;
     m.piecesPres((Math.min(p[0], q[0]) - 1) * sc, (Math.min(p[1], q[1]) - 1) * sc, (Math.max(p[0], q[0]) + 1) * sc,
       (Math.max(p[1], q[1]) + 1) * sc).forEach(function (i) {

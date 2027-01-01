@@ -10,8 +10,8 @@
 // bord doux, lumière renvoyée), parois irrégulières des piliers et des fronts, maçonneries (vue3dMacon.js), eau et
 // roche mouillée (vue3dHumide.js), roche des piliers et des fronts redessinée (vue3dRoche.js), effondrement et remblai, sol,
 // ciel (vue3dMatieres.js), métal et bois (vue3dOuvrages.js), gravats au pied des parois (vue3dGravats.js).
-// ⚠️ contrat (décision produit) : rendus Mixte et Structures seulement ; en galerie, ou à un autre cran, rien d'ici
-// n'existe : ni maillage, ni lumière, ni texture, ni ligne de shader (clé de programme vide).
+// ⚠️ contrat (décision produit) : les trois rendus ; en Galerie, un tube a l'aspect de celui du Mixte au même cran. À un
+// autre cran, rien d'ici n'existe : ni maillage, ni lumière, ni texture, ni ligne de shader (clé de programme vide).
 // ⚠️ contrat : tout est dessin. Collisions, itinéraire et mesures lisent les données du plan ; une paroi irrégulière
 // se creuse vers l'intérieur de la roche seulement, la caméra n'y entre donc jamais.
 // Partie de la vue 3D : espace partagé et contrats en tête de vue3d.js · Doc : docs/architecture/vue3d.md § Rendu
@@ -29,11 +29,11 @@
   let ARC;   // vue3dObjets.js
   let _etatMacon;   // vue3dMacon.js
   V.aLier.push(function () { ({ ARC, _etatMacon } = V); });
-  let _libererHumide, _mouiller, _suivreHumide;   // vue3dHumide.js
+  let _libererHumide, _mouiller, _remplir, _suivreHumide;   // vue3dHumide.js
   let _enrichirRoche, _etatRoche, _libererGrain, _libererRoche, _suivreRoche;   // vue3dRoche.js
   let _enrichirSurface, _enrichirTas, _etatMatieres, _libererMatieres, _suivrePassage;   // vue3dMatieres.js
   V.aLier.push(function () { ({ _enrichirRoche, _enrichirSurface, _enrichirTas, _etatMatieres, _etatRoche, _lampeGreffe,
-    _libererGrain, _libererHumide, _libererMatieres, _libererRoche, _mouiller, _suivreHumide, _suivrePassage,
+    _libererGrain, _libererHumide, _libererMatieres, _libererRoche, _mouiller, _remplir, _suivreHumide, _suivrePassage,
     _suivreRoche } = V); });
   let _etatOuvrages, _libererOuvrages;   // vue3dOuvrages.js
   V.aLier.push(function () { ({ _etatOuvrages, _libererOuvrages } = V); });
@@ -86,13 +86,23 @@
     return !!q && _a(q.cle, effet);
   }
 
+  // Modèle des tubes dessinés (js/galerieEmprise.js) : rendus Galerie et Mixte ; null en Structures.
+  function _tubes() { return _e.galerie || _e.mixte || null; }
+
+  // Sol et ciel du niveau actif dessinés. En Galerie, ce sont ceux des pièces (_construireTuileGalerie) : les deux plans
+  // d'un seul tenant sont cachés et ne disent rien.
+  function _planchersVus() {
+    const e = _e;
+    return e.galerie ? { sol: true, plafond: e.vue !== "plongee" } : { sol: e.sol.visible, plafond: e.plafond.visible };
+  }
+
   // Met l'état en accord avec le cran de qualité et le rendu. ⚠️ contrat : appelée avant toute construction de
   // tuiles (_appliquerRendu, _refaireTuiles) ; elle ne refait pas les tuiles elle-même (_apresEnrichi).
   function _majEnrichi() {
     const e = _e;
     if (!e || !e.mats) return;
     const q = _enrichi(), ultra = e.qualite === "ultra";
-    const actif = (ultra || e.qualite === "eleve") && !!e.rendu && e.rendu !== "galerie";
+    const actif = (ultra || e.qualite === "eleve") && !!e.rendu;
     const cle = actif ? EFFETS.filter(function (k) {
       return q.effets[k] && (ultra || ULTRA.indexOf(k) < 0);
     }).join("+") : "", avant = q.cle;
@@ -128,8 +138,8 @@
   // Matériaux qui portent un shader enrichi (_enrichirShader ; vue3dHumide.js > _enrichirEau).
   function _recompilerEnrichis() {
     const m = _e.mats, p = _e.matsPente || {};
-    _recompilerTous([m.sol, m.plafond, m.roche, m.parpaing, m.murPierre, m.paroi, m.eauVive, m.fondEau, m.transp,
-      m.eauGalerie, m.eboulis, m.remblais, p.sol, p.solMasse, p.plafond]);
+    _recompilerTous([m.sol, m.plafond, m.solGalerie, m.plafondGalerie, m.roche, m.parpaing, m.murPierre, m.paroi,
+      m.eauVive, m.fondEau, m.transp, m.eauGalerie, m.eboulis, m.remblais, p.sol, p.solMasse, p.plafond]);
   }
 
   // Tout libéré : fermeture de la vue, ou scène refaite après une perte du contexte (_monterScene).
@@ -224,6 +234,8 @@
       }
     };
     e.vus.structures.forEach(function (s) { if (s.type === "arc" || _estLigne(s.type)) poser(s, true); });
+    // Galerie : aucune structure dans e.vus, mais ses tuiles dessinent les arcs.
+    if (e.galerie) e.tuiles.forEach(function (t) { t.s.forEach(function (s) { poser(s, true); }); });
     e.vus.zones.forEach(function (z) { if (z.type !== "eau" && z.type !== "inaccessible") poser(z, false); });
     return (q.lignes = { vus: e.vus, c: c, cases: cases });
   }
@@ -236,7 +248,7 @@
       : [_anneau(s.points, e.sc)]);
   }
 
-  // Parois prises dans un rectangle (m) → [[x0, z0, x1, z1]] : structures du niveau et parois des tubes (mixte).
+  // Parois prises dans un rectangle (m) → [[x0, z0, x1, z1]] : structures du niveau et parois des tubes.
   // `o` facultatif : { zones : contours des zones en volume compris, sauf(contour) : contours écartés, contours :
   // liste qui reçoit les contours fermés (m), dont les faces ne sont alors pas rendues, sansTubes : structures et
   // zones seules, arcs : liste qui reçoit les arcs }.
@@ -267,9 +279,10 @@
         });
       }
     }
-    if (e.mixte && !(o && o.sansTubes)) {
-      e.mixte.piecesPres(x0 * sc, z0 * sc, x1 * sc, z1 * sc).forEach(function (i) {
-        e.mixte.paroisDe(i).forEach(function (s) { poser(s[0] / sc, s[1] / sc, s[2] / sc, s[3] / sc); });
+    const T = o && o.sansTubes ? null : _tubes();
+    if (T) {
+      T.piecesPres(x0 * sc, z0 * sc, x1 * sc, z1 * sc).forEach(function (i) {
+        T.paroisDe(i).forEach(function (s) { poser(s[0] / sc, s[1] / sc, s[2] / sc, s[3] / sc); });
       });
     }
     return out;
@@ -454,7 +467,7 @@
   // ── Occlusion au sol et au plafond ────────────────────────────────────────────────────────────────────
 
   // ⚠️ contrat : précalculée. Une petite texture par carré de OMBRE.cote m dit la distance à la paroi la plus proche
-  // (faces des structures du niveau, parois des tubes en mixte), dessinée en noir transparent sur le sol et sous le
+  // (faces des structures du niveau, parois des tubes), dessinée en noir transparent sur le sol et sous le
   // plafond ; aucune passe de rendu en plus. Carrés faits à l'approche, refaits quand la scène change (e.vus).
   // 🩸 Même test du gabarit que le sol et le plafond : jamais au-dessus d'une bouche, d'un bassin ou d'un trou.
   function _gererOmbres(tout) {
@@ -509,6 +522,7 @@
       }
     });
     if (!touche) return null;
+    if (e.galerie) _oterHorsTubes(d2, x0, z0, pas);
     const img = new Uint8Array(n * n);
     for (let j = 0; j < n; j++) {
       for (let i = 0; i < n; i++) {   // v = 1 du côté de z0 (_geoOmbre) : lignes renversées
@@ -544,11 +558,22 @@
       plafond: poser(e.mats.plafond, OMBRE.plafond, e.hauteur - 0.004) };
   }
 
+  // Galerie : pas de sol hors des tubes. L'ombre s'y arrête à un texel et demi de la paroi (le lissage garde son noir au
+  // contact) ; au-delà, elle se poserait sur un niveau du dessous vu d'en haut.
+  function _oterHorsTubes(d2, x0, z0, pas) {
+    const e = _e, sc = e.sc, n = OMBRE.px, C = OMBRE.cote, R = OMBRE.portee, dedans = new Uint8Array(n * n);
+    e.galerie.piecesPres(x0 * sc, z0 * sc, (x0 + C) * sc, (z0 + C) * sc).forEach(function (i) {
+      const ring = e.galerie.pieces[i].pts.map(function (p) { return [p[0] / sc, p[1] / sc]; });
+      _remplir(ring, x0, z0, pas, n, function (k) { dedans[k] = 1; });
+    });
+    for (let k = 0; k < n * n; k++) if (!dedans[k] && d2[k] > 2.25 * pas * pas) d2[k] = R * R;
+  }
+
   // Ombres montrées avec leur sol et leur plafond (vue d'édition, plans cachés d'un niveau entremêlé).
   function _majOmbres() {
     const e = _e, o = e.enrichi && e.enrichi.ombres;
     if (!o) return;
-    const s = e.sol.visible, p = e.plafond.visible;
+    const vu = _planchersVus(), s = vu.sol, p = vu.plafond;
     o.cases.forEach(function (c) {
       if (!c) return;
       c.sol.visible = s; c.plafond.visible = p;
@@ -915,5 +940,6 @@
 
   Object.assign(V, { EFFETS, LIRE, ULTRA, _ancresDe, _apresEnrichi, _bruit3, _cleEau, _cleEnrichi, _demonterEnrichi, _doux,
     _eauSansRenvoi, _enrichirShader, _etatEnrichi, _gererOmbres, _jusquA, _lampeEnrichie, _libreDe, _majEnrichi, _montre,
-    _mouillable, _paroisDans, _paroisIrregulieres, _poserTaches, _reglerEnrichi, _rubansLigne, _suivreEnrichi, _texBruit });
+    _mouillable, _paroisDans, _paroisIrregulieres, _planchersVus, _poserTaches, _reglerEnrichi, _rubansLigne,
+    _suivreEnrichi, _texBruit, _tubes });
 })();
