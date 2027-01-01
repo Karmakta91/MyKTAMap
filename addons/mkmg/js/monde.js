@@ -6,16 +6,16 @@
 
 // addons/mkmg/js/monde.js — ce qui vit dans la carrière pendant une partie de l'add-on « mkmg » : égarés (presque
 // aussi rapides que la marche, nombreux, ils chargent à vue et frappent au contact, un coup après un élan qu'on peut
-// esquiver ; tués au fusil, ils tombent et restent au sol), rampants
-// (dès la vague 3 : au ras du sol, rapides, fragiles), hurleurs (dès la vague 5 : lents ; à vue, ils crient et les
+// esquiver ; tués, ils tombent et restent au sol), rampants (dès la vague 3 : au ras du sol, rapides, fragiles), hurleurs (dès la vague 5 : lents ; à vue, ils crient et les
 // égarés proches accourent), gardien (vagues boss : garde le point B, encaisse en reculant, lâche santé et cartouches),
 // silhouette (une seule, invulnérable, ne bouge que hors du faisceau de la lampe : lente de loin, rapide de près, elle
 // grésille et fait vaciller la lampe ; un tir la fait reculer et la sonne), munitions, piles, champignons et fumigènes
-// à ramasser en passant dessus, tir, embuscades (surgir), nuages de fumigène (mur pour les marcheurs, faisceau coupé).
+// à ramasser en passant dessus, tir et coup de barre, embuscades (surgir), nuages de fumigène (mur pour les marcheurs,
+// faisceau coupé). Pendant la remise (p.remise, remise.js), les menaces attendent sans bouger ni frapper.
 // L'eau ralentit tout le monde. Un monde par niveau : changer de niveau range celui qu'on quitte (ses menaces
 // attendent là, elles ne prennent pas l'escalier ; ses nuages sont abandonnés).
-// Expose window.KtaAddons.mkmgMonde = { peupler, animer, tirer, dessiner, vider, liberer, surgir, poserGardien,
-// changerNiveau, nouveau, dansEau, zonesDe, angle, dansFaisceau, placeOk, vitesseSilhouette, lancerFumigene,
+// Expose window.KtaAddons.mkmgMonde = { peupler, animer, tirer, frapper, dessiner, vider, liberer, retirer, surgir,
+// disperser, poserGardien, placeEnVue, changerNiveau, nouveau, dansEau, zonesDe, angle, dansFaisceau, placeOk, vitesseSilhouette, lancerFumigene,
 // poserNuage, REGLES }. Positions en px plan (comme ctx.pos), maillages en m.
 // ⚠️ contrat : à moins de 25 m (et droit sur le joueur) tout pas passe la règle du pas de la vue (ctx.bloque) ; plus
 // loin, hors de vue, une menace glisse de nœud en nœud des tracés (_carte : distances au joueur sur le graphe en cache
@@ -179,6 +179,18 @@
     return null;
   }
 
+  // Place libre au hasard à dmin-dmax m du joueur, sans rien entre les deux : joignable à coup sûr. → { x, y } ou null.
+  function placeEnVue(ctx, dmin, dmax) {
+    const pos = ctx.pos, sc = ctx.sc, n = REGLES.apparition.essais * 3;
+    for (let k = 0; k < n; k++) {
+      // De plus en plus près : une petite salle n'a rien à dmax.
+      const a = Math.random() * Math.PI * 2, r = (dmin + Math.random() * (dmax - dmin) * (1 - k / n)) * sc;
+      const q = { x: pos.x + Math.cos(a) * r, y: pos.y + Math.sin(a) * r };
+      if (placeOk(ctx, q.x, q.y) && !ctx.ligneBloquee(pos.x, pos.y, q.x, q.y)) return q;
+    }
+    return null;
+  }
+
   // ── Population d'une vague ────────────────────────────────────────────────────────────────────────────
 
   // Nombre d'une variante à la vague n : base dès desVague, +1 tous les `pas` vagues, au plus max.
@@ -252,7 +264,7 @@
   function _estMarcheur(e) { return MARCHEURS[e.type] === true; }
   function _estSilhouette(e) { return e.type === "silhouette"; }
 
-  // Gardien de la vague boss, près de B (place libre à `place` m), qu'il garde. → posé ou non.
+  // Gardien de la vague boss, près de B (place libre à `place` m), qu'il garde. → lui, ou null sans place.
   function poserGardien(p, ctx, cible) {
     const G = REGLES.gardien, sc = ctx.sc;
     for (let k = 0; k < REGLES.apparition.essais; k++) {
@@ -263,9 +275,26 @@
       o.garde = { x: cible.x, y: cible.y };
       p.ennemis.push(o);
       _maillage(p, ctx, o);
-      return true;
+      return o;
     }
-    return false;
+    return null;
+  }
+
+  // Fin de vague : les menaces à moins de `m` m repartent dans le noir à `bornes` m (sans place là-bas, elles
+  // disparaissent) ; un élan en cours est abandonné.
+  function disperser(p, ctx, m, bornes) {
+    const pts = _pointsDesTraces(ctx.niveau).tous, gardees = [];
+    p.ennemis.forEach(function (o) {
+      o.elanFin = 0; o.chargeFin = 0; o.noeud = undefined; o.avantX = undefined;
+      if (_d(o, ctx.pos, ctx.sc) < m) {
+        const q = _choisir(ctx, pts, bornes[0], bornes[1], gardees);
+        if (!q) { _retirer(o); return; }
+        o.x = q.x; o.y = q.y;
+        _placer(o, ctx);
+      }
+      gardees.push(o);
+    });
+    p.ennemis = gardees;
   }
 
   // Passage à un autre niveau (escalier) : le monde quitté est rangé tel quel (ses menaces attendent là) ; celui du
@@ -404,6 +433,13 @@
       [new T.CylinderGeometry(0.052, 0.052, 0.03, 12), COULEURS.fumigeneBande, _mx(T, 0, 0.11, 0)],
       [new T.CylinderGeometry(0.02, 0.025, 0.04, 8), COULEURS.borne, _mx(T, 0, 0.18, 0)]
     ]);
+    // Objets de la remise (remise.js) qui n'ont pas déjà leur forme : deux poumons, une barre à mine couchée.
+    g.poumonsE = _fusion(T, [-0.07, 0.07].map(function (dx) {
+      return [new T.SphereGeometry(0.07, 10, 8), COULEURS.chapeau, _mx(T, dx, 0.12, 0, 0, 0, dx * 3, [0.85, 1.6, 0.8])];
+    }).concat([[new T.CylinderGeometry(0.018, 0.018, 0.12, 8), COULEURS.pied, _mx(T, 0, 0.24, 0)]]));
+    g.barreE = _fusion(T, [[new T.CylinderGeometry(0.02, 0.02, 0.8, 8), COULEURS.borne, _mx(T, 0, 0.05, 0, 0, 0,
+      Math.PI / 2)], [new T.CylinderGeometry(0.035, 0.035, 0.16, 8), COULEURS.pile, _mx(T, 0.2, 0.05, 0, 0, 0,
+      Math.PI / 2)]]);
     // Volute de fumée : disque blanc aux bords fondus (dessiné une fois), teinté et éclairci par la matière.
     const cv = document.createElement("canvas"), c2 = cv.getContext("2d");
     cv.width = cv.height = 64;
@@ -457,6 +493,13 @@
     if (o.type === "champignon") grp.add(new T.Mesh(g.pied, m.pied), new T.Mesh(g.chapeau, m.chapeau));
     if (o.type === "pile") grp.add(new T.Mesh(g.pileE, m.corps));
     if (o.type === "fumigene") grp.add(new T.Mesh(g.fumigeneE, m.corps));
+    if (o.type === "remise") {
+      const f = { poumons: g.poumonsE, pile: g.pileE, poche: g.fumigeneE, barre: g.barreE }[o.objet];
+      const objet = new T.Mesh(f || g.caisse, f ? m.corps : m.caisse);
+      objet.scale.setScalar(1.5);
+      o.etiquette = window.KtaAddons.mkmgRemise.etiquette(ctx, o);
+      grp.add(objet, o.etiquette);
+    }
     o.mesh = grp;
     _placer(o, ctx);
     ctx.groupe.add(grp);
@@ -546,7 +589,7 @@
     if (neuf || !p.gabarits) _gabarits(p, ctx);
     p.ennemis.concat(p.objets, p.cadavres || []).forEach(function (o) {
       if (o.mesh && !neuf && o.mesh.parent === ctx.groupe) return;
-      if (o.mesh && o.mesh.parent) o.mesh.parent.remove(o.mesh);
+      retirer(o, neuf);
       _maillage(p, ctx, o);
     });
     (p.nuages || []).forEach(function (n) {
@@ -556,11 +599,18 @@
     });
   }
 
-  function _retirer(o) { if (o.mesh && o.mesh.parent) o.mesh.parent.remove(o.mesh); o.mesh = null; o.os = null; }
+  // contexteMort : la matière de l'étiquette est morte avec l'ancien contexte WebGL (jamais dispose()).
+  function retirer(o, contexteMort) {
+    if (o.mesh && o.mesh.parent) o.mesh.parent.remove(o.mesh);
+    if (o.etiquette && !contexteMort) { o.etiquette.material.map.dispose(); o.etiquette.material.dispose(); }
+    o.mesh = null; o.os = null; o.etiquette = null;
+  }
+  function _retirer(o) { retirer(o, false); }
+
 
   // contexteMort : après une perte du contexte WebGL non reprise (rien n'est libéré).
   function vider(p, contexteMort) {
-    p.ennemis.concat(p.objets, p.cadavres || []).forEach(_retirer);
+    p.ennemis.concat(p.objets, p.cadavres || []).forEach(function (o) { retirer(o, contexteMort); });
     _viderNuages(p, contexteMort);
     p.ennemis = []; p.objets = []; p.cadavres = []; p.mondes = {};
   }
@@ -862,11 +912,11 @@
   }
 
   // → { degats, coups, rates (coups portés, esquivés), sons: [[nom, force, angle]], ramasse: [type], hurle,
-  // silhouetteM (m ; null sans silhouette), fixee (silhouette dans le faisceau) }
+  // silhouetteM (m ; null sans silhouette), fixee (silhouette dans le faisceau), remise (objet touché, sinon null) }
   function animer(p, ctx, dt) {
     const t0 = performance.now(), t = t0, pos = ctx.pos, sc = ctx.sc, E = REGLES.egares, S = REGLES.silhouette;
     const r = { degats: 0, coups: 0, rates: 0, sons: [], ramasse: [], hurle: false, silhouetteM: null,
-      fixee: false };
+      fixee: false, remise: null };
     const pas = [];
     // Menaces pensées à `iaHz` par seconde (pas à chaque image) : le coût ne monte plus avec la cadence d'affichage.
     p.iaAcc = (p.iaAcc || 0) + dt;
@@ -876,6 +926,8 @@
     p.mur = _nuagesPleins(p, t);
     p.ennemis.slice().forEach(function (o) {
       const d = _d(o, pos, sc);
+      // Remise : le joueur souffle, tout attend dans le noir.
+      if (p.remise) { o.marche = 0; o.vitPas = 0; if (_estMarcheur(o)) _poserVivant(o, t); return; }
       if (o.type === "gardien") _gardien(p, ctx, o, d, pense, dtIa, t, r);
       else if (_estMarcheur(o)) {
         if (!_frapper(o, d, t, r, E.coup, E.contact) && pense) _versJoueur(p, ctx, o, o.vitesse, dtIa, t);
@@ -938,9 +990,11 @@
     p.msMonde = (p.msMonde || 0) * 0.95 + (performance.now() - t0) * 0.05;
     p.objets = p.objets.filter(function (o) {
       if (o.mesh) o.mesh.rotation.y += dt * 1.2;
+      // Remise : un seul objet, à sa propre distance ; coeur.js retire les autres.
+      if (o.type === "remise") { if (!r.remise && _d(o, pos, sc) <= o.prendreM) r.remise = o.objet; return true; }
       if (_d(o, pos, sc) > REGLES.ramasser) return true;
       // Poches pleines : le fumigène reste au sol.
-      if (o.type === "fumigene" && (p.fumigenes || 0) >= REGLES.fumigene.max) return true;
+      if (o.type === "fumigene" && (p.fumigenes || 0) >= (p.fumigenesMax || REGLES.fumigene.max)) return true;
       r.ramasse.push(o.type);
       _retirer(o);
       return false;
@@ -1018,11 +1072,11 @@
     return null;
   }
 
-  // Silhouette touchée au fusil : elle recule le long de la galerie et reste sonnée ; sans place où reculer, elle
-  // repart loin, hors de vue.
-  function _repousser(p, ctx, o) {
-    const S = REGLES.silhouette, t = performance.now(), q = _reculSurTraces(p, ctx, o, S.reculM, t);
-    o.sonneeFin = t + S.sonneeS * 1000;
+  // Silhouette touchée : elle recule de C.reculM m le long de la galerie et reste sonnée C.sonneeS s ; sans place où
+  // reculer, elle repart loin, hors de vue. C : REGLES.silhouette (fusil), celle de la barre.
+  function _repousser(p, ctx, o, C) {
+    const S = REGLES.silhouette, t = performance.now(), q = _reculSurTraces(p, ctx, o, C.reculM, t);
+    o.sonneeFin = t + C.sonneeS * 1000;
     if (!q) { _eloigner(p, ctx, o, S.repli); return; }
     o.x = q.x; o.y = q.y; o.noeud = undefined;
     _placer(o, ctx);
@@ -1045,7 +1099,7 @@
     });
     if (!cible) return res;
     res.touche = cible.type;
-    if (cible.type === "silhouette") { _repousser(p, ctx, cible); return res; }
+    if (cible.type === "silhouette") { _repousser(p, ctx, cible, REGLES.silhouette); return res; }
     cible.pv -= dMin <= T.pres ? 2 : 1;
     cible.toucheT = performance.now();
     if (cible.type === "gardien" && cible.pv > 0) {
@@ -1059,26 +1113,61 @@
     }
     if (cible.pv <= 0) {
       res.tue = true;
-      _abattre(p, cible);
-      // Le gardien lâche toujours santé, cartouches et fumigène ; un autre, parfois un champignon, parfois une
-      // caisse (selon la difficulté).
-      const B = _butin(p), laches = cible.type === "gardien" ? ["champignon", "munitions", "fumigene"] : [];
-      if (cible.type !== "gardien" && Math.random() < B.lacher) laches.push("champignon");
-      if (cible.type !== "gardien" && Math.random() < B.lacherMunitions) laches.push("munitions");
-      laches.forEach(function (type, i) {
-        const o = { type: type, x: cible.x + (i ? 0.7 * sc : 0), y: cible.y };
-        p.objets.push(o);
-        _maillage(p, ctx, o);
-        res.lache = true;
-      });
+      res.lache = _tuer(p, ctx, cible);
     }
     return res;
   }
 
+  // Marcheur à bout : il tombe et lâche son butin. Le gardien lâche toujours santé, cartouches et fumigène ; un autre,
+  // parfois un champignon, parfois une caisse (selon la difficulté). → vrai s'il a lâché quelque chose.
+  function _tuer(p, ctx, cible) {
+    const B = _butin(p), laches = cible.type === "gardien" ? ["champignon", "munitions", "fumigene"] : [];
+    _abattre(p, cible);
+    if (cible.type !== "gardien" && Math.random() < B.lacher) laches.push("champignon");
+    if (cible.type !== "gardien" && Math.random() < B.lacherMunitions) laches.push("munitions");
+    laches.forEach(function (type, i) {
+      const o = { type: type, x: cible.x + (i ? 0.7 * ctx.sc : 0), y: cible.y };
+      p.objets.push(o);
+      _maillage(p, ctx, o);
+    });
+    return laches.length > 0;
+  }
+
+  // Coup de barre (B : coeur.js > REGLES.barre) : les B.cibles menaces les plus proches devant soi perdent B.degats
+  // points et reculent, leur élan et leur charge coupés. Le recul passe la règle du pas, par petits pas (un mur ou un
+  // nuage l'arrête). → { touches, tues, gardien (tué), silhouette (touchée) }
+  function frapper(p, ctx, B) {
+    const pos = ctx.pos, sc = ctx.sc, t = performance.now(), mur = _nuagesPleins(p, t);
+    const res = { touches: 0, tues: 0, gardien: false, silhouette: false };
+    p.ennemis.map(function (o) { return { o: o, d: _d(o, pos, sc) }; }).filter(function (c) {
+      if (c.d > B.portee) return false;
+      const ecart = Math.abs(((angle(ctx, c.o)) % 360 + 540) % 360 - 180);
+      // Collé à soi, son cap ne veut plus rien dire : touché.
+      return (ecart <= B.ecart || c.d < 0.3) && !ctx.ligneBloquee(pos.x, pos.y, c.o.x, c.o.y);
+    }).sort(function (a, b) { return a.d - b.d; }).slice(0, B.cibles).forEach(function (c) {
+      const o = c.o;
+      res.touches++;
+      if (o.type === "silhouette") { res.silhouette = true; _repousser(p, ctx, o, B.silhouette); return; }
+      o.pv -= B.degats;
+      o.toucheT = t;
+      o.elanFin = 0; o.chargeFin = 0;
+      if (o.type === "gardien") o.chasse = true;
+      if (o.pv <= 0) { res.tues++; if (o.type === "gardien") res.gardien = true; _tuer(p, ctx, o); return; }
+      const a = (angle(ctx, o) + ctx.cap) * Math.PI / 180, l = c.d < 0.05 ? ctx.cap * Math.PI / 180 : a;
+      const m = o.type === "gardien" ? B.reculGardienM : B.reculM, pas = 0.2;
+      for (let i = 0; i < Math.round(m / pas); i++) {
+        if (!_avancer(o, ctx, o.x + Math.sin(l) * sc, o.y - Math.cos(l) * sc, pas, 1, true, mur)) break;
+      }
+      o.noeud = undefined;
+      _placer(o, ctx);
+    });
+    return res;
+  }
+
   window.KtaAddons = window.KtaAddons || {};
-  window.KtaAddons.mkmgMonde = { REGLES: REGLES, peupler: peupler, animer: animer, tirer: tirer, dessiner: dessiner,
+  window.KtaAddons.mkmgMonde = { REGLES: REGLES, peupler: peupler, animer: animer, tirer: tirer, frapper: frapper, dessiner: dessiner,
     vider: vider, liberer: liberer, dansFaisceau: dansFaisceau, surgir: surgir, placeOk: placeOk,
     vitesseSilhouette: vitesseSilhouette, lancerFumigene: lancerFumigene, poserNuage: poserNuage,
     poserGardien: poserGardien, changerNiveau: changerNiveau, nouveau: nouveau, dansEau: dansEau, zonesDe: zonesDe,
-    angle: angle };
+    angle: angle, disperser: disperser, placeEnVue: placeEnVue, retirer: retirer };
 })();

@@ -7,7 +7,7 @@
 // addons/mkmg/js/son.js — sons de l'add-on « mkmg », fabriqués par WebAudio (aucun fichier, aucun réseau). Expose
 // window.KtaAddons.mkmgSon = { demarrer(), arreter(), reveiller(), jouer(nom, force, angle), coeur(intensite),
 // proximite(intensite), ambiance(actif), etat() }. Noms : tir, pompe, recharge, vide, ramasse, soin, blesse, grogne,
-// mort, vague, fin, pas, hurle, rugit, gresille, lance, siffle, eclabousse, eboulis, goutte, pile.
+// mort, vague, fin, pas, hurle, rugit, gresille, lance, siffle, eclabousse, eboulis, goutte, pile, barre, choc.
 // angle (degrés, 0 = devant, 90 = à droite) : le son vient de là (gauche / droite), étouffé quand il vient de derrière.
 // 🩸 Un navigateur ne joue rien avant un geste de l'utilisateur : demarrer() est appelé dans le geste qui lance la
 // partie. iOS suspend (« interrupted ») le son sur une notification, un appel, l'écran verrouillé : reveiller() le
@@ -166,6 +166,16 @@
       _bruite(t + 0.25, "bandpass", 320, 3, 0.4 * k, 0.002, 0.08);
       const f = _bruite(t + 0.3, "highpass", 5200 + Math.random() * 1200, 0.8, 0.2 * k, 0.08, d);
       f.frequency.linearRampToValueAtTime(2600, t + 0.3 + d);
+    },
+    // Barre à mine : souffle bref du mouvement, puis, si elle touche, un coup sourd et le fer qui tinte à peine.
+    barre: function (t) {
+      const f = _bruite(t, "bandpass", 300, 1.2, 0.3, 0.05, 0.22);
+      f.frequency.exponentialRampToValueAtTime(900, t + 0.18);
+    },
+    choc: function (t) {
+      _bruite(t + 0.1, "lowpass", 380, 1.5, 0.7, 0.002, 0.16);
+      _ton(t + 0.1, "sine", 120, 55, 0.4, 0.002, 0.14);
+      _ton(t + 0.1, "triangle", 1450 + Math.random() * 300, 1400, 0.05, 0.001, 0.12);
     },
     eclabousse: function (t, k) {
       _bruite(t, "highpass", 1800 + Math.random() * 900, 0.8, 0.22 * k, 0.01, 0.18);
