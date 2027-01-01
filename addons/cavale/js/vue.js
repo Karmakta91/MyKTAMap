@@ -138,7 +138,9 @@
     h.fin = _el(racine, "div", "cavale-fin");
     h.fin.hidden = true;
     h.finTitre = _el(h.fin, "div", "cavale-fin-titre");
+    h.finBilan = _el(h.fin, "div", "cavale-fin-victimes");
     h.finVictimes = _el(h.fin, "div", "cavale-fin-victimes");
+    h.finRecord = _el(h.fin, "div", "cavale-fin-record");
     h.finTexte = _el(h.fin, "div", "cavale-fin-texte");
     h.racine = racine;
     h.armeAff = null;
@@ -191,35 +193,37 @@
       h.tirerIco.appendChild(_icone(p.arme, "cavale-ico"));
       h.arme.textContent = t("hud." + p.arme);
     }
-    h.meta.textContent = _duree((performance.now() - p.cavaleT) / 1000);
-    h.meta.title = t("hud.cavale", { d: h.meta.textContent });
-    _records(h, p.records || { cavale: 0, niveau: 0, victimes: 0 }, t);
+    // Durée de la cavale : elle ne court, et ne se montre, que recherché.
+    h.meta.textContent = n ? _duree(p.cavaleS) : "";
+    h.meta.title = n ? t("hud.cavale", { d: h.meta.textContent }) : "";
+    _records(h, p.records || {}, t);
     h.tirer.disabled = !!p.fin;
   }
 
-  // Records : coupe, « 2:14 · 3 », étoile, « · 7 », viseur ; le texte entier en title et aria-label ; refait seulement
-  // quand ils changent. Pas encore de record : la ligne ne garde que Quitter.
+  // Records : coupe, « 2:14 · 3 », étoile, « · 7 », viseur, seulement ceux qui existent ; le texte entier en title et
+  // aria-label ; refait seulement quand ils changent. Pas encore de record : la ligne ne garde que Quitter.
   function _records(h, r, t) {
-    const cle = r.cavale + "/" + r.niveau + "/" + (r.victimes || 0);
+    const l = [];
+    if (r.recherche) l.push([_duree(r.recherche), null, _duree(r.recherche)]);
+    if (r.niveau) l.push([String(r.niveau), "star", t("hud.etoilesN", { n: r.niveau })]);
+    if (r.victimes) l.push([String(r.victimes), "crosshair", t("hud.recordVictimes", { n: r.victimes })]);
+    const cle = l.map(function (x) { return x[0]; }).join("/");
     if (h.recordCle === cle) return;
     h.recordCle = cle;
     h.record.textContent = "";
     h.record.removeAttribute("title");
     h.record.removeAttribute("aria-label");
-    if (!r.cavale) return;
-    const clair = t("hud.record", { d: _duree(r.cavale), n: r.niveau }) +
-      (r.victimes ? " · " + t("hud.recordVictimes", { n: r.victimes }) : "");
+    if (!l.length) return;
+    const clair = t("hud.record", { r: l.map(function (x) { return x[2]; }).join(" · ") });
     h.record.title = clair;
     h.record.setAttribute("aria-label", clair);
     h.record.setAttribute("role", "img");
     _icoApp(h.record, "trophy", "cavale-record-ico cavale-record-coupe");
-    h.record.appendChild(document.createTextNode(_duree(r.cavale) + " · " + r.niveau));
-    _icoApp(h.record, "star", "cavale-record-ico");
-    if (r.victimes) {
+    l.forEach(function (x, i) {
       // Espaces insécables : en tête d'un morceau de texte d'une boîte flex, une espace ordinaire disparaît.
-      h.record.appendChild(document.createTextNode("\u00a0·\u00a0" + r.victimes));
-      _icoApp(h.record, "crosshair", "cavale-record-ico");
-    }
+      h.record.appendChild(document.createTextNode((i ? "\u00a0·\u00a0" : "") + x[0]));
+      if (x[1]) _icoApp(h.record, x[1], "cavale-record-ico");
+    });
   }
 
   function message(p, txt, ms) {
@@ -333,16 +337,20 @@
     p.coupMinuterie = setTimeout(function () { if (p.hud) p.hud.coup.classList.remove("cavale-coup-actif"); }, COUP_MS);
   }
 
-  // Carte de fin de partie (à terre, arrêté) : titre, victimes de la partie (passants et policiers), texte.
-  function fin(p, titre, texte, victimes) {
+  // Carte de fin de partie (à terre, arrêté) : o = { titre, bilan (durée et cran), victimes, record, battu, texte } ;
+  // null : retirée.
+  function fin(p, o) {
     const h = p.hud;
     if (!h) return;
-    h.fin.hidden = !titre;
-    if (!titre) return;
-    h.finTitre.textContent = titre;
-    h.finVictimes.textContent = victimes || "";
-    h.finVictimes.hidden = !victimes;
-    h.finTexte.textContent = texte || "";
+    h.fin.hidden = !o;
+    if (!o) return;
+    h.message.hidden = true;
+    h.finTitre.textContent = o.titre;
+    h.finBilan.textContent = o.bilan;
+    h.finVictimes.textContent = o.victimes;
+    h.finRecord.textContent = o.record;
+    h.finRecord.classList.toggle("cavale-fin-battu", !!o.battu);
+    h.finTexte.textContent = o.texte;
   }
 
   // ── Arme en main ────────────────────────────────────────────────────────────────────────────────────
@@ -472,7 +480,9 @@
       vie: h ? h.vieVal.textContent : null, arme: h ? h.armeNom.textContent : null,
       munitions: h ? h.munitions.textContent : null, fin: h ? !h.fin.hidden : false,
       finTitre: h && !h.fin.hidden ? h.finTitre.textContent : null,
-      finVictimes: h && !h.fin.hidden && !h.finVictimes.hidden ? h.finVictimes.textContent : null,
+      finVictimes: h && !h.fin.hidden ? h.finVictimes.textContent : null,
+      finBilan: h && !h.fin.hidden ? h.finBilan.textContent : null,
+      finRecord: h && !h.fin.hidden ? h.finRecord.textContent : null, duree: h ? h.meta.textContent : null,
       victimes: h ? h.victimesVal.textContent : null, victimesSvg: h ? h.victimes.querySelectorAll("svg").length : 0,
       record: h ? h.record.textContent : null, recordTitre: h ? h.record.title : null,
       viseur: !!h && !h.viseur.hidden, touche: !!h && h.viseur.classList.contains("cavale-viseur-touche"),

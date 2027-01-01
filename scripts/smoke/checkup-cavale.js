@@ -33,7 +33,8 @@
 // (KTA_CAVALE_PRESSION_S, 20 s par mesure) ; KTA_CAVALE_SEUL=tactile : § 35 (KTA_MOTEURS=chromium pour un seul moteur) ;
 // KTA_CAVALE_SEUL=mkmg : § 36, le bouton Quitter de l'autre jeu (mkmg) au doigt ;
 // KTA_CAVALE_SEUL=niveau : § 37, changer de niveau sous recherche (la police n'a plus de place connue) ;
-// KTA_CAVALE_SEUL=fuite : § 38, dernière étoile qui se vide, bord rouge du côté du tir.
+// KTA_CAVALE_SEUL=fuite : § 38, dernière étoile qui se vide, bord rouge du côté du tir ;
+// KTA_CAVALE_SEUL=records : § 39, durée comptée recherché seulement, ancien record tu, écran de fin.
 // Doc : docs/architecture/addons.md (§ Add-on cavale)
 // =====================================================================
 "use strict";
@@ -1672,12 +1673,12 @@ async function sectionSang(nav) {
       await C.w(400);
       return { records: C.et().records, vue: C.et().vue, sang: C.et().sang };
     });
-    verifier(l1.case && l1.coche && /Sang/.test(l1.label) && /Record : 1:15 · 3 étoiles/.test(l1.texte) &&
-      !/victime/.test(l1.texte) && ancien.records.cavale === 75 && ancien.records.niveau === 3 &&
-      ancien.records.victimes === 0 && ancien.sang === true && ancien.vue.record === "1:15 · 3" &&
-      /^Record 1:15 · 3 étoiles$/.test(ancien.vue.recordTitre) &&
+    verifier(l1.case && l1.coche && /Sang/.test(l1.label) && /Record : 3 étoiles/.test(l1.texte) &&
+      !/victime|1:15/.test(l1.texte) && ancien.records.recherche === 0 && ancien.records.niveau === 3 &&
+      ancien.records.victimes === 0 && ancien.sang === true && ancien.vue.record === "3" &&
+      /^Record : 3 étoiles$/.test(ancien.vue.recordTitre) &&
       ancien.vue.victimes === "0" && ancien.vue.victimesSvg === 1 && t.erreurs.length === 0,
-    "ancien record { cavale, niveau } lu sans erreur (0 victime), case « Sang » cochée par défaut, compteur 0 au " +
+    "ancien record { cavale, niveau } lu sans erreur (0 victime, ancienne durée tue), case « Sang » cochée par défaut, compteur 0 au " +
       "bandeau", { l1: l1, ancien: ancien, erreurs: t.erreurs });
 
     const corps = await E(pg, async function () {
@@ -1782,7 +1783,7 @@ async function sectionSang(nav) {
     "à terre : « " + finPartie.carte.victimes + " », record de victimes (" + vf.total + ") gardé avec les autres " +
       "sous myktamap_cavale_v1", finPartie);
     verifier(finPartie.apres.morts === 0 && finPartie.apres.victimes.total === 0 && finPartie.apres.bandeau === "0" &&
-      finPartie.apres.record === "1:15 · 3\u00a0·\u00a0" + vf.total &&
+      finPartie.apres.record.split("\u00a0·\u00a0").slice(-2).join("/") === "3/" + vf.total &&
       finPartie.apres.titre.indexOf("victimes : " + vf.total) > 0,
     "repartir (nouvelle partie) : corps effacés, compteur à 0, record de victimes au bandeau (" +
       finPartie.apres.titre + ")", finPartie.apres);
@@ -1840,7 +1841,7 @@ async function sectionSang(nav) {
     const l4 = await lancerAvecCase(pg);
     const abime = await E(pg, function () { const e = window.KtaAddons.cavale.etat(); return { records: e.records, sang: e.sang }; });
     await E(pg, function () { window.KtaAddons.cavale.quitter(); });
-    verifier(l4.coche && abime.records.cavale === 0 && abime.records.victimes === 0 && abime.sang === true,
+    verifier(l4.coche && abime.records.recherche === 0 && abime.records.victimes === 0 && abime.sang === true,
       "enregistrement abîmé : records à 0, case cochée, sans erreur", { l4: l4, abime: abime });
     // Son de l'écrasement : la recette tourne sans erreur quand le contexte audio joue (sans geste réel, il peut
     // rester suspendu : dit, pas compté).
@@ -2469,6 +2470,64 @@ async function sectionFuite(nav) {
   });
 }
 
+// § 39. Records justes : la cavale ne compte que recherché, l'ancien record de durée n'est plus montré ni effacé, l'écran
+// de fin dit durée, cran et record battu ou non.
+async function sectionRecords(nav) {
+  await parMoteur(nav, "39. records et redémarrage", { viewport: { width: 390, height: 844 }, hasTouch: true },
+    async function (t, moteur) {
+      const pg = t.page;
+      await planFictif(pg, 12);
+      await ouvrir3D(pg);
+      await E(pg, function () {
+        localStorage.setItem("myktamap_cavale_v1", JSON.stringify({ cavale: 9999, niveau: 2, victimes: 1, sang: false }));
+      });
+      const avant = await lancerAvecCase(pg);
+      await pg.evaluate(outils);
+      const r = await E(pg, async function () {
+        const C = window.__cv, S = C.S, out = {};
+        const lire = function () { return { s: C.et().rechercheS, duree: C.et().vue.duree }; };
+        S.figer(true); S.vider();
+        await C.w(1500);
+        out.attente = lire();
+        S.niveau(3);
+        await C.w(3300);
+        out.cherche = lire();
+        S.niveau(0);
+        await C.w(300);
+        out.libre = lire();
+        await C.w(1200);
+        out.libre2 = lire();
+        S.aTerre("arrete");
+        await C.w(200);
+        out.fin = C.et().vue;
+        out.cle = JSON.parse(localStorage.getItem("myktamap_cavale_v1"));
+        S.repartirTout();
+        for (let i = 0; i < 60 && C.et().fin; i++) await C.w(50);
+        out.apres = lire();
+        S.aTerre("terre");
+        await C.w(200);
+        out.fin2 = C.et().vue;
+        out.cle2 = JSON.parse(localStorage.getItem("myktamap_cavale_v1"));
+        const b = document.querySelector("#kta-vue3d .cavale-fin").getBoundingClientRect();
+        out.carte = { g: b.left, d: b.right, h: b.top, b: b.bottom };
+        return out;
+      });
+      verifier(!/166|9999/.test(avant.texte) && /2 étoiles · 1 victime/.test(avant.texte), moteur + " : l'ancienne durée " +
+        "n'est plus montrée, les autres records si", avant);
+      verifier(r.attente.s === 0 && r.attente.duree === "" && r.cherche.s > 2.5 && r.cherche.s < 4 && r.cherche.duree === "0:03" &&
+        r.libre2.s === r.libre.s && r.libre2.duree === "", moteur + " : la cavale ne compte que recherché", r);
+      verifier(r.fin.finTitre === "Arrêté" && /^Recherché pendant 0:03 · 3 étoiles$/.test(r.fin.finBilan) &&
+        /^Record battu : durée, étoiles$/.test(r.fin.finRecord), moteur + " : écran de fin, durée, cran et records battus (" +
+        r.fin.finBilan + " ; " + r.fin.finRecord + ")", r.fin);
+      verifier(r.cle.cavale === 9999 && r.cle.recherche === 3 && r.cle.niveau === 3 && r.cle.victimes === 1 &&
+        r.cle.sang === false, moteur + " : nouveau champ, rien d'effacé", r.cle);
+      verifier(r.apres.s === 0 && r.fin2.finRecord === "Aucun record battu" && /0:00 · 0 étoile$/.test(r.fin2.finBilan) &&
+        JSON.stringify(r.cle) === JSON.stringify(r.cle2), moteur + " : repartir remet la durée à 0, aucun record battu", r);
+      verifier(r.carte.g >= 0 && r.carte.d <= 390 && r.carte.h >= 0 && r.carte.b <= 844, moteur + " : carte de fin entière à 390 px", r.carte);
+      if (CAPTURES) await pg.screenshot({ path: path.join(CAPTURES, "fin-" + moteur + ".png") });
+    });
+}
+
 const etat = function (pg) { return pg.evaluate(function () { return window.KtaAddons.cavale.etat(); }); };
 const E = function (pg, f, a) { return pg.evaluate(f, a); };
 
@@ -2486,6 +2545,7 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
     if (process.env.KTA_CAVALE_SEUL === "tactile") { await sectionTactile(nav); await sectionSouris(nav); throw FIN_SEULE; }
     if (process.env.KTA_CAVALE_SEUL === "niveau") { await sectionNiveau(nav); throw FIN_SEULE; }
     if (process.env.KTA_CAVALE_SEUL === "fuite") { await sectionFuite(nav); throw FIN_SEULE; }
+    if (process.env.KTA_CAVALE_SEUL === "records") { await sectionRecords(nav); throw FIN_SEULE; }
     if (process.env.KTA_CAVALE_SEUL === "mkmg") { await sectionMkmg(nav); throw FIN_SEULE; }
     console.log("Cavale — 1. comme un add-on livré : ConfAdmin, Configuration");
     const ca1 = await lireConfAdmin(nav);
@@ -2676,13 +2736,13 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
       await w(2600);
       const arrete = { fin: et().fin, raison: et().raison, carte: et().vue.fin, titre: et().vue.finTitre };
       const avant = window.__fxRel(K.etat().pos), nivAvant = K.etat().niveau;
-      await w(3000);
+      await w(S.REGLES.repartirMs + 500);
       const apres = et(), pos = window.__fxRel(K.etat().pos);
       S.precisionPolice(null);
       S.vie(30); S.aTerre("terre");
       await w(300);
       const terre = { fin: et().fin, titre: et().vue.finTitre };
-      await w(3000);
+      await w(S.REGLES.repartirMs + 500);
       return { arrete: arrete, avant: avant, pos: pos, apres: { fin: apres.fin, vie: apres.vie, niveau: apres.niveau,
         arme: apres.arme, armes: apres.armes, munitions: apres.munitions, repartis: apres.repartis, carte: apres.vue.fin },
         terre: terre, fin2: { fin: et().fin, repartis: et().repartis, vie: et().vie }, memeNiveau: K.etat().niveau === nivAvant,
@@ -2698,7 +2758,8 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
     verifier(rep.terre.titre === "À terre" && !rep.fin2.fin && rep.fin2.repartis === 2,
       "à terre : carte « À terre », puis on repart encore", rep);
     const rec = JSON.parse(rep.records || "{}");
-    verifier(Number.isFinite(rec.cavale) && rec.niveau >= 3, "records sous myktamap_cavale_v1 (durée, cran max)", rec);
+    verifier(rec.recherche > 0 && rec.cavale === undefined && rec.niveau >= 3, "records sous myktamap_cavale_v1 " +
+      "(temps recherché, cran max)", rec);
 
     // ── 9. Ramassage, voitures, gyrophare, mesures ─────────────────────────────────────────────────
     console.log("Cavale — 9. munitions, voitures, police en voiture, mesures");
@@ -2835,6 +2896,8 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
     await sectionNiveau(nav);
     // ── 38. Fuite lisible ────────────────────────────────────────────────────────────────────────────
     await sectionFuite(nav);
+    // ── 39. Records et redémarrage ───────────────────────────────────────────────────────────────────
+    await sectionRecords(nav);
   } catch (err) {
     if (err !== FIN_SEULE) {
       problemes.push("exception du harnais : " + (err && err.stack));

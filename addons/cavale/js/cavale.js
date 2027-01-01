@@ -30,7 +30,7 @@
   const TEXTES = {
     fr: {
       "confirmer.titre": "Cavale", "confirmer.texte": "Prendre la cavale ? Pas de but : vis, fuis, recommence ailleurs.",
-      "confirmer.oui": "Jouer", "confirmer.non": "Plus tard", "confirmer.records": "Record : {d} · {n} {e}",
+      "confirmer.oui": "Jouer", "confirmer.non": "Plus tard", "confirmer.records": "Record : {r}",
       "confirmer.sang": "Sang (flaques, éclaboussures)",
       "refus.installation": "Pas sur cette installation.",
       "refus.suivi": "Termine d'abord ta sortie : arrête le suivi du tracker.",
@@ -41,7 +41,7 @@
       "refus.fichiers": "Cavale n'a pas pu se charger.",
       "hud.vie": "Vie", "hud.recherche": "Recherche", "hud.quitter": "Quitter", "hud.tirer": "Tirer",
       "hud.arme": "Arme", "hud.poing": "Poing", "hud.pistolet": "Pistolet", "hud.fusil": "Fusil à pompe",
-      "hud.record": "Record {d} · {n} {e}", "hud.cavale": "Cavale : {d}", "hud.etoile": "étoile",
+      "hud.record": "Record : {r}", "hud.cavale": "Recherché depuis {d}", "hud.etoile": "étoile",
       "hud.etoiles": "étoiles", "hud.monte": "Recherche : {n} {e}", "hud.retombe": "La police perd ta trace",
       "hud.libre": "Plus personne ne te cherche",
       "hud.temoin": "Un témoin a prévenu la police", "hud.recharge": "Recharge…", "hud.vide": "Plus de munitions",
@@ -58,13 +58,15 @@
       "hud.garageVu": "Garage : voiture réparée et repeinte, mais on t'a vu entrer",
       "hud.garageRepare": "Garage : voiture réparée et repeinte",
       "hud.victimes": "Victimes : {n}", "hud.recordVictimes": "victimes : {n}",
-      "fin.victimes": "Victimes : {a} et {b}",
+      "fin.victimes": "Victimes : {a} et {b}", "fin.bilan": "Recherché pendant {d} · {n} {e}",
+      "fin.record": "Record battu : {r}", "fin.pasRecord": "Aucun record battu",
+      "hud.etoilesN": "{n} {e}", "rec.recherche": "durée", "rec.niveau": "étoiles", "rec.victimes": "victimes",
       "mot.victime": "victime", "mot.victimes": "victimes", "mot.passant": "passant", "mot.passants": "passants",
       "mot.policier": "policier", "mot.policiers": "policiers"
     },
     en: {
       "confirmer.titre": "Cavale", "confirmer.texte": "Go on the run? No goal: live, flee, start again elsewhere.",
-      "confirmer.oui": "Play", "confirmer.non": "Later", "confirmer.records": "Record: {d} · {n} {e}",
+      "confirmer.oui": "Play", "confirmer.non": "Later", "confirmer.records": "Record: {r}",
       "confirmer.sang": "Blood (pools, splatter)",
       "refus.installation": "Not on this installation.",
       "refus.suivi": "Finish your trip first: stop the tracker.",
@@ -75,8 +77,8 @@
       "refus.fichiers": "Cavale could not load.",
       "hud.vie": "Health", "hud.recherche": "Wanted", "hud.quitter": "Quit", "hud.tirer": "Shoot",
       "hud.arme": "Weapon", "hud.poing": "Fist", "hud.pistolet": "Pistol", "hud.fusil": "Pump shotgun",
-      "hud.record": "Record {d} · {n} {e}",
-      "hud.cavale": "On the run: {d}", "hud.etoile": "star",
+      "hud.record": "Record: {r}",
+      "hud.cavale": "Wanted for {d}", "hud.etoile": "star",
       "hud.etoiles": "stars", "hud.monte": "Wanted: {n} {e}", "hud.retombe": "The police lose your trail", "hud.libre": "Nobody is after you",
       "hud.temoin": "A witness called the police", "hud.recharge": "Reloading…", "hud.vide": "Out of ammo",
       "hud.plusPistolet": "Pistol +{n}", "hud.plusFusil": "Pump shotgun +{n}",
@@ -93,12 +95,14 @@
       "hud.garageVu": "Garage: car repaired and repainted, but someone saw you drive in",
       "hud.garageRepare": "Garage: car repaired and repainted",
       "hud.victimes": "Victims: {n}", "hud.recordVictimes": "victims: {n}", "fin.victimes": "Victims: {a} and {b}",
+      "fin.bilan": "Wanted for {d} · {n} {e}", "fin.record": "New record: {r}", "fin.pasRecord": "No new record",
+      "hud.etoilesN": "{n} {e}", "rec.recherche": "time", "rec.niveau": "stars", "rec.victimes": "victims",
       "mot.victime": "victim", "mot.victimes": "victims", "mot.passant": "passer-by", "mot.passants": "passers-by",
       "mot.policier": "officer", "mot.policiers": "officers"
     },
     es: {
       "confirmer.titre": "Cavale", "confirmer.texte": "¿Darte a la fuga? Sin objetivo: vive, huye, vuelve a empezar.",
-      "confirmer.oui": "Jugar", "confirmer.non": "Más tarde", "confirmer.records": "Récord: {d} · {n} {e}",
+      "confirmer.oui": "Jugar", "confirmer.non": "Más tarde", "confirmer.records": "Récord: {r}",
       "confirmer.sang": "Sangre (charcos, salpicaduras)",
       "refus.installation": "No en esta instalación.",
       "refus.suivi": "Termina primero tu salida: detén el seguimiento.",
@@ -109,7 +113,7 @@
       "refus.fichiers": "Cavale no ha podido cargarse.",
       "hud.vie": "Vida", "hud.recherche": "Búsqueda", "hud.quitter": "Salir", "hud.tirer": "Disparar",
       "hud.arme": "Arma", "hud.poing": "Puño", "hud.pistolet": "Pistola", "hud.fusil": "Escopeta",
-      "hud.record": "Récord {d} · {n} {e}", "hud.cavale": "Fuga: {d}", "hud.etoile": "estrella",
+      "hud.record": "Récord: {r}", "hud.cavale": "Buscado desde hace {d}", "hud.etoile": "estrella",
       "hud.etoiles": "estrellas", "hud.monte": "Búsqueda: {n} {e}", "hud.retombe": "La policía pierde tu pista", "hud.libre": "Ya nadie te busca",
       "hud.temoin": "Un testigo avisó a la policía", "hud.recharge": "Recargando…", "hud.vide": "Sin munición",
       "hud.plusPistolet": "Pistola +{n}", "hud.plusFusil": "Escopeta +{n}",
@@ -126,6 +130,9 @@
       "hud.garageVu": "Taller: coche reparado y repintado, pero te vieron entrar",
       "hud.garageRepare": "Taller: coche reparado y repintado",
       "hud.victimes": "Víctimas: {n}", "hud.recordVictimes": "víctimas: {n}", "fin.victimes": "Víctimas: {a} y {b}",
+      "fin.bilan": "Buscado durante {d} · {n} {e}", "fin.record": "Récord batido: {r}",
+      "fin.pasRecord": "Ningún récord batido",
+      "hud.etoilesN": "{n} {e}", "rec.recherche": "tiempo", "rec.niveau": "estrellas", "rec.victimes": "víctimas",
       "mot.victime": "víctima", "mot.victimes": "víctimas", "mot.passant": "transeúnte", "mot.passants": "transeúntes",
       "mot.policier": "policía", "mot.policiers": "policías"
     }
@@ -162,7 +169,7 @@
     arrestation: { m: 1.2, s: 2 },
     // Sirène : seulement une voiture de police en route vers le joueur, entendue à sireneM m au plus.
     sireneM: 30,
-    repartirMs: 2500, imageMs: 33, majHudMs: 150, messageMs: 2200
+    repartirMs: 4500, imageMs: 33, majHudMs: 150, messageMs: 2200
   };
   const ORDRE_ARMES = ["poing", "pistolet", "fusil"];
   const CLE_RECORDS = "myktamap_cavale_v1";
@@ -262,10 +269,11 @@
     return null;
   }
 
-  // ⚠️ contrat : myktamap_cavale_v1 = { cavale: secondes, niveau: cran, victimes: nombre, sang: booléen } — les
-  // trois records (plus longue cavale, cran le plus haut, le plus de victimes en une partie) et la case « Sang ».
-  // Un enregistrement ancien sans victimes ni sang se lit tel quel (0 victime, sang permis) ; un champ illisible
-  // vaut sa valeur par défaut, jamais une erreur.
+  // ⚠️ contrat : myktamap_cavale_v1 = { recherche: secondes, niveau: cran, victimes: nombre, sang: booléen } — les
+  // records d'une partie (temps passé recherché, cran le plus haut, victimes) et la case « Sang ».
+  // `cavale`, l'ancien record de durée (il comptait aussi l'attente), reste dans l'enregistrement sans être lu ni
+  // réécrit : rien n'est effacé (Object.assign). Un champ absent ou illisible vaut sa valeur par défaut, jamais une
+  // erreur.
   function _lireCle() {
     try {
       const r = JSON.parse(localStorage.getItem(CLE_RECORDS) || "{}");
@@ -279,17 +287,19 @@
 
   function _records() {
     const r = _lireCle(), n = function (x) { return Number(x) > 0 ? Math.round(Number(x)) : 0; };
-    return { cavale: n(r.cavale), niveau: n(r.niveau), victimes: n(r.victimes) };
+    return { recherche: n(r.recherche), niveau: n(r.niveau), victimes: n(r.victimes) };
   }
 
   function _sangPermis() { return _lireCle().sang !== false; }
 
+  // → noms des records battus par la partie.
   function _noterRecords(p) {
-    const r = _records(), s = (performance.now() - p.cavaleT) / 1000, cle = _lireCle();
-    const n = { cavale: Math.max(r.cavale, Math.round(s)), niveau: Math.max(r.niveau, p.niveauMax),
+    const r = _records();
+    const n = { recherche: Math.max(r.recherche, Math.round(p.cavaleS)), niveau: Math.max(r.niveau, p.niveauMax),
       victimes: Math.max(r.victimes, _victimes(p)) };
-    _ecrireCle({ cavale: n.cavale, niveau: n.niveau, victimes: n.victimes, sang: cle.sang !== false });
+    _ecrireCle(Object.assign(_lireCle(), n));
     p.records = n;
+    return Object.keys(n).filter(function (k) { return n[k] > r[k]; });
   }
 
   function _victimes(p) { return p.victimes ? p.victimes.passants + p.victimes.policiers : 0; }
@@ -299,10 +309,13 @@
     p.victimes[o.type === "policier" ? "policiers" : "passants"]++;
   }
 
-  // Ligne des records de la fenêtre d'avant la partie (victimes seulement s'il y en a eu).
+  // Records en clair (fenêtre d'avant la partie) : seulement ceux qui existent, "" s'il n'y en a aucun.
   function _texteRecords(r) {
-    return _t("confirmer.records", { d: _duree(r.cavale), n: r.niveau }) +
-      (r.victimes ? " · " + _compte(r.victimes, "victime") : "");
+    const l = [];
+    if (r.recherche) l.push(_duree(r.recherche));
+    if (r.niveau) l.push(_t("hud.etoilesN", { n: r.niveau }));
+    if (r.victimes) l.push(_compte(r.victimes, "victime"));
+    return l.length ? _t("confirmer.records", { r: l.join(" · ") }) : "";
   }
 
   function lancer() {
@@ -315,9 +328,9 @@
       _definirSons();
       const r = _porte();
       if (r) { window.ktaAlerte(r); return false; }
-      const rec = _records();
-      const texte = window.ktaEsc(_t("confirmer.texte")) + (rec.cavale ? "<br><span class=\"kta-tx-muted\">" +
-        window.ktaEsc(_texteRecords(rec)) + "</span>" : "");
+      const rec = _texteRecords(_records());
+      const texte = window.ktaEsc(_t("confirmer.texte")) + (rec ? "<br><span class=\"kta-tx-muted\">" +
+        window.ktaEsc(rec) + "</span>" : "");
       // Case « Sang » : cochée par défaut, gardée sur l'appareil dès qu'on joue (relue dans caseACocher.coche).
       const sang = { label: _t("confirmer.sang"), coche: _sangPermis() };
       return window.ktaConfirm(texte, { html: true, titre: window.ktaEsc(_t("confirmer.titre")),
@@ -348,7 +361,7 @@
     const t = performance.now();
     _p = { ctx: null, vie: REGLES.vie.max, blesseT: 0, niveau: 0, niveauMax: 0, vuT: t, monteT: 0, fin: false,
       finT: 0, raison: null, prochainTir: 0, gachette: false, ecouteurs: [], saleT: 0, majHud: 0, debutT: t,
-      cavaleT: t, contactT: 0, delitId: 0, signales: {}, tirs: 0, touches: 0, records: _records(), repartis: 0,
+      cavaleS: 0, imageT: t, contactT: 0, delitId: 0, signales: {}, tirs: 0, touches: 0, records: _records(), repartis: 0,
       niveauMonde: null, mesures: { images: 0, msMax: 0, ms: 0 }, essai: { precisionPolice: null }, clavier: {},
       conduite: null, prenable: null, voitures: [], voituresId: 0, accidents: 0, renverses: 0, vols: 0,
       vieMax: REGLES.vie.max, garageId: null, garagesFaits: 0, barrages: 0, sang: !!sang,
@@ -401,6 +414,9 @@
     if (!p) return;
     const t0 = performance.now();
     p.ctx = ctx;
+    // Temps réel depuis l'image d'avant (au plus 1 s : app en arrière-plan ou scène refaite, le jeu ne court pas).
+    const reel = Math.max(0, Math.min(1, (t0 - p.imageT) / 1000));
+    p.imageT = t0;
     if (p.essai.planter) throw new Error("essai : partie plantée");
     _vue().armeImage(p, ctx, dt);
     if (p.fin) {
@@ -434,6 +450,7 @@
     } else if (p.vie < REGLES.vie.max && t0 - p.blesseT > REGLES.vie.regainApresS * 1000) {
       p.vie = Math.min(REGLES.vie.max, p.vie + REGLES.vie.regainParS * dt);
     }
+    if (p.niveau > 0) p.cavaleS += reel;   // la cavale ne compte que recherché
     p.contactT = r.contact ? p.contactT + dt : 0;
     if (p.vie <= 0) _aTerre(p, "terre");
     else if (p.contactT >= REGLES.arrestation.s) _aTerre(p, "arrete");
@@ -644,11 +661,15 @@
     p.gachette = false;
     p.finT = performance.now() + REGLES.repartirMs;
     if (p.conduite) _sortirVoiture(p, p.ctx, true);
-    _noterRecords(p);
+    const battus = _noterRecords(p);
     _jouer("chute");
     const V = p.victimes;
-    _vue().fin(p, _t(raison === "arrete" ? "hud.arrete" : "hud.terre"), _t("hud.repart"),
-      _t("fin.victimes", { a: _compte(V.passants, "passant"), b: _compte(V.policiers, "policier") }));
+    _vue().fin(p, { titre: _t(raison === "arrete" ? "hud.arrete" : "hud.terre"),
+      bilan: _t("fin.bilan", { d: _duree(p.cavaleS), n: p.niveauMax }),
+      victimes: _t("fin.victimes", { a: _compte(V.passants, "passant"), b: _compte(V.policiers, "policier") }),
+      record: battus.length ? _t("fin.record", { r: battus.map(function (k) { return _t("rec." + k); }).join(", ") }) :
+        _t("fin.pasRecord"), battu: battus.length > 0, texte: _t("hud.repart") });
+    _vue().maj(p, _t);
   }
 
   // Saut de la prise vers un POI joignable au hasard (place libre, même niveau) ; armes perdues, recherche à 0.
@@ -669,7 +690,7 @@
     p.vie = REGLES.vie.max;
     p.niveau = 0;
     p.vuT = performance.now();
-    p.cavaleT = p.vuT;
+    p.cavaleS = 0;
     p.niveauMax = 0;
     p.contactT = 0;
     p.repartis++;
@@ -979,7 +1000,7 @@
       accidents: p.accidents, renverses: p.renverses, vols: p.vols, garages: p.garagesFaits,
       victimes: Object.assign({ total: _victimes(p) }, p.victimes), sang: p.sang,
       armesRamassees: p.armesRamassees || 0, barrages: p.barrages || 0,
-      cache: +(p.cache || 0).toFixed(3), imageMsMax: +M.msMax.toFixed(3), vuIlYa: +((performance.now() - p.vuT) / 1000).toFixed(2),
+      rechercheS: +p.cavaleS.toFixed(2), cache: +(p.cache || 0).toFixed(3), imageMsMax: +M.msMax.toFixed(3), vuIlYa: +((performance.now() - p.vuT) / 1000).toFixed(2),
       reactionDans: p.niveau && p.reactionFin > performance.now() ?
         +((p.reactionFin - performance.now()) / 1000).toFixed(2) : 0 };
   }

@@ -635,10 +635,12 @@ code en polygones simples, sons synthétisés (WebAudio, `commun/son.js`).
   battement), passe-bas sans résonance (160 Hz + 1,5 × le régime) ; régime 32 Hz au ralenti à 80 Hz à pleine vitesse
   (+ 3 Hz pied au plancher), qui glisse en 0,35 s ; force 0,012 au ralenti (presque muet) à 0,094 au plancher, pédale
   lissée en 0,4 s. La sirène garde son réglage (`cavale.js > _sirene`).
-- **À terre ou arrêté** = **fin de la partie** : (au volant : on descend sur place) carte au centre avec le détail
-  des victimes de la partie (« Victimes : 3 passants et 1 policier »), puis **repartir** à un POI joignable au
-  hasard (à plus de 10 m), par le saut de la prise, même niveau ; vie pleine, recherche à 0 (la police oublie le point
-  connu), **armes perdues** (poing seul), police dispersée, corps effacés, victimes à 0 (une nouvelle partie).
+- **À terre ou arrêté** = **fin de la partie** : (au volant : on descend sur place) carte au centre, 4,5 s
+  (`cavale.js > REGLES.repartirMs`), avec le temps passé recherché et le cran atteint, le détail des victimes
+  (« Victimes : 3 passants et 1 policier ») et le record battu ou non (lesquels), puis **repartir** à un POI joignable
+  au hasard (à plus de 10 m), par le saut de la prise, même niveau ; vie pleine, recherche à 0 (la police oublie le
+  point connu), **armes perdues** (poing seul), police dispersée, corps effacés, durée et victimes à 0 (une nouvelle
+  partie).
 - **Sang, corps et victimes** (décision produit ; `monde.js > REGLES.corps`, `sang.js > REGLES`) : un passant ou un
   policier tué (balle, poing ou écrasé) **tombe en arrière** — loin du tireur, ou dans le sens de la voiture qui
   l'écrase — et **reste couché** jusqu'à la fin de la partie (repartir, passage 🪜, retrait) ; **30 corps au plus**,
@@ -654,11 +656,13 @@ code en polygones simples, sons synthétisés (WebAudio, `commun/son.js`).
   partie (`ktaConfirm`, `caseACocher`), cochée par défaut, gardée sur l'appareil quand on joue ; décochée, les corps
   restent couchés sans flaque, gerbe, traînée ni pare-brise. **Victimes** (passants + policiers tués par le joueur)
   comptées dans le bandeau, à droite des étoiles ; détail à la fin de la partie ; record.
-- **Records** : ⚠️ contrat `myktamap_cavale_v1` = `{ cavale: secondes, niveau: cran, victimes: nombre, sang:
-  booléen }` (plus longue cavale, cran le plus haut, le plus de victimes en une partie, case « Sang »), seule clé
-  écrite. Un enregistrement ancien `{ cavale, niveau }` se lit tel quel (0 victime, sang permis) ; un champ illisible
-  vaut sa valeur par défaut. Affichés dans la fenêtre d'avant la partie (« Record : 1:15 · 3 étoiles · 7 victimes »)
-  et au bandeau (coupe, « 1:15 · 3 », étoile, « · 7 », viseur ; texte entier en `title`).
+- **Records** : ⚠️ contrat `myktamap_cavale_v1` = `{ recherche: secondes, niveau: cran, victimes: nombre, sang:
+  booléen }` (le plus long temps **passé recherché** en une partie, cran le plus haut, le plus de victimes, case
+  « Sang »), seule clé écrite. Le temps ne court qu'à partir du cran 1 (`p.cavaleS`, au plus 1 s par image : app en
+  arrière-plan). `cavale`, l'ancien record de durée, comptait aussi l'attente : laissé dans l'enregistrement, ni lu ni
+  réécrit. Un champ absent ou illisible vaut sa valeur par défaut. Affichés, seulement ceux qui existent, dans la
+  fenêtre d'avant la partie (« Record : 1:15 · 3 étoiles · 7 victimes ») et au bandeau (coupe, « 1:15 · 3 », étoile,
+  « · 7 », viseur ; texte entier en `title`).
 - **Passage 🪜** : le monde du niveau quitté est vidé, voitures garées comprises (la police perd la trace), celui du
   nouveau niveau peuplé ; au volant on descend d'abord. Le cran de recherche reste et retombe comme d'habitude, la
   police du nouveau niveau ne sait rien de la place du joueur.
@@ -666,7 +670,8 @@ code en polygones simples, sons synthétisés (WebAudio, `commun/son.js`).
   mini-carte. Au téléphone, trois lignes serrées (≈ 206 × 79 px à 390 px de large) : cœur et jauge de vie, valeur, **5
   étoiles** de recherche (icône `star` de l'app, `window.ktaIcone` ; vides au trait `--kta-texte-3`, pleines remplies
   en `--kta-accent`, qui clignotent 3 s quand le cran monte ; 15 px au téléphone, 17 au PC) et **victimes** (icône
-  `crosshair` et nombre) ; arme et munitions ou « Voiture » et km/h, durée de la cavale à droite ; records (cachés
+  `crosshair` et nombre) ; arme et munitions ou « Voiture » et km/h, temps passé recherché à droite (recherché
+  seulement) ; records (cachés
   tant qu'il n'y en a pas, en chiffres et icônes `trophy`, `star`, `crosshair`) et Quitter. À partir de 900 px de large (et 501 px de
   haut), une seule ligne (≈ 40 px de haut). 🩸 La zone invisible du joystick de la vue (moitié gauche, posée après le
   calque de la greffe) couvrait le bandeau : un toucher sur Quitter partait au joystick (au pointeur fin, la vue met
@@ -743,7 +748,8 @@ code en polygones simples, sons synthétisés (WebAudio, `commun/son.js`).
   passage d'un niveau à l'autre sous recherche par un vrai 🪜, cran gardé et police sans place connue (ni voiture en
   route, ni agent qui fouille vers le joueur), puis en route dès qu'elle apprend une place ; § 38
   (`KTA_CAVALE_SEUL=fuite`) : dernière étoile à moitié vide à la moitié du temps, pleine une fois vu, cran qui tombe,
-  bandeau de même hauteur, bord rouge devant, à droite et derrière,
+  bandeau de même hauteur, bord rouge devant, à droite et derrière ; § 39 (`KTA_CAVALE_SEUL=records`) : durée qui ne
+  court que recherché, ancien record tu et gardé, écran de fin, records battus ou non, repartir à zéro,
   `KTA_CAVALE_CAPTURES`, `KTA_CAVALE_TEL`), avec
   `KtaAddons.cavale.essai` (`vider`, `viderTout`, `poser`, `poserA` — dont `soin` et `armeAgent` —, `figer`, `seul`,
   `pietonsFiges`, `niveau`, `vie`, `blesse`, `horsDeVue`, `connue`, `arme`, `munitions`, `tirer`, `precisionPolice`,
