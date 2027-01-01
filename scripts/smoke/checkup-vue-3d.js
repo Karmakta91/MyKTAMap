@@ -66,16 +66,16 @@
 // perso jamais texturées ; couleur de la légende une fois coupé). Sol et ciel de carrière (§ 24 quater,
 // KTA_V3D_SEUL=textures) : deux motifs distincts avec relief, sans couture, sol peu contrasté, carré calé sur le monde,
 // noirs une fois coupé, reprise du contexte, temps de dessin.
-// Rendu enrichi (§ 62, KTA_V3D_SEUL=rendu-enrichi) : éteint et galerie identiques, chaque effet, creux bornés, raccords
+// Rendu enrichi (§ 62, KTA_V3D_SEUL=rendu-enrichi) : éteint, rien ne change ; chaque effet, creux bornés, raccords
 // sans jour, collisions inchangées, mémoire rendue ; aucune ombre en travers d'un arc (KTA_V3D_SEUL=arc-ombre). Menu « Textures » (§ 63, KTA_V3D_SEUL=qualite) : reprise
 // des trois anciens réglages, bascule à chaud entre crans, mémoire, clavier, doigt, 390 px, tablette et PC, deux thèmes.
-// Eau et roche mouillée (§ 64, KTA_V3D_SEUL=eau-enrichie) : Moyen et Galeries identiques, chaque eau et chaque effet,
+// Eau et roche mouillée (§ 64, KTA_V3D_SEUL=eau-enrichie) : Moyen identique, chaque eau et chaque effet,
 // dessous de la surface, repos, mémoire. Roche redessinée (§ 65, KTA_V3D_SEUL=roche) : répétition mesurée, bancs suivis
 // d'un pilier à l'autre et d'un niveau à l'autre, teinte, scintillement, voisin en transparence, mémoire.
-// Maçonneries irrégulières (§ 66, KTA_V3D_SEUL=macon-irreguliere) : Moyen et Galeries identiques, aucun jour, rien dans
+// Maçonneries irrégulières (§ 66, KTA_V3D_SEUL=macon-irreguliere) : Moyen identique, aucun jour, rien dans
 // le passage, creux bornés, tuile bâtie après coup, repos, mêmes pierres à chaque ouverture, mémoire. Sol, ciel,
 // effondrement et remblai (§ 67, KTA_V3D_SEUL=matieres) : chacun chez lui, répétition, carte de passage, mémoire.
-// Métal et bois (§ 68, KTA_V3D_SEUL=ouvrages) : Moyen et Galeries identiques, dimensions et butée inchangées, deux
+// Métal et bois (§ 68, KTA_V3D_SEUL=ouvrages) : Moyen identique, dimensions et butée inchangées, deux
 // objets distincts et les mêmes à chaque ouverture, aucun motif répété, aucun éclat blanc, repos, mémoire.
 // Gravats (§ 69, KTA_V3D_SEUL=gravats) : chaque pierre au pied d'une paroi, aucune sur un tracé, l'itinéraire, un
 // passage, une zone ou une pente (et le sabotage le voit), les mêmes à chaque ouverture, repos, mémoire.
@@ -88,6 +88,8 @@
 // rien au repos, tout rendu.
 // Calcite (§ 74, KTA_V3D_SEUL=calcite) : par endroits sur la roche seule, mate, écarts inégaux, coupable seule.
 // Miroir d'eau calme (§ 75, KTA_V3D_SEUL=miroir) : Ultra seul, à sa place, discret, aucune passe au repos ni dos à l'eau.
+// Rendu Galeries enrichi (§ 76, KTA_V3D_SEUL=galerie-enrichie) : le même tube qu'en Mixte en Élevé et en Ultra, ombres
+// gardées dans le tube vu d'en haut, Désactivé, Bas et Moyen inchangés, même butée.
 // Mixte par côté (pilier ou front d'un seul côté, deux côtés, structure dans l'axe : parois, pans de retour, fentes
 // cherchées par rayons, collisions) ; itinéraire en ruban plein (largeur, liseré, chevrons de sens, niveau, étape,
 // 🏁) ; ronds d'intersection de
@@ -17840,9 +17842,9 @@ async function capturesEauDecoupe(page) {
 // Chromium et WebKit) ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 // Relevé FICTIF en mémoire : deux piliers accolés, un pilier mince, un front en ligne brisée, un mur en surface, un mur
 // en ligne, un arc, une plaque sur la face d'un pilier, une galerie. Exigé : à partir de Moyen (mêmes textures HD), la
-// scène (empreinte et image) est la même avant Élevé et après, et aucun programme de rendu enrichi n'y existe ; rendu
-// Galeries identique, éteint ou allumé ; en Mixte et en Structures, chaque effet seul change l'image (sauf `eau`, `mouille`
-// et `eboulis` : ce relevé n'en porte pas) et tous ensemble aussi. Parois irrégulières : le creux va de 0 à 10 cm vers l'intérieur, jamais
+// scène (empreinte et image) est la même avant Élevé et après, et aucun programme de rendu enrichi n'y existe ;
+// dans les trois rendus, chaque effet seul change l'image (sauf `eau`, `mouille` et `eboulis` : ce relevé n'en porte pas ;
+// en Galeries, sauf `parois` et `roche` : ni pilier ni front dessinés) et tous ensemble aussi. Parois irrégulières : le creux va de 0 à 10 cm vers l'intérieur, jamais
 // au-dehors, nul au sol, au plafond, à la plaque et au joint de deux piliers ; murs : § 66 ; aucun rayon ne traverse un
 // pilier ou un front. Butée à pied au même endroit. Ni poussière ni images par seconde. Vingt bascules, puis
 // fermer et rouvrir : ni géométrie ni texture de plus.
@@ -17921,6 +17923,9 @@ async function sectionRenduEnrichi(nav) {
     const RIEN = { occlusion: false, textures: false, lampe: false, parois: false, macon: false, eau: false,
       mouille: false, roche: false, eboulis: false, sol: false, ciel: false, ouvrages: false, gravats: false,
       calcite: false };
+    // Police de la plaque chargée avant le premier relevé : elle change sa taille d'un rien.
+    await ouvrir("structures");
+    await page.evaluate(async function () { await document.fonts.ready; await window.__fxImages(20); });
 
     for (const rendu of ["galerie", "mixte", "structures"]) {
       const n = nom + rendu + " : ";
@@ -17931,32 +17936,29 @@ async function sectionRenduEnrichi(nav) {
         n + "Moyen, aucun programme enrichi, pas d'images par seconde", avant.enrichi);
       verifier(await basculer() === true, n + "bascule allumée");
       const allume = await releve();
-      if (rendu === "galerie") {
-        verifier(allume.scene === avant.scene && allume.image === avant.image && !allume.enrichi.actif &&
-          allume.enrichi.programmes === 0, n + "allumé, scène et image identiques", allume.enrichi);
-      } else {
-        verifier(allume.enrichi.actif && allume.image !== avant.image && allume.scene !== avant.scene,
-          n + "allumé, l'image et la scène changent", allume.enrichi);
-        verifier(allume.ips === 0 && !/poussi/i.test(allume.scene), n + "ni images par seconde ni poussière");
-        verifier(allume.enrichi.ombres > 0 && allume.enrichi.programmes > 0 && allume.enrichi.lampe === true &&
-          allume.enrichi.parois > 0, n + "les effets sont en vigueur", allume.enrichi);
-        for (const k of Object.keys(TOUS)) {
-          await effets(Object.assign({}, RIEN, { [k]: true }));
-          const seul = await releve();
-          // Relevé sans eau ni tas : `eau`, `mouille` et `eboulis` n'y changent aucun point (§ 64, § 67) ; ni métal ni bois
-          // (`ouvrages` : § 68). Structures : les murs sont derrière le regard (§ 66 : devant eux) ; en Mixte, les parois
-          // du tube sont bâties.
-          // `calcite` : posée par le shader de la roche redessinée, rien sans elle (§ 74).
-          const vu = ["eau", "mouille", "eboulis", "ouvrages", "calcite"].indexOf(k) < 0 && !(k === "macon" && rendu === "structures");
-          verifier((seul.image !== avant.image) === vu, n + "effet « " + k + " » seul " +
-            (vu ? "visible" : "sans effet là où rien ne le porte"), seul.enrichi);
-          // `roche` : mêmes points, mais les faces de roche gardent des coordonnées de texture d'un seul tenant.
-          const change = k === "parois" || k === "macon" || k === "roche";
-          verifier((seul.scene !== avant.scene) === change,
-            n + "« " + k + " » : géométries " + (change ? "changées" : "inchangées"));
-        }
-        await effets(TOUS);
+      const tube = rendu === "galerie";   // aucune structure dessinée : pas de paroi de roche
+      verifier(allume.enrichi.actif && allume.image !== avant.image && allume.scene !== avant.scene,
+        n + "allumé, l'image et la scène changent", allume.enrichi);
+      verifier(allume.ips === 0 && !/poussi/i.test(allume.scene), n + "ni images par seconde ni poussière");
+      verifier(allume.enrichi.ombres > 0 && allume.enrichi.programmes > 0 && allume.enrichi.lampe === true &&
+        (tube || allume.enrichi.parois > 0), n + "les effets sont en vigueur", allume.enrichi);
+      for (const k of Object.keys(TOUS)) {
+        await effets(Object.assign({}, RIEN, { [k]: true }));
+        const seul = await releve();
+        // Relevé sans eau ni tas : `eau`, `mouille` et `eboulis` n'y changent aucun point (§ 64, § 67) ; ni métal ni bois
+        // (`ouvrages` : § 68). Structures : les murs sont derrière le regard (§ 66 : devant eux) ; en Mixte, les parois
+        // du tube sont bâties.
+        // `calcite` : posée par le shader de la roche redessinée, rien sans elle (§ 74).
+        const vu = ["eau", "mouille", "eboulis", "ouvrages", "calcite"].indexOf(k) < 0 && !(k === "macon" && rendu === "structures") &&
+          !(tube && (k === "parois" || k === "roche"));
+        verifier((seul.image !== avant.image) === vu, n + "effet « " + k + " » seul " +
+          (vu ? "visible" : "sans effet là où rien ne le porte"), seul.enrichi);
+        // `roche` : mêmes points, mais les faces de roche gardent des coordonnées de texture d'un seul tenant.
+        const change = k === "macon" || (!tube && (k === "parois" || k === "roche"));
+        verifier((seul.scene !== avant.scene) === change,
+          n + "« " + k + " » : géométries " + (change ? "changées" : "inchangées"));
       }
+      await effets(TOUS);
       await basculer();
       const apres = await releve();
       verifier(apres.scene === avant.scene, n + "éteint de nouveau, géométries identiques");
@@ -18491,7 +18493,7 @@ async function sectionQualite(nav) {
 // ── 64. Eau et roche mouillée du rendu enrichi (js/vue3dHumide.js ; KTA_V3D_SEUL=eau-enrichie, Chromium et WebKit) ──
 // Relevé FICTIF en mémoire : grand bassin (genoux) avec un pilier dedans, flaque, eau profonde, Noyée, bassin au fond
 // d'un sol abaissé, nappe sur un sol relevé en pente, pilier et sol secs ; une galerie en tube avec deux eaux au nord.
-// Exigé : Moyen et Galeries, scène et image les mêmes avant, pendant (Galeries) et après ; chaque effet seul change
+// Exigé : Moyen, scène et image les mêmes avant et après, dans les trois rendus ; chaque effet seul change
 // l'image devant l'eau, jamais les géométries ni la marche ; loin de l'eau, aucun des deux ne change rien ; une pierre
 // mouillée n'est jamais plus claire que sèche (aucun éclat) ; rive sans coupure, fond d'une flaque plus visible que celui d'une eau profonde, surface claire vue de dessous, aucune tache rose ; aucune image ni carte
 // d'humidité de plus au repos ; mémoire rendue.
@@ -18685,7 +18687,7 @@ async function sectionEauEnrichie(nav) {
       creux: [0, 17, 180], nappe: [19, 17, 180] };
     const SEC = [-15.5, 0, 270], TUBE = [18.5, 37, 90];
 
-    // 1. Moyen, et Galeries : rien ne change.
+    // 1. Moyen : rien ne change.
     for (const rendu of ["galerie", "mixte", "structures"]) {
       const n = nom + rendu + " : ", ou = rendu === "structures" ? VUES.bassin : TUBE;
       await ouvrir(rendu, ou);
@@ -18694,13 +18696,8 @@ async function sectionEauEnrichie(nav) {
         e0.enrichi);
       await basculer();
       const s1 = await scene(), i1 = await image(), e1 = await etat();
-      if (rendu === "galerie") {
-        verifier(s1 === s0 && await ecart(i1, i0) <= 1 && e1.enrichi.programmes === 0 && !e1.enrichi.humide,
-          n + "Élevé, scène et image identiques, eau comprise", e1.enrichi);
-      } else {
-        verifier(e1.enrichi.effets.eau === true && e1.enrichi.effets.mouille === true && !!e1.enrichi.humide,
-          n + "Élevé : eau et roche mouillée en vigueur", e1.enrichi);
-      }
+      verifier(e1.enrichi.effets.eau === true && e1.enrichi.effets.mouille === true && !!e1.enrichi.humide &&
+        s1 !== s0 && await ecart(i1, i0) > 10, n + "Élevé : eau et roche mouillée en vigueur", e1.enrichi);
       await basculer();
       const s2 = await scene(), i2 = await image(), e2 = await etat();
       const d2 = await ecart(i2, i0);
@@ -18709,17 +18706,19 @@ async function sectionEauEnrichie(nav) {
         n + "retour à Moyen, rien ne reste", [e0, e2]);
     }
 
-    // 2. Mixte : dans le tube aussi, chaque effet change l'image, pas les géométries.
-    await ouvrir("mixte", TUBE);
-    await basculer();
-    await effets(false, false);
-    const mx0 = await image(), smx = await scene();
-    for (const k of [["eau", true, false], ["mouille", false, true]]) {
-      await effets(k[1], k[2]);
-      verifier(await ecart(await image(), mx0) > 10 && (await scene()) === smx,
-        nom + "mixte, « " + k[0] + " » visible dans un tube, géométries inchangées");
+    // 2. Mixte et Galeries : dans le tube aussi, chaque effet change l'image, pas les géométries.
+    for (const rendu of ["mixte", "galerie"]) {
+      await ouvrir(rendu, TUBE);
+      await basculer();
+      await effets(false, false);
+      const mx0 = await image(), smx = await scene();
+      for (const k of [["eau", true, false], ["mouille", false, true]]) {
+        await effets(k[1], k[2]);
+        verifier(await ecart(await image(), mx0) > 10 && (await scene()) === smx,
+          nom + rendu + ", « " + k[0] + " » visible dans un tube, géométries inchangées");
+      }
+      await basculer();
     }
-    await basculer();
 
     // 3. Structures : chaque eau, chaque effet.
     await ouvrir("structures", VUES.bassin);
@@ -19158,7 +19157,7 @@ async function sectionRoche(nav) {
     const FRONT = [-24, -16, -8, 0, 8, 16, 24], PILIER = [[-4, -1.9, 0], [4, -1.9, 0]], CADRE = [0.3, 0.12, 0.7, 0.88];
     const LITS = [0.3, 0.26, 0.7, 0.88];   // sans l'ombre du plafond, la même partout
 
-    // 1. Moyen et Galeries : rien ne change, rien ne reste.
+    // 1. Moyen : rien ne change, rien ne reste.
     for (const rendu of ["galerie", "mixte", "structures"]) {
       const n = nom + rendu + " : ";
       await ouvrir(rendu, PILIER[0]);
@@ -19167,13 +19166,9 @@ async function sectionRoche(nav) {
       await cran("eleve");
       const b = await etat();
       await image("b");
-      if (rendu === "galerie") {
-        verifier(b.scene === a.scene && await ecart("a", "b") <= 1 && !b.enrichi.roche && b.enrichi.programmes === 0,
-          n + "Élevé, scène et image identiques", b.enrichi);
-      } else {
-        verifier(b.enrichi.effets.roche === true && !!b.enrichi.roche && await ecart("a", "b") > 20,
-          n + "Élevé : roche redessinée en vigueur", b.enrichi);
-      }
+      // Galeries : aucune roche dans ce relevé (§ 76 : une masse non exploitée), donc aucune de ses textures.
+      verifier(b.enrichi.effets.roche === true && !!b.enrichi.roche === (rendu !== "galerie") && await ecart("a", "b") > 20,
+        n + "Élevé : roche redessinée en vigueur", b.enrichi);
       await cran("moyen");
       const c = await etat();
       await image("c");
@@ -19364,12 +19359,6 @@ async function sectionMaconIrreguliere(nav) {
         return r;
       }, oui);
     };
-    await ouvrir("galerie");
-    const g0 = await lire();
-    await cran("eleve");
-    const g1 = await lire();
-    verifier(g1.scene === g0.scene && !(g1.macon && g1.macon.triangles), nom + "Galeries : aucune maçonnerie, scène identique",
-      g1.macon);
     // Faces regardées : départ [x0, z0] → [x1, z1] (m), regard (dx, dz), hauteurs, creux permis, creux attendu.
     const FACES = {
       mur: [[4.8, 3, 11, 3], [0, 1], 0.13, 0.03], murT: [[7, 5, 7, 7.4], [1, 0], 0.13, 0.03],
@@ -19436,8 +19425,10 @@ async function sectionMaconIrreguliere(nav) {
         return JSON.stringify(l);
       });
     };
-    for (const rendu of ["mixte", "structures"]) {
-      const n = nom + rendu + " : ", F = Object.assign({}, FACES, rendu === "mixte" ? TUBE : null);
+    for (const rendu of ["galerie", "mixte", "structures"]) {
+      // Galeries : ni mur ni pilier ; les parois des tubes, les mêmes qu'en Mixte.
+      const tube = rendu === "galerie", F = tube ? TUBE : Object.assign({}, FACES, rendu === "mixte" ? TUBE : null);
+      const n = nom + rendu + " : ";
       await page.evaluate(function () { window.setVue3DQualite("moyen"); });
       await ouvrir(rendu);
       const s0 = await lire(), b0 = await butee();
@@ -19448,13 +19439,14 @@ async function sectionMaconIrreguliere(nav) {
       const attend = await macon(true);
       const m = await lire(), creux = await rayons(F), loin = await lire(), batis = await joints();
       const glisse = batis.map(function (u, i) { const d = Math.abs(u - peints[i]) % 1; return Math.min(d, 1 - d); });
-      verifier(peints.every(Number.isFinite) && Math.max.apply(null, glisse) < 0.02,
+      verifier(tube || (peints.every(Number.isFinite) && Math.max.apply(null, glisse) < 0.02),
         n + "bâti, le mur garde les joints du mur droit (rien ne glisse à l'approche)", [peints, batis]);
       verifier(attend > 0 && m.macon && m.macon.reste === 0, n + "tuile née droite, bâtie en quelques images", [attend, m.macon]);
-      verifier(m.macon && m.macon.murs > 3 && m.macon.pierres > 300 && (rendu !== "mixte" || m.macon.feuilles > 2),
+      verifier(m.macon && (tube ? m.macon.murs === 0 : m.macon.murs > 3) && m.macon.pierres > 300 &&
+        (rendu === "structures" || m.macon.feuilles > 2),
         n + "murs et parois bâtis pierre par pierre", m.macon);
       verifier(m.scene !== plat.scene, n + "la scène change avec les maçonneries");
-      verifier(loin.macon.murs > m.macon.murs, n + "mur à plus de 30 m droit, bâti quand on s'en approche",
+      if (!tube) verifier(loin.macon.murs > m.macon.murs, n + "mur à plus de 30 m droit, bâti quand on s'en approche",
         [m.macon.murs, loin.macon.murs]);
       Object.keys(F).forEach(function (k) {
         let perce = 0, devant = 0, max = 0, vus = 0;
@@ -19509,7 +19501,7 @@ async function sectionMaconIrreguliere(nav) {
 // WebKit) ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 // Relevé FICTIF en mémoire, niveaux 0 et 1 : une longue zone d'effondrement et une longue zone de remblai de part et
 // d'autre d'un tracé, une galerie creusée dans un remblai, une masse au sol, un fontis, une salle sans tracé. Exigé :
-// Moyen et Galeries inchangés au pixel ; chaque effet seul change ce qu'il dessine et rien d'autre, géométries, butées et
+// Moyen inchangé au pixel, dans les trois rendus ; chaque effet seul change ce qu'il dessine et rien d'autre, géométries, butées et
 // hauteur des yeux gardées ; ni un bloc, ni une fissure, ni un caillou retrouvé ailleurs ; les deux parois d'une galerie
 // ne sont pas le reflet l'une de l'autre ; effondrement clair et pierreux, remblai plus sombre et terreux ; sol lissé le
 // long du tracé seulement ; carte de passage refaite au loin et quand les filtres changent, jamais au repos ; pas plus
@@ -19589,7 +19581,7 @@ async function sectionMatieres(nav) {
     const HAUT = [0.05, 0.02, 0.95, 0.22], BAS = [0.05, 0.8, 0.95, 0.98], MILIEU = [0.3, 0.52, 0.7, 0.62];
     const TAS = [0, -1.7, 0], REMBLAI = [0, 1.7, 180], LOIN = [0, 1, 0];
 
-    // 1. Moyen et Galeries : rien ne change, rien ne reste.
+    // 1. Moyen : rien ne change, rien ne reste.
     for (const rendu of ["galerie", "mixte", "structures"]) {
       const n = nom + rendu + " : ";
       await ouvrir(rendu, TAS);
@@ -19598,14 +19590,9 @@ async function sectionMatieres(nav) {
       await cran("eleve");
       const b = await etat();
       await image("b");
-      if (rendu === "galerie") {
-        verifier(b.scene === a.scene && await ecart("a", "b") <= 1 && !b.enrichi.matieres && b.enrichi.programmes === 0,
-          n + "Élevé, scène et image identiques", b.enrichi);
-      } else {
-        const q = b.enrichi.effets;
-        verifier(q.eboulis && q.sol && q.ciel && !!b.enrichi.matieres && await ecart("a", "b") > 20,
-          n + "Élevé : matières en vigueur", b.enrichi);
-      }
+      const q = b.enrichi.effets;
+      verifier(q.eboulis && q.sol && q.ciel && !!b.enrichi.matieres && await ecart("a", "b") > 20,
+        n + "Élevé : matières en vigueur", b.enrichi);
       await cran("moyen");
       const c = await etat();
       await image("c");
@@ -19990,7 +19977,7 @@ async function sectionOuvrages(nav) {
     const VUES = { cavage: CAVAGE, echelle: [-6, 3, 180], puits: [0, 3.4, 0], vis: [6, -2.6, 0], outil: [16, 9, 0],
       cadre: [22, 1.6, 180] };
 
-    // 1. Moyen et Galeries : rien ne change, rien ne reste ; effet coupé seul, les objets simples reviennent.
+    // 1. Moyen : rien ne change, rien ne reste ; effet coupé seul, les objets simples reviennent.
     for (const rendu of ["galerie", "mixte", "structures"]) {
       const n = nom + rendu + " : ";
       await ouvrir(rendu, ECHELLE);
@@ -19999,17 +19986,13 @@ async function sectionOuvrages(nav) {
       await cran("eleve");
       const b = await etat();
       await image("b");
-      if (rendu === "galerie") {
-        verifier(b.scene === a.scene && (await ecart("a", "b")).max <= 1 && !b.enrichi.ouvrages && b.enrichi.programmes === 0,
-          n + "Élevé, échelle visible, scène et image identiques", b.enrichi);
-      } else {
-        verifier(!!b.enrichi.ouvrages && b.enrichi.ouvrages.metal > 500 && b.enrichi.ouvrages.volumes > 3,
-          n + "Élevé : métal usé en vigueur", b.enrichi.ouvrages);
-        await effet(false);
-        const c = await etat();
-        verifier(!c.enrichi.ouvrages && c.scene !== b.scene, n + "effet coupé seul : objets simples", c.enrichi.ouvrages);
-        await effet(true);
-      }
+      verifier((await ecart("a", "b")).max > 20, n + "Élevé, échelle visible, l'image change");
+      verifier(!!b.enrichi.ouvrages && b.enrichi.ouvrages.metal > 500 && b.enrichi.ouvrages.volumes > 3,
+        n + "Élevé : métal usé en vigueur", b.enrichi.ouvrages);
+      await effet(false);
+      const sans = await etat();
+      verifier(!sans.enrichi.ouvrages && sans.scene !== b.scene, n + "effet coupé seul : objets simples", sans.enrichi.ouvrages);
+      await effet(true);
       await cran("moyen");
       const c = await etat();
       await image("c");
@@ -20177,7 +20160,7 @@ async function sectionOuvrages(nav) {
 // Exigé (toutes les pierres relues dans la géométrie, règles refaites ici) : aucune sur un tracé, sur l'itinéraire, dans
 // un passage, une zone ou une pente ; toutes au pied d'une paroi, aucune dans le couloir de 1 m ; amas et trous ; petites
 // surtout ; les mêmes à chaque ouverture et quand une paroi change ailleurs ; déjà là avant d'être vues en marchant ;
-// Moyen, Galeries et niveau noyé sans rien ; pas, visée et repos inchangés ; aucun éclat blanc ; mémoire rendue.
+// Moyen et niveau noyé sans rien ; pas, visée et repos inchangés ; aucun éclat blanc ; mémoire rendue.
 // 🩸 Sabotage : règles de pose neutralisées dans le fichier servi, chacune des fautes doit être vue.
 const GRAVATS_SCENE = function () {
   const P = window.__fxP;
@@ -20206,7 +20189,7 @@ const GRAVATS_SCENE = function () {
   window.setRoads(window.__grTraces.slice());
 };
 // Fautes d'une liste de pierres [x, z, portée, hauteur] (m), par règle → { règle: nombre } ; `iti` : segments [x0, z0, x1, z1].
-function fautesGravats(l, iti) {
+function fautesGravats(l, iti, tubes) {
   const f = { trace: 0, zone: 0, passage: 0, pente: 0, arc: 0, etroit: 0, milieu: 0, iti: 0, haute: 0 };
   const axe = function (q, s) {
     const dx = s[2] - s[0], dz = s[3] - s[1];
@@ -20234,6 +20217,8 @@ function fautesGravats(l, iti) {
     if (z < -12) salle.forEach(function (b) {
       d = Math.min(d, Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - z, 0, z - b[3])));
     });
+    // Galeries : la paroi est celle du tube, large de 2,5 m (galerieEmprise.js > LARGEURS).
+    if (tubes) d = Math.min(d, Math.abs(Math.abs(z) - 1.25));
     if (d > 0.62 || (x > 32 && x < 62 && z > 19.2 && z < 20.8 && Math.min(z - 19.2, 20.8 - z) + r > 0.24)) f.milieu++;
   });
   return f;
@@ -20329,7 +20314,7 @@ async function sectionGravats(nav) {
     };
     const AMAS = [11, 0, 60];
 
-    // 1. Moyen et Galeries : rien ; effet coupé seul, la même image que sans lui.
+    // 1. Moyen : rien ; effet coupé seul, la même image que sans lui.
     for (const rendu of ["galerie", "mixte", "structures"]) {
       const n = nom + rendu + " : ";
       await ouvrir(rendu, AMAS);
@@ -20337,17 +20322,11 @@ async function sectionGravats(nav) {
       await image("a");
       await cran("eleve");
       const b = await etat();
-      if (rendu === "galerie") {
-        await image("b");
-        verifier(b.scene === a.scene && (await ecart("a", "b")).max <= 1 && !b.enrichi.gravats, n + "Élevé, scène et image identiques",
-          b.enrichi.gravats);
-      } else {
-        verifier(!!b.enrichi.gravats && b.enrichi.gravats.pierres > 100, n + "Élevé : des gravats", b.enrichi.gravats);
-        await effet(false);
-        const c = await etat();
-        verifier(!c.enrichi.gravats && c.scene === b.scene, n + "effet coupé seul : plus rien, tuiles inchangées", c.enrichi.gravats);
-        await effet(true);
-      }
+      verifier(!!b.enrichi.gravats && b.enrichi.gravats.pierres > 100, n + "Élevé : des gravats", b.enrichi.gravats);
+      await effet(false);
+      const sans = await etat();
+      verifier(!sans.enrichi.gravats && sans.scene === b.scene, n + "effet coupé seul : plus rien, tuiles inchangées", sans.enrichi.gravats);
+      await effet(true);
       await cran("moyen");
       const c = await etat();
       await image("c");
@@ -20360,10 +20339,10 @@ async function sectionGravats(nav) {
     // 2. Où sont les pierres : règles refaites sur la géométrie.
     await cran("eleve");
     let toutes = null;
-    for (const rendu of ["mixte", "structures"]) {
+    for (const rendu of ["galerie", "mixte", "structures"]) {
       await ouvrir(rendu, AMAS);
       toutes = await relever(page, PLACES);
-      const f = fautesGravats(toutes);
+      const f = fautesGravats(toutes, null, rendu === "galerie");
       verifier(toutes.length > 300 && somme(f) === 0, nom + rendu + " : " + toutes.length +
         " pierres, toutes au pied d'une paroi, aucune sur un tracé, dans un passage, une zone ou une pente", f);
     }
@@ -20662,7 +20641,7 @@ async function sectionAvance(nav) {
       });
       await page.waitForTimeout(150);
     };
-    for (const c of [["mixte", "eleve"], ["structures", "eleve"], ["galerie", "moyen"]]) {
+    for (const c of [["mixte", "eleve"], ["structures", "eleve"], ["galerie", "moyen"], ["galerie", "eleve"]]) {
       const n = nom + c[0] + ", " + c[1] + " : ";
       await ouvrir(c[0], c[1], false);
       const sans = await page.evaluate(async function () {
@@ -20866,12 +20845,12 @@ async function sectionMesure(nav) {
     });
     verifier(g[0] === "moyen" && g[1] === "moyen" && !g[2] && !g[3], nom + "vue fermée en route : fenêtre partie, préférence intacte", g);
 
-    // Galerie : aucun effet, donc aucune ligne « Sans ».
+    // Galeries : une ligne « Sans » par effet, sauf les piliers et fronts irréguliers, qu'il ne dessine pas.
     await ouvrir("galerie", "moyen");
     await page.click(".kta-v3d-mesurer");
     await page.waitForSelector("#kta-v3d-mesure-copier", { timeout: 120000 });
     const gal = await page.evaluate(function (sel) { return document.querySelectorAll(sel + " tbody tr").length; }, CORPS);
-    verifier(gal === 5 + 2 + 1, nom + "Galerie : crans et finesses seulement", gal);
+    verifier(gal === 5 + 2 + 13 + 1 + 2 + 1, nom + "Galeries : crans, finesses et effets, sans les parois de roche", gal);
     await page.keyboard.press("Escape");
     await page.evaluate(async function () { await window.KtaVue3D.fermer(); window.setVue3DQualite("bas"); });
     verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
@@ -20991,11 +20970,15 @@ async function sectionOmbres(nav) {
     };
 
     // Où l'effet existe.
-    for (const c of [["eleve", "structures"], ["moyen", "structures"], ["ultra", "galerie"]]) {
+    for (const c of [["eleve", "structures"], ["moyen", "structures"], ["eleve", "galerie"], ["moyen", "galerie"]]) {
       await ouvrir(c[0], c[1]);
       const e = await etat();
       verifier(e.o === null && e.cle.indexOf("ombres") < 0, nom + c.join(" ") + " : rien", e.o);
     }
+    await ouvrir("ultra", "galerie");
+    const gUltra = await etat();
+    verifier(!!gUltra.o && gUltra.o.casters > 0 && gUltra.o.passes > 0 && gUltra.cle.indexOf("ombres") > 0,
+      nom + "ultra galerie : ombres en vigueur", gUltra.o);
     await ouvrir("eleve", "structures");
     const eleve = await cliche(), eEleve = await etat();
     await page.evaluate(async function () { window.KtaVue3D.reglerQualite("ultra"); await window.__fxImages(12); });
@@ -21245,7 +21228,7 @@ async function sectionCalcite(nav) {
       }, [avec, sans]);
     };
 
-    for (const c of [["moyen", "structures"], ["eleve", "galerie"]]) {
+    for (const c of [["moyen", "structures"], ["moyen", "galerie"]]) {
       await ouvrir(c[0], c[1]);
       const e = await etat();
       verifier(e.c === null && e.cle.indexOf("calcite") < 0, nom + c.join(" ") + " : rien", [e.cle, e.c]);
@@ -21312,7 +21295,7 @@ async function sectionCalcite(nav) {
 
 // ── 75. Miroir d'eau calme (js/vue3dMiroir.js ; KTA_V3D_SEUL=miroir, Chromium et WebKit) ────────────────────────────
 // Relevé FICTIF : un bassin avec un pilier dedans, un second bassin au fond d'un sol abaissé. Exigé : au cran Ultra
-// seulement, en Mixte et Structures, coupable seul (géométries inchangées) ; le pilier se voit dans l'eau à la place où un
+// seulement, dans les trois rendus (Galeries : § 76), coupable seul (géométries inchangées) ; le pilier se voit dans l'eau à la place où un
 // miroir le mettrait ; discret, plus faible de près que de loin, le même quelle que soit la lampe ; aucune passe dos à
 // l'eau, vue d'en haut, ni immobile devant l'eau animée ; il s'éteint entre deux eaux de hauteurs différentes ; tout est rendu, contexte perdu compris.
 const MIROIR_SCENE = function () {
@@ -21353,7 +21336,7 @@ async function sectionMiroir(nav) {
       await page.waitForTimeout(150);
       return (await page.screenshot()).toString("base64");
     };
-    for (const c of [["moyen", "structures"], ["eleve", "structures"], ["ultra", "galerie"]]) {
+    for (const c of [["moyen", "structures"], ["eleve", "structures"], ["eleve", "galerie"]]) {
       await ouvrir(c[0], c[1], 2, 0, 90);
       const e = await etat();
       verifier(e.m === null && e.cle.indexOf("miroir") < 0, nom + c.join(" ") + " : rien", [e.cle, e.m]);
@@ -21479,6 +21462,221 @@ async function sectionMiroir(nav) {
     await ouvrir("ultra", "structures", 4.6, 0, 90);
     const m2 = await etat();
     verifier(m1.geo === m2.geo && m1.tex === m2.tex, nom + "rouvrir ne garde rien de plus en mémoire", [m1.geo, m2.geo, m1.tex, m2.tex]);
+    await page.evaluate(async function () { await window.KtaVue3D.fermer(); window.setVue3DQualite("bas"); });
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+  } finally { await t.ctx.close(); }
+}
+
+// ── 76. Rendu Galeries aux crans Élevé et Ultra (KTA_V3D_SEUL=galerie-enrichie, Chromium et WebKit) ─────────────────
+// Relevé FICTIF, niveaux 0 et +1 entremêlés : un couloir et son carrefour, une eau, une masse non exploitée, une galerie
+// du +1 qui croise. Exigé : un même tube vu en Galeries et en Mixte se ressemble (tracés cachés : leur ruban n'a pas la
+// même largeur) ; les mêmes effets, les mêmes pierres ; miroir et ombres en Ultra ; en Galeries, l'ombre au sol s'arrête
+// à la paroi (rien ne s'assombrit sur le niveau du dessous vu d'en haut) et celle du plafond part avec lui ; Désactivé,
+// Bas et Moyen gardent leur scène et leur image après un passage par Élevé et Ultra ; butée inchangée ; mémoire rendue.
+const GALERIE_SCENE = function () {
+  const P = window.__fxP;
+  const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+  window.setRoads([{ uid: "tr_ge_a", type: "principal", level: 0, points: [P(-20, 0), P(0, 0), P(24, 3)] },
+    { uid: "tr_ge_b", type: "secondaire", level: 0, points: [P(0, 0), P(0, -14)] },
+    { uid: "tr_ge_c", type: "secondaire", level: 0, points: [P(-12, 0), P(-12, 12)] },
+    { uid: "tr_ge_h", type: "principal", level: 1, points: [P(-26, -6), P(20, -6)] }]);
+  window.setZones([{ uid: "zn_ge_e", type: "eau", level: 0, profondeurEau: "genoux", points: rect(5, -4, 16, 8) },
+    { uid: "zn_ge_m", type: "masse-sol", level: 0, comble: 0.4, nature: "non-exploitee", points: rect(-15, 5, -9, 9) }]);
+};
+async function sectionGalerieEnrichie(nav) {
+  const moteur = nav.browserType().name(), nom = "§ 76 " + (moteur === "webkit" ? "WebKit " : "");
+  console.log("§ 76 — rendu Galeries enrichi (" + moteur + ")");
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-galerie-enrichie", [0, 1], { "0": -10, "1": -6.5 },
+    { "0": 2.5, "1": 2.5 }, GALERIE_SCENE, { reducedMotion: "reduce", viewport: { width: 640, height: 440 } });
+  const page = t.page;
+  try {
+    await page.addStyleTag({ content: ".kta-vue3d > *:not(canvas) { visibility: hidden !important; }" });
+    const ouvrir = function (cran, rendu, v, niveau) {
+      return page.evaluate(async function (a) {
+        window.setVue3DQualite(a[0]);
+        await window.__fxOuvrir(a[2][0], a[2][1], a[2][2], a[3], a[1]);
+        window.KtaVue3D.greffer({ nom: "v3d-galerie", scene: function (c) {
+          window.__geCtx = c;
+          c.regler({ traces: false, avatar: false });
+        } });
+        await window.__fxImages(12);
+      }, [cran, rendu, v, niveau || 0]);
+    };
+    const aller = function (v) {
+      return page.evaluate(async function (q) {
+        const d = window.__fxP(q[0], q[1]);
+        window.KtaVue3D.placer(d.x, d.y, q[2]);
+        await window.__fxImages(12);
+      }, v);
+    };
+    const cran = function (q) {
+      return page.evaluate(async function (c) { window.KtaVue3D.reglerQualite(c); await window.__fxImages(20); }, q);
+    };
+    const regler = function (o) {
+      return page.evaluate(async function (q) { window.KtaVue3D.reglerEnrichi(q); await window.__fxImages(8); }, o);
+    };
+    const etat = function () {
+      return page.evaluate(function () {
+        const e = window.KtaVue3D.etat({ scene: true });
+        return { scene: JSON.stringify(e.scene), q: e.enrichi, geo: e.geometries, tex: e.textures };
+      });
+    };
+    const cliche = async function () {
+      await page.evaluate(async function () { await window.__fxImages(12); });
+      await page.waitForTimeout(150);
+      return (await page.screenshot()).toString("base64");
+    };
+    // Écart de luminance entre deux images : moyenne, et part des points qui diffèrent de plus de 24 (sur 255).
+    const ecart = function (a, b) {
+      return page.evaluate(async function (l) {
+        const lire = async function (s) {
+          const i = new Image();
+          i.src = "data:image/png;base64," + s;
+          await i.decode();
+          const c = document.createElement("canvas");
+          c.width = i.width; c.height = i.height;
+          const g = c.getContext("2d");
+          g.drawImage(i, 0, 0);
+          return g.getImageData(0, 0, i.width, i.height).data;
+        };
+        const A = await lire(l[0]), B = await lire(l[1]);
+        let s = 0, n = 0;
+        for (let k = 0; k < A.length; k += 4) {
+          const d = Math.abs(A[k] + A[k + 1] + A[k + 2] - B[k] - B[k + 1] - B[k + 2]) / 3;
+          s += d;
+          if (d > 24) n++;
+        }
+        return { moy: +(s / (A.length / 4)).toFixed(3), part: +(n / (A.length / 4)).toFixed(4) };
+      }, [a, b]);
+    };
+    // Hors des places où passe la galerie du dessus : sa dalle n'est pas dessinée pareil dans les deux rendus.
+    const VUES = { couloir: [-18, 0, 90], carrefour: [-3, 0.3, 85], bout: [-18.5, 0, 270], eau: [3, 0.4, 95],
+      masse: [-12, 3, 180] };
+    const vues = async function () {
+      const o = {};
+      for (const k of Object.keys(VUES)) { await aller(VUES[k]); o[k] = await cliche(); }
+      return o;
+    };
+
+    // 1. Le même tube dans les deux rendus.
+    for (const c of ["eleve", "ultra"]) {
+      await ouvrir(c, "galerie", VUES.couloir);
+      const g = await etat(), ig = await vues();
+      await ouvrir(c, "mixte", VUES.couloir);
+      const m = await etat(), im = await vues();
+      verifier(g.q.actif && g.q.cle === m.q.cle && g.q.cle.length > 0, nom + c + " : les effets du Mixte", [g.q.cle, m.q.cle]);
+      verifier(!!g.q.macon && g.q.macon.feuilles > 0 && g.q.macon.pierres === m.q.macon.pierres,
+        nom + c + " : parois bâties, les mêmes pierres qu'en Mixte", [g.q.macon, m.q.macon]);
+      verifier(!!g.q.gravats && g.q.gravats.pierres > 0 && !!g.q.humide && !!g.q.matieres && g.q.ombres > 0,
+        nom + c + " : gravats, roche mouillée, sol et ciel, ombres aux raccords", g.q);
+      for (const k of Object.keys(VUES)) {
+        const d = await ecart(ig[k], im[k]);
+        verifier(d.moy < 1.5 && d.part < 0.01, nom + c + ", " + k + " : Galeries et Mixte se ressemblent", d);
+      }
+    }
+
+    // La masse non exploitée est de la roche : redessinée, calcite comprise.
+    await ouvrir("eleve", "galerie", VUES.masse);
+    const roc = await cliche(), eRoc = await etat();
+    await regler({ roche: false });
+    const dRoc = await ecart(roc, await cliche());
+    verifier(!!eRoc.q.roche && !!eRoc.q.calcite && dRoc.moy > 0.3, nom + "masse non exploitée en roche redessinée",
+      [dRoc, eRoc.q.roche, eRoc.q.calcite]);
+    await regler({ roche: true });
+
+    // 2. Ultra : miroir et ombres portées, coupables seuls.
+    await ouvrir("ultra", "galerie", VUES.eau);
+    const u = await etat(), uAvec = await cliche(), vagues = await ecart(uAvec, await cliche());   // l'eau bouge
+    verifier(!!u.q.miroir && u.q.miroir.passes > 0 && u.q.miroir.triangles > 0, nom + "Ultra, devant l'eau : miroir", u.q.miroir);
+    await regler({ miroir: false });
+    const reflet = await ecart(uAvec, await cliche());
+    verifier(reflet.moy > 2 * vagues.moy && reflet.moy > 0.1 && (await etat()).q.miroir === null,
+      nom + "le reflet se voit dans l'eau, plus que ses vagues", [reflet, vagues]);
+    await regler({ miroir: true });
+    await aller([-3, 0.3, 50]);
+    const oAvec = await cliche();
+    await regler({ ombres: false });
+    verifier((await ecart(oAvec, await cliche())).part > 0.005, nom + "ombre de l'angle du carrefour visible");
+    await regler({ ombres: true });
+
+    // 3. Vu d'en haut, du +1 : l'ombre de ses parois ne tombe pas sur le 0, et celle du plafond est partie avec lui.
+    await page.evaluate(function () { window.APP_CONFIG.visibleLevels = [0, 1]; });
+    await ouvrir("eleve", "galerie", [0, -6, 90], 1);
+    await page.evaluate(async function () { const K = window.KtaVue3D;
+      K.basculerVue();
+      K.reglerPleinJour(true);   // assez clair pour lire le niveau du dessous
+      await window.__fxImages(40);
+    });
+    const hAvec = await cliche();
+    await regler({ occlusion: false });
+    const hSans = await cliche();
+    await regler({ occlusion: true });
+    // Points assombris, ramenés sur le sol du +1 (m) : à plus de 0,2 m de la paroi, hors du tube.
+    const H = await page.evaluate(async function (l) {
+      const ctx = window.__geCtx;
+      const lire = async function (s) {
+        const i = new Image();
+        i.src = "data:image/png;base64," + s;
+        await i.decode();
+        const c = document.createElement("canvas");
+        c.width = i.width; c.height = i.height;
+        const g = c.getContext("2d");
+        g.drawImage(i, 0, 0);
+        return { d: g.getImageData(0, 0, i.width, i.height).data, W: i.width, H: i.height };
+      };
+      const A = await lire(l[0]), B = await lire(l[1]), r = { dehors: 0, dedans: 0 }, cam = ctx.camera, v = new ctx.THREE.Vector3();
+      const o = window.__fxP(0, 0);
+      cam.updateMatrixWorld();
+      for (let k = 0; k < A.d.length; k += 4) {
+        if (B.d[k] + B.d[k + 1] + B.d[k + 2] - A.d[k] - A.d[k + 1] - A.d[k + 2] < 9) continue;
+        const x = (k / 4) % A.W, y = Math.floor(k / 4 / A.W);
+        v.set((x + 0.5) / A.W * 2 - 1, 1 - (y + 0.5) / A.H * 2, 0.5).unproject(cam).sub(cam.position);
+        const z = cam.position.z - v.z * cam.position.y / v.y - o.y / ctx.sc;
+        r[Math.abs(z + 6) > 1.7 ? "dehors" : "dedans"]++;
+      }
+      return r;
+    }, [hAvec, hSans]);
+    // Au pied de la paroi, le lissage de la carte déborde de quelques points.
+    verifier(H.dedans > 200 && H.dehors < 0.03 * H.dedans, nom + "vu d'en haut : ombres dans le tube, aucune sur le niveau du dessous", H);
+    if (CAPTURES) {
+      require("fs").writeFileSync(path.join(CAPTURES, "h-avec.png"), Buffer.from(hAvec, "base64"));
+      require("fs").writeFileSync(path.join(CAPTURES, "h-sans.png"), Buffer.from(hSans, "base64"));
+    }
+    await page.evaluate(function () { window.KtaVue3D.basculerVue(); window.KtaVue3D.reglerPleinJour(false); });
+
+    // 4. Désactivé, Bas et Moyen : scène et image d'avant, après un passage par Élevé puis Ultra ; rien ne reste.
+    for (const c of ["desactive", "bas", "moyen"]) {
+      await ouvrir(c, "galerie", [-3, 0.3, 50]);
+      const a = await etat(), ia = await cliche();
+      verifier(!a.q.actif && a.q.programmes === 0 && a.q.ombres === 0 && !a.q.gravats && !a.q.humide && !(a.q.macon && a.q.macon.triangles),
+        nom + c + " : aucun effet", a.q);
+      await cran("eleve");
+      await cran("ultra");
+      verifier((await etat()).q.actif, nom + c + " puis Ultra : effets en vigueur");
+      await cran(c);
+      const b = await etat(), d = await ecart(ia, await cliche());
+      verifier(b.scene === a.scene && d.moy < 0.02 && d.part === 0, nom + c + " : scène et image inchangées", [b.scene === a.scene, d]);
+      verifier(b.geo <= a.geo && b.tex === a.tex && b.q.programmes === 0, nom + c + " : rien ne reste", [a.geo, b.geo, a.tex, b.tex]);
+    }
+
+    // 5. Butée au même endroit, pierres creusées ou non.
+    const butee = function () {
+      return page.evaluate(async function () {
+        const K = window.KtaVue3D, l = [];
+        [[-16, 0, 0], [-16, 0, 180], [-2, 0, 135], [-18, 0, 270], [-12, 2, 180]].forEach(function (q) {
+          const p = window.__fxP(q[0], q[1]);
+          K.placer(p.x, p.y, q[2]);
+          for (let i = 0; i < 60; i++) K.avancer(0.1);
+          l.push(window.__fxRel(K.etat().pos));
+        });
+        await window.__fxImages(4);
+        return JSON.stringify(l);
+      });
+    };
+    await ouvrir("moyen", "galerie", VUES.couloir);
+    const b0 = await butee();
+    await ouvrir("ultra", "galerie", VUES.couloir);
+    verifier(await butee() === b0, nom + "butée au même endroit");
     await page.evaluate(async function () { await window.KtaVue3D.fermer(); window.setVue3DQualite("bas"); });
     verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
   } finally { await t.ctx.close(); }
@@ -31158,7 +31356,7 @@ async function sectionCapture(nav) {
       SEUL === "eau-creux-bord" || SEUL === "eau-decoupe" || SEUL === "rendu-enrichi" || SEUL === "arc-ombre" ||
       SEUL === "qualite" || SEUL === "eau-enrichie" || SEUL === "roche" || SEUL === "macon-irreguliere" || SEUL === "matieres" || SEUL === "ouvrages" ||
       SEUL === "gravats" || SEUL === "avance" || SEUL === "mesure" || SEUL === "parois-fines" || SEUL === "ombres" ||
-      SEUL === "calcite" || SEUL === "miroir" ||
+      SEUL === "calcite" || SEUL === "miroir" || SEUL === "galerie-enrichie" ||
       SEUL === "remonter-mixte" || SEUL === "colimacon-trou" || SEUL === "colimacon-saut" || SEUL === "restes-trou" ||
       SEUL === "entremeles" || SEUL === "dalle" || SEUL === "dalle-dessus" || SEUL === "dalle-epaisseur" ||
       SEUL === "plafond-debouche" || SEUL === "tranche-puits" || SEUL === "margelle" || SEUL === "zonejonction" ||
@@ -37777,14 +37975,16 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "rendu-enrichi" || SEUL === "arc-ombre" || SEUL === "qualite" ||
       SEUL === "eau-enrichie" || SEUL === "roche" || SEUL === "macon-irreguliere" || SEUL === "matieres" ||
       SEUL === "ouvrages" || SEUL === "gravats" || SEUL === "avance" || SEUL === "mesure" || SEUL === "parois-fines" ||
-      SEUL === "ombres" || SEUL === "calcite" || SEUL === "miroir") {
+      SEUL === "ombres" || SEUL === "calcite" || SEUL === "miroir" ||
+      SEUL === "galerie-enrichie") {
       const sectionsEn = [["rendu-enrichi", sectionRenduEnrichi], ["arc-ombre", sectionArcOmbre],
         ["qualite", sectionQualite],
         ["eau-enrichie", sectionEauEnrichie], ["roche", sectionRoche],
         ["macon-irreguliere", sectionMaconIrreguliere], ["matieres", sectionMatieres],
         ["ouvrages", sectionOuvrages], ["gravats", sectionGravats], ["avance", sectionAvance],
         ["mesure", sectionMesure], ["parois-fines", sectionParoisFines], ["ombres", sectionOmbres],
-        ["calcite", sectionCalcite], ["miroir", sectionMiroir]].filter(function (s) { return !SEUL || SEUL === s[0]; });
+        ["calcite", sectionCalcite], ["miroir", sectionMiroir],
+        ["galerie-enrichie", sectionGalerieEnrichie]].filter(function (s) { return !SEUL || SEUL === s[0]; });
       for (const s of sectionsEn) await s[1](nav);
       const wkEn = await lancerNavigateur.lancerMoteur("webkit");
       if (wkEn) {

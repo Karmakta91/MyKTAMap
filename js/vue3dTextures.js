@@ -1108,8 +1108,8 @@
       sol: _detailler(new THREE.MeshLambertMaterial(Object.assign({}, SOL_RECULE)), SOL.m, "sol"),
       plafond: _detailler(new THREE.MeshLambertMaterial({ side: THREE.BackSide }), CIEL.m, "ciel"),
       avatar: new THREE.MeshBasicMaterial({ color: 0xf4c542 }),
-      solGalerie: _detailler(new THREE.MeshLambertMaterial(Object.assign({}, SOL_RECULE)), SOL.m),
-      plafondGalerie: _detailler(new THREE.MeshLambertMaterial({}), CIEL.m),
+      solGalerie: _detailler(new THREE.MeshLambertMaterial(Object.assign({}, SOL_RECULE)), SOL.m, "sol"),
+      plafondGalerie: _detailler(new THREE.MeshLambertMaterial({}), CIEL.m, "ciel"),
       // Couleurs des sommets : l'ombre de contact des parois de pierre (OMBRE_CONTACT) ; blanc partout ailleurs.
       paroi: _detailler(new THREE.MeshLambertMaterial({ map: _e.moellons, side: THREE.DoubleSide,
         vertexColors: true }), PIERRE.m, "macon"),
