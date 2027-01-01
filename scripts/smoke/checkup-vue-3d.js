@@ -109,6 +109,8 @@
 // les marcheurs (règle du pas et glissement de nœud en nœud), figés dedans, silhouette qui traverse hors faisceau,
 // dissipation, ramassage, gardien, reprise du contexte WebGL, fin de partie. Coups portés : élan, dégâts, esquive,
 // cadence, gardien. Écran de fin : précision, égarés tués, durée, scores d'une ancienne partie gardés tels quels.
+// Vagues (23 quater et 23 quinquies, KTA_V3D_SEUL=mkmgvagues, Chromium et WebKit) : destinations, relais, gardien qui
+// garde B, barre à mine, remise, trois tailles d'écran ; KTA_V3D_MKMG = un morceau, KTA_V3D_MOTEUR = un moteur.
 // Réglages (25) : portée 15 / 100 m (curseur, brouillard, profondeur, lampe, tuiles, relue), intensité 25 / 300 %
 // et faisceau 40 / 160° (curseurs, pénombre, relus, ancien « forte » / « jour » relu), ☀️ Plein jour (interrupteur),
 // greffe figée ou non (facteur d'une greffe multiplié, réglages rendus au retrait), zoom de la vue plongeante 6 / 60 m
@@ -13711,7 +13713,7 @@ async function sectionNiveauxVoisins(nav) {
       const r = await page.evaluate(async function (rd) {
         const e = await window.__voOuvrir(-20, 0, 90, 0, rd);
         return { mode: e.voisins.mode, niveaux: e.voisins.niveaux, actif: e.niveau, ligne: (function () {
-          const l = document.querySelector("#kta-vue3d .kta-v3d-niveaux-vus");
+          const l = document.querySelector("#kta-vue3d [data-niveaux-vus]").parentNode;
           return l ? { cachee: l.hidden, presse: Array.prototype.map.call(l.querySelectorAll("[data-niveaux-vus]"),
             function (b) { return b.dataset.niveauxVus + ":" + b.getAttribute("aria-pressed"); }) } : null;
         })() };
@@ -13972,7 +13974,7 @@ async function sectionNiveauxVoisins(nav) {
       const K = window.KtaVue3D, C = window.APP_CONFIG;
       C.multiLevel = false;
       const e = await window.__voOuvrir(-20, 0, 90, 0, "galerie");
-      const l = document.querySelector("#kta-vue3d .kta-v3d-niveaux-vus");
+      const l = document.querySelector("#kta-vue3d [data-niveaux-vus]").parentNode;
       const r = { n: e.voisins.niveaux.length, cachee: !!l && l.hidden };
       await K.fermer();
       C.multiLevel = true;
@@ -22938,6 +22940,802 @@ async function sectionMkmgMasse(nav) {
   }
 }
 
+// ── 23 quater. Jeu : vagues de bout en bout (KTA_V3D_SEUL=mkmgvagues, Chromium puis WebKit ; coeur.js >
+// _nouvelleVague, _chercherRelais, _garder, _frapper, _vagueReussie ; remise.js) ────────────────────────────────────
+// Plans FICTIFS en mémoire, refaits entre les parties : normal (croix de galeries, 9 POI), petits (galerie de 40 m, 1 à
+// 4 POI), sans tracé, galerie étroite. Le test joue la suite des vagues : il se place au relais puis à B, prend ou
+// laisse l'objet, coupe le souffle (essai.finSouffle). Réglages lus dans le jeu (KtaAddons.mkmg.REGLES), jamais recopiés.
+// Morceau seul : KTA_V3D_MKMG=plans|garde|barre|remise|ecrans.
+function _pageMkmg() {
+  const K = window.KtaVue3D, P = window.__fxP, sc = window.APP_CONFIG.scale;
+  const pause = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+  const q = function (s) { return document.querySelector(s); };
+  const M = function () { return window.KtaAddons && window.KtaAddons.mkmg; };
+  const attendre = async function (f, ms) {
+    const fin = performance.now() + ms;
+    while (!f() && performance.now() < fin) await pause(25);
+    return !!f();
+  };
+  const touche = function (type, key, code) {
+    document.dispatchEvent(new KeyboardEvent(type, { key: key, code: code, bubbles: true, cancelable: true }));
+  };
+  const J = { K: K, P: P, sc: sc, pause: pause, q: q, M: M, attendre: attendre, touche: touche };
+  J.X = function () { return M().essai; };
+  J.e = function () { return M().etat(); };
+  J.tir = function () { touche("keydown", " ", "Space"); touche("keyup", " ", "Space"); };
+  J.message = function () { const m = q(".mkmg-message"); return m && !m.hidden ? m.textContent : ""; };
+  J.metres = function (a, b) { return Math.hypot(a.x - b.x, a.y - b.y) / sc; };
+  // pois : [[nom, x, z]] ; traces : [[[x, z], …], …].
+  J.plan = function (traces, pois) {
+    window.setRoads(traces.map(function (pts, i) {
+      return { uid: "rd_mv_" + i, type: "principal", level: 0, points: pts.map(function (a) { return P(a[0], a[1]); }) };
+    }));
+    window.setEditorPoints(pois.map(function (o) {
+      return Object.assign({ id: o[0], nom: "POI " + o[0], uid: "pt_mv_" + o[0], level: 0, tags: [] }, P(o[1], o[2]));
+    }));
+  };
+  J.ligne = function (x0, x1, z, pas) {
+    const l = [];
+    for (let x = x0; x <= x1 + 1e-6; x += pas || 5) l.push([x, z || 0]);
+    return l;
+  };
+  // Partie neuve au point (x, z), cible connue ; difficulté facile sauf `diff`.
+  J.partie = async function (x, z, cap, rendu, diff) {
+    if (M() && J.e().enCours) { M().quitter(); await pause(60); }
+    await window.__fxOuvrir(x, z, cap, 0, rendu || "galerie");
+    if (!M()) await window.KtaRegistreAddons.charger({ nom: "mkmg", entree: "js/coeur.js" });
+    M().lancer();
+    if (!await attendre(function () { return q("#kta-confirm-oui"); }, 5000)) throw new Error("pas de confirmation");
+    if (diff) q('input[name="kta-confirm-choix"][value="' + diff + '"]').click();
+    q("#kta-confirm-oui").click();
+    if (!await attendre(function () { return M() && J.e().enCours && J.e().cible; }, 6000)) throw new Error("pas de cible");
+  };
+  J.vague = async function (n) {
+    const avant = J.e().calcul;
+    J.X().vague(n);
+    return attendre(function () { return J.e().calcul > avant && J.e().cible; }, 6000);
+  };
+  // Vague en cours jouée : relais, puis B (gardien et menaces retirés du monde) ; souffle coupé, vague suivante attendue.
+  J.jouer = async function () {
+    const v = J.e().vague, e = J.e();
+    J.X().vider();
+    J.X().sante(100);
+    if (e.relais) {
+      K.placer(e.relais.x, e.relais.y, 90);
+      if (!await attendre(function () { return !J.e().relais; }, 3000)) return { bloque: "relais", vague: v };
+    }
+    const c = J.e().cible;
+    K.placer(c.x, c.y, 90);
+    if (!await attendre(function () { return J.e().remise; }, 3000)) return { bloque: "B", vague: v };
+    J.X().finSouffle();
+    if (!await attendre(function () { return J.e().vague === v + 1 && J.e().cible; }, 6000)) {
+      return { bloque: "suite", vague: v };
+    }
+    return null;
+  };
+  // `n` vagues : ce que le jeu a choisi à chacune.
+  J.suite = async function (n) {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const e = J.e();
+      out.push({ vague: e.vague, cle: e.cibleCle, nom: e.cible.nom, route: e.route, relais: e.relais && e.relais.nom,
+        reste: e.restantM, garde: !!e.garde, m: +J.metres(e.cible, K.etat().pos).toFixed(1) });
+      const b = await J.jouer();
+      if (b) { out.push(b); break; }
+    }
+    return out;
+  };
+  window.__mk = J;
+}
+
+async function sectionMkmgVagues(nav) {
+  const moteur = nav.browserType().name(), nom = "§ 23 quater " + (moteur === "webkit" ? "WebKit " : "");
+  const seul = process.env.KTA_V3D_MKMG || "";
+  console.log(nom + "— jeu : destinations variées, relais, gardien qui garde B, barre à mine, remise");
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-mkmg-vagues", [0], { "0": -25 }, { "0": 2.5 }, function () {});
+  const page = t.page;
+  const morceau = async function (cle, f) {
+    if (seul && seul !== cle) return;
+    try { await f(); } catch (err) { pb(nom + cle + ", exception : " + (err && err.message)); }
+  };
+  // B sans répétition parmi les 3 précédents ; les vagues bloquées comptent comme un échec.
+  const repetes = function (l) {
+    return l.filter(function (o, i) {
+      return o.bloque || l.slice(Math.max(0, i - 3), i).some(function (x) { return x.cle === o.cle; });
+    });
+  };
+  try {
+    await page.evaluate(_pageMkmg);
+    // Jeu chargé (une partie lancée puis quittée) : les morceaux lisent ses réglages.
+    await page.evaluate(async function () {
+      const J = window.__mk;
+      J.plan([J.ligne(-80, 80)], [["A", 40, 0]]);
+      await J.partie(0, 0, 90);
+      J.M().quitter();
+    });
+
+    await morceau("plans", async function () {
+      const r = await page.evaluate(async function () {
+        const J = window.__mk, L = J.ligne, out = {};
+        const croix = [L(-120, 120), L(-120, 120).map(function (a) { return [a[1], a[0]]; })];
+        J.plan(croix, [["A", 40, 1], ["B", -40, 1], ["C", 1, 40], ["D", 1, -40], ["E", 75, 1], ["F", -75, 1],
+          ["G", 1, 75], ["H", 1, -75], ["I", 110, 1]]);
+        // Premier B de 12 parties : tiré parmi plusieurs POI à bonne distance.
+        out.premiers = [];
+        for (let i = 0; i < 12; i++) { await J.partie(0, 0, 90); out.premiers.push(J.e().cible.nom); }
+        const G = window.KtaAddons.mkmg.REGLES;
+        out.regles = { D: G.destinations, R: G.relais, departM: G.departM, pasM: G.pasM };
+        out.normal = await J.suite(12);
+        out.normalFin = { vague: J.e().vague, reussies: J.e().reussies, scores: J.e().scores };
+        // Petits plans : galerie de 40 m.
+        const petits = [["a", -18, 0], ["b", 18, 0], ["c", 0, 0], ["d", 9, 0]];
+        out.petits = [];
+        for (let n = 1; n <= 4; n++) {
+          J.plan([L(-20, 20)], petits.slice(0, n));
+          await J.partie(-6, 0, 90);
+          out.petits.push(await J.suite(7));
+        }
+        // Sans tracé : 2 POI, puis un seul ; aucun trajet, jamais bloqué.
+        J.plan([], petits.slice(0, 2));
+        await J.partie(-6, 0, 90, "structures");
+        out.sansTrace = await J.suite(5);
+        J.plan([], petits.slice(0, 1));
+        await J.partie(-6, 0, 90, "structures");
+        out.unSeul = await J.suite(5);
+        return out;
+      });
+      const noms = r.premiers.filter(function (n, i, l) { return l.indexOf(n) === i; });
+      verifier(noms.length >= 2 && noms.every(function (n) { return /^POI [A-D]$/.test(n); }),
+        nom + "destination tirée parmi les meilleures : " + noms.length + " premiers B différents sur 12 parties, tous à " +
+        "la bonne distance", r.premiers);
+      verifier(r.normal.length === 12 && !repetes(r.normal).length && r.normalFin.reussies === 12,
+        nom + "plan normal (9 POI), 12 vagues : aucun B répété avant 3 autres", r.normal);
+      // Distance voulue de la vague (m) : sans relais, B en est à `sousPart` au moins ; le plan ne dépasse pas ~185 m.
+      const voulu = function (o) { return r.regles.departM + r.regles.pasM * (o.vague - 1); };
+      verifier(r.normal.slice(0, 2).every(function (o) { return !o.relais; }) &&
+        r.normal.some(function (o) { return o.relais; }) && r.normal.every(function (o) {
+          return o.relais || o.reste >= r.regles.R.sousPart * voulu(o) - 1;
+        }),
+        nom + "relais : aucun tant que le plan suffit, obligatoire quand la distance voulue le dépasse", r.normal);
+      verifier(r.petits.length === 4 && r.petits.every(function (l) {
+        return l.length === 7 && l.every(function (o) { return !o.bloque && o.route > 0; });
+      }), nom + "petits plans (1 à 4 POI, galerie de 40 m), 7 vagues chacun : toujours une destination joignable",
+        r.petits);
+      const q4 = r.petits[3], q3 = r.petits[2], q2 = r.petits[1];
+      verifier(q4.every(function (o, i) { return i === 0 || o.cle !== q4[i - 1].cle; }) &&
+        q3.slice(3).every(function (o, i) { return o.cle === q3[i].cle; }) &&
+        q2.slice(2).every(function (o, i) { return o.cle === q2[i].cle; }) &&
+        q3.concat(q2).every(function (o) { return /^POI/.test(o.nom); }),
+        nom + "petits plans : 2 ou 3 POI, le plus ancien revient (tour complet) ; jamais deux fois de suite le même",
+        { q2: q2, q3: q3, q4: q4 });
+      // 2 POI aux deux bouts de la galerie : aucun point n'allonge le trajet, pas de relais inutile.
+      verifier([r.petits[0], q3, q4].every(function (l) { return l.slice(2).some(function (o) { return o.relais; }); }) &&
+        q2.slice(1).every(function (o) { return !o.relais; }),
+        nom + "petits plans : un relais allonge les vagues trop courtes, aucun quand il n'allongerait rien", r.petits);
+      verifier([r.sansTrace, r.unSeul].every(function (l) {
+        return l.length === 5 && l.every(function (o) { return !o.bloque && o.route === 0 && !o.relais; });
+      }), nom + "plan sans tracé (2 POI, puis 1) : 5 vagues jouables, sans trajet ni relais",
+        { deux: r.sansTrace, un: r.unSeul });
+    });
+
+    await morceau("garde", async function () {
+      const r = await page.evaluate(async function () {
+        const J = window.__mk, L = J.ligne, K = J.K, sc = J.sc, out = {};
+        const G = window.KtaAddons.mkmg.REGLES.garde, Mo = window.KtaAddons.mkmgMonde.REGLES;
+        out.regles = G;
+        // Vague 5 dans une longue galerie : B à 160 m, sans relais, gardien posé à 3-6 m.
+        const boss = async function () {
+          J.plan([L(-100, 160)], [["A", 70, 0], ["Z", 75, 0]]);
+          await J.partie(-90, 0, 90);
+          await J.vague(5);
+          const e = J.e();
+          e.ennemis = e.ennemis.length;
+          J.X().sante(100);
+          return e;
+        };
+        const verrou = function () { const v = J.q(".mkmg-verrou"); return v.hidden ? "" : v.textContent; };
+        const xB = function () { return J.e().cible.x / sc - J.P(0, 0).x / sc; };
+        const aB = function (m) { K.placer(J.e().cible.x + m * sc, J.e().cible.y, m > 0 ? 270 : 90); };
+        const seulGardien = function () {
+          // Les autres menaces de la vague gêneraient la mesure : écartées une fois pour toutes au loin.
+          J.X().chrono(600000);
+        };
+        // 1. Fermé : à B, rien ne se valide, le joueur lit pourquoi.
+        let e = await boss();
+        out.pose = { garde: !!e.garde, m: J.metres(e.garde, e.cible), relais: e.relais, loin: verrou() };
+        seulGardien();
+        const g0 = e.garde;
+        aB(0);
+        // Le rappel revient (rappelMs) : un autre message (tenaille) a pu le recouvrir.
+        await J.attendre(function () { J.X().sante(100); return /gardien/.test(J.message()); }, G.rappelMs + 1500);
+        out.ferme = { vague: J.e().vague, remise: J.e().remise, message: J.message(), verrou: verrou(),
+          depuis: J.e().garde && J.e().garde.depuis };
+        J.X().sante(100);
+        J.q(".mkmg-plier").click();
+        out.ferme.reduit = J.q(".mkmg-verrou").getBoundingClientRect().height > 0;
+        J.q(".mkmg-plier").click();
+        // 2. 60 s après l'approche, B s'ouvre quoi qu'il arrive.
+        J.X().garde(G.ouvreS - 1);
+        await J.pause(300);
+        out.avant60 = { garde: !!J.e().garde, remise: J.e().remise };
+        J.X().sante(100);
+        J.X().garde(G.ouvreS);
+        await J.pause(200);
+        out.apres60 = { remise: !!J.e().remise, reussies: J.e().reussies };
+        // 3. Abattu : B s'ouvre (gardien achevé au fusil, à 1 point de vie près de B).
+        e = await boss();
+        seulGardien();
+        J.X().cartouches(2, 40);
+        aB(-8);
+        for (let k = 0; k < 150 && J.e().garde; k++) {
+          const g = J.e().garde, po = K.etat().pos;
+          K.placer(po.x, po.y, Math.atan2(g.x - po.x, -(g.y - po.y)) * 180 / Math.PI);
+          J.X().sante(100);
+          J.tir();
+          await J.pause(150);
+        }
+        out.abattu = { garde: J.e().garde, tues: J.e().tues, message: J.message() };
+        aB(0);
+        await J.attendre(function () { return J.e().remise; }, 1500);
+        out.abattu.remise = !!J.e().remise;
+        // 4. Attiré pour de vrai : il voit le joueur, le poursuit ; le joueur recule dans la galerie.
+        // 🩸 Sa place est tirée au sort, jusqu'à 6 m derrière B : le joueur se place d'après lui, jamais d'après B (à plus
+        // de 12 m, il ne voit rien et reste sur place).
+        e = await boss();
+        J.X().chrono(600000);
+        aB(-10);
+        await J.pause(400);
+        const t0 = performance.now();
+        let max = 0, fermeAvant = true;
+        while (J.e().garde && performance.now() - t0 < 40000) {
+          const g = J.e().garde, d = J.metres(g, J.e().cible);
+          max = Math.max(max, d);
+          if (J.e().remise) fermeAvant = false;
+          // 5 m devant lui, côté départ ; les égarés rencontrés ne tuent pas le joueur du test.
+          const x = g.x / sc - J.P(0, 0).x / sc - 5;
+          K.placer(J.P(x, 0).x, J.P(x, 0).y, 90);
+          J.X().sante(100);
+          await J.pause(120);
+        }
+        out.attire = { garde: J.e().garde, s: (performance.now() - t0) / 1000, max: max, fermeAvant: fermeAvant,
+          message: J.message(), vivant: J.e().ennemis.some(function (o) { return o.type === "gardien"; }) };
+        // Une fois ouvert, B le reste, même si le gardien rentre.
+        aB(0);
+        await J.attendre(function () { return J.e().remise; }, 1500);
+        out.attire.remise = !!J.e().remise;
+        // 5. Gardien non posé (aucune place) : B ouvert.
+        const place = Mo.gardien.place;
+        J.plan([L(-100, 160)], [["A", 70, 0], ["Z", 75, 0]]);
+        await J.partie(-90, 0, 90);
+        Mo.gardien.place = [500, 501];
+        await J.vague(5);
+        Mo.gardien.place = place;
+        out.absent = { garde: J.e().garde, verrou: verrou(), message: J.message() };
+        aB(0);
+        await J.attendre(function () { return J.e().remise; }, 1500);
+        out.absent.remise = !!J.e().remise;
+        return out;
+      });
+      verifier(r.pose.garde && r.pose.m >= 2.5 && r.pose.m <= 6.5 && !r.pose.relais && /gardien/.test(r.pose.loin),
+        nom + "vague 5 : gardien posé près de B, « fermé » écrit dans le panneau dès le départ", r.pose);
+      verifier(r.ferme.vague === 5 && !r.ferme.remise && /gardien/.test(r.ferme.message) && /\d+ s/.test(r.ferme.verrou) &&
+        r.ferme.reduit, nom + "à B, gardien vivant : rien ne se valide, le joueur lit pourquoi et combien de temps, même " +
+        "panneau réduit", r.ferme);
+      verifier(r.avant60.garde && !r.avant60.remise && r.apres60.remise && r.apres60.reussies === 1,
+        nom + "B s'ouvre de toute façon " + r.regles.ouvreS + " s après l'approche, pas avant", [r.avant60, r.apres60]);
+      verifier(r.abattu.garde === null && r.abattu.tues >= 1 && r.abattu.remise, nom + "gardien abattu : B s'ouvre",
+        r.abattu);
+      verifier(r.attire.garde === null && r.attire.fermeAvant && r.attire.max >= r.regles.attireM - 1 &&
+        r.attire.vivant && r.attire.s < 40 && r.attire.remise, nom + "gardien attiré à " + r.regles.attireM +
+        " m (" + r.attire.s.toFixed(0) + " s de recul) : B s'ouvre et le reste", r.attire);
+      verifier(r.absent.garde === null && r.absent.verrou === "" && r.absent.remise,
+        nom + "gardien sans place : B ouvert, aucun message de fermeture", r.absent);
+    });
+
+    await morceau("barre", async function () {
+      const r = await page.evaluate(async function () {
+        const J = window.__mk, L = J.ligne, K = J.K, P = J.P, out = {};
+        const B = window.KtaAddons.mkmg.REGLES.barre;
+        out.regles = B;
+        J.plan([L(-80, 80)], [["A", 60, 0]]);
+        await J.partie(-30, 0, 90);
+        const X = J.X(), d = P(-30, 0);
+        const neuf = async function () {
+          X.vider(); X.chrono(600000); X.sante(100); X.pile(100);
+          K.placer(d.x, d.y, 90);
+          await J.pause(B.cadenceMs + 60);
+        };
+        const de = function (type) { return J.e().ennemis.filter(function (o) { return o.type === type; })[0]; };
+        const poser = function (type, x, z) { X.poser(type, P(x, z || 0).x, P(x, z || 0).y); };
+        // À sec : dernier coup de fusil tiré, la barre sort seule (bras, bouton, message).
+        await neuf();
+        X.cartouches(1, 0);
+        await J.pause(60);
+        out.avant = { enMain: J.e().enMain, image: J.q(".mkmg-tirer-image").getAttribute("src") };
+        J.tir();
+        await J.pause(120);
+        out.sortie = { enMain: J.e().enMain, joueur: J.e().joueur, tirs: J.e().tirs, message: J.message(),
+          image: J.q(".mkmg-tirer-image").getAttribute("src"), bouton: J.q(".mkmg-cartouches").textContent,
+          boutons: document.querySelectorAll("#kta-vue3d .kta-v3d-greffe > button").length };
+        // Deux coups sur un égaré à 1,2 m : il recule, puis tombe ; les balles tirées ne bougent pas.
+        await neuf();
+        poser("egare", -28.8);
+        await J.pause(40);
+        const t0 = J.e();
+        J.tir();
+        await J.pause(30);
+        const e1 = de("egare");
+        out.un = { coups: J.e().coupsBarre - t0.coupsBarre, pv: e1.pv, recul: (e1.x - P(-28.8, 0).x) / J.sc };
+        J.tir();   // trop tôt : rien
+        out.un.tropTot = J.e().coupsBarre - t0.coupsBarre;
+        await J.pause(B.cadenceMs - 20);
+        X.vider();
+        poser("egare", -28.9);
+        await J.pause(60);
+        // Détente tenue : la barre frappe d'elle-même à la cadence, l'égaré tombe.
+        const c0 = J.e();
+        J.touche("keydown", " ", "Space");
+        await J.pause(B.cadenceMs * 2 + 250);
+        J.touche("keyup", " ", "Space");
+        const c1 = J.e();
+        out.tenue = { coups: c1.coupsBarre - c0.coupsBarre, tues: c1.tues - c0.tues, rage: c1.rage.tues - c0.rage.tues,
+          tirs: c1.tirs - t0.tirs, touches: c1.touches - t0.touches, sante: c1.sante };
+        // Hors de portée, dans le dos : rien. Trois égarés devant : deux touchés.
+        await neuf();
+        poser("egare", -27.5); poser("egare", -31.2);
+        await J.pause(20);
+        J.tir();
+        out.rate = J.e().ennemis.map(function (o) { return o.pv; });
+        await neuf();
+        poser("egare", -28.9, 0.5); poser("egare", -28.8, -0.5); poser("egare", -28.5, 0);
+        await J.pause(20);
+        J.tir();
+        out.trois = J.e().ennemis.map(function (o) { return o.pv; }).sort().join(",");
+        // Silhouette : elle recule et reste sonnée, moins qu'au fusil. Gardien : il recule à peine.
+        await neuf();
+        poser("silhouette", -28.6);
+        await J.pause(40);
+        const s0 = de("silhouette");
+        J.tir();
+        const s1 = de("silhouette");
+        out.silhouette = { recul: (s1.x - s0.x) / J.sc, sonnee: s1.sonnee, touches: J.e().touches - t0.touches };
+        await neuf();
+        poser("gardien", -28.6);
+        await J.pause(40);
+        const g0 = de("gardien");
+        J.tir();
+        const g1 = de("gardien");
+        out.gardien = { pv: g0.pv - g1.pv, recul: (g1.x - g0.x) / J.sc };
+        // Seul contre un égaré, la barre tient ; l'élan en cours est coupé.
+        await neuf();
+        poser("egare", -29.5);
+        await J.pause(200);
+        const el0 = de("egare").elan;
+        J.tir();
+        out.elan = { avant: el0, apres: de("egare").elan };
+        // Rage à sec : le fusil revient. Puis une caisse : il se recharge seul, la barre rentre.
+        await neuf();
+        X.rage(20);
+        J.touche("keydown", "r", "KeyR"); J.touche("keyup", "r", "KeyR");
+        await J.pause(60);
+        out.rage = J.e().enMain;
+        X.rageFin();
+        await J.pause(80);
+        out.rageFinie = J.e().enMain;
+        poser("munitions", -29.6);
+        await J.attendre(function () { return J.e().canon === 2; }, 2600);
+        out.caisse = { enMain: J.e().enMain, canon: J.e().canon, reserve: J.e().reserve };
+        return out;
+      });
+      const B = r.regles;
+      verifier(r.avant.enMain === "fusil" && r.sortie.enMain === "barre" && r.sortie.joueur.barre && !r.sortie.joueur.arme &&
+        /barre/.test(r.sortie.image) && /fusil/.test(r.avant.image) && /barre/.test(r.sortie.message) &&
+        r.sortie.bouton === "Barre" && r.sortie.boutons === 3,
+        nom + "fusil à sec : la barre à mine sort seule (bras, bouton, message), aucun bouton de plus", [r.avant, r.sortie]);
+      verifier(r.un.coups === 1 && r.un.pv === 1 && r.un.recul > 1 && r.un.recul < B.reculM + 0.2 && r.un.tropTot === 1,
+        nom + "coup de barre à 1,2 m : 1 point, l'égaré recule de " + r.un.recul.toFixed(1) + " m ; rien avant " +
+        B.cadenceMs + " ms", r.un);
+      verifier(r.tenue.coups >= 2 && r.tenue.coups <= 4 && r.tenue.tues === 1 && r.tenue.rage === 1 && r.tenue.tirs === 0 &&
+        r.tenue.touches === 0, nom + "détente tenue : un coup toutes les " + B.cadenceMs + " ms, l'égaré tombe et compte " +
+        "pour la rage, pas dans les balles tirées", r.tenue);
+      verifier(r.rate.join(",") === "2,2" && r.trois === "1,1,2",
+        nom + "barre : ni hors de portée, ni dans le dos ; " + B.cibles + " menaces au plus par coup",
+        { rate: r.rate, trois: r.trois });
+      verifier(r.silhouette.recul > B.silhouette.reculM - 0.6 && r.silhouette.recul < B.silhouette.reculM + 0.6 &&
+        r.silhouette.sonnee && r.silhouette.touches === 0 && r.gardien.pv === B.degats && r.gardien.recul >= 0 &&
+        r.gardien.recul <= B.reculGardienM + 0.25, nom + "barre : la silhouette recule de 4 m, sonnée ; le gardien à peine",
+        { silhouette: r.silhouette, gardien: r.gardien });
+      verifier(r.elan.avant === true && r.elan.apres === false, nom + "barre : l'élan de l'égaré est coupé", r.elan);
+      verifier(r.rage === "fusil" && r.rageFinie === "barre" && r.caisse.enMain === "fusil" && r.caisse.canon === 2 &&
+        r.caisse.reserve === 2, nom + "rage à sec : fusil ; une caisse : il se recharge seul, la barre rentre",
+        { rage: r.rage, finie: r.rageFinie, caisse: r.caisse });
+    });
+
+    await morceau("remise", async function () {
+      const r = await page.evaluate(async function () {
+        const J = window.__mk, L = J.ligne, K = J.K, P = J.P, sc = J.sc, out = {};
+        const R = window.KtaAddons.mkmg.REGLES.remise, Re = window.KtaAddons.mkmgRemise;
+        const Mo = window.KtaAddons.mkmgMonde.REGLES;
+        out.regles = R;
+        const large = function () {
+          J.plan([L(-80, 80), [[-80, -1.5], [80, -1.5]], [[-80, 1.5], [80, 1.5]]], [["A", 0, 0], ["Z", 60, 0], ["Y", -70, 0]]);
+        };
+        const auSol = function () {
+          return J.e().objets.filter(function (o) { return o.type === "remise"; });
+        };
+        const aB = async function () {
+          const e = J.e();
+          if (e.relais) { K.placer(e.relais.x, e.relais.y, 90); await J.attendre(function () { return !J.e().relais; }, 2000); }
+          K.placer(J.e().cible.x, J.e().cible.y, 90);
+          return J.attendre(function () { return J.e().remise; }, 2000);
+        };
+        const mem = function () { const m = K.etat(); return [m.geometries, m.textures]; };
+        // Vue sans partie, avant toute remise : référence de ce qui doit rester après.
+        large();
+        await J.partie(-30, 0, 90);
+        window.KtaAddons.mkmg.quitter();
+        await J.pause(300);
+        out.memAvant = mem();
+        out.enfants = J.q("#kta-vue3d").querySelectorAll("[class*='mkmg-']").length;
+        await J.partie(-30, 0, 90);
+        const X = J.X();
+        X.vider(); X.chrono(600000);
+        // Deux égarés près de B et un loin : pendant le souffle, rien ne bouge ni ne frappe.
+        const c = J.e().cible;
+        X.sante(35); X.pile(20);
+        X.poser("egare", c.x + 1.5 * sc, c.y); X.poser("egare", c.x + 5 * sc, c.y);
+        K.placer(c.x, c.y, 90);
+        await J.attendre(function () { return J.e().remise; }, 2000);
+        const s0 = J.e();
+        out.debut = { vague: s0.vague, remise: s0.remise, auSol: auSol().length, sante: s0.sante, pile: s0.pile,
+          endurance: s0.endurance, cible: s0.cible, message: J.message(), objectif: J.q(".mkmg-objectif").textContent,
+          chrono: J.q(".mkmg-chrono").hidden ? "" : J.q(".mkmg-chrono").textContent,
+          pres: s0.ennemis.map(function (o) { return +J.metres(o, K.etat().pos).toFixed(1); }) };
+        const pos = K.etat().pos;
+        out.places = auSol().map(function (o) { return +J.metres(o, pos).toFixed(2); });
+        await J.pause(900);
+        const s1 = J.e();
+        out.calme = { bouge: s1.ennemis.map(function (o, i) { return J.metres(o, s0.ennemis[i]); }), sante: s1.sante,
+          reste: [s0.remise.reste, s1.remise.reste], pile: s1.pile };
+        // Un objet pris en marchant dessus : gardé, les deux autres partent ; le souffle va à son terme.
+        const o1 = auSol()[1];
+        K.placer(o1.x, o1.y, 90);
+        await J.pause(150);
+        const s2 = J.e();
+        out.pris = { voulu: o1.objet, pris: s2.remise && s2.remise.pris, bonus: s2.bonus, auSol: auSol().length,
+          message: J.message(), vague: s2.vague };
+        await J.pause(200);
+        out.pris.equipement = J.q(".mkmg-equipement").hidden ? "" : J.q(".mkmg-equipement").textContent;
+        // Souffle réel jusqu'au bout.
+        await J.attendre(function () { return J.e().vague === 2 && J.e().cible; }, R.souffleS * 1000 + 3000);
+        out.suite = { vague: J.e().vague, bonus: J.e().bonus, auSol: auSol().length,
+          chrono: J.e().chronoReste };
+        // Rien pris : les objets partent avec le souffle.
+        X.vider(); X.sante(100);
+        await aB();
+        out.laisse = { avant: auSol().length, offert: J.e().remise.noms.length };
+        X.finSouffle();
+        await J.attendre(function () { return J.e().vague === 3 && J.e().cible; }, 3000);
+        out.laisse.apres = auSol().length;
+        out.laisse.bonus = J.e().bonus;
+
+        // Effets, chacun mesuré dans une partie neuve, plafonds compris (objets donnés par essai.bonus).
+        const partie = async function () {
+          large();
+          await J.partie(-30, 0, 90);
+          X.vider(); X.chrono(600000);
+          await aB();
+        };
+        const donner = async function (nom, n) {
+          for (let i = 0; i < n; i++) {
+            X.bonus(nom);
+            X.finSouffle();
+            await J.attendre(function () { return !J.e().remise && J.e().cible; }, 3000);
+            X.vider(); X.chrono(600000); X.sante(100);
+            if (i < n - 1) await aB();
+          }
+        };
+        await partie();
+        out.neuve = J.e().bonus;
+        await donner("pile", 2);
+        await J.pause(80);
+        out.pile = { usure: J.e().usure, x: R.objets.pile.x };
+        await aB();
+        await donner("poche", 1);
+        out.poche = { max: J.e().fumigenesMax, stock: J.e().fumigene.stock, depart: Mo.fumigene.max };
+        await aB();
+        const res0 = J.e().reserve;
+        await donner("cartouchiere", 1);
+        const res1 = J.e().reserve, ici = K.etat().pos;
+        X.poser("munitions", ici.x, ici.y);
+        await J.pause(120);
+        out.cartouchiere = { tout: res1 - res0, caisse: J.e().reserve - res1, base: Mo.munitions.gain };
+        await aB();
+        await donner("barre", 1);
+        X.cartouches(0, 0);
+        await J.pause(60);
+        K.placer(P(-30, 0).x, P(-30, 0).y, 90);
+        X.poser("egare", P(-28.8, 0).x, P(-28.8, 0).y);
+        await J.pause(40);
+        const tu = J.e().tues;
+        J.tir();
+        out.barre = J.e().tues - tu;
+        // Poumons : endurance vidée en courant 1 s, sans puis avec.
+        const courir = async function () {
+          K.placer(P(-30, 0).x, P(-30, 0).y, 90);
+          await J.attendre(function () { return J.e().endurance === 100; }, 9000);
+          J.touche("keydown", "Shift", "ShiftLeft"); J.touche("keydown", "ArrowUp", "ArrowUp");
+          await J.attendre(function () { return K.etat().rapide; }, 1500);
+          const a = J.e().endurance, t0 = performance.now();
+          await J.pause(1200);
+          const b = J.e().endurance, v = (a - b) / ((performance.now() - t0) / 1000);
+          J.touche("keyup", "ArrowUp", "ArrowUp"); J.touche("keyup", "Shift", "ShiftLeft");
+          X.vider();
+          return v;
+        };
+        const sans = await courir();
+        await aB();
+        await donner("poumons", 2);
+        out.poumons = { sans: sans, avec: await courir(), x: R.objets.poumons.x };
+        // Plafonds : un objet au plus n'est plus offert ; tout pris, il ne reste que la caisse.
+        const plein = { bonus: {} };
+        Object.keys(R.objets).forEach(function (n) { if (R.objets[n].max) plein.bonus[n] = R.objets[n].max; });
+        const unDeMoins = { bonus: Object.assign({}, plein.bonus, { poumons: R.objets.poumons.max - 1 }) };
+        out.plafonds = { plein: Re.offrir(plein, R), unDeMoins: Re.offrir(unDeMoins, R),
+          neuf: [0, 1, 2, 3, 4, 5, 6, 7].map(function () { return Re.offrir({ bonus: {} }, R); }) };
+
+        // Galerie étroite (place pour un corps seulement dans l'axe) : 2 objets au plus, aucun sur le chemin de l'autre.
+        J.plan([L(-80, 80)], [["A", 0, 0], ["Z", 60, 0]]);
+        await J.partie(-30, 0, 90);
+        X.vider();
+        await aB();
+        const po = K.etat().pos;
+        out.etroite = auSol().map(function (o) { return [+((o.x - po.x) / sc).toFixed(2), +((o.y - po.y) / sc).toFixed(2)]; });
+        // Reprise du contexte WebGL pendant la remise : objets redessinés, partie en cours.
+        const gl = J.q("#kta-vue3d canvas").getContext("webgl2"), perte = gl && gl.getExtension("WEBGL_lose_context");
+        if (perte) { perte.loseContext(); await J.pause(300); perte.restoreContext(); await J.pause(900); }
+        out.reprise = { perte: !!perte, enCours: J.e().enCours, maillages: auSol().filter(function (o) {
+          return o.yMesh !== null; }).length, auSol: auSol().length };
+        window.KtaAddons.mkmg.quitter();
+        await J.pause(200);
+        // Cul-de-sac : deux longs piliers de part et d'autre, un troisième juste après B ; un seul objet tient.
+        window.setStructures([[-40, 6, 1, 6], [-40, 6, -6, -1], [1.5, 6, -1, 1]].map(function (b, i) {
+          return { uid: "st_mv_" + i, type: "pilier-2", level: 0,
+            points: [P(b[0], b[2]), P(b[1], b[2]), P(b[1], b[3]), P(b[0], b[3])] };
+        }));
+        await J.partie(-30, 0, 90, "structures");
+        X.vider();
+        await aB();
+        out.bouchee = { auSol: auSol().length, offert: J.e().remise.noms, ou: auSol().map(function (o) {
+          return [+((o.x - P(0, 0).x) / sc).toFixed(2), +((o.y - P(0, 0).y) / sc).toFixed(2)]; }),
+          moi: [(K.etat().pos.x - P(0, 0).x) / sc, (K.etat().pos.y - P(0, 0).y) / sc] };
+        window.KtaAddons.mkmg.quitter();
+        window.setStructures([]);
+        await J.pause(200);
+
+        // Partie fermée pendant la remise, puis en pleine vague : rien ne reste (calque, scène, place, mémoire).
+        large();
+        await J.partie(-30, 0, 90);
+        X.vider();
+        await aB();
+        await J.pause(200);
+        out.memPendant = mem();
+        window.KtaAddons.mkmg.quitter();
+        await J.pause(300);
+        out.quitte = { enCours: J.e().enCours, greffe: K.etat().greffe, mem: mem(),
+          calque: J.q("#kta-vue3d").querySelectorAll("[class*='mkmg-']").length };
+        await J.partie(-30, 0, 90);
+        X.vider();
+        await aB();
+        await K.fermer();
+        await J.pause(R.souffleS * 100);
+        out.ferme = { enCours: J.e().enCours, vue: !!J.q("#kta-vue3d") };
+
+        // Anciens scores, même abîmés : la partie se lance, se termine et garde la forme de la clé.
+        const CLE = "myktamap_mkmg_v1", lus = {};
+        for (const brut of ['{"facile":7,"moyen":2}', '{"facile":"7"}', "null", "abîmé"]) {
+          localStorage.setItem(CLE, brut);
+          await J.partie(-30, 0, 90);
+          X.sante(0);
+          await J.attendre(function () { return J.e().fin; }, 1500);
+          lus[brut] = { fin: J.e().fin, apres: localStorage.getItem(CLE) };
+        }
+        localStorage.removeItem(CLE);
+        out.scores = lus;
+        window.KtaAddons.mkmg.quitter();
+        await K.fermer();
+        return out;
+      });
+      const R = r.regles, d = r.debut;
+      verifier(d.vague === 1 && d.auSol === R.nombre && d.remise.noms.length === R.nombre && !d.cible && d.sante === 100 &&
+        d.pile === 100 && d.endurance === 100 && /objet/.test(d.message) && /remise/.test(d.objectif) &&
+        /0:(10|09|9)/.test(d.chrono) && d.remise.reste > R.souffleS - 1,
+        nom + "à B : santé, endurance et pile pleines, " + R.nombre + " objets au sol, " + R.souffleS + " s de souffle " +
+        "affichées", d);
+      verifier(r.places.every(function (m) { return m > R.prendreM && m <= 4.1; }) &&
+        d.pres.every(function (m) { return m >= 15; }) && r.calme.bouge.every(function (m) { return m < 0.01; }) &&
+        r.calme.sante === 100 && r.calme.pile === 100 && r.calme.reste[1] < r.calme.reste[0] - 0.7,
+        nom + "souffle : menaces proches renvoyées au loin, aucune ne bouge ni ne frappe, pile à l'arrêt",
+        { places: r.places, pres: d.pres, calme: r.calme });
+      const attendu = R.objets[r.pris.voulu].sansFin ? {} : { [r.pris.voulu]: 1 };
+      verifier(r.pris.pris === r.pris.voulu && JSON.stringify(r.pris.bonus) === JSON.stringify(attendu) &&
+        r.pris.auSol === 0 && r.pris.vague === 1 && r.pris.message.length > 5 && /quipement/.test(r.pris.equipement),
+        nom + "un objet pris en marchant dessus : les deux autres disparaissent, le souffle continue", r.pris);
+      verifier(r.suite.vague === 2 && JSON.stringify(r.suite.bonus) === JSON.stringify(attendu) && r.suite.auSol === 0 &&
+        r.suite.chrono > 20, nom + "souffle écoulé (temps réel) : vague 2, l'objet pris est gardé", r.suite);
+      verifier(r.laisse.avant === r.laisse.offert && r.laisse.avant >= 1 && r.laisse.apres === 0 &&
+        JSON.stringify(r.laisse.bonus) === JSON.stringify(attendu),
+        nom + "aucun objet pris : ils partent avec le souffle, rien de gagné", r.laisse);
+      const usure = 0.55 * 0.75;
+      verifier(JSON.stringify(r.neuve) === "{}" && Math.abs(r.pile.usure - usure * r.pile.x * r.pile.x) < 0.001 &&
+        r.poche.max === r.poche.depart + 1 && r.poche.stock === 2 && r.cartouchiere.tout === R.objets.cartouchiere.tout &&
+        r.cartouchiere.caisse === r.cartouchiere.base + R.objets.cartouchiere.plus && r.barre === 1,
+        nom + "effets : pile lente × 2, poche à fumigènes, cartouchière, barre lestée (un coup suffit) ; partie neuve sans " +
+        "rien", { neuve: r.neuve, pile: r.pile, poche: r.poche, cartouchiere: r.cartouchiere, barre: r.barre });
+      const attenduP = r.poumons.x * r.poumons.x, vu = r.poumons.avec / r.poumons.sans;
+      verifier(r.poumons.sans > 15 && Math.abs(vu - attenduP) < 0.12,
+        nom + "effets : deux poumons, l'endurance se vide à " + Math.round(vu * 100) + " % (attendu " +
+        Math.round(attenduP * 100) + " %)", r.poumons);
+      verifier(r.plafonds.plein.join(",") === "caisse" && r.plafonds.unDeMoins.join(",") === "poumons,caisse" &&
+        r.plafonds.neuf.every(function (l) {
+          return l.length === R.nombre && l.indexOf("caisse") < 0 && new Set(l).size === l.length;
+        }), nom + "objets plafonnés : plus offerts une fois au plus ; 3 différents en début de partie", r.plafonds);
+      // Distance de l'objet b au trajet droit du joueur (origine) à l'objet a.
+      const surChemin = function (a, b) {
+        const k = Math.max(0, Math.min(1, (a[0] * b[0] + a[1] * b[1]) / (a[0] * a[0] + a[1] * a[1])));
+        return Math.hypot(a[0] * k - b[0], a[1] * k - b[1]);
+      };
+      verifier(r.etroite.length >= 1 && r.etroite.length <= 2 && r.etroite.every(function (a, i) {
+        return r.etroite.every(function (b, k) { return i === k || surChemin(a, b) > R.prendreM; });
+      }) && r.bouchee.auSol === 1 && r.bouchee.offert.length === 1,
+        nom + "place manquante : " + r.etroite.length + " objets dans une galerie étroite, aucun sur le chemin d'un autre, " +
+        "1 seul dans un cul-de-sac", { etroite: r.etroite, bouchee: r.bouchee });
+      verifier(r.reprise.perte && r.reprise.enCours && r.reprise.auSol === r.etroite.length &&
+        r.reprise.maillages === r.reprise.auSol, nom + "remise : perte puis reprise du contexte WebGL → objets redessinés",
+        r.reprise);
+      verifier(!r.quitte.enCours && r.quitte.greffe === null && r.quitte.calque === 0 && r.enfants === 0 &&
+        r.quitte.mem[0] <= r.memAvant[0] && r.quitte.mem[1] <= r.memAvant[1] && !r.ferme.enCours && !r.ferme.vue,
+        nom + "partie quittée pendant la remise : ni calque, ni greffe, ni géométrie, ni texture de trop ; vue fermée : fin",
+        { avant: r.memAvant, pendant: r.memPendant, quitte: r.quitte, ferme: r.ferme });
+      const lus = Object.keys(r.scores);
+      verifier(lus.length === 4 && lus.every(function (k) { return r.scores[k].fin; }) &&
+        JSON.parse(r.scores[lus[0]].apres).facile === 7 && JSON.parse(r.scores[lus[0]].apres).moyen === 2 &&
+        JSON.parse(r.scores[lus[1]].apres).facile === 7 && JSON.parse(r.scores[lus[2]].apres).facile === 0,
+        nom + "anciens scores relus sans erreur, même abîmés ; meilleure vague gardée", r.scores);
+    });
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 4));
+  } catch (err) {
+    pb(nom + "exception : " + (err && err.message));
+  } finally {
+    await t.ctx.close();
+  }
+}
+
+// ── 23 quinquies. Jeu : affichage des vagues aux trois tailles (KTA_V3D_SEUL=mkmgvagues ; coeur.css, remise.js) ──
+// Téléphone debout et couché (joystick), PC (pavé) ; mini-carte montrée, panneau à gauche. Trois situations : relais à
+// passer, B fermé par son gardien avec la barre en main, remise. Aucun élément du jeu ne sort de l'écran ni ne
+// recouvre une commande de la vue ou un autre bouton du jeu ; textes du panneau entiers. Captures (KTA_V3D_CAPTURES).
+async function sectionMkmgEcrans(nav) {
+  const moteur = nav.browserType().name(), nom = "§ 23 quinquies " + (moteur === "webkit" ? "WebKit " : "");
+  console.log(nom + "— jeu : relais, gardien, barre et remise à l'écran, téléphone debout, couché, PC");
+  for (const o of [{ nom: "debout", l: 390, h: 844, tel: true }, { nom: "couche", l: 844, h: 390, tel: true },
+    { nom: "pc", l: 1280, h: 800, tel: false }]) {
+    const t = await pageNiveauxFictifs(nav, "v3d-checkup-mkmg-ecrans", [0], { "0": -25 }, { "0": 2.5 }, function () {},
+      { viewport: { width: o.l, height: o.h }, hasTouch: o.tel });
+    const page = t.page;
+    try {
+      await page.evaluate(_pageMkmg);
+      await page.evaluate(async function (tel) {
+        const J = window.__mk, L = J.ligne, K = J.K;
+        if (tel) {
+          const ouvrir = K.ouvrir;
+          K.ouvrir = function (a) { return ouvrir(Object.assign({}, a, { commandes: "joystick" })); };
+        }
+        J.plan([L(-40, 40), [[-40, -1.5], [40, -1.5]], [[-40, 1.5], [40, 1.5]]],
+          [["Grande salle aux colonnes", 20, 0], ["Carrefour du puits sec", -5, 0], ["Galerie basse", 35, 0]]);
+        await J.partie(-30, 0, 90);
+      }, o.tel);
+      const releve = function () {
+        return page.evaluate(function () {
+          const q = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+          const boite = function (el) { return el.getBoundingClientRect(); };
+          const vus = function (l) {
+            return l.filter(function (el) { const b = boite(el); return b.width > 0 && b.height > 0; });
+          };
+          const touche = function (a, b) {
+            return a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+          };
+          const jeu = vus(q("#kta-vue3d .mkmg-jauges, #kta-vue3d .mkmg-panneau, #kta-vue3d .mkmg-tirer, " +
+            "#kta-vue3d .mkmg-rage, #kta-vue3d .mkmg-fumigene, #kta-vue3d .mkmg-cartouches"));
+          const vue = vus(q("#kta-vue3d .kta-v3d-haut > *, #kta-vue3d .kta-v3d-mode-indic, #kta-vue3d .kta-v3d-boussole, " +
+            "#kta-vue3d .kta-v3d-pad > *, #kta-vue3d .kta-v3d-minicarte"));
+          const sort = jeu.filter(function (el) {
+            const b = boite(el);
+            return b.left < -0.5 || b.top < -0.5 || b.right > innerWidth + 0.5 || b.bottom > innerHeight + 0.5;
+          }).map(function (el) { return el.className; });
+          const chevauche = [];
+          jeu.forEach(function (j, i) {
+            vue.concat(jeu.slice(i + 1)).forEach(function (v) {
+              if (!j.contains(v) && !v.contains(j) && touche(boite(j), boite(v))) chevauche.push(j.className + " / " + v.className);
+            });
+          });
+          const coupes = vus(q("#kta-vue3d .mkmg-panneau *, #kta-vue3d .mkmg-cartouches")).filter(function (el) {
+            return el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0 && !el.children.length &&
+              getComputedStyle(el).display !== "inline";
+          }).map(function (el) { return el.className + " : " + el.textContent; });
+          const txt = function (s) { const el = document.querySelector(s); return el && !el.hidden ? el.textContent : ""; };
+          return { sort: sort, chevauche: chevauche, coupes: coupes, objectif: txt(".mkmg-objectif"),
+            verrou: txt(".mkmg-verrou"), message: txt(".mkmg-message"), bouton: txt(".mkmg-cartouches") };
+        });
+      };
+      const cliche = async function (situation) {
+        if (CAPTURES) {
+          await page.screenshot({ path: path.join(CAPTURES, "mkmg-vagues-" + moteur + "-" + o.nom + "-" + situation + ".png") });
+        }
+      };
+      const r = {};
+      // Relais : vague 4 sur un plan trop petit, menaces écartées.
+      await page.evaluate(async function () {
+        const J = window.__mk;
+        J.K.placer(J.P(-5, 0).x, J.P(-5, 0).y, 90);
+        await J.vague(4);
+        J.X().vider();
+        await J.pause(400);
+      });
+      r.relais = await releve();
+      await cliche("relais");
+      // Gardien : B fermé, fusil à sec.
+      await page.evaluate(async function () {
+        const J = window.__mk;
+        await J.vague(5);
+        if (J.e().relais) {
+          J.K.placer(J.e().relais.x, J.e().relais.y, 90);
+          await J.attendre(function () { return !J.e().relais; }, 2000);
+        }
+        J.X().cartouches(0, 0);
+        const c = J.e().cible, g = J.e().garde;
+        J.K.placer(c.x - 1.5 * J.sc, c.y, 90);
+        if (g) J.X().gardien(c.x + 3 * J.sc, c.y);
+        await J.attendre(function () { J.X().sante(100); return /gardien/.test(J.message()); }, 5000);
+        await J.pause(200);
+      });
+      r.garde = await releve();
+      await cliche("gardien");
+      // Remise : face aux objets, puis l'objet pris.
+      await page.evaluate(async function () {
+        const J = window.__mk;
+        J.X().sante(100);
+        J.X().vider();
+        J.X().cartouches(2, 6);
+        J.K.placer(J.e().cible.x, J.e().cible.y, 90);
+        await J.attendre(function () { return J.e().remise; }, 2000);
+        await J.pause(300);
+      });
+      r.remise = await releve();
+      await cliche("remise");
+      await page.evaluate(async function () {
+        const J = window.__mk, e = J.e().objets.filter(function (x) { return x.type === "remise"; })[0];
+        J.K.placer(e.x, e.y, 90);
+        await J.pause(400);
+      });
+      r.pris = await releve();
+      await cliche("pris");
+      await page.evaluate(async function () { window.__mk.M().quitter(); await window.__mk.K.fermer(); });
+      const cas = Object.keys(r);
+      verifier(cas.every(function (k) { return !r[k].sort.length && !r[k].chevauche.length && !r[k].coupes.length; }),
+        nom + o.nom + " (" + o.l + " × " + o.h + ") : rien ne sort de l'écran, ne se recouvre ni n'est coupé", r);
+      verifier(/^Relais : .+, puis .+/.test(r.relais.objectif) && /gardien/.test(r.garde.verrou) &&
+        r.garde.bouton === "Barre" && /remise/.test(r.remise.objectif) && /vague 6/.test(r.pris.objectif),
+        nom + o.nom + " : relais, gardien, barre et remise dits à l'écran", r);
+      verifier(t.erreurs.length === 0, nom + o.nom + " : aucune erreur de page", t.erreurs.slice(0, 4));
+    } catch (err) {
+      pb(nom + o.nom + ", exception : " + (err && err.message));
+    } finally {
+      await t.ctx.close();
+    }
+  }
+}
+
 async function sectionMkmgArsenal(nav) {
   const nom = "§ 23 bis ";
   console.log("§ 23 bis — jeu : silhouette (deux allures, présence, contact, tir, pile), fumigène, coups portés, écran de fin");
@@ -31390,7 +32188,7 @@ async function sectionCapture(nav) {
       SEUL === "jonction-piliers" || SEUL === "caseZoom" || SEUL === "reglages" || SEUL === "survol" ||
       SEUL === "survolEdition" || SEUL === "maposition" || SEUL === "feuille" ||
       SEUL === "minicarte" || SEUL === "mcbandeau" || SEUL === "menusHaut" || SEUL === "mkmgniveaux" ||
-      SEUL === "mkmg" || SEUL === "mkmgmasse" || SEUL === "capture" || SEUL === "prise") {
+      SEUL === "mkmg" || SEUL === "mkmgmasse" || SEUL === "mkmgvagues" || SEUL === "capture" || SEUL === "prise") {
       ouvert = true;
     } else if (SEUL === "saut" || SEUL === "solniveaux") {
       ouvert = true;
@@ -31887,7 +32685,8 @@ async function sectionCapture(nav) {
             "vue3d.addons", "vue3d.suivre", "vue3d.plongee",
             window.APP_CONFIG.multiLevel === true ? "vue3d.hauteurNiveaux" : "vue3d.hauteur",
             "vue3d.hauteurMoins", "vue3d.hauteurPlus",
-            "vue3d.passerStructures", "vue3d.lignesSolMontrer",
+            "vue3d.passerStructures", "vue3d.lampePlace.mainAide", "vue3d.lampePlace.frontaleAide",
+            "vue3d.lignesSolMontrer",
             "vue3d.boussoleMontrer", "vue3d.miniCarteMontrer",
             "vue3d.guidageMontrer", "vue3d.fichesMontrer",
             "vue3d.lampeJourAide", "vue3d.limiterAide", "vue3d.niveauxVus.voisinsAide", "vue3d.niveauxVus.tousAide",
@@ -36574,6 +37373,8 @@ async function sectionCapture(nav) {
         X.sante(40);
         X.pile(30);
         K.placer(c.x, c.y, 90);
+        for (let k = 0; k < 60 && !M().etat().remise; k++) await pause(50);
+        X.finSouffle();
         for (let k = 0; k < 60 && M().etat().vague < 2; k++) await pause(50);
         r.vague2 = { vague: M().etat().vague, reussies: M().etat().reussies, sante: M().etat().sante,
           pile: M().etat().pile };
@@ -38087,6 +38888,24 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "mkmgniveaux") await sectionMkmgNiveaux(nav);
     if (!SEUL || SEUL === "mkmg") await sectionMkmgArsenal(nav);
     if (!SEUL || SEUL === "mkmgmasse") await sectionMkmgMasse(nav);
+    if (!SEUL || SEUL === "mkmgvagues") {
+      // Morceau seul : KTA_V3D_MKMG (plans, garde, barre, remise, ecrans) ; moteur seul : KTA_V3D_MOTEUR.
+      const jouerJeu = async function (n) {
+        if (process.env.KTA_V3D_MKMG !== "ecrans") await sectionMkmgVagues(n);
+        if (!process.env.KTA_V3D_MKMG || process.env.KTA_V3D_MKMG === "ecrans") await sectionMkmgEcrans(n);
+      };
+      if (process.env.KTA_V3D_MOTEUR !== "webkit") await jouerJeu(nav);
+      const wkJeu = process.env.KTA_V3D_MOTEUR === "chromium" ? null : await lancerNavigateur.lancerMoteur("webkit");
+      if (wkJeu) {
+        const ctxJeu = wkJeu.newContext.bind(wkJeu);
+        wkJeu.newContext = async function (options) {
+          const c = await ctxJeu(options);
+          await c.addInitScript(brancherReleve);
+          return c;
+        };
+        try { await jouerJeu(wkJeu); } finally { await wkJeu.close(); }
+      } else console.log("  ℹ️ § 23 quater jouée sous Chromium seul");
+    }
     // 🩸 WebKit ne rend la place d'un contexte perdu qu'au passage du ramasse-miettes : après ~16 ouvertures
     // rapprochées il annonce « too many active WebGL contexts » et perd le plus ancien (déjà fermé). Toléré sous
     // WebKit seulement, et seulement ce message : la 21e ouverture ci-dessus prouve que la vue courante vit.

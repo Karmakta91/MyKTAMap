@@ -47,6 +47,8 @@
 @media (orientation: landscape) and (max-height: 500px) {
   .mkmg-colonne { flex-direction: row; align-items: flex-start; width: auto; }
   .mkmg-colonne > * { width: min(220px, 30vw); flex: 0 0 auto; }
+  /* Un objectif long (relais, puis B) passe à la ligne au lieu de pousser le panneau sous la mini-carte. */
+  .mkmg-colonne .mkmg-panneau { max-width: 42vw; }
 }
 .mkmg-jauges {
   box-sizing: border-box;
@@ -61,6 +63,10 @@
 }
 .mkmg-corps { display: flex; flex-direction: column; gap: 6px; }
 .mkmg-reduit .mkmg-corps { display: none; }
+.mkmg-equipement[hidden] { display: none; }
+/* B fermé par son gardien : dit même panneau réduit. */
+.mkmg-verrou { color: var(--kta-avert); font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
+.mkmg-verrou[hidden] { display: none; }
 .mkmg-stats { color: var(--kta-texte-2); font-size: 12px; }
 /* Cartouches sur le bouton de tir : canon · réserve. */
 .mkmg-cartouches {

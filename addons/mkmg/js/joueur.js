@@ -6,8 +6,8 @@
 
 // addons/mkmg/js/joueur.js — le joueur de l'add-on « mkmg » vu par lui-même : à hauteur d'yeux, deux bras qui tiennent
 // un fusil à deux coups (formes simples en 3D, accrochées à la caméra, balancement à la marche, recul au tir, éclair
-// de bouche) ; en vue plongeante, une silhouette verte armée à sa place (la silhouette dorée de la vue est masquée :
-// ctx.regler({ avatar: false })). Expose window.KtaAddons.mkmgJoueur = { monter, image, tir, liberer, etat }.
+// de bouche) ou, à sec, une barre à mine qui s'abat (p.enMain) ; en vue plongeante, une silhouette verte armée à sa place (la silhouette dorée de la vue est masquée :
+// ctx.regler({ avatar: false })). Expose window.KtaAddons.mkmgJoueur = { monter, image, tir, coup, liberer, etat }.
 // ⚠️ contrat : l'arme est dessinée PAR-DESSUS la scène (sans test de profondeur, ordre de rendu fixé) : elle ne
 // rentre jamais dans un pilier collé à la caméra. Rien n'est ajouté ailleurs qu'à ctx.camera (l'arme) et ctx.groupe
 // (la silhouette), retirés par liberer().
@@ -25,6 +25,8 @@
   // Arme dans le repère de la caméra (m) : un peu à droite, en bas, devant, canons tournés vers le centre.
   const ARME = { x: 0.07, y: -0.15, z: -0.36, lacet: 0.06, balance: 0.012, rythme: 4, recul: 0.07, releve: 0.2,
     reculMs: 170, eclairMs: 70 };
+  // Barre à mine : même repère ; un coup l'abat de `abat` rad (et l'avance de `avance` m), puis elle revient.
+  const BARRE = { x: 0.1, y: -0.17, z: -0.42, abat: 1.05, arme: 0.35, avance: 0.1 };
   // Lumière FIXE dans le repère de la caméra (haut gauche, devant) : du relief sans dépendre de la scène.
   const LUMIERE = { dir: [-0.45, 0.8, 0.4], ambiant: 0.42, diffus: 0.78 };
 
@@ -146,6 +148,30 @@
     return { groupe: g, eclair: eclair, mats: m, canonTir: 0 };
   }
 
+  // Barre à mine tenue à deux mains, pointe en haut à gauche ; même matériau et même règle d'ordre que le fusil.
+  function _barre(T) {
+    const mat = new T.MeshBasicMaterial({ vertexColors: true, depthTest: false, depthWrite: false, toneMapped: false });
+    const C = COULEURS, g = new T.Group();
+    const cy = function (a, b, r0, r1, c, br) { return _teinter(T, _cylindre(T, a, b, r0, r1), c, br); };
+    const ov = function (rx, ry, rz, x, y, z, c) { return _teinter(T, _ovoide(T, rx, ry, rz, x, y, z), c, 0); };
+    [
+      cy([-0.2, -0.36, 0.06], [-0.05, -0.02, -0.07], 0.045, 0.034, C.veste, 0),
+      cy([-0.06, -0.04, -0.062], [-0.035, 0.01, -0.082], 0.036, 0.03, C.poignet, 0),
+      cy([0.2, -0.4, 0.14], [0.055, -0.1, 0.02], 0.05, 0.036, C.veste, 0),
+      cy([0.065, -0.12, 0.03], [0.045, -0.075, 0.01], 0.04, 0.034, C.poignet, 0),
+      cy([0.075, -0.2, 0.03], [-0.085, 0.27, -0.17], 0.0125, 0.0115, C.canon, 0.6),
+      cy([-0.085, 0.27, -0.17], [-0.105, 0.32, -0.19], 0.0115, 0.003, C.bascule, 0.6),
+      ov(0.03, 0.026, 0.03, 0.04, -0.07, 0, C.peau),
+      ov(0.03, 0.026, 0.03, -0.02, 0.04, -0.085, C.peau)
+    ].forEach(function (o, i) {
+      o.material = mat; o.renderOrder = 1000 + i; o.frustumCulled = false;
+      g.add(o);
+    });
+    g.position.set(BARRE.x, BARRE.y, BARRE.z);
+    g.visible = false;
+    return { groupe: g, mats: { solide: mat } };
+  }
+
   function _silhouette(T, ctx) {
     const lam = function (c) { return new T.MeshLambertMaterial({ color: c }); };
     const m = { tenue: lam(COULEURS.tenue), peau: lam(COULEURS.peau), metal: lam(COULEURS.metal),
@@ -172,6 +198,8 @@
     const T = ctx.THREE;
     p.arme = _arme(T);
     ctx.camera.add(p.arme.groupe);
+    p.barreMain = _barre(T);
+    ctx.camera.add(p.barreMain.groupe);
     p.silh = _silhouette(T, ctx);
     ctx.groupe.add(p.silh.groupe);
     p.pasPhase = 0; p.recul = 0; p.dernierePos = ctx.pos;
@@ -192,7 +220,15 @@
     g.position.set(ARME.x + Math.sin(p.pasPhase) * a, ARME.y + Math.abs(Math.cos(p.pasPhase)) * a * 0.7,
       ARME.z + p.recul * ARME.recul);
     g.rotation.set(p.recul * ARME.releve, ARME.lacet, 0);
-    g.visible = !haut && !p.fin;
+    g.visible = !haut && !p.fin && p.enMain !== "barre";
+    // Barre : levée un instant, abattue, puis ramenée (k : 0 → 1 pendant le coup).
+    const b = p.barreMain.groupe, k = p.coupT ? Math.min(1, (performance.now() - p.coupT) / p.coupMs) : 1;
+    const geste = k < 0.2 ? -BARRE.arme * k / 0.2 : k < 0.5 ? -BARRE.arme + (BARRE.abat + BARRE.arme) * (k - 0.2) / 0.3 :
+      BARRE.abat * (1 - k) / 0.5;
+    b.visible = !haut && !p.fin && p.enMain === "barre";
+    b.position.set(BARRE.x + Math.sin(p.pasPhase) * a, BARRE.y + Math.abs(Math.cos(p.pasPhase)) * a * 0.7,
+      BARRE.z - BARRE.avance * Math.max(0, geste));
+    b.rotation.set(-geste, 0, 0);
     if (p.arme.eclair.visible && performance.now() - p.eclairT > ARME.eclairMs) p.arme.eclair.visible = false;
     const s = p.silh.groupe, cap = ctx.cap * Math.PI / 180;
     s.visible = haut;
@@ -212,6 +248,9 @@
     p.eclairT = performance.now();
   }
 
+  // Coup de barre donné (ms : durée du geste).
+  function coup(p, ms) { p.coupT = performance.now(); p.coupMs = ms; }
+
   function _libererObjet(o) {
     if (!o) return;
     if (o.groupe.parent) o.groupe.parent.remove(o.groupe);
@@ -221,17 +260,18 @@
 
   // contexteMort : les objets meurent avec l'ancien contexte, on les oublie sans dispose().
   function liberer(p, contexteMort) {
-    if (!contexteMort) { _libererObjet(p.arme); _libererObjet(p.silh); }
-    p.arme = null; p.silh = null;
+    if (!contexteMort) { _libererObjet(p.arme); _libererObjet(p.silh); _libererObjet(p.barreMain); }
+    p.arme = null; p.silh = null; p.barreMain = null;
   }
 
   // État (checkup).
   function etat(p) {
     return { arme: !!p.arme && p.arme.groupe.visible, surCamera: !!p.arme && !!p.arme.groupe.parent &&
       p.arme.groupe.parent.isCamera === true, silhouette: !!p.silh && p.silh.groupe.visible,
-      recul: +(p.recul || 0).toFixed(2), eclair: !!p.arme && p.arme.eclair.visible };
+      recul: +(p.recul || 0).toFixed(2), eclair: !!p.arme && p.arme.eclair.visible,
+      barre: !!p.barreMain && p.barreMain.groupe.visible };
   }
 
   window.KtaAddons = window.KtaAddons || {};
-  window.KtaAddons.mkmgJoueur = { monter: monter, image: image, tir: tir, liberer: liberer, etat: etat };
+  window.KtaAddons.mkmgJoueur = { monter: monter, image: image, tir: tir, coup: coup, liberer: liberer, etat: etat };
 })();

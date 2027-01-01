@@ -6,17 +6,14 @@
 
 // addons/mkmg/js/coeur.js — add-on « mkmg » : jeu en vagues dans la vue 3D, sur le plan ouvert. Chargé par la vue 3D
 // seule (code « six vers le bas » de son manifeste addons/mkmg/addon.json), jamais au démarrage ; charge à son tour
-// son.js, monde.js et joueur.js (bras et fusil en vue à hauteur d'yeux, silhouette verte en vue plongeante). Expose
-// window.KtaAddons.mkmg = { lancer(), quitter(), etat(), essai } (etat, essai : checkup). Une vague =
-// rejoindre un point B (POI de plus en plus loin, sinon un point des tracés) avec des égarés et, dès la vague 2, la
-// silhouette (monde.js) ; fusil à pompe (rage après 20 égarés : santé pleine, 30 s de tir auto, endurance sans fin,
-// dégâts reçus ÷ 2, halo rouge), fumigènes (bouton ou G : un nuage qui arrête les marcheurs et cache de la
-// silhouette), munitions, piles, champignons et fumigènes ramassés en passant ; viseur à la souris capturée (PC) ;
-// santé à 0 = fin (bilan affiché, meilleure vague retenue par difficulté). La pile de la lampe s'use, deux fois plus
-// vite en fixant la silhouette (lampe qui baisse et vacille, aussi quand la silhouette est proche ; à plat = lueur de
-// quelques mètres : ctx.regler({ lampe })) ; l'eau ralentit (ctx.regler({ vitesse })) ; près d'un effondrement, des
-// éboulis couvrent les grognements. Sur un plan multi-niveau, B est parfois à un autre niveau, et toujours quand celui
-// où l'on est a moins de 3 POI joignables (sauf vague du gardien) ; toutes les 5 vagues, un gardien garde B.
+// son.js, monde.js (menaces, objets, tir, barre), remise.js (objets d'entre deux vagues) et joueur.js (bras, fusil,
+// barre à mine). Expose window.KtaAddons.mkmg = { lancer(), quitter(), etat(), essai, REGLES } (les trois derniers :
+// checkup). Une vague = rejoindre un point B (POI jamais pris parmi les derniers, de plus en plus loin ; par un relais
+// quand le plan est trop petit ; tenu fermé par son gardien toutes les 5 vagues) avec des égarés et, dès la vague 2, la
+// silhouette ; à B, un souffle et la remise (un objet à prendre, pour la partie), puis la vague suivante.
+// Fusil à pompe, barre à mine quand il est à sec, rage après 20 égarés, fumigènes ; santé à 0 = fin (bilan affiché,
+// meilleure vague retenue par difficulté). La pile de la lampe s'use (ctx.regler({ lampe })), l'eau ralentit
+// (ctx.regler({ vitesse })), un éboulis couvre les grognements. Plan multi-niveau : B est parfois à un autre niveau.
 // Difficulté : facile = tracés + itinéraire du jeu + guidage ; moyen = tracés + itinéraire ; difficile = rien.
 // 🔒 Ne touche ni tracker, ni session, ni filtres, ni l'itinéraire de l'app : la greffe (KtaVue3D.greffer) est son
 // seul accès ; ses trajets sont calculés par Pathfinder.computeRoute (lecture) et dessinés dans son propre groupe.
@@ -42,7 +39,7 @@
       "hud.vague": "Vague {n}", "hud.sante": "Santé", "hud.endurance": "Endurance",
       "hud.objectif": "Rejoins : {nom}", "hud.restant": "{d} restants", "hud.recherche": "Recherche d'une destination…",
       "hud.aucune": "Aucune destination sur ce niveau : il faut des POI ou des tracés.",
-      "hud.reussie": "Vague {n} réussie !", "hud.souffle": "À bout de souffle", "hud.quitter": "Quitter",
+      "hud.souffle": "À bout de souffle", "hud.quitter": "Quitter",
       "hud.reduire": "Réduire", "hud.agrandir": "Agrandir", "hud.tues": "Égarés tués", "hud.tirs": "Balles tirées",
       "hud.touches": "Balles au but",
       "hud.sansNom": "un point du réseau", "hud.tirer": "Tirer", "hud.cartouches": "Cartouches",
@@ -51,7 +48,7 @@
       "hud.rageCharge": "Rage : {n} / {m} égarés",
       "hud.rageActive": "RAGE ! Santé au max, garde le doigt sur la détente",
       "hud.rageFin": "La rage retombe",
-      "hud.recharge": "Recharge…", "hud.vide": "Plus de cartouches", "hud.plusCartouches": "+{n} cartouches",
+      "hud.recharge": "Recharge…", "hud.plusCartouches": "+{n} cartouches",
       "hud.plusSante": "+{n} santé", "hud.recule": "Elle recule…",
       "fin.titre": "Tu es resté sous terre", "fin.texte": "Vague {n} · {r} réussie(s)",
       "fin.meilleure": "Meilleure vague ({diff}) : {m}", "fin.rejouer": "Rejouer",
@@ -63,7 +60,21 @@
       "hud.hurle": "Un hurlement… ils accourent !", "hud.gardien": "Gardien",
       "hud.gardienVague": "Quelque chose garde la sortie…", "hud.gardienAbattu": "Le gardien est tombé !",
       "hud.fumigene": "Fumigène : {n} / {m} (bouton ou touche G)", "hud.fumigeneVide": "Plus de fumigène",
-      "hud.plusFumigene": "+1 fumigène"
+      "hud.plusFumigene": "+1 fumigène",
+      "hud.relaisPuis": "Relais : {nom}, puis {b}",
+      "hud.relaisFait": "Relais passé. Rejoins : {nom}", "hud.relaisManque": "Passe d'abord par le relais : {nom}",
+      "hud.ferme": "Fermé : abats ou éloigne le gardien", "hud.fermeS": "{texte} ({s} s)",
+      "hud.voieLibre": "La voie est libre : rejoins {nom}",
+      "hud.barre": "Barre", "hud.barreSort": "À sec : la barre à mine !",
+      "hud.barreAide": "Frapper à la barre à mine",
+      "remise.titre": "Vague {n} réussie ! Prends un objet", "remise.choix": "La remise, un seul objet : {liste}",
+      "remise.souffle": "Souffle un peu : la vague {n} arrive", "remise.equipement": "Équipement : {liste}",
+      "remise.poumons": "Poumons", "remise.poumons.aide": "souffle plus long",
+      "remise.pile": "Pile lente", "remise.pile.aide": "la lampe dure plus",
+      "remise.poche": "Poche", "remise.poche.aide": "+1 fumigène porté",
+      "remise.cartouchiere": "Cartouchière", "remise.cartouchiere.aide": "+{n} par caisse",
+      "remise.barre": "Barre lestée", "remise.barre.aide": "frappe double",
+      "remise.caisse": "Caisse pleine", "remise.caisse.aide": "+{n} cartouches"
     },
     en: {
       "confirmer.titre": "⛏️ Six feet under",
@@ -79,7 +90,7 @@
       "hud.vague": "Wave {n}", "hud.sante": "Health", "hud.endurance": "Stamina",
       "hud.objectif": "Reach: {nom}", "hud.restant": "{d} left", "hud.recherche": "Looking for a destination…",
       "hud.aucune": "No destination on this level: points or paths are needed.",
-      "hud.reussie": "Wave {n} cleared!", "hud.souffle": "Out of breath", "hud.quitter": "Quit",
+      "hud.souffle": "Out of breath", "hud.quitter": "Quit",
       "hud.reduire": "Collapse", "hud.agrandir": "Expand", "hud.tues": "Lost ones killed", "hud.tirs": "Shots fired",
       "hud.touches": "Hits",
       "hud.sansNom": "a point of the network", "hud.tirer": "Shoot", "hud.cartouches": "Shells",
@@ -87,7 +98,7 @@
       "hud.rage": "Rage", "hud.ragePrete": "Rage ready! (button above the shotgun, or R)",
       "hud.rageCharge": "Rage: {n} / {m} lost ones", "hud.rageActive": "RAGE! Full health, hold the trigger",
       "hud.rageFin": "The rage fades",
-      "hud.recharge": "Reloading…", "hud.vide": "Out of shells", "hud.plusCartouches": "+{n} shells",
+      "hud.recharge": "Reloading…", "hud.plusCartouches": "+{n} shells",
       "hud.plusSante": "+{n} health", "hud.recule": "It backs away…",
       "fin.titre": "You stayed underground", "fin.texte": "Wave {n} · {r} cleared",
       "fin.meilleure": "Best wave ({diff}): {m}", "fin.rejouer": "Play again",
@@ -99,7 +110,21 @@
       "hud.hurle": "A howl… they're coming!", "hud.gardien": "Guardian",
       "hud.gardienVague": "Something guards the way out…", "hud.gardienAbattu": "The guardian has fallen!",
       "hud.fumigene": "Smoke grenade: {n} / {m} (button or G key)", "hud.fumigeneVide": "No smoke grenade left",
-      "hud.plusFumigene": "+1 smoke grenade"
+      "hud.plusFumigene": "+1 smoke grenade",
+      "hud.relaisPuis": "Relay: {nom}, then {b}",
+      "hud.relaisFait": "Relay passed. Reach: {nom}", "hud.relaisManque": "Go through the relay first: {nom}",
+      "hud.ferme": "Closed: kill the guardian or lure it away", "hud.fermeS": "{texte} ({s} s)",
+      "hud.voieLibre": "The way is clear: reach {nom}",
+      "hud.barre": "Bar", "hud.barreSort": "Out of shells: the miner's bar!",
+      "hud.barreAide": "Strike with the miner's bar",
+      "remise.titre": "Wave {n} cleared! Take one item", "remise.choix": "The store, one item only: {liste}",
+      "remise.souffle": "Catch your breath: wave {n} is coming", "remise.equipement": "Gear: {liste}",
+      "remise.poumons": "Lungs", "remise.poumons.aide": "longer stamina",
+      "remise.pile": "Slow battery", "remise.pile.aide": "lamp lasts longer",
+      "remise.poche": "Pouch", "remise.poche.aide": "+1 smoke carried",
+      "remise.cartouchiere": "Shell belt", "remise.cartouchiere.aide": "+{n} per crate",
+      "remise.barre": "Weighted bar", "remise.barre.aide": "double damage",
+      "remise.caisse": "Full crate", "remise.caisse.aide": "+{n} shells"
     },
     es: {
       "confirmer.titre": "⛏️ Dos metros bajo tierra",
@@ -115,7 +140,7 @@
       "hud.vague": "Oleada {n}", "hud.sante": "Salud", "hud.endurance": "Resistencia",
       "hud.objectif": "Llega a: {nom}", "hud.restant": "faltan {d}", "hud.recherche": "Buscando un destino…",
       "hud.aucune": "Ningún destino en este nivel: hacen falta puntos o trazados.",
-      "hud.reussie": "¡Oleada {n} superada!", "hud.souffle": "Sin aliento", "hud.quitter": "Salir",
+      "hud.souffle": "Sin aliento", "hud.quitter": "Salir",
       "hud.reduire": "Reducir", "hud.agrandir": "Ampliar", "hud.tues": "Perdidos abatidos", "hud.tirs": "Disparos",
       "hud.touches": "Aciertos",
       "hud.sansNom": "un punto de la red", "hud.tirer": "Disparar", "hud.cartouches": "Cartuchos",
@@ -123,7 +148,7 @@
       "hud.rage": "Furia", "hud.ragePrete": "¡Furia lista! (botón sobre la escopeta, o R)",
       "hud.rageCharge": "Furia: {n} / {m} perdidos", "hud.rageActive": "¡FURIA! Salud al máximo, mantén el gatillo",
       "hud.rageFin": "La furia se apaga",
-      "hud.recharge": "Recargando…", "hud.vide": "Sin cartuchos", "hud.plusCartouches": "+{n} cartuchos",
+      "hud.recharge": "Recargando…", "hud.plusCartouches": "+{n} cartuchos",
       "hud.plusSante": "+{n} salud", "hud.recule": "Retrocede…",
       "fin.titre": "Te quedaste bajo tierra", "fin.texte": "Oleada {n} · {r} superada(s)",
       "fin.meilleure": "Mejor oleada ({diff}): {m}", "fin.rejouer": "Jugar otra vez",
@@ -135,7 +160,21 @@
       "hud.hurle": "Un aullido… ¡vienen corriendo!", "hud.gardien": "Guardián",
       "hud.gardienVague": "Algo vigila la salida…", "hud.gardienAbattu": "¡El guardián ha caído!",
       "hud.fumigene": "Bote de humo: {n} / {m} (botón o tecla G)", "hud.fumigeneVide": "Sin botes de humo",
-      "hud.plusFumigene": "+1 bote de humo"
+      "hud.plusFumigene": "+1 bote de humo",
+      "hud.relaisPuis": "Relevo: {nom}, luego {b}",
+      "hud.relaisFait": "Relevo pasado. Llega a: {nom}", "hud.relaisManque": "Pasa primero por el relevo: {nom}",
+      "hud.ferme": "Cerrado: abate o aleja al guardián", "hud.fermeS": "{texte} ({s} s)",
+      "hud.voieLibre": "El paso está libre: llega a {nom}",
+      "hud.barre": "Barra", "hud.barreSort": "Sin cartuchos: ¡la barra de minero!",
+      "hud.barreAide": "Golpear con la barra de minero",
+      "remise.titre": "¡Oleada {n} superada! Coge un objeto", "remise.choix": "El almacén, un solo objeto: {liste}",
+      "remise.souffle": "Recupera el aliento: llega la oleada {n}", "remise.equipement": "Equipo: {liste}",
+      "remise.poumons": "Pulmones", "remise.poumons.aide": "más aguante",
+      "remise.pile": "Batería lenta", "remise.pile.aide": "la luz dura más",
+      "remise.poche": "Bolsa", "remise.poche.aide": "+1 bote de humo",
+      "remise.cartouchiere": "Cartuchera", "remise.cartouchiere.aide": "+{n} por caja",
+      "remise.barre": "Barra lastrada", "remise.barre.aide": "golpe doble",
+      "remise.caisse": "Caja llena", "remise.caisse.aide": "+{n} cartuchos"
     }
   };
 
@@ -171,7 +210,38 @@
     autreNiveau: { chance: 0.4, minPoi: 3 }, gardienTous: 5,
     // Trajet recalé (on fuit, le trajet suit) : à plus de `ecartM` du trajet pendant `tenirMs`, au plus une fois
     // toutes les `entreMs`.
-    recalage: { ecartM: 6, tenirMs: 1500, entreMs: 3000 }
+    recalage: { ecartM: 6, tenirMs: 1500, entreMs: 3000 },
+    // Choix de B (décision produit) : les `memoire` derniers B écartés (le plus ancien revient quand rien d'autre
+    // n'est joignable), tirage parmi les `parmi` POI les plus proches de la distance voulue, à `ecartM` m au plus du
+    // meilleur ; `traces` sommets de tracés essayés faute de POI.
+    destinations: { memoire: 3, parmi: 3, ecartM: 30, traces: 4 },
+    // Relais (décision produit) : plan trop petit (trajet vers B sous `sousPart` de la distance voulue), un point de
+    // passage obligé allonge la vague ; `essais` points essayés parmi `traces` sommets et les POI (préférés d'autant
+    // de m que `poiM`). Aucun point joignable : pas de relais.
+    relais: { sousPart: 0.6, essais: 4, traces: 12, poiM: 10 },
+    // Gardien (décision produit : à abattre OU à attirer) : B reste fermé tant qu'il vit à moins de `attireM` m de B ;
+    // attiré une fois plus loin, B s'ouvre pour de bon ; et de toute façon `ouvreS` s après l'arrivée du joueur à
+    // `procheM` m de B. `margeS` : temps donné en plus au chrono de sa vague.
+    garde: { attireM: 12, procheM: 12, ouvreS: 60, margeS: 20, rappelMs: 8000 },
+    // Barre à mine (décision produit) : sort seule quand le fusil est à sec. Les `cibles` menaces les plus proches à
+    // `portee` m et `ecart` ° du regard perdent `degats` points et reculent de `reculM` m (gardien : `reculGardienM`) ;
+    // la silhouette recule de `silhouette.reculM` m et reste sonnée `silhouette.sonneeS` s. Un coup par `cadenceMs`.
+    barre: { cadenceMs: 800, portee: 1.9, ecart: 50, cibles: 2, degats: 1, reculM: 1.6, reculGardienM: 0.4,
+      coupMs: 400, silhouette: { reculM: 4, sonneeS: 1 } },
+    // Rendu à B (décision produit) : part de santé, d'endurance et de pile.
+    rendu: { sante: 1, endurance: 1, pile: 1 },
+    // Remise (décision produit) : à B, `souffleS` s sans menace (celles à moins de `degageM` m repartent à `repliM` m, les
+    // autres attendent) et `nombre` objets au sol ; on en prend UN en marchant dessus (`prendreM` m), il vaut pour la
+    // partie. Posés à l'une des `dists` m, à l'un des `angles` ° du regard, à `ecartM` m l'un de l'autre et jamais sur le
+    // chemin d'un autre (`cheminM` m) : 2 ou 1 quand la place manque. `max` : exemplaires au plus dans une partie ;
+    // `caisse`, sans plafond, complète quand il reste moins de `nombre` objets à offrir.
+    // `x` : usure multipliée par exemplaire ; `plus` : gain par exemplaire ; `tout` : donné tout de suite.
+    remise: { souffleS: 10, nombre: 3, prendreM: 0.7, degageM: 18, repliM: [20, 35],
+      dists: [2.6, 2.1, 1.6, 3.2, 4], angles: [0, 35, -35, 70, -70, 105, -105, 140, -140, 180],
+      ecartM: 1.5, cheminM: 0.9,
+      objets: { poumons: { max: 3, x: 0.8 }, pile: { max: 3, x: 0.8 }, poche: { max: 2, plus: 1, tout: 1 },
+        cartouchiere: { max: 2, plus: 2, tout: 4 }, barre: { max: 1, degats: 2, cibles: 3 },
+        caisse: { sansFin: true, tout: 8 } } }
   };
   // Butin (décision produit) : objets posés à chaque vague × `x` (au moins `min` de chaque), chance qu'un égaré
   // abattu lâche un champignon (`lacher`) ou une caisse (`lacherMunitions`) ; pile qui s'use × `pileX` ; `fumigenes`
@@ -188,8 +258,10 @@
   // Chevrons du sens du trajet, posés sur le ruban (m) : un tous les `pas`, longueur `l`, épaisseur des branches `ep`.
   const CHEVRON = { pas: 2, l: 0.26, ep: 0.06, y: 0.09 };
   const BALISE = { rayon: 0.25, anneau: [0.6, 0.85], opacite: 0.55 };
+  const IMAGES = { fusil: "addons/mkmg/img/fusil.svg", barre: "addons/mkmg/img/barre.svg" };
   const CLE_SCORES = "myktamap_mkmg_v1";
-  const SCRIPTS = ["addons/mkmg/js/son.js", "addons/mkmg/js/monde.js", "addons/mkmg/js/joueur.js"];
+  const SCRIPTS = ["addons/mkmg/js/son.js", "addons/mkmg/js/monde.js", "addons/mkmg/js/remise.js",
+    "addons/mkmg/js/joueur.js"];
 
   let _p = null;   // partie en cours (null = aucune)
 
@@ -206,6 +278,7 @@
   function _son() { return window.KtaAddons.mkmgSon; }
   function _monde() { return window.KtaAddons.mkmgMonde; }
   function _joueur() { return window.KtaAddons.mkmgJoueur; }
+  function _remise() { return window.KtaAddons.mkmgRemise; }
   function _jouer(nom, force, angle) { const S = _son(); if (S) S.jouer(nom, force, angle); }
 
   // ── Démarrage ─────────────────────────────────────────────────────────────────────────────────────────
@@ -283,7 +356,11 @@
       eauT: 0, plouf: null, eboulisT: 0, eboulisProchain: 0, masqueFin: 0, pileAlerte: 0, silM: null, silVue: false,
       usure: 0, coups: 0, rates: 0, debutT: performance.now(), fumigenes: _monde().REGLES.fumigene.depart, nuages: [],
       ecartT: 0, recaleT: 0, recale: false, recalages: 0,
-      rageTues: 0, rageFin: 0, rageCanon: 0, rechargeRage: false, gachette: false, prochainTir: 0 };
+      rageTues: 0, rageFin: 0, rageCanon: 0, rechargeRage: false, gachette: false, prochainTir: 0,
+      derniers: [], relais: null, suite: null, gardien: null, gardeT: 0, rappelT: 0,
+      remise: null, bonus: {}, fumigenesMax: _monde().REGLES.fumigene.max,
+      // enMain : arme tenue (_armeEnMain). seconde : place d'une seconde arme prise à la remise (aucune à ce jour).
+      enMain: "fusil", seconde: null, barreProchain: 0, coupsBarre: 0 };
     const retirer = window.KtaVue3D.greffer({ nom: "mkmg", scene: _scene, surImage: _surImage, demonter: _demonter });
     if (!retirer) { _p = null; return; }
     if (_p) _p.retirer = retirer;
@@ -327,7 +404,7 @@
       p.endurance = REGLES.endurance;
       if (p.souffle) { p.souffle = false; ctx.regler({ course: true }); }
     } else if (ctx.court && !p.souffle) {
-      p.endurance = Math.max(0, p.endurance - REGLES.videParS * dt);
+      p.endurance = Math.max(0, p.endurance - REGLES.videParS * _remise().usure(p, "poumons", REGLES.remise) * dt);
       if (p.endurance === 0) { p.souffle = true; ctx.regler({ course: false }); }
     } else {
       p.endurance = Math.min(REGLES.endurance, p.endurance + REGLES.repriseParS * dt);
@@ -341,7 +418,8 @@
       p.rechargeFin = 0;
     }
     if (p.rageFin && t >= p.rageFin) _finRage(p);
-    if (p.gachette && p.rageFin && t >= p.prochainTir) _tirer();
+    _changerArme(p);
+    if (p.gachette && (p.rageFin ? t >= p.prochainTir : p.enMain === "barre" && t >= p.barreProchain)) _tirer();
     _pile(p, ctx, t, dt);
     _eau(p, ctx, t);
     _eboulis(p, ctx, t);
@@ -363,8 +441,8 @@
     _son().proximite(p.coeur);
     r.ramasse.forEach(function (type) {
       if (type === "munitions") {
-        const n = _monde().REGLES.munitions.gain;
-        p.reserve += n;
+        const n = _monde().REGLES.munitions.gain + REGLES.remise.objets.cartouchiere.plus * (p.bonus.cartouchiere || 0);
+        _cartouches(p, n);
         _jouer("ramasse");
         _message(_t("hud.plusCartouches", { n: n }));
       } else if (type === "fumigene") {
@@ -383,15 +461,15 @@
         _message(_t("hud.plusSante", { n: n }));
       }
     });
+    if (r.remise && p.remise && !p.remise.pris) _prendre(p, ctx, r.remise);
     if (r.degats > 0) {
       p.sante = Math.max(0, p.sante - r.degats * _degatsX(p));
       if (t - p.blesseT > REGLES.blesseMs) { p.blesseT = t; _jouer("blesse"); _coup(); }
     }
     if (p.sante <= 0) { _finPartie(); return; }
-    if (p.cible && (p.cible.niveau === undefined || p.cible.niveau === ctx.niveau)) {
-      const pos = ctx.pos, d = Math.hypot(p.cible.x - pos.x, p.cible.y - pos.y) / ctx.sc;
-      if (d <= REGLES.arriveeM) { _vagueReussie(); return; }
-    }
+    if (p.remise && t >= p.remise.fin) { _nouvelleVague(); return; }
+    _garder(p, ctx, t);
+    if (_arrivee(p, ctx, t)) return;
     if (p.chronoFin && !p.chronoDepasse && t >= p.chronoFin) _tropTard(p, ctx);
     _guetter(p, ctx, t);
     _recaler(p, ctx, t);
@@ -405,7 +483,8 @@
   // deux causes s'ajoutent (même vacillement, plus fréquent).
   function _pile(p, ctx, t, dt) {
     const L = REGLES.pile, S = _monde().REGLES.silhouette;
-    p.usure = L.parS * p.regle.butin.pileX * (p.silVue ? S.pileX : 1);
+    p.usure = p.remise ? 0 : L.parS * p.regle.butin.pileX * (p.silVue ? S.pileX : 1) *
+      _remise().usure(p, "pile", REGLES.remise);
     p.pile = Math.max(0, p.pile - p.usure * dt);
     let k = p.pile >= L.faible ? 1 : L.min + (1 - L.min) * p.pile / L.faible;
     let freq = p.pile < L.faible ? L.vacilleHz * (1 - p.pile / L.faible) + 0.4 : 0;
@@ -594,10 +673,8 @@
     const p = _p;
     if (!p || p.fin || !p.ctx || p.rechargeFin) return;
     const ctx = p.ctx, rage = !!p.rageFin;
-    if (!rage && p.canon === 0) {
-      if (p.reserve > 0) _recharger(); else { _jouer("vide"); _message(_t("hud.vide")); }
-      return;
-    }
+    if (_armeEnMain(p) === "barre") { _frapper(p, ctx); return; }
+    if (!rage && p.canon === 0) { _recharger(); return; }
     // En rage, les cartouches ne sont pas comptées : seul le chargeur de la rage descend.
     if (rage) { p.rageCanon--; p.prochainTir = performance.now() + REGLES.rage.cadenceMs; } else p.canon--;
     _jouer("tir");
@@ -614,12 +691,56 @@
     p.tirs++;
     const r = _monde().tirer(p, ctx);
     if (r.touche) p.touches++;
-    if (r.tue) { p.tues++; _jouer("mort"); }
-    // Les égarés tués pendant la rage ne rechargent pas la suivante (pas de rage sans fin).
-    if (r.tue && !rage && ++p.rageTues === REGLES.rage.tues) { _jouer("vague"); _message(_t("hud.ragePrete")); }
-    else if (r.tue && r.touche === "gardien") _message(_t("hud.gardienAbattu"));
+    if (r.tue) _compterTues(p, 1, rage, r.touche === "gardien");
     if (r.touche === "silhouette") _message(_t("hud.recule"));
     if (rage ? p.rageCanon === 0 : p.canon === 0 && p.reserve > 0) _recharger();
+    _majHud();
+    ctx.sale();
+  }
+
+  // Égarés tués (fusil ou barre) : bilan, son, charge de la rage, message du gardien.
+  // Les égarés tués pendant la rage ne rechargent pas la suivante (pas de rage sans fin).
+  function _compterTues(p, n, rage, gardien) {
+    p.tues += n;
+    _jouer("mort");
+    const avant = p.rageTues;
+    if (!rage) p.rageTues += n;
+    if (avant < REGLES.rage.tues && p.rageTues >= REGLES.rage.tues) { _jouer("vague"); _message(_t("hud.ragePrete")); }
+    else if (gardien) _message(_t("hud.gardienAbattu"));
+  }
+
+  // Arme en main : la barre dès que le fusil est à sec ; la rage impose le fusil (ses cartouches ne sont pas comptées).
+  function _armeEnMain(p) {
+    return !p.rageFin && !p.rechargeFin && p.canon === 0 && p.reserve === 0 ? "barre" : "fusil";
+  }
+
+  function _changerArme(p) {
+    const arme = _armeEnMain(p);
+    if (arme === p.enMain) return;
+    p.enMain = arme;
+    if (arme === "barre") _message(_t("hud.barreSort"));
+    _majHud();
+  }
+
+  // Cartouches trouvées : fusil vide, il se recharge aussitôt (la barre rentre).
+  function _cartouches(p, n) {
+    p.reserve += n;
+    if (p.canon === 0 && !p.rageFin && !p.rechargeFin) _recharger();
+  }
+
+  // Coup de barre : REGLES.barre, lestée par l'objet de la remise. Trop tôt après le précédent : rien (la détente tenue
+  // frappe d'elle-même à la cadence, _surImage).
+  function _frapper(p, ctx) {
+    const B = REGLES.barre, t = performance.now();
+    if (t < p.barreProchain) return;
+    p.barreProchain = t + B.cadenceMs;
+    p.coupsBarre++;
+    _jouer("barre");
+    _joueur().coup(p, B.coupMs);
+    const r = _monde().frapper(p, ctx, Object.assign({}, B, p.bonus.barre ? REGLES.remise.objets.barre : null));
+    if (r.touches) _jouer("choc");
+    if (r.silhouette) _message(_t("hud.recule"));
+    if (r.tues) _compterTues(p, r.tues, false, r.gardien);
     _majHud();
     ctx.sale();
   }
@@ -696,19 +817,47 @@
     });
   }
 
-  // Sommets des tracés du niveau (repli d'un plan sans POI) : le plus proche de la distance voulue.
-  function _pointDesTraces(niv, pos, sc, voulu) {
-    let meilleur = null, ecart = Infinity;
+  // Sommets des tracés du niveau (repli d'un plan sans POI, relais) : les `n` mieux classés par `ecart(q)`, à `minM` m
+  // au moins de soi, des autres retenus et des derniers B (sauf s'il ne reste rien).
+  function _sommets(p, niv, pos, sc, n, ecart) {
+    const loin = function (q, l) {
+      return l.every(function (o) { return Math.hypot(q.x - o.x, q.y - o.y) / sc >= REGLES.minM; });
+    };
+    const tous = [];
     _tab(window.getRoads).concat(_tab(window.getAllEmbeddedRoads)).forEach(function (r) {
       if (!r || r.type === "itinerary" || r.type === "jonction" || !Array.isArray(r.points)) return;
       if (!_surNiveau(r, niv)) return;
       r.points.forEach(function (q) {
-        if (!q || !Number.isFinite(q.x)) return;
-        const d = Math.hypot(q.x - pos.x, q.y - pos.y) / sc;
-        if (d >= REGLES.minM && Math.abs(d - voulu) < ecart) { ecart = Math.abs(d - voulu); meilleur = q; }
+        if (q && Number.isFinite(q.x) && Number.isFinite(q.y) && loin(q, [pos])) {
+          tous.push({ x: q.x, y: q.y, nom: _t("hud.sansNom"), e: ecart(q), cle: _cle(q, niv) });
+        }
       });
     });
-    return meilleur ? { x: meilleur.x, y: meilleur.y, nom: _t("hud.sansNom") } : null;
+    const derniers = p.derniers.filter(function (b) { return b.niv === niv; });
+    const neufs = tous.filter(function (q) { return loin(q, derniers); }), out = [];
+    (neufs.length ? neufs : tous).sort(function (a, b) { return a.e - b.e; }).every(function (q) {
+      if (loin(q, out)) out.push(q);
+      return out.length < n;
+    });
+    return out;
+  }
+
+  // Identité d'un point B d'une vague à l'autre : uid ou id du POI, sinon sa place.
+  function _cle(q, niv) {
+    return q.uid || (q.id !== undefined && q.id !== null ? niv + "#" + q.id : niv + "@" + Math.round(q.x) + ":" +
+      Math.round(q.y));
+  }
+
+  // Tirage : les `parmi` premiers d'une liste triée (écart `e` à la distance voulue, m), à `ecartM` m au plus du
+  // meilleur, passent devant dans un ordre au hasard.
+  function _tirage(l) {
+    const D = REGLES.destinations;
+    const tete = l.slice(0, D.parmi).filter(function (c) { return c.e <= l[0].e + D.ecartM; });
+    for (let i = tete.length - 1; i > 0; i--) {
+      const k = Math.floor(Math.random() * (i + 1)), x = tete[i];
+      tete[i] = tete[k]; tete[k] = x;
+    }
+    return tete.concat(l.slice(tete.length));
   }
 
   // Place libre (règle du pas de la vue, hors remblais, effondrement, inaccessible : monde.js > placeOk) la plus
@@ -738,62 +887,79 @@
     } catch (e) { return null; }
   }
 
+  // Trajet de `de` à c, null s'il n'y en a pas.
+  // 🩸 Le trajet s'accroche au tracé le plus proche, même loin : un POI à plus de horsTraceM m de tout tracé (relevé
+  // dans la roche, salle isolée) donnait un B qu'on ne rejoint pas. Écarté.
+  async function _trajet(de, c, niv, sc) {
+    const r = await _route(de, c, niv, c.niveau);
+    const b = r && r[r.length - 1];
+    return b && Math.hypot(b.x - c.x, b.y - c.y) / sc <= REGLES.horsTraceM ? r : null;
+  }
+
   async function _nouvelleVague() {
     const p = _p;
     if (!p || !p.ctx) return;
+    _finRemise(p);
     p.vague++;
     p.chronoFin = 0; p.chronoDepasse = false; p.tenailleMi = false; p.prochaineTenaille = 0;
     const jeton = ++p.calcul, ctx = p.ctx, pos = ctx.pos, niv = ctx.niveau, sc = ctx.sc;
-    const voulu = REGLES.departM + REGLES.pasM * (p.vague - 1);
-    p.cible = null; p.route = null; p.longueurs = null; p.cherche = true;
+    const voulu = REGLES.departM + REGLES.pasM * (p.vague - 1), D = REGLES.destinations;
+    _oublierCible(p);
+    p.cherche = true;
     _monde().peupler(p, ctx);
     _dessiner();
     _majHud();
-    const candidats = function (liste, autre) {
+    const classer = function (liste, autre) {
       return liste.map(function (q) {
-        const c = { x: q.x, y: q.y, nom: q.nom || q.name || q.label || _t("hud.sansNom"),
-          d: Math.hypot(q.x - pos.x, q.y - pos.y) / sc };
-        if (autre) c.niveau = _niveauDe(q);
+        const d = Math.hypot(q.x - pos.x, q.y - pos.y) / sc, n = _niveauDe(q);
+        const c = { x: q.x, y: q.y, nom: q.nom || q.name || q.label || _t("hud.sansNom"), d: d, e: Math.abs(d - voulu),
+          cle: _cle(q, autre ? n : niv) };
+        if (autre) c.niveau = n;
+        c.rang = p.derniers.findIndex(function (b) { return b.cle === c.cle; });
         return c;
-      }).filter(function (c) { return c.d >= REGLES.minM || autre; })
-        .sort(function (a, b) { return Math.abs(a.d - voulu) - Math.abs(b.d - voulu); }).slice(0, REGLES.candidats);
+      }).filter(function (c) { return c.d >= REGLES.minM || autre; }).sort(function (a, b) { return a.e - b.e; });
     };
-    const ici = candidats(_pois(niv), false);
-    const repli = _pointDesTraces(niv, pos, sc, voulu);
+    const frais = function (l) {
+      return _tirage(l.filter(function (c) { return c.rang < 0; }).slice(0, REGLES.candidats));
+    };
     // Vague boss : B sur ce niveau (le gardien y est posé). Sinon, sur un plan multi-niveau, B est à un autre niveau
     // une fois sur `1 / chance`, et toujours quand ce niveau a moins de `minPoi` POI joignables.
     const boss = p.vague % REGLES.gardienTous === 0, AN = REGLES.autreNiveau;
     const multi = !boss && niv !== null && niv !== undefined && window.APP_CONFIG &&
       window.APP_CONFIG.multiLevel === true;
-    const ailleurs = multi ? candidats(_pois(null).filter(function (q) { return _niveauDe(q) !== niv; }), true) : [];
+    const tousIci = classer(_pois(niv), false);
+    const tousAilleurs = multi ? classer(_pois(null).filter(function (q) { return _niveauDe(q) !== niv; }), true) : [];
+    const ici = frais(tousIci), ailleurs = frais(tousAilleurs);
+    // Derniers B, du plus ancien au plus récent : repris quand aucun autre POI n'est joignable.
+    const anciens = tousIci.concat(tousAilleurs).filter(function (c) { return c.rang >= 0; })
+      .sort(function (a, b) { return a.rang - b.rang; });
     const routes = new Map();
     // Trajet vers c, gardé (un POI compté n'est pas routé une 2e fois) ; undefined = partie ou vague périmée.
     const essayer = async function (c) {
       if (routes.has(c)) return routes.get(c);
-      let r = await _route(pos, c, niv, c.niveau);
+      const r = await _trajet(pos, c, niv, sc);
       if (_p !== p || jeton !== p.calcul) return undefined;
-      // 🩸 Le trajet s'accroche au tracé le plus proche, même loin : un POI à plus de horsTraceM m de tout tracé
-      // (relevé dans la roche, salle isolée) donnait un B qu'on ne rejoint pas. Écarté, au suivant.
-      if (r) {
-        const b = r[r.length - 1];
-        if (Math.hypot(b.x - c.x, b.y - c.y) / sc > REGLES.horsTraceM) r = null;
-      }
       routes.set(c, r);
       return r;
     };
     let autre = false;
     // Niveau pauvre : compté sur les candidats triés, arrêté à `minPoi` (jamais tout le niveau routé).
     if (ailleurs.length && !(autre = Math.random() < AN.chance)) {
+      const comptes = ici.concat(anciens.filter(function (c) { return c.niveau === undefined; }));
       let n = 0;
-      for (let i = 0; i < ici.length && n < AN.minPoi; i++) {
-        const r = await essayer(ici[i]);
+      for (let i = 0; i < comptes.length && n < AN.minPoi; i++) {
+        const r = await essayer(comptes[i]);
         if (r === undefined) return;
         if (r) n++;
       }
       autre = n < AN.minPoi;
     }
-    // ⚠️ contrat (décision produit) : le sommet des tracés d'ici vient en dernier, après les POI de tous les niveaux.
-    const listes = (autre ? [ailleurs, ici] : [ici, ailleurs]).concat(repli ? [[repli]] : []);
+    // ⚠️ contrat (décision produit) : les sommets des tracés d'ici viennent en dernier, après les POI de tous les
+    // niveaux, derniers B compris.
+    const sommets = _tirage(_sommets(p, niv, pos, sc, D.traces, function (q) {
+      return Math.abs(Math.hypot(q.x - pos.x, q.y - pos.y) / sc - voulu);
+    }));
+    const listes = (autre ? [ailleurs, ici] : [ici, ailleurs]).concat([anciens, sommets]);
     let cible = null, route = null;
     for (let l = 0; l < listes.length && !route; l++) {
       for (let i = 0; i < listes[l].length && !route; i++) {
@@ -802,25 +968,82 @@
         if (route) cible = listes[l][i];
       }
     }
-    // Aucun trajet (plan sans tracés, réseau coupé) : un point des tracés plutôt qu'un POI, sans itinéraire.
-    if (!cible) cible = repli || ici[0] || null;
+    // Aucun trajet. Plan tracé (on est sur un bout isolé du réseau) : une place libre en vue, toujours joignable, plutôt
+    // qu'un point des tracés ou un POI. Plan sans tracés : un POI, puis un dernier B, puis une place en vue.
+    if (!cible) {
+      const A = _monde().REGLES.apparition, vue = function () {
+        const q = _monde().placeEnVue(ctx, REGLES.minM, A.max);
+        return q && { x: q.x, y: q.y, nom: _t("hud.sansNom"), cle: _cle(q, niv) };
+      };
+      cible = sommets.length ? vue() || sommets[0] : ici[0] || anciens[0] || vue();
+    }
     // ⚠️ contrat (décision produit) : un POI relevé hors de la galerie (à horsTraceM m au plus d'un tracé) est
     // validé DANS la galerie, au bout du trajet sur les tracés ; et jamais dans une structure (pilier, mur, front) :
     // la place libre la plus proche de ce point (règle du pas de la vue, hors remblais, effondrement, inaccessible).
     // B à un autre niveau : le bout du trajet (sur les tracés de ce niveau-là ; la règle du pas d'ici n'y vaut rien).
-    if (cible && cible.niveau !== undefined) {
-      const b = route[route.length - 1];
-      cible = Object.assign({}, cible, { x: b.x, y: b.y });
-    } else if (cible) cible = Object.assign({}, cible, _placeLibre(ctx, route ? route[route.length - 1] : cible));
+    let relais = null;
+    if (cible) {
+      const b = route ? route[route.length - 1] : cible;
+      cible = Object.assign({}, cible, cible.niveau !== undefined ? { x: b.x, y: b.y } : _placeLibre(ctx, b),
+        { niv: cible.niveau !== undefined ? cible.niveau : niv });
+      if (route && _cumuls(route)[route.length - 1] / sc < REGLES.relais.sousPart * voulu) {
+        relais = await _chercherRelais(p, ctx, { pos: pos, niv: niv, sc: sc, cible: cible, pois: tousIci, voulu: voulu,
+          direct: _cumuls(route)[route.length - 1] / sc });
+        if (_p !== p || jeton !== p.calcul) return;
+      }
+      p.derniers.push({ cle: cible.cle, x: cible.x, y: cible.y, niv: cible.niv });
+      while (p.derniers.length > D.memoire) p.derniers.shift();
+    }
     p.cible = cible;
     p.cherche = false;
-    p.route = route;
-    p.longueurs = route ? _cumuls(route) : null;
-    _lancerChrono(p, ctx, cible, route);
+    p.relais = relais;
+    p.suite = relais ? relais.suite : null;
+    p.route = relais ? relais.route : route;
+    p.longueurs = p.route ? _cumuls(p.route) : null;
+    p.gardien = cible && boss ? _monde().poserGardien(p, ctx, cible) : null;
+    _lancerChrono(p, ctx, cible);
     _dessiner();
     _majHud();
-    if (cible && boss && _monde().poserGardien(p, ctx, cible)) _message(_t("hud.gardienVague"));
-    else if (cible) _message(_objectif(cible));
+    if (p.gardien) _message(_t("hud.gardienVague"));
+    else if (cible) _message(_objectif(p));
+  }
+
+  // Plan trop petit pour la distance voulue : point de passage obligé (POI d'ici ou sommet des tracés) qui allonge la
+  // vague, `v` = { pos, niv, sc, cible, pois, voulu, direct }. → { x, y, nom, niv, route, suite }, null sans point
+  // joignable qui l'allonge d'au moins minM m.
+  async function _chercherRelais(p, ctx, v) {
+    const R = REGLES.relais, sc = v.sc, pos = v.pos, c = v.cible, jeton = p.calcul;
+    const long = function (q) {
+      return (Math.hypot(q.x - pos.x, q.y - pos.y) + Math.hypot(q.x - c.x, q.y - c.y)) / sc;
+    };
+    const ecart = function (q) { return Math.abs(long(q) - v.voulu); };
+    const liste = v.pois.map(function (q) { return { x: q.x, y: q.y, nom: q.nom, cle: q.cle, e: ecart(q) - R.poiM }; })
+      .concat(_sommets(p, v.niv, pos, sc, R.traces, ecart)).filter(function (q) {
+        return q.cle !== c.cle && Math.hypot(q.x - c.x, q.y - c.y) / sc >= REGLES.minM;
+      }).sort(function (a, b) { return a.e - b.e; });
+    if (!liste.length) return null;
+    const essais = _tirage(liste).slice(0, R.essais);
+    for (let i = 0; i < essais.length; i++) {
+      const q = essais[i], r1 = await _trajet(pos, q, v.niv, sc);
+      if (_p !== p || jeton !== p.calcul) return null;
+      if (!r1) continue;
+      const place = _placeLibre(ctx, r1[r1.length - 1]), r2 = await _route(place, c, v.niv, c.niveau);
+      if (_p !== p || jeton !== p.calcul) return null;
+      if (!r2) continue;
+      if ((_cumuls(r1)[r1.length - 1] + _cumuls(r2)[r2.length - 1]) / sc < v.direct + REGLES.minM) continue;
+      return { x: place.x, y: place.y, nom: q.nom, niv: v.niv, route: r1, suite: r2 };
+    }
+    return null;
+  }
+
+  // Point à rejoindre maintenant : le relais tant qu'il n'est pas passé, puis B.
+  function _but(p) { return p.relais || p.cible; }
+
+  function _surSonNiveau(c, ctx) { return c.niv === null || c.niv === undefined || c.niv === ctx.niveau; }
+
+  function _oublierCible(p) {
+    p.cible = null; p.relais = null; p.route = null; p.suite = null; p.longueurs = null;
+    p.gardien = null; p.gardeT = 0; p.rappelT = 0;
   }
 
   // On a fui loin du trajet (facile, moyen : le ruban ne mènerait plus nulle part) : nouveau trajet d'ici à B, à
@@ -834,11 +1057,11 @@
     if (t - p.ecartT < R.tenirMs) return;
     p.recale = true;
     p.recaleT = t;
-    const jeton = p.calcul, cible = p.cible;
-    _route(pos, cible, ctx.niveau, cible.niveau).then(function (route) {
+    const jeton = p.calcul, but = _but(p), niv = but.niv === null ? undefined : but.niv;
+    _route(pos, but, ctx.niveau, niv).then(function (route) {
       p.recale = false;
       p.ecartT = 0;
-      if (_p !== p || jeton !== p.calcul || p.cible !== cible || !route) return;
+      if (_p !== p || jeton !== p.calcul || _but(p) !== but || !route) return;
       p.route = route;
       p.longueurs = _cumuls(route);
       p.recalages++;
@@ -847,38 +1070,126 @@
     });
   }
 
-  function _objectif(c) {
+  function _objectif(p) {
+    const c = p.cible;
+    if (p.relais) return _t("hud.relaisPuis", { nom: p.relais.nom, b: c.nom });
     return c.niveau === undefined ? _t("hud.objectif", { nom: c.nom })
       : _t("hud.objectifNiveau", { nom: c.nom, n: c.niveau });
   }
 
+  // Au relais : B devient le but. À B, ouvert et relais passé : vague réussie (→ true). Sinon le joueur sait pourquoi
+  // (rappel toutes les `rappelMs`).
+  function _arrivee(p, ctx, t) {
+    const pos = ctx.pos, la = function (c) {
+      return !!c && _surSonNiveau(c, ctx) && Math.hypot(c.x - pos.x, c.y - pos.y) / ctx.sc <= REGLES.arriveeM;
+    };
+    if (la(p.relais)) {
+      p.route = p.suite;
+      p.longueurs = p.route ? _cumuls(p.route) : null;
+      p.relais = null; p.suite = null; p.ecartT = 0;
+      _jouer("pile");
+      _message(_t("hud.relaisFait", { nom: p.cible.nom }));
+      _dessiner();
+      _majHud();
+    }
+    if (!la(p.cible)) return false;
+    if (!p.relais && !p.gardien) { _vagueReussie(); return true; }
+    if (t - p.rappelT >= REGLES.garde.rappelMs) {
+      p.rappelT = t;
+      _message(p.relais ? _t("hud.relaisManque", { nom: p.relais.nom }) : _t("hud.ferme"));
+    }
+    return false;
+  }
+
+  // B fermé par son gardien : pourquoi, et dans combien de temps il s'ouvre de toute façon (joueur déjà venu).
+  function _ferme(p, t) {
+    const texte = _t("hud.ferme");
+    return p.gardeT ? _t("hud.fermeS", { texte: texte,
+      s: Math.max(0, Math.ceil(REGLES.garde.ouvreS - (t - p.gardeT) / 1000)) }) : texte;
+  }
+
+  // ⚠️ contrat (décision produit) : B s'ouvre, pour de bon, gardien abattu, attiré à `attireM` m de B, ou `ouvreS` s
+  // après la première approche du joueur (jamais de vague bloquée). Pour de bon : sinon le gardien, qui rentre, le
+  // refermait pendant que le joueur court vers B. Sans gardien posé, B est ouvert (p.gardien null).
+  function _garder(p, ctx, t) {
+    const g = p.gardien, G = REGLES.garde, c = p.cible, sc = ctx.sc, pos = ctx.pos;
+    if (!g || !c) return;
+    if (!p.gardeT && _surSonNiveau(c, ctx) && Math.hypot(c.x - pos.x, c.y - pos.y) / sc <= G.procheM) p.gardeT = t;
+    const abattu = g.pv <= 0, attire = Math.hypot(g.x - c.x, g.y - c.y) / sc >= G.attireM;
+    if (!abattu && !attire && !(p.gardeT && t - p.gardeT >= G.ouvreS * 1000)) return;
+    p.gardien = null;
+    if (!abattu) { _jouer("pile"); _message(_t("hud.voieLibre", { nom: c.nom })); }
+    _majHud();
+  }
+
+  // ── Entre deux vagues : souffle et remise ────────────────────────────────────────────────────────────
+
   function _vagueReussie() {
-    const p = _p;
+    const p = _p, V = REGLES.rendu, R = REGLES.remise, ctx = p.ctx;
     p.reussies++;
-    // Vague réussie (décision produit) : santé, endurance et pile de la lampe à 100 %.
-    p.sante = REGLES.sante;
-    p.endurance = REGLES.endurance;
-    p.pile = REGLES.pile.max;
-    if (p.souffle) { p.souffle = false; p.ctx.regler({ course: true }); }
+    p.sante = Math.max(p.sante, REGLES.sante * V.sante);
+    p.endurance = Math.max(p.endurance, REGLES.endurance * V.endurance);
+    p.pile = Math.max(p.pile, REGLES.pile.max * V.pile);
+    if (p.souffle && p.endurance >= REGLES.souffleReprise) { p.souffle = false; ctx.regler({ course: true }); }
     _jouer("vague");
-    _message(_t("hud.reussie", { n: p.vague }));
-    _nouvelleVague();
+    p.calcul++;   // un trajet en cours de calcul (recalage) est périmé
+    _oublierCible(p);
+    p.chronoFin = 0; p.prochaineTenaille = 0;
+    _monde().disperser(p, ctx, R.degageM, R.repliM);
+    const noms = _remise().offrir(p, R);
+    p.remise = { fin: performance.now() + R.souffleS * 1000, pris: null, noms: noms };
+    p.remise.noms = _remise().poser(p, ctx, R, noms, _nomObjet);
+    _dessiner();
+    _majHud();
+    _message(_t("remise.titre", { n: p.vague }));
+  }
+
+  // Nom et effet d'un objet de la remise (étiquette, messages).
+  function _nomObjet(nom) {
+    const O = REGLES.remise.objets[nom];
+    return { nom: _t("remise." + nom), aide: _t("remise." + nom + ".aide", { n: nom === "caisse" ? O.tout : O.plus }) };
+  }
+
+  // Un objet pris : il compte pour le reste de la partie, les autres disparaissent ; le souffle va à son terme.
+  function _prendre(p, ctx, nom) {
+    const O = REGLES.remise.objets[nom], o = _nomObjet(nom);
+    p.remise.pris = nom;
+    _remise().retirer(p);
+    if (!O.sansFin) p.bonus[nom] = (p.bonus[nom] || 0) + 1;
+    if (nom === "poche") {
+      p.fumigenesMax += O.plus;
+      p.fumigenes = Math.min(p.fumigenesMax, p.fumigenes + O.tout);
+    }
+    if (nom === "cartouchiere" || nom === "caisse") _cartouches(p, O.tout);
+    _jouer("ramasse");
+    _message(o.nom + " : " + o.aide);
+    _majHud();
+    ctx.sale();
+  }
+
+  function _finRemise(p) {
+    if (!p.remise) return;
+    _remise().retirer(p);
+    p.remise = null;
   }
 
   // ── Chrono et embuscades ─────────────────────────────────────────────────────────────────────────────
 
-  function _lancerChrono(p, ctx, cible, route) {
+  function _lancerChrono(p, ctx, cible) {
     if (!cible) return;
     const C = REGLES.chrono, n = p.vague - 1, sc = ctx.sc;
-    const long = route ? _cumuls(route)[route.length - 1] / sc
+    const long = p.longueurs ? (p.longueurs[p.longueurs.length - 1] + _longSuite(p)) / sc
       : Math.hypot(cible.x - ctx.pos.x, cible.y - ctx.pos.y) / sc * C.sansTrajet;
     const vitesse = Math.min(C.max, C.vitesse + C.parVague * n);
-    const marge = Math.max(C.margeMin, C.marge - C.margeParVague * n);
+    const marge = Math.max(C.margeMin, C.marge - C.margeParVague * n) + (p.gardien ? REGLES.garde.margeS : 0);
     p.chronoFin = performance.now() + (long / vitesse + marge) * 1000;
     p.chronoDepasse = false;
     const H = REGLES.tenaille;
     p.prochaineTenaille = p.vague >= H.hasardDes ? performance.now() + _delaiTenaille(p) : 0;
   }
+
+  // Longueur (px) du trajet du relais à B, 0 sans relais.
+  function _longSuite(p) { return p.suite ? _cumuls(p.suite)[p.suite.length - 1] : 0; }
 
   function _delaiTenaille(p) {
     const H = REGLES.tenaille, s = H.hasardS[0] + Math.random() * (H.hasardS[1] - H.hasardS[0]);
@@ -1115,9 +1426,10 @@
         p.nChevrons = chev.length / 36;
       }
     }
-    // Balise de la cible (facile, moyen) : colonne et anneau au sol, éteints par le brouillard au loin.
-    if (p.cible && p.regle.route && (p.cible.niveau === undefined || p.cible.niveau === ctx.niveau)) {
-      const cx = p.cible.x / sc, cz = p.cible.y / sc, s0 = sol(cx, cz), h = Math.max(0.3, ctx.hauteur - s0);
+    // Balise du but, relais ou B (facile, moyen) : colonne et anneau au sol, éteints par le brouillard au loin.
+    const but = _but(p);
+    if (but && p.regle.route && _surSonNiveau(but, ctx)) {
+      const cx = but.x / sc, cz = but.y / sc, s0 = sol(cx, cz), h = Math.max(0.3, ctx.hauteur - s0);
       const col = new T.Mesh(new T.CylinderGeometry(BALISE.rayon, BALISE.rayon, h, 16, 1, true),
         new T.MeshBasicMaterial({ color: accent, transparent: true, opacity: BALISE.opacite, toneMapped: false,
           depthWrite: false, side: T.DoubleSide }));
@@ -1176,9 +1488,12 @@
     h.guide = _el(h.panneau, "div", "mkmg-guide");
     h.fleche = _el(h.guide, "span", "mkmg-fleche", "↑");
     h.reste = _el(h.guide, "span", "mkmg-reste");
+    // B fermé par son gardien : dit hors du corps repliable, panneau réduit compris.
+    h.verrou = _el(h.panneau, "div", "mkmg-verrou");
     h.corps = _el(h.panneau, "div", "mkmg-corps");
     h.objectif = _el(h.corps, "div", "mkmg-objectif");
     h.stats = _el(h.corps, "div", "mkmg-stats");
+    h.equipement = _el(h.corps, "div", "mkmg-stats mkmg-equipement");
     h.quitter = _el(h.corps, "button", "mkmg-bouton", _t("hud.quitter"));
     h.quitter.type = "button";
     h.quitter.addEventListener("click", quitter);
@@ -1186,8 +1501,8 @@
     h.tirer.type = "button";
     h.tirer.title = _t("hud.tirer");
     h.tirer.setAttribute("aria-label", _t("hud.tirer"));
-    const img = _el(h.tirer, "img", "mkmg-tirer-image");
-    img.src = "addons/mkmg/img/fusil.svg";
+    const img = h.image = _el(h.tirer, "img", "mkmg-tirer-image");
+    img.src = IMAGES.fusil;
     img.alt = "";
     img.draggable = false;
     // Menu contextuel de l'appui long (Android, souris) : jamais sur les boutons du jeu.
@@ -1269,12 +1584,14 @@
     const h = p.hud, ctx = p.ctx;
     _placerPanneau(h, ctx);
     h.vague.textContent = _t("hud.vague", { n: p.vague }) + " · " + _t("diff." + p.diff);
-    const chrono = p.chronoFin ? Math.max(0, (p.chronoFin - performance.now()) / 1000) : null;
+    // Chrono de la vague ; pendant la remise, ce qui reste de souffle.
+    const fin = p.remise ? p.remise.fin : p.chronoFin;
+    const chrono = fin ? Math.max(0, (fin - performance.now()) / 1000) : null;
     h.chrono.hidden = chrono === null;
     if (chrono !== null) {
       // emoji-texte-ok (ligne suivante) : checkup-vue-3d.js attend « ⏱ » nu dans le chrono.
       h.chrono.textContent = "⏱ " + Math.floor(chrono / 60) + ":" + String(Math.floor(chrono % 60)).padStart(2, "0");
-      h.chrono.classList.toggle("mkmg-chrono-alerte", chrono <= REGLES.chrono.alerteS);
+      h.chrono.classList.toggle("mkmg-chrono-alerte", !p.remise && chrono <= REGLES.chrono.alerteS);
     }
     h.sante.style.width = Math.round(p.sante / REGLES.sante * 100) + "%";
     h.endurance.style.width = Math.round(p.endurance / REGLES.endurance * 100) + "%";
@@ -1282,11 +1599,14 @@
     h.endurance.parentNode.parentNode.title = p.souffle ? _t("hud.souffle") : "";
     h.lampe.style.width = Math.round(p.pile / REGLES.pile.max * 100) + "%";
     h.lampe.parentNode.parentNode.classList.toggle("mkmg-faible", p.pile < REGLES.pile.faible);
-    const g = p.ennemis.find(function (o) { return o.type === "gardien"; });
+    const g = p.gardien || p.ennemis.find(function (o) { return o.type === "gardien"; });
     h.gardien.parentNode.parentNode.hidden = !g;
     if (g) h.gardien.style.width = Math.round(Math.max(0, g.pv) / g.pvMax * 100) + "%";
     const R = REGLES.rage, rage = !!p.rageFin, prete = !rage && p.rageTues >= R.tues;
-    h.cartouches.textContent = p.rechargeFin ? "…" : rage ? "∞ · " + p.rageCanon : p.canon + " · " + p.reserve;
+    const barre = p.enMain === "barre";
+    h.cartouches.textContent = barre ? _t("hud.barre") : p.rechargeFin ? "…" : rage ? "∞ · " + p.rageCanon :
+      p.canon + " · " + p.reserve;
+    if (h.arme !== p.enMain) { h.arme = p.enMain; h.image.src = IMAGES[p.enMain]; }
     h.rage.textContent = rage ? String(Math.max(0, Math.ceil((p.rageFin - performance.now()) / 1000))) :
       prete ? _t("hud.rage") : Math.min(p.rageTues, R.tues) + "/" + R.tues;
     h.rage.disabled = p.fin || !(prete || rage);
@@ -1298,25 +1618,30 @@
     h.tirer.classList.toggle("mkmg-tirer-rage", rage);
     h.fumigeneN.textContent = String(p.fumigenes);
     h.fumigene.disabled = p.fin || p.fumigenes <= 0;
-    h.fumigene.title = _t("hud.fumigene", { n: p.fumigenes, m: _monde().REGLES.fumigene.max });
+    h.fumigene.title = _t("hud.fumigene", { n: p.fumigenes, m: p.fumigenesMax });
     h.fumigene.setAttribute("aria-label", h.fumigene.title);
     h.halo.classList.toggle("mkmg-halo-actif", rage);
-    h.tirer.title = _t("hud.tirer") + " — " + _t("hud.cartouches") + " : " + p.canon + " + " + p.reserve +
+    h.tirer.title = barre ? _t("hud.barreAide") : _t("hud.tirer") + " — " + _t("hud.cartouches") + " : " + p.canon + " + " + p.reserve +
       (p.rechargeFin ? " (" + _t("hud.recharge") + ")" : "");
     h.stats.textContent = _t("hud.tues") + " : " + p.tues + " · " + _t("hud.tirs") + " : " + p.tirs + " · " +
       _t("hud.touches") + " : " + p.touches;
     h.tirer.disabled = p.fin;
+    const equipement = _equipement(p);
+    h.equipement.hidden = !equipement;
+    h.equipement.textContent = equipement && _t("remise.equipement", { liste: equipement });
+    h.verrou.hidden = !p.gardien || !p.cible;
+    if (!h.verrou.hidden) h.verrou.textContent = _ferme(p, performance.now());
     if (!p.cible) {
-      h.objectif.textContent = p.cherche ? _t("hud.recherche") : _t("hud.aucune");
+      h.objectif.textContent = p.remise ? _texteRemise(p) : p.cherche ? _t("hud.recherche") : _t("hud.aucune");
       h.guide.hidden = true;
       return;
     }
-    h.objectif.textContent = _objectif(p.cible);
+    h.objectif.textContent = _objectif(p);
     const pos = ctx.pos;
-    let reste = null, vise = p.cible;
+    let reste = null, vise = _but(p);
     if (p.route && p.longueurs) {
       const s = _abscisse(p.route, p.longueurs, pos), tot = p.longueurs[p.longueurs.length - 1];
-      reste = (tot - s) / ctx.sc;
+      reste = (tot - s + _longSuite(p)) / ctx.sc;
       vise = _pointA(p.route, p.longueurs, Math.min(tot, s + REGLES.regardM * ctx.sc));
     }
     p.restantM = reste;
@@ -1330,6 +1655,18 @@
     h.reste.textContent = reste === null ? "" : _t("hud.restant", { d: _dist(reste) });
   }
 
+  function _texteRemise(p) {
+    const R = p.remise;
+    if (R.pris || !R.noms.length) return _t("remise.souffle", { n: p.vague + 1 });
+    return _t("remise.choix", { liste: R.noms.map(function (n) { return _nomObjet(n).nom; }).join(" · ") });
+  }
+
+  function _equipement(p) {
+    return Object.keys(p.bonus).map(function (n) {
+      return _nomObjet(n).nom + (p.bonus[n] > 1 ? " ×" + p.bonus[n] : "");
+    }).join(" · ");
+  }
+
   // État de la partie (checkup).
   function etat() {
     const p = _p;
@@ -1341,6 +1678,13 @@
         bouton: !!p.hud && !p.hud.rage.disabled }, recalages: p.recalages, ecartM: p.route && p.ctx ?
         +(_proche(p.route, p.longueurs, p.ctx.pos, p.ctx.niveau).d / p.ctx.sc).toFixed(1) : null,
       viseur: !!(p.viseur && p.viseur.capte()),
+      relais: p.relais ? { x: p.relais.x, y: p.relais.y, nom: p.relais.nom } : null,
+      cibleCle: p.cible ? p.cible.cle : null, derniers: p.derniers.map(function (b) { return b.cle; }),
+      garde: p.gardien ? { x: p.gardien.x, y: p.gardien.y, pv: p.gardien.pv, depuis: p.gardeT ?
+        +((performance.now() - p.gardeT) / 1000).toFixed(1) : null } : null,
+      remise: p.remise ? { pris: p.remise.pris, noms: p.remise.noms.slice(),
+        reste: +((p.remise.fin - performance.now()) / 1000).toFixed(1) } : null,
+      bonus: Object.assign({}, p.bonus), fumigenesMax: p.fumigenesMax, enMain: p.enMain, coupsBarre: p.coupsBarre,
       traits: p.traits.length, chevrons: p.nChevrons || 0, calcul: p.calcul, canon: p.canon, reserve: p.reserve,
       recharge: !!p.rechargeFin,
       fin: p.fin, tues: p.tues, tirs: p.tirs, touches: p.touches,
@@ -1363,7 +1707,7 @@
             plein: performance.now() - n.t0 < _monde().REGLES.fumigene.pleinS * 1000 };
         }) },
       objets: p.objets.map(function (o) {
-        return { type: o.type, x: o.x, y: o.y, yMesh: o.mesh ? +o.mesh.position.y.toFixed(3) : null };
+        return { type: o.type, objet: o.objet, x: o.x, y: o.y, yMesh: o.mesh ? +o.mesh.position.y.toFixed(3) : null };
       }),
       cadavres: (p.cadavres || []).length, butin: p.regle.butin, pile: Math.round(p.pile), lampe: +p.lampeK.toFixed(2), eau: p.eau,
       cibleNiveau: p.cible && p.cible.niveau !== undefined ? p.cible.niveau : null,
@@ -1372,7 +1716,14 @@
 
   // Mise en place d'une situation (checkup seulement) : vider le monde, poser un ennemi ou un objet, la santé.
   const essai = {
-    vider: function () { if (_p) _monde().vider(_p); },
+    vider: function () { if (_p) { _monde().vider(_p); _p.gardien = null; } },
+    // Entre deux vagues : souffle fini tout de suite ; objet donné comme s'il était pris ; cartouches ; temps passé
+    // depuis l'approche de B gardé ; gardien posé ailleurs.
+    finSouffle: function () { if (_p && _p.remise) _p.remise.fin = performance.now(); },
+    bonus: function (nom) { if (_p && _p.remise) _prendre(_p, _p.ctx, nom); },
+    cartouches: function (canon, reserve) { if (_p) { _p.canon = canon; _p.reserve = reserve; _p.rechargeFin = 0; } },
+    garde: function (s) { if (_p && _p.gardien) _p.gardeT = performance.now() - s * 1000; },
+    gardien: function (x, y) { if (_p && _p.gardien) { _p.gardien.x = x; _p.gardien.y = y; } },
     poser: function (type, x, y) {
       if (!_p || !_p.ctx) return;
       const marcheur = ["egare", "rampant", "hurleur", "gardien"].indexOf(type) >= 0;
@@ -1396,5 +1747,5 @@
   };
 
   window.KtaAddons = window.KtaAddons || {};
-  window.KtaAddons.mkmg = { lancer: lancer, quitter: quitter, etat: etat, essai: essai };
+  window.KtaAddons.mkmg = { lancer: lancer, quitter: quitter, etat: etat, essai: essai, REGLES: REGLES };
 })();
