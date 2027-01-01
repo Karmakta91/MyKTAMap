@@ -1129,6 +1129,7 @@ Vingt et un fichiers, chargés **tous** au premier toucher du bouton cube, dans 
   par-dessus (≡ Filtres, Aide, Sortie d'urgence, confirmation) garde ses touches (`_recouverte` : au centre de
   l'écran, un élément qui n'est pas de la vue).
 - **🚨 Sortie d'urgence** : la même action que l'en-tête (`SortieUrgence.declencher`), sa fenêtre par-dessus la vue ;
+  un jeu greffé se ferme d'abord, tout de suite et sans question (il masquait l'itinéraire tracé) ;
   sans position connue du tracker (`SortieUrgence.demandeLaCarte`), la vue se ferme d'abord (le pointeur « Où
   es-tu ? » est sur la carte).
 - **Caméra libre de la vue d'édition** (décision produit : comme une carte ; `_panner`, `panner(dx, dz)`,

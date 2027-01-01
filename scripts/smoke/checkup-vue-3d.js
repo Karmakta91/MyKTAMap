@@ -22572,6 +22572,17 @@ async function sectionPrise(nav) {
       out.veille.apres = K.etat().greffe.reglage.masquerPoi || null;
       retirer();
       await window.__fxImages(4);
+      // ── 🚨 pendant une greffe : retirée avant que la Sortie d'urgence ne s'ouvre ──
+      const SUv = w.SortieUrgence, raisons = [];
+      w.SortieUrgence = { demandeLaCarte: function () { return false; }, declencher: function () {
+        out.urgence = { greffe: K.etat().greffe, ouvert: K.etat().ouvert }; } };
+      try {
+        K.greffer({ nom: "essai-urgence", scene: function (c) { c.regler({ itineraire: false, guidage: false }); },
+          demonter: function (c, raison) { raisons.push(raison); } });
+        document.querySelector('#kta-vue3d [data-v3d="urgence"]').click();
+      } finally { w.SortieUrgence = SUv; }
+      out.urgence = Object.assign({ raisons: raisons }, out.urgence);
+      await window.__fxImages(4);
       // ── greffe plantée : rien ne reste ──
       const depart = rel();
       retirer = K.greffer({ nom: "essai-plantee", scene: function (c, raison) {
@@ -22662,6 +22673,8 @@ async function sectionPrise(nav) {
       Vl.pendant.reglage.masquerPoi === undefined && Vl.pendant.reglage.rendu === undefined &&
       Vl.pendant.placer === false && JSON.stringify(Vl.apres) === "[\"vehicule\"]",
       nom + "urgence en cours de greffe : masque et rendu levés, placer refusé ; l'urgence passée, redemandés", Vl);
+    verifier(R.urgence.ouvert === true && R.urgence.greffe === null && R.urgence.raisons.join() === "urgence",
+      nom + "🚨 pendant un jeu : la greffe est retirée avant que la Sortie d'urgence ne s'ouvre", R.urgence);
     const Pl = R.plantee;
     verifier(!Pl.avant.veh && Pl.avant.rendu === "structures" && Pl.apres.greffe === null && Pl.apres.ouvert &&
       Pl.apres.veh && Pl.apres.rendu === "mixte" && !Pl.apres.grise &&
@@ -38356,7 +38369,13 @@ async function sectionCapture(nav) {
           active: K.etat().eclairage.active };
         ctx2.regler({ reglagesFiges: false });
         r.cleFausse = cliche();
-        ctx2.regler({ reglagesFiges: true });
+        ctx2.regler({ lampe: 1, reglagesFiges: { portee: 40, intensite: 200 } });
+        r.valeurs = cliche();
+        r.valeurs.refus = K.reglerLampe(50);
+        ctx2.regler({ reglagesFiges: { portee: 500 } });
+        r.valeursBornees = cliche();
+        ctx2.regler({ lampe: 0.3, reglagesFiges: true });
+        r.valeursRetour = cliche();
         retirer2();
         await pause(50);
         r.apres = cliche();
@@ -38472,6 +38491,10 @@ async function sectionCapture(nav) {
         RGP.apresSaisie.lampe.jour === true && RGP.apresSaisie.active.intensite === 100,
         "reglagesFiges : 30 m, 100 %, 71°, Plein jour coupé, lampe du jeu sur 30 m (×0,3), trois curseurs et ☀️ " +
         "grisés, saisies refusées, appareil intact", RGP);
+      const RGV = RG.valeurs, RGB = RG.valeursBornees, RGT = RG.valeursRetour;
+      verifier(RGV.distance === 40 && act(RGV, 200, 71, false) && RGV.tousGrises && RGV.refus === false && RGV.app.lampe.intensite === 250 &&
+        RGB.distance === 100 && act(RGB, 100, 71, false) && RGT.distance === 30 && act(RGT, 100, 71, false),
+        "reglagesFiges { portee, intensite } : 40 m et 200 % figés, bornés, valeur absente = usine, appareil intact", { RGV, RGB, RGT });
       verifier(RGR.distance === 100 && RGR.brume[1] === 100 && act(RGR, 250, 140, true) && RGR.lampe === 1 &&
         prL(RGR.portee, 145) && RGR.tousActifs && pousses(RGR) && RGR.ambiance === PJ.ambiance,
         "retrait de la greffe : 100 m, 250 %, 140° et Plein jour rendus, contrôles actifs", RGR);

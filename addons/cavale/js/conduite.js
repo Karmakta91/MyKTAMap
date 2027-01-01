@@ -247,7 +247,8 @@
 
   function _tableau(p, ctx) {
     const T = ctx.THREE, C = _C().corps, K = COULEURS, TB = TABLEAU;
-    const dessus = { depthTest: false, depthWrite: false, toneMapped: false };
+    // `transparent` même opaque : sinon l'eau et les zones se peignent par-dessus (vue.js > armeMonter).
+    const dessus = { transparent: true, depthTest: false, depthWrite: false, toneMapped: false };
     const mat = new T.MeshBasicMaterial(Object.assign({ vertexColors: true }, dessus));
     const B = function (l, h, pr) { return new T.BoxGeometry(l, h, pr); };
     // ⚠️ Sans test de profondeur, l'ordre des pièces fait le dessin (le bord du dessus après la planche). Pas de capot :

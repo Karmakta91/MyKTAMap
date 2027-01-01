@@ -234,7 +234,7 @@
     for (let i = 0; i < n; i++) {
       if (pb.taches.length >= R.max) pb.groupe.remove(pb.taches.shift().m);
       const m = new T.Mesh(G.g.sang.taches[Math.floor(Math.random() * 3)], G.m.pareBrise);
-      m.renderOrder = 980;
+      m.renderOrder = 999;   // après le tableau de bord (conduite.js)
       m.frustumCulled = false;
       m.rotation.z = Math.random() * Math.PI * 2;
       pb.groupe.add(m);

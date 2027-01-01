@@ -581,7 +581,7 @@
   // voulue. 🩸 Jamais rebornée ici : `ouvrir({ distanceVue })` (mesures, checkup) peut sortir de PORTEE.
   function _distanceEnVigueur() {
     const e = _e;
-    if (_fige()) return PORTEE.defaut;
+    if (_fige()) return _figeA("portee", PORTEE);
     if (!_limitee() && e.porteeTout) return Math.max(PORTEE.max, e.diag || 0);
     return e.porteeVoulue;
   }
@@ -723,7 +723,8 @@
 
   // ── Portée et lampe (tuile ⚙️, réglages de cet appareil) ─────────────────────────────────────────────────
   // ⚠️ contrat (décision produit) : une greffe qui fige les réglages (ctx.regler({ reglagesFiges: true }), _fige)
-  // impose portée et distance des points par défaut (PORTEE.defaut, POINTS.defaut), lampe à 100 %, faisceau par défaut et Plein jour coupé, curseurs et
+  // impose portée et distance des points par défaut (PORTEE.defaut, POINTS.defaut), lampe à 100 %, faisceau par défaut et
+  // Plein jour coupé ({ portee, intensite } à la place de true : ces deux valeurs-là, _figeA), curseurs et
   // bouton grisés ; les réglages retenus (e.porteeVoulue, e.lampeVoulue, et ceux de l'appareil) ne sont jamais
   // réécrits et reviennent tels quels au retrait ou avec la clé à false (_appliquerGreffeReglages). Sans la clé, la
   // greffe garde portée et lampe de l'utilisateur (Plein jour compris), son facteur lampe s'y multiplie toujours.
@@ -731,6 +732,12 @@
   function _fige() {
     const gr = _e && _e.greffe;
     return !!gr && gr.reglage.reglagesFiges === true;
+  }
+
+  // Valeur figée par la greffe (ctx.regler({ reglagesFiges: { portee, intensite } })), bornée ; celle d'usine sans elle.
+  function _figeA(cle, b) {
+    const f = _e.greffe.reglage.figes, v = f && typeof f[cle] === "number" ? _borner(f[cle], b) : null;
+    return v === null ? b.defaut : v;
   }
 
   // Aussi après la case 🛡️ (limiterPortee) : portée en vigueur, recul ramené sous sa borne.
@@ -856,7 +863,7 @@
   // coupé ; la préférence revient au retrait ou avec la clé à false, jamais réécrite).
   function _lampeEnVigueur() {
     const e = _e, v = e && e.lampeVoulue, L = REGLAGE_LAMPE;
-    const r = !v || _fige() ? { intensite: L.intensite.defaut, faisceau: L.faisceau.defaut, jour: false }
+    const r = !v || _fige() ? { intensite: _fige() ? _figeA("intensite", L.intensite) : L.intensite.defaut, faisceau: L.faisceau.defaut, jour: false }
       : { intensite: v.intensite, faisceau: v.faisceau, jour: v.jour };
     r.courbe = _courbeLampe(r.intensite / 100);
     r.cone = _coneLampe(r.faisceau);

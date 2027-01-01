@@ -496,7 +496,9 @@
     if (!neuf) _libererArme(p);
     const T = ctx.THREE, f = _formes(T, p.arme), C = window.KtaAddonsCommun.corps;
     const geo = _cuire(T, C.fusion(T, f.pieces));
-    const dessus = { depthTest: false, depthWrite: false, toneMapped: false };
+    // 🩸 `transparent` même opaque : three.js dessine les transparents (eau, zones, ombres de contact) après les opaques,
+    // et sans profondeur écrite ils se peindraient par-dessus la main.
+    const dessus = { transparent: true, depthTest: false, depthWrite: false, toneMapped: false };
     const mat = new T.MeshBasicMaterial(Object.assign({ vertexColors: true }, dessus));
     const matE = new T.MeshBasicMaterial(Object.assign({ color: COULEURS.eclair, transparent: true, opacity: 0.85,
       blending: T.AdditiveBlending, side: T.DoubleSide }, dessus));
@@ -593,7 +595,8 @@
       voiture: h && !h.voiture.hidden ? h.voiture.textContent : null, volant: !!h && !h.volant.hidden,
       accelerer: !!h && !h.gaz.hidden && h.gaz.getClientRects().length > 0, accelere: !!p.accelere,
       tirer: !!h && !h.tirer.hidden,
-      armeSurCamera: !!a && !!a.groupe.parent && a.groupe.parent.isCamera === true };
+      armeSurCamera: !!a && !!a.groupe.parent && a.groupe.parent.isCamera === true,
+      armeDevant: !!a && a.mats[0].transparent && !a.mats[0].depthTest };
   }
 
   window.KtaAddons = window.KtaAddons || {};

@@ -533,6 +533,17 @@ async function sectionsConduite(t) {
   verifier(acc.fovMax > acc.fov0 + 6 && Math.abs(acc.arret.vitesse) < 0.1 && acc.arret.fov < acc.fov0 + 0.5,
     "champ de vue élargi avec la vitesse (" + acc.fov0 + "° → " + acc.fovMax.toFixed(1) + "°), rendu à l'arrêt ; " +
     "frein", acc);
+  const phares = await E(pg, async function () {
+    const C = window.__cv, l = function () {
+      const e = C.K.etat(); return [e.eclairage.active.intensite, e.portee.distance]; };
+    await C.prendre(-58, 0, 0);
+    const r = { volant: l() };
+    await C.descendre();
+    r.pied = C.et().conduite.auVolant === false && l();
+    return r;
+  });
+  verifier(phares.volant.join() === "250,60" && phares.pied && phares.pied.join() === "150,40",
+    "phares : 250 % et 60 m au volant, lampe à 150 % et 40 m en descendant", phares);
 
   // ── 18. Chocs : un gros choc ôte un palier, un frottement rien ────────────────────────────────────
   const chq = await E(pg, async function () {
@@ -2984,12 +2995,13 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
     await attendre(pg, function () { return window.KtaAddons.cavale.etat().partie; }, 8000).catch(function () {});
     await pause(pg, 800);
     let e = await etat(pg);
-    const vue0 = await E(pg, function () { return { rendu: window.KtaVue3D.etat().rendu, greffe: !!window.KtaVue3D.etat().greffe }; });
+    const vue0 = await E(pg, function () { const e = window.KtaVue3D.etat();
+      return { rendu: e.rendu, greffe: !!e.greffe, portee: e.portee.distance, lampe: e.eclairage.active.intensite }; });
     verifier(confirme && e.partie && vue0.rendu === "structures" && cam0 === "mixte" && e.pois >= 10 && e.vie === 100 &&
       e.niveau === 0 && e.arme === "pistolet" && e.vue.hud && e.vue.armeSurCamera && e.vue.etoiles === 0 &&
-      e.vue.etoilesSvg === 5,
+      e.vue.etoilesSvg === 5 && e.vue.armeDevant && vue0.portee === 40 && vue0.lampe === 150,
       "🎮 → confirmation → partie : rendu imposé structures, " + e.pois + " POI joignables, vie 100, pistolet en main, " +
-      "interface montée, 5 étoiles vides", { e, vue0 });
+      "interface montée, 5 étoiles vides, arme devant l'eau et les ombres, lampe à 150 % sur 40 m", { e, vue0 });
 
     // ── 4. Tir du joueur ────────────────────────────────────────────────────────────────────────────
     console.log("Cavale — 4. tir du joueur, délits");

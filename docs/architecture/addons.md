@@ -123,6 +123,9 @@ qu'elle avait avant son premier `ctx.placer`.
   `masquerPoi`, `rendu`, ci-dessous), lancement fait ou non (`vue3dApi.js > _terrainRefuse`, qui lit aussi les autres
   urgences : sortie d'urgence ouverte, position partagée en urgence, mode perdu, alerte d'urgence).
 
+- 🔒 **🚨 Sortie d'urgence** reste dans la barre du haut pendant une partie et **retire la greffe** avant de s'ouvrir
+  (`vue3dInterface.js > _urgence`, `demonter(ctx, "urgence")`) : jamais un itinéraire de sortie masqué par un jeu.
+
 ## La prise de la vue 3D : `KtaVue3D.greffer(g)`
 
 `greffer(g)` → fonction qui retire la greffe, ou `null` (vue fermée, greffe déjà posée). **Une greffe à la fois**,
@@ -202,7 +205,7 @@ pose la géométrie dans un `THREE.Mesh` à lui (matériau `vertexColors`), la p
 | `plongee` | vue d'édition interdite : bouton ✏️ grisé, `basculerVue` et `zoomer` refusés, retour à hauteur d'yeux si l'on y était |
 | `fiches` | un toucher bref sur la scène n'ouvre plus rien (ni fiche de POI, de structure, de zone ou de tracé, ni nom d'un membre) : il est au greffon (un jeu qui tire au doigt) ; une fiche ouverte se ferme. ⚠️ Coupe aussi le **dessin** depuis la vue plongeante : barre ✏️ masquée, outil éteint, aucun sommet posé même si un outil de la carte était armé (`vue3dOutils.js > _dessinPermis`) ; le jeu `mkmg` n'édite donc jamais le plan. Cache aussi **🔍 Rechercher** de la colonne et refuse « y aller » depuis la recherche (`_rechercheDispo`, toast) |
 | `miniCarte` | mini-carte de la vue masquée (médaillon en haut à droite, refermée si elle était agrandie) ; le réglage 🗺️ de l'appareil n'est pas réécrit et revient au retrait (`vue3dOutils.js > _appliquerMiniCarte`) |
-| `reglagesFiges` (`true` pour l'activer, absent = `false`) | réglages ⚙️ Portée et Lampe de l'utilisateur figés : portée par défaut (30 m), distance des points par défaut (15 m), intensité 100 %, faisceau de 71° et Plein jour coupé, quatre curseurs et ☀️ grisés ; ce qui est retenu (vue et appareil) n'est jamais réécrit et revient au retrait ou avec la clé à `false`. Sans la clé, la greffe garde la portée et la lampe de l'utilisateur, Plein jour compris |
+| `reglagesFiges` (`true` pour l'activer, absent = `false`) | réglages ⚙️ Portée et Lampe de l'utilisateur figés : portée par défaut (30 m), distance des points par défaut (15 m), intensité 100 %, faisceau de 71° et Plein jour coupé, quatre curseurs et ☀️ grisés ; ce qui est retenu (vue et appareil) n'est jamais réécrit et revient au retrait ou avec la clé à `false`. `{ portee, intensite }` à la place de `true` : figés à ces valeurs (m et %, bornées comme les curseurs ; une valeur absente = celle d'usine) — une portée plus longue construit plus de plan, donc coûte des images par seconde. Sans la clé, la greffe garde la portée et la lampe de l'utilisateur, Plein jour compris |
 
 Deux réglages de **scène**, posés hors refus de terrain seulement, appliqués à la scène refaite suivante (l'add-on
 reçoit ensuite `scene(ctx, "refaite")` ; `ctx.rendu` change à ce moment-là) :
@@ -425,7 +428,8 @@ embuscades, nuages de fumigène, un monde par niveau), `js/remise.js` (objets of
   fois sur quatre ; difficile = quantités de base, champignon une fois sur quatre.
 - **Joueur** (`joueur.js`) : à hauteur d'yeux, deux bras et un fusil en formes simples accrochés à `ctx.camera`, en
   couleurs fixes non éclairées (la lampe, collée à la caméra, les délavait) et dessinés par-dessus la scène (sans
-  test de profondeur, ordre de rendu fixé) ; balancement, recul et éclair au tir. En vue d'édition : silhouette
+  test de profondeur, ordre de rendu fixé ; 🩸 matériau `transparent`, sinon l'eau, les zones et les ombres de contact,
+  dessinées après les opaques, se peignent sur les mains) ; balancement, recul et éclair au tir. En vue d'édition : silhouette
   verte armée, celle de la vue masquée (`regler({ avatar: false })`) — gardée, mais la partie interdit la vue
   d'édition (`regler({ plongee: false })`, décision produit : voir d'en haut serait tricher). Pas de fiche au
   toucher pendant la partie (`regler({ fiches: false })`) : un tir au doigt ouvrirait celle d'un pilier ou d'un POI.
@@ -732,8 +736,9 @@ code en polygones simples, sons synthétisés (WebAudio, `commun/son.js`).
   volant, Accélérer en face du joystick-volant au repos, au-dessus des voyants (tablette : à la place de Tirer ; écran
   bas : au-dessus de Descendre) ; viseur au centre ;
   joystick-volant à gauche au volant (au repos au-dessus de la boussole ; sur un écran bas, à droite de la carte du
-  haut pour ne pas la couvrir). Arme en main accrochée à la caméra, dessinée par-dessus la scène, couleurs
-  cuites ; cachée au volant (le tableau de bord la remplace).
+  haut pour ne pas la couvrir). Arme en main accrochée à la caméra, dessinée par-dessus la scène (matériau `transparent`,
+  comme chez `mkmg`), couleurs cuites ; lampe à 150 % et portée de 40 m (`REGLES.lampe`), au volant des
+  phares à 250 % et 60 m (`REGLES.phares`), rendus en descendant ; cachée au volant (le tableau de bord la remplace).
 - **Retrait** : rien ne reste — groupe (corps, flaques, gerbes compris), calque, arme, tableau de bord, taches du
   pare-brise, colis, aires et coffre de la planque, champ de vue rendu, écouteurs, sons (sirène et moteur compris), feuille de style (`#cavale-css`
   retirée) ; plantage : la vue retire la greffe, même chose. Reprise du contexte WebGL : corps refaits couchés,

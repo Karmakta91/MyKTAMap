@@ -20,13 +20,13 @@
     _retrouver, _t, _tab, _toast, _volumesPentes, basculerRendu, surPlace } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let DESSIN, DESSIN_AVALER, GROUPES_DESSIN, _ajusterAnnuler, _ajusterFermerMenu, _ajusteur, _appliquerFichesObjets,
-    _appliquerGuidage, _majQualite, _arreterSurvol, _demonter, _dessinActif, _dessinPermis, _lecteurs,
+    _appliquerGuidage, _majQualite, _arreterSurvol, _degreffer, _demonter, _dessinActif, _dessinPermis, _lecteurs,
     _lignesSol, _majApercu, _majBarreDessin, _majBarreSurvol, _majBoutonAddons, _majPlanSol, _majRechercheHaut,
     _majRepere, _majSousHaut, _monterMiniCarte, _monterOutils, _noterFin, _objetEnCours, _objetVu, _outilArme,
     _permisGreffe, _placerMenuAjuster, _rayonEcran, _refusDessin, _retenirEdition, _suivrePermisDessin, fermer,
     suivre, _hebergerBandeau, _monterMesure;
   V.aLier.push(function () { ({ DESSIN, DESSIN_AVALER, GROUPES_DESSIN, _ajusterAnnuler, _ajusterFermerMenu,
-    _ajusteur, _appliquerFichesObjets, _appliquerGuidage, _majQualite, _arreterSurvol, _demonter,
+    _ajusteur, _appliquerFichesObjets, _appliquerGuidage, _majQualite, _arreterSurvol, _degreffer, _demonter,
     _dessinActif, _dessinPermis, _lecteurs, _lignesSol, _majApercu, _majBarreDessin, _majBarreSurvol,
     _majBoutonAddons, _majPlanSol, _majRechercheHaut, _majRepere, _majSousHaut, _monterMiniCarte, _monterOutils,
     _noterFin, _objetEnCours, _objetVu, _outilArme, _permisGreffe, _placerMenuAjuster, _rayonEcran, _refusDessin,
@@ -1866,8 +1866,10 @@
 
   // 🚨 = le bouton de l'en-tête (SortieUrgence.declencher). Sans position connue du tracker, elle se demande sur la
   // carte 2D : la vue se ferme d'abord, sinon le pointeur « Où es-tu ? » resterait sous elle.
+  // ⚠️ contrat (décision produit) : un jeu greffé se ferme d'abord : il masque l'itinéraire et garde les commandes.
   function _urgence() {
     _arreterSurvol("urgence");
+    _degreffer("urgence");
     const S = window.SortieUrgence;
     if (!S || typeof S.declencher !== "function") {
       if (window.OOMGuard && typeof window.OOMGuard.showToast === "function") {

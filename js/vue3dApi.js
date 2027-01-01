@@ -147,8 +147,11 @@
           if (typeof r[k] === "number" && Number.isFinite(r[k])) gr.reglage[k] = Math.max(0, Math.min(1, r[k]));
         });
         if (typeof r.lampe === "number") _lampeGreffe();
-        if ((r.reglagesFiges === true || r.reglagesFiges === false) && r.reglagesFiges !== _fige()) {
-          gr.reglage.reglagesFiges = r.reglagesFiges;
+        // true = valeurs d'usine ; { portee, intensite } = figés à celles-là (bornées comme les curseurs).
+        const f = r.reglagesFiges, valeurs = !!f && typeof f === "object";
+        if (valeurs || ((f === true || f === false) && (f !== _fige() || gr.reglage.figes))) {
+          gr.reglage.reglagesFiges = f !== false;
+          gr.reglage.figes = valeurs ? { portee: f.portee, intensite: f.intensite } : null;
           _appliquerGreffeReglages();
         }
         // Scène refaite seulement si ce qu'elle dessine change (la course ne coûte rien).
@@ -1482,7 +1485,7 @@
     };
   }
 
-  Object.assign(V, { _appelGreffe, _demonter, _ecran, _facteurGreffe, _fermerSansContexte, _lampeGreffe,
+  Object.assign(V, { _appelGreffe, _degreffer, _demonter, _ecran, _facteurGreffe, _fermerSansContexte, _lampeGreffe,
     _permisGreffe, _rendreFocus, _retenirEdition, _sceneGreffe, basculerVue, fermer, ouvrir, suivre });
 
   // Tous les fichiers sont chargés : les noms venus d'un fichier suivant sont liés, puis l'espace interne quitte window.

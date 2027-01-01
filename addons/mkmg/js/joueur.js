@@ -93,7 +93,9 @@
   }
 
   function _arme(T) {
-    const dessus = { depthTest: false, depthWrite: false, toneMapped: false };
+    // 🩸 `transparent` même opaque : three.js dessine les transparents (eau, zones, ombres de contact) après les opaques,
+    // et sans profondeur écrite ils se peindraient par-dessus la main.
+    const dessus = { transparent: true, depthTest: false, depthWrite: false, toneMapped: false };
     const lum = Object.assign({ transparent: true, blending: T.AdditiveBlending, side: T.DoubleSide }, dessus);
     const m = { solide: new T.MeshBasicMaterial(Object.assign({ vertexColors: true }, dessus)),
       eclair: new T.MeshBasicMaterial(Object.assign({ color: COULEURS.eclair, opacity: 0.85 }, lum)),
@@ -150,7 +152,8 @@
 
   // Barre à mine tenue à deux mains, pointe en haut à gauche ; même matériau et même règle d'ordre que le fusil.
   function _barre(T) {
-    const mat = new T.MeshBasicMaterial({ vertexColors: true, depthTest: false, depthWrite: false, toneMapped: false });
+    const mat = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthTest: false, depthWrite: false,
+      toneMapped: false });
     const C = COULEURS, g = new T.Group();
     const cy = function (a, b, r0, r1, c, br) { return _teinter(T, _cylindre(T, a, b, r0, r1), c, br); };
     const ov = function (rx, ry, rz, x, y, z, c) { return _teinter(T, _ovoide(T, rx, ry, rz, x, y, z), c, 0); };
