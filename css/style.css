@@ -19823,7 +19823,8 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
   max-height: 36dvh;
   box-shadow: 0 -4px 14px var(--kta-ombre);
 }
-/* Repliée : le titre et l'avertissement restent, jamais des points sans lui. */
+/* Repliée : le titre et les gestes de la coupe seulement, la carte d'abord ; l'avertissement et ce qui part
+   reviennent en dépliant (décision produit). */
 .kta-soussol-repliee .kta-soussol-puces,
 .kta-soussol-repliee .kta-soussol-resume,
 .kta-soussol-repliee .kta-soussol-messages:not(.kta-coupe-messages),
@@ -19831,6 +19832,7 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
 .kta-soussol-repliee .kta-soussol-raison,
 .kta-soussol-repliee .kta-soussol-envoi,
 .kta-soussol-repliee .kta-soussol-rayons,
+.kta-soussol-repliee > .kta-soussol-avert,
 .kta-soussol-repliee .kta-coupe-galeries,
 .kta-soussol-repliee > .kta-btn:not([data-coupe]) { display: none; }
 .kta-soussol-alti { flex: 1 0 100%; display: flex; flex-direction: column; align-items: stretch; gap: 4px; }

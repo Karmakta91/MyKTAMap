@@ -514,10 +514,11 @@ async function accueil(navig, fermer) {
   await capture(p, "a7-longue-cherchee");
   await p.click(ACCUEIL + " [data-g='replier']");
   await p.waitForTimeout(400);
-  verif("bande de la coupe réduite : longueur, « Voir la coupe » et ce qui part restent ; écart et recherche s'effacent", /Ligne de/.test(await texte(p, ACCUEIL)) &&
-    await vu(p, ACCUEIL + " [data-coupe='voir']") && !await vu(p, ACCUEIL + " input[name='kta-coupe-ecart']") && await vu(p, ACCUEIL + " .kta-soussol-avert"));
+  verif("bande de la coupe réduite : longueur et « Voir la coupe » restent ; écart, recherche, texte d'envoi et avertissement s'effacent", /Ligne de/.test(await texte(p, ACCUEIL)) &&
+    await vu(p, ACCUEIL + " [data-coupe='voir']") && !await vu(p, ACCUEIL + " input[name='kta-coupe-ecart']") && !await vu(p, ACCUEIL + " .kta-soussol-avert") && !await vu(p, ACCUEIL + " .kta-soussol-envoi"));
   await capture(p, "a7-longue-reduite");
   await p.click(ACCUEIL + " [data-g='replier']");
+  verif("bande dépliée : texte d'envoi et avertissement reviennent", await vu(p, ACCUEIL + " .kta-soussol-avert") && await vu(p, ACCUEIL + " .kta-soussol-envoi"));
   s.etat.reponse.couches = "";
   await voir(p, ACCUEIL);
   verif("10 km : la coupe a ses couches, sans un millier de requêtes", (await vue(p)).D.fond !== null && s.etat.couches.length < 120, s.etat.couches.length);
