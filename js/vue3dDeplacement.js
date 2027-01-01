@@ -30,12 +30,12 @@
     _insererAuSol, _itineraire, _lampeGreffe, _majBarreDessin, _majBoutonSuivre, _majRechercheHaut, _majRepere,
     _objetAuPoint, _outilArme, _ouvrirFiche, _ouvrirFicheObjet, _panneauVise, _permisGreffe, _plaqueVisee,
     _pointVise, _poserAuSol, _poserIcone, _poserSommet, _rayonEcran, _refusDessin, _rendreFocus, _retenirEdition,
-    _qualite, _suivrePermisDessin;
+    _majSansObjet, _qualite, _suivrePermisDessin;
   V.aLier.push(function () { ({ TAPE, _ajusteur, _appliquerMiniCarte, _bouton, _dessinActif, _dessinPermis,
     _fichesObjets, _ico, _insererAuSol, _itineraire, _lampeGreffe, _majBarreDessin, _majBoutonSuivre,
     _majRechercheHaut, _majRepere, _objetAuPoint, _outilArme, _ouvrirFiche, _ouvrirFicheObjet, _panneauVise,
     _permisGreffe, _plaqueVisee, _pointVise, _poserAuSol, _poserIcone, _poserSommet, _rayonEcran, _refusDessin,
-    _qualite, _rendreFocus, _retenirEdition, _suivrePermisDessin } = V); });
+    _majSansObjet, _qualite, _rendreFocus, _retenirEdition, _suivrePermisDessin } = V); });
   let _gererOmbres, _majEnrichi, _montre, _suivreEnrichi;   // vue3dEnrichi.js
   let _gererGravats;   // vue3dGravats.js
   V.aLier.push(function () { ({ _gererGravats } = V); });
@@ -192,7 +192,7 @@
     e.plafond.visible = !gal && e.vue !== "plongee" && !cache.plafond;
     if (b) {
       const ici = RENDU_UI[e.rendu] || RENDU_UI.structures, apres = RENDU_UI[_renduSuivant(e.rendu)];
-      _poserIcone(b, ici.icones, _t(ici.nom));
+      _poserIcone(b, ici.icones, _t("vue3d.renduActuel", { mode: _t(ici.nom) }));
       b.title = _t(apres.passer);
       // Rendu imposé par la greffe : bouton grisé, il dit pourquoi.
       b.disabled = !!_renduGreffe();
@@ -710,6 +710,7 @@
     e.avatar.visible = haut && _permisGreffe("avatar");
     _appliquerPortee();
     if (e.boutonVue) e.boutonVue.setAttribute("aria-pressed", haut ? "true" : "false");
+    _majSansObjet();
     _majRepere();
     _majBoutonsIncl();
     _appliquerMiniCarte();

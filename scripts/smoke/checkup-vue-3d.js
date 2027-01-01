@@ -28077,13 +28077,24 @@ async function sectionEstomper(nav) {
       window.APP_CONFIG.multiLevel = false;
       await window.__fxOuvrir(0, 30, 0, 0, "galerie");
       const b = document.querySelector("#kta-vue3d .kta-v3d-btn-estomper");
-      const r = { cache: b ? b.parentElement.hidden : null };
+      // À l'écran, pas seulement `hidden` : un `display` de la feuille de style l'emportait sur l'attribut.
+      document.querySelector('#kta-vue3d [data-v3d="reglages"]').click();
+      const boite = function (s) { return document.querySelector("#kta-vue3d " + s).getClientRects().length > 0; };
+      const r = { cache: b ? b.parentElement.hidden : null, vue: boite(".kta-v3d-btn-estomper"),
+        ciel: boite('[data-v3d="cielEau"]'), edition: [boite('[data-v3d="miniCarte"]'), boite("#kta-v3d-points")] };
+      if (K.etat().vue === "plongee") K.basculerVue();
+      r.yeux = [boite('[data-v3d="miniCarte"]'), boite("#kta-v3d-points")];
+      K.basculerVue();
+      r.haut = [boite('[data-v3d="miniCarte"]'), boite("#kta-v3d-points")];
       await K.fermer();
       window.APP_CONFIG.multiLevel = true;
       localStorage.removeItem("myktamap_v3d_estomper_v1");
       return r;
     });
-    verifier(un.cache === true, nom + "plan à un niveau : ligne 🌫️ cachée", un);
+    verifier(un.cache === true && !un.vue && !un.ciel, nom + "plan à un niveau et sans eau : ni 🌫️ ni « Plafond sur " +
+      "l'eau » à l'écran", un);
+    verifier(un.yeux.every(Boolean) && !un.haut.some(Boolean), nom + "mini-carte et distance des points : montrées à " +
+      "hauteur d'yeux, cachées vu d'en haut (sans effet)", un);
     verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
   } catch (err) {
     pb(nom + "exception du harnais : " + (err && err.message));
@@ -32619,11 +32630,11 @@ async function sectionCapture(nav) {
       const s2 = await page.evaluate(function () { const e = window.KtaVue3D.etat(); return { mode: e.mode, cap: e.cap }; });
       verifier(s2.mode === "libre" && Math.abs(s2.cap - 120) < 2, "🧭 → libre : le cap de l'appareil n'agit plus", s2);
       const etiq = await page.evaluate(function () {
-        return { texte: document.querySelector('#kta-vue3d [data-v3d="suivre"]').textContent,
-          libre: window.I18n.t("vue3d.etatLibre"), suivi: window.I18n.t("vue3d.etatSuivi") };
+        const b = document.querySelector('#kta-vue3d [data-v3d="suivre"]');
+        return { texte: b.textContent, presse: b.getAttribute("aria-pressed"), suivi: window.I18n.t("vue3d.etatSuivi") };
       });
-      verifier(etiq.texte.indexOf(etiq.libre) >= 0 && etiq.texte.indexOf(etiq.suivi) < 0,
-        "le bouton de mode dit « Libre » en mode libre", etiq);
+      verifier(etiq.texte.indexOf(etiq.suivi) >= 0 && etiq.presse === "false",
+        "en mode libre : « Suivi », case décochée", etiq);
       await reglages(page);
       await page.locator('#kta-vue3d [data-v3d="suivre"]').click();
       await page.waitForTimeout(800);
@@ -32631,7 +32642,7 @@ async function sectionCapture(nav) {
       verifier(s3.mode === "suivi" && Math.abs(s3.cap - 200) < 2, "🧭 → suivi : la vue tourne avec l'appareil (200°)", s3);
       verifier(await page.evaluate(function () {
         return document.querySelector('#kta-vue3d [data-v3d="suivre"]').textContent.indexOf(window.I18n.t("vue3d.etatSuivi")) >= 0;
-      }), "le bouton de mode dit « Suivi » en suivi");
+      }), "le bouton de mode garde son nom en suivi");
       // Toucher et glisser l'écran en suivi : le suivi reste (le cap est celui de l'appareil).
       const cv = await page.locator("#kta-vue3d .kta-v3d-canvas").boundingBox();
       await page.mouse.move(cv.x + cv.width / 2, cv.y + cv.height / 2);
@@ -32768,12 +32779,13 @@ async function sectionCapture(nav) {
         const dessus = r ? document.elementFromPoint(r.left + r.width / 2, r.top + 20) : null;
         return { multi: window.APP_CONFIG.multiLevel === true, disabled: b.disabled, title: b.title,
           aria: b.getAttribute("aria-label"), attendu: window.I18n.t("vue3d.hauteurNiveaux"),
-          bouton: e.reglageHauteur.bouton, chiffre: "[pickaxe] " + window.formatDistance(e.hauteur, 1),
+          bouton: e.reglageHauteur.bouton, chiffre: "[pickaxe] " + window.I18n.t("vue3d.hauteurReglage") + " " +
+            window.formatDistance(e.hauteur, 1),
           reglage: e.reglageHauteur.visible, h0: avant.hauteur, h1: e.hauteur, niveau: e.niveau,
           table: !!m, auDessus: !!(dessus && m && m.contains(dessus)),
           champ: !!(m && m.querySelector('.kta-prof-h[data-h="' + e.niveau + '"]')) };
       });
-      verifier(hMulti.multi && !hMulti.disabled && hMulti.title === hMulti.attendu && hMulti.aria === hMulti.attendu &&
+      verifier(hMulti.multi && !hMulti.disabled && hMulti.title === hMulti.attendu && hMulti.aria === null &&
         hMulti.bouton === hMulti.chiffre && !hMulti.reglage && hMulti.h1 === hMulti.h0 && hMulti.table &&
         hMulti.auDessus && hMulti.champ,
         "multi-niveau : ⛏️ actif, hauteur du niveau affichée, un toucher ouvre la table des niveaux au-dessus de la vue " +
@@ -32787,7 +32799,8 @@ async function sectionCapture(nav) {
         document.getElementById("kta-prof-ok").click();
         const e = K.etat();
         return { cible: cible, h: e.hauteur, ferme: !document.getElementById("kta-prof-modal"),
-          bouton: e.reglageHauteur.bouton, chiffre: "[pickaxe] " + window.formatDistance(cible, 1), vue: e.ouvert };
+          bouton: e.reglageHauteur.bouton, chiffre: "[pickaxe] " + window.I18n.t("vue3d.hauteurReglage") + " " +
+            window.formatDistance(cible, 1), vue: e.ouvert };
       }, hMulti.h0);
       verifier(hApres.ferme && hApres.vue && hApres.h === hApres.cible && hApres.bouton === hApres.chiffre,
         "multi-niveau : table validée → la scène et ⛏️ prennent la nouvelle hauteur du niveau, la vue reste", hApres);
@@ -33511,10 +33524,10 @@ async function sectionCapture(nav) {
       const h1 = await page.evaluate(function () {
         const e = window.KtaVue3D.etat();
         return { hauteur: e.hauteur, pref: window.getHauteurNiveau(e.niveau), reglage: e.reglageHauteur,
-          attendu: window.formatDistance(e.hauteur, 1) };
+          nom: window.I18n.t("vue3d.hauteurReglage"), attendu: window.formatDistance(e.hauteur, 1) };
       });
       verifier(h0.hauteur === 2 && h1.hauteur === 2.1 && h1.pref === 2.1 && h1.reglage.visible &&
-        h1.reglage.valeur === h1.attendu && h1.reglage.bouton === "[pickaxe] " + h1.attendu,
+        h1.reglage.valeur === h1.attendu && h1.reglage.bouton === "[pickaxe] " + h1.nom + " " + h1.attendu,
         "⛏️ puis + : 2 m → 2,1 m, écrit pour le plan, montré sur le bouton et dans le réglage", { h0: h0.hauteur, h1: h1 });
       await capture(page, "hauteur-reglage");
       const h3 = await page.evaluate(function () {
@@ -33593,7 +33606,7 @@ async function sectionCapture(nav) {
         }).then(function () {
           const e = K.etat();
           r.niveau = e.niveau; r.h1 = e.hauteur; r.bouton = e.reglageHauteur.bouton;
-          r.attendu = "[pickaxe] " + window.formatDistance(2.6, 1);
+          r.attendu = "[pickaxe] " + window.I18n.t("vue3d.hauteurReglage") + " " + window.formatDistance(2.6, 1);
           // Multi-niveau : reglerHauteur ne règle rien (la hauteur d'un niveau se règle dans Réglages).
           r.regle = K.reglerHauteur(2.8); r.hApres = K.etat().hauteur;
           r.prefSansEffet = window.getHauteurNiveau(autre);
@@ -33722,8 +33735,8 @@ async function sectionCapture(nav) {
         r.c3 = clic(); r.c4 = clic(); r.c5 = clic();
         await K.fermer();
         window.setStructures([]);
-        r.libelles = { m: window.I18n.t("vue3d.modeMixte"), s: window.I18n.t("vue3d.modeStructures"),
-          g: window.I18n.t("vue3d.modeGalerie") };
+        const lib = function (k) { return window.I18n.t("vue3d.renduActuel", { mode: window.I18n.t(k) }); };
+        r.libelles = { m: lib("vue3d.modeMixte"), s: lib("vue3d.modeStructures"), g: lib("vue3d.modeGalerie") };
         return r;
       }, { dep: pt(0, -8, 0, 90), avant: pt(0, -8, 0), sc: G.sc,
         pilier: [pt(0, -4.5, -0.5), pt(0, -3.5, -0.5), pt(0, -3.5, 0.5), pt(0, -4.5, 0.5)] });

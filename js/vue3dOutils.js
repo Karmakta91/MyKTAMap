@@ -31,7 +31,7 @@
     _refaireTuiles, _reindexer, _rejouerCompteurs, _retrouver, _reveiller,
     _ruban,
     _segmentDuNiveau,
-    _solEn, _solPlace, _surPenteDe, _t, _tab, _tabulation, _toast, _tolerancePlan, _toucher,
+    _solEn, _solPlace, _surPenteDe, _t, _tab, _tabulation, _telephone, _toast, _tolerancePlan, _toucher,
     _trackerAttend,
     _urgence, _voirSurCarte, _voisinsPreparer, basculerRendu, basculerSuivi, changerNiveau, incliner, limiterPortee,
     niveauEdition, reglerEstomper, reglerFaisceau, reglerHauteur, reglerLampe, reglerNiveauxVus, reglerPleinJour,
@@ -2817,7 +2817,12 @@
   // inclinaison, passages. Rend false pour un bouton de déplacement (maintenu) ou inconnu. `ev` absent : clavier.
   function _agirBouton(a, b, ev) {
     const e = _e;
-    if (a === "vue") { basculerVue(); return true; }
+    if (a === "vue") {
+      basculerVue();
+      // Au téléphone, la tuile cache la vue d'en haut que l'on vient de demander.
+      if (e.vue === "plongee" && _telephone()) _basculerReglages(false);
+      return true;
+    }
     if (a === "boussole") { _basculerBoussole(); return true; }
     if (a === "miniCarte") { _basculerMiniCarte(); return true; }
     if (a === "guidage") { _basculerGuidage(); return true; }

@@ -156,6 +156,8 @@ html.kta-theme-light .kta-v3d-mode-indic {
    l'emporterait sur l'attribut (même spécificité, plus loin : d'où l'identifiant). */
 #kta-vue3d .kta-v3d-reglages .kta-v3d-btn[hidden] { display: none; }
 .kta-v3d-reglages-ligne { display: flex; gap: 4px; }
+/* 🩸 Ligne sans objet masquée par `hidden` : le `display: flex` des lignes et des curseurs l'emporterait. */
+.kta-v3d-reglages-ligne[hidden], .kta-v3d-curseur[hidden] { display: none; }
 /* Indice de suite (vue3dInterface.js > _monterSuiteReglages) : collé au bas visible de la tuile, dégradé vers la
    surface et chevron touchable. 🩸 bottom et marges latérales à −10 px = le padding de la tuile (le collage se fait
    au bord du contenu) ; marge haute = −(hauteur + écart 4 px) : il recouvre les dernières lignes sans rien ajouter
@@ -201,10 +203,11 @@ html.kta-theme-light .kta-v3d-mode-indic {
 .kta-v3d-reglages .kta-v3d-btn-rendu::after, .kta-v3d-reglages .kta-v3d-btn-hauteur::after {
   content: "›"; margin-left: auto; padding-left: 6px; font-size: 18px; line-height: 1; color: var(--kta-texte-3);
 }
+.kta-v3d-reglages .kta-v3d-btn-valeur { margin-left: auto; }
+.kta-v3d-reglages .kta-v3d-btn-hauteur::after { margin-left: 0; }
 .kta-v3d-reglages .kta-v3d-btn-hauteur[aria-expanded="true"]::after { content: "▾"; font-size: 14px; }
 /* 🏗️ Niveaux montrés : nom sur sa ligne, trois choix exclusifs dessous, en pastilles rondes (un seul pressé). */
 .kta-v3d-reglages-ligne.kta-v3d-niveaux-vus { flex-wrap: wrap; }
-.kta-v3d-reglages-ligne.kta-v3d-niveaux-vus[hidden] { display: none; }
 .kta-v3d-niveaux-vus-nom {
   flex: 1 0 100%; padding: 2px 2px 0; font-size: 13px; font-weight: 600; color: var(--kta-texte);
 }
