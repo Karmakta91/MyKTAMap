@@ -7712,6 +7712,7 @@
   "soussol.viser.envoi": "Sends the circle shown to the BRGM ({brgm}), even if it is on one of your plans.",
   "soussol.etat.attente": "Searching…",
   "soussol.etat.avance": "{n} of {total} layers",
+  "soussol.etat.recu": "Received {date}",
   "soussol.etat.vide": "No known point in this area.",
   "soussol.etat.tronque": "{couche}: too many points, only {n} shown. Reduce the radius to see everything.",
   "soussol.etat.cavitesIdf": "Cavities: the BRGM does not publish them in French departments {deps}. Zero means nothing there.",

@@ -432,7 +432,8 @@
     const c = _couchesIci(), dejaVue = !!_profil && _profil.cle === _cle(_gps()) && !!c && !c.erreur && (!g || !g.ok || (_solConnu() && !_sol.erreur));
     const bloque = dejaVue ? null : S.raison();
     return '<div><b class="kta-coupe-longueur">' + esc(_t("ligne", { m: _m(long) })) + "</b>" +
-        (!_ctrl && (res || c) ? " · " + esc(_t("compte", { n: F.nb(_proches().forages.length), m: _m(_ecart) })) : "") + "</div>" +
+        (!_ctrl && (res || c) ? " · " + esc(_t("compte", { n: F.nb(_proches().forages.length), m: _m(_ecart) })) +
+          (_resRecu() ? '<span class="kta-soussol-date"> · ' + esc(F.dateRecue(res, !!_h.garde())) + "</span>" : "") : "") + "</div>" +
       (court ? F.ligneMessage(_t("tropCourte", { m: _m(C.LONG_MIN) })) : "") +
       (_ctrl ? F.progression(_t("attente"), _part(), _etapes()) : "") +
       '<div class="kta-coupe-actions">' + V.btn("voir", F.ico("m-sol-relief") + " " + esc(_t("voir")), "kta-btn-primary", court || !!bloque || !!_ctrl) +
@@ -440,16 +441,17 @@
       _envoiHtml(bloque, dejaVue, g) +
       _ecartHtml() + _galeriesHtml(g) + (c && c.erreur ? _recherche().html : "");
   }
-  function _avertHtml() { const res = _h.res(); return F.ligneAvertissement(F.reussie(res) ? res : null, !!_h.garde(), false); }
+  function _resRecu() { const res = _h.res(); return F.reussie(res) ? res : null; }
+  function _avertHtml() { return F.ligneAvertissement(_resRecu(), !!_h.garde()); }
   // Remplit la bande de la carte : la coupe si elle est ouverte, sinon la ligne à préparer.
   function remplir(bande) {
     _poserForme();
     if (_ouverte) { _montrer(bande); return; }
-    bande.innerHTML = '<div class="kta-soussol-tete"><span class="kta-soussol-titre">' + F.ico("m-sol-relief") + " <span>" + esc(_t("titre")) + "</span></span>" +
-      F.boutonReplier(_h.replie()) + '<button type="button" class="kta-panneau-close" data-coupe="fermer" aria-label="' + esc(_t("fermer")) + '">✕</button></div>' +
+    bande.innerHTML = F.tete("m-sol-relief", _t("titre"), _avertHtml(),
+      F.boutonReplier(_h.replie()) + '<button type="button" class="kta-panneau-close" data-coupe="fermer" aria-label="' + esc(_t("fermer")) + '">✕</button>') +
       '<div class="kta-soussol-messages kta-coupe-messages" role="status">' + (_phase === "pret" ? (_message ? F.ligneMessage(_message) : "")
         : '<div class="kta-coupe-consigne">' + esc(_t("poser" + _phase)) + "</div>") + "</div>" +
-      (_phase === "pret" ? _corpsPret() : _phase === "point" ? V.btn("annulerPoint", esc(_t("annuler")), "kta-btn-ghost kta-btn-small") : "") + _avertHtml();
+      (_phase === "pret" ? _corpsPret() : _phase === "point" ? V.btn("annulerPoint", esc(_t("annuler")), "kta-btn-ghost kta-btn-small") : "");
   }
   function _surBande(e) {
     const b = e.target.closest("[data-coupe]");

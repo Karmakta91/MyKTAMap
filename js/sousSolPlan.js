@@ -413,7 +413,7 @@
       if (_res.couches[c.id] && _res.couches[c.id].tronque) dire(_t("soussol.plan.tronque", { couche: _t("soussol.couche." + c.id) }));
     });
     if (muettes) dire(muettes);
-    if (!_surPlan.length && !pannes.length) dire(_t("soussol.plan.vide"), "kta-tx-muted");
+    if (!_surPlan.length && !pannes.length) l.push(F.vide("soussol.plan.vide"));
     if (autres > 0) dire(_t("soussol.plan.autres", { n: _nb(autres) }), "kta-tx-muted");
     return l.join("");
   }
@@ -423,20 +423,17 @@
     if (K.actif()) { K.remplir(_bande); return; }
     const reussie = _reussie(), coupe = !S.autorise();
     _bande.innerHTML =
-      '<div class="kta-soussol-tete"><span class="kta-soussol-titre">' + _ico("m-sous-sol") + " <span>" +
-        esc(_t("soussol.nom") + (_reussie() ? " · " + _t("soussol.plan.compte", { n: _nb(_surPlan.length) }) : "")) + "</span></span>" +
-        (_res && !_attente ? F.bouton("chercher", "refresh-cw", "soussol.btn.rejouer") : "") +
-        (_res || _attente ? F.bouton("garder", _garde ? "circle-check" : "save", _garde ? "soussol.btn.gardee" : "soussol.btn.garder", !reussie || !!_garde) : "") +
-        F.boutonReplier(_replie) +
-        '<button type="button" class="kta-panneau-close" data-g="fermer" aria-label="' + esc(_t("soussol.btn.fermer")) + '">✕</button></div>' +
+      F.tete("m-sous-sol", _t("soussol.nom") + (reussie ? " · " + _t("soussol.plan.compte", { n: _nb(_surPlan.length) }) : ""),
+        F.ligneAvertissement(reussie ? _res : null, !!_garde), F.boutonReplier(_replie) +
+        '<button type="button" class="kta-panneau-close" data-g="fermer" aria-label="' + esc(_t("soussol.btn.fermer")) + '">✕</button>') +
       (_res || _attente ? '<div class="kta-soussol-puces">' + F.puces(_coches, _compter) + "</div>" : "") +
       (reussie ? R.resumeHtml(_ctx()) : "") +
-      '<div class="kta-soussol-messages" role="status">' + _messages() + "</div>" +
-      (_res || _attente ? "" : coupe
-        ? '<button type="button" class="kta-btn kta-btn-primary kta-btn-small" data-g="rallumer">' + esc(_t("soussol.btn.rallumer")) + "</button>"
-        : '<button type="button" class="kta-btn kta-btn-primary kta-btn-small" data-g="chercher">' + _ico("search") + " " + esc(_t("soussol.plan.chercher")) + "</button>") +
-      (reussie || _attente ? "" : K.bouton()) +
-      F.ligneAvertissement(reussie ? _res : null, !!_garde, reussie && !_surPlan.length);
+      F.etatRecherche(reussie ? _res : null, !!_garde, _messages(), !_res || _attente ? "" : F.bouton("chercher", "refresh-cw", "soussol.btn.rejouer") +
+        (reussie ? F.bouton("garder", _garde ? "circle-check" : "save", _garde ? "soussol.btn.gardee" : "soussol.btn.garder", !!_garde) : "")) +
+      (reussie || _attente ? "" : '<div class="kta-coupe-actions">' + (_res ? "" : coupe
+        ? '<button type="button" class="kta-btn kta-btn-primary" data-g="rallumer">' + esc(_t("soussol.btn.rallumer")) + "</button>"
+        : '<button type="button" class="kta-btn kta-btn-primary" data-g="chercher">' + _ico("search") + " " + esc(_t("soussol.plan.chercher")) + "</button>") +
+        K.bouton() + "</div>");
   }
   function _surBande(e) {
     const p = e.target.closest(".kta-soussol-puce");

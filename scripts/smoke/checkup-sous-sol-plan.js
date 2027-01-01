@@ -319,7 +319,8 @@ async function pointsEtFiches(navig, fermer) {
   verif("points du plan comptés à part de ceux du secteur", e.surPlan === SUR_PLAN && e.res.objets.length === SUR_PLAN + HORS_PLAN &&
     new RegExp(SUR_PLAN + " sur le plan").test(bande) && new RegExp("hors de ce plan : " + HORS_PLAN).test(bande), { s: e.surPlan, t: bande });
   verif("crédit BRGM sur la carte, avertissement et date sous la main", /BRGM.*Licence Ouverte 2\.0/.test(await texte(p, "#map .leaflet-control-attribution")) &&
-    await vu(p, "#map .leaflet-control-attribution") && /^\s*\d\d\/\d\d \d\d:\d\d · Indicatif, incomplet/.test(await texte(p, BANDE + " .kta-soussol-avert")) &&
+    await vu(p, "#map .leaflet-control-attribution") && /^\s*Indicatif, incomplet/.test(await texte(p, BANDE + " .kta-soussol-nom .kta-soussol-avert")) &&
+    /^Reçu le \d\d\/\d\d \d\d:\d\d$/.test(await texte(p, BANDE + " .kta-soussol-date")) &&
     /Reçues le .*\d{4}.*aucun danger/.test(await p.getAttribute(BANDE + " .kta-soussol-avert", "aria-label")));
   await cocher(p, "carrieres");
   await p.waitForTimeout(300);
@@ -663,7 +664,7 @@ async function horsLigneEtCalage(navig, fermer) {
   await p.waitForTimeout(500);
   let e = await lireEtat(p);
   verif("relue hors ligne : points, date de réception, zéro requête", !!e.garde && e.surPlan === SUR_PLAN && e.marqueurs > 0 && s.n() === n &&
-    /^\s*Gardée le/.test(await texte(p, BANDE + " .kta-soussol-avert")), { s: e.surPlan, t: await texte(p, BANDE) });
+    /^Gardée le/.test(await texte(p, BANDE + " .kta-soussol-date")), { s: e.surPlan, t: await texte(p, BANDE) });
   await cocher(p, "mouvements");
   await p.waitForTimeout(300);
   await p.click(".kta-soussol-pt");
@@ -711,7 +712,7 @@ async function horsLigneEtCalage(navig, fermer) {
   await parPanneau(p);
   await chercher(p);
   verif("service en panne : dit, ni crédit ni zone à garder", /en panne/.test(await texte(p, BANDE)) && !await vu(p, "#map .leaflet-control-attribution") &&
-    await p.evaluate(function () { return document.querySelector("#kta-soussol-plan [data-g='garder']").disabled; }), await texte(p, BANDE));
+    await p.evaluate(function () { return !document.querySelector("#kta-soussol-plan [data-g='garder'], #kta-soussol-plan .kta-soussol-date"); }), await texte(p, BANDE));
   s.etat.reponse.panne = false;
   await chercher(p);
   s.etat.reponse.panne = true;

@@ -283,7 +283,9 @@
   function _valeurs(v) {
     const dire = function (nom, texte) { const i = _q(v, '[name="kta-bloc-' + nom + '"]'); i.nextElementSibling.textContent = texte; i.setAttribute("aria-valuetext", texte); return Number(i.value); };
     const lire = function (nom) { return Number(_q(v, '[name="kta-bloc-' + nom + '"]').value); };
-    dire("coupe", _entier(v, lire("coupe")) ? _t("entier") : _ecart(lire("coupe")));
+    const entier = _entier(v, lire("coupe"));
+    dire("coupe", entier ? _t("entier") : _ecart(lire("coupe")));
+    _q(v, '[data-bloc="ouvrir"]').disabled = entier;        // rien à ouvrir : le bouton ne changerait rien
     dire("transparence", F.nb(lire("transparence")) + " %");
     const k = dire("hauteurs", "×" + F.nb(lire("hauteurs"))), g = _q(v, ".kta-bloc-grossi");
     g.style.display = k === 1 ? "none" : "";

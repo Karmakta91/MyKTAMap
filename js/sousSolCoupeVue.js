@@ -135,22 +135,22 @@
     return '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small" data-coupe="' + geste + '" title="' + esc(_t(cle)) + '" aria-label="' + esc(_t(cle)) + '">' + F.ico(ico) + "</button>";
   }
   function _html(c, T, o, liste) {
-    return '<div class="kta-soussol-tete kta-coupe-tete"><span class="kta-soussol-titre">' + F.ico("m-sol-relief") + " <span>" + esc(T.titre) + "</span></span>" +
-        _icone("carte", "map", "carteEntiere") + _icone("agrandir", "maximize", "agrandir") + _icone("reduire", "panels-top-left", "reduire") +
-        '<button type="button" class="kta-panneau-close" data-coupe="quitter" aria-label="' + esc(_t("fermer")) + '">✕</button></div>' +
+    return F.tete("m-sol-relief", T.titre, o.avert, _icone("carte", "map", "carteEntiere") + _icone("agrandir", "maximize", "agrandir") + _icone("reduire", "panels-top-left", "reduire") +
+        '<button type="button" class="kta-panneau-close" data-coupe="quitter" aria-label="' + esc(_t("fermer")) + '">✕</button>') +
       '<p class="kta-coupe-perimee kta-tx-warn" role="status" hidden>' + esc(_t("perimee")) + "</p>" +
       '<div class="kta-coupe-corps">' + _corps(c, T, o, liste) + "</div>" +
-      '<div class="kta-coupe-retour"><span class="kta-coupe-nom"></span>' + btn("retour", F.ico("m-sol-relief") + " " + esc(_t("retour")), "kta-btn-primary") + "</div>" + o.avert;
+      '<div class="kta-coupe-retour"><span class="kta-coupe-nom"></span>' + btn("retour", F.ico("m-sol-relief") + " " + esc(_t("retour")), "kta-btn-primary") + "</div>";
   }
   function _corps(c, T, o, liste) {
     return '<div class="kta-coupe-vue" role="slider" tabindex="0" aria-label="' + esc(_t("repere")) + '" aria-valuemin="0" aria-valuemax="' + Math.round(c.L) +
         '"><canvas aria-hidden="true"></canvas><i class="kta-coupe-curseur"><b hidden></b></i><i class="kta-coupe-marque" hidden></i></div>' +
       '<p class="kta-coupe-lecture" aria-live="polite"></p>' +
-      (c.forages.length || c.points.length || c.fond ? '<div class="kta-coupe-passe" role="status"></div>' : "") + o.bloc + o.reglages +
+      (c.forages.length || c.points.length || c.fond ? '<div class="kta-coupe-passe" role="status"></div>' : "") +
+      '<div class="kta-coupe-legendes">' + _legendesHtml(T) + "</div>" + o.bloc + o.reglages +
       '<p class="kta-coupe-reserve">' + esc(_reserve(c, o)) + "</p>" +
       (c.fond ? '<label class="kta-coupe-fond-choix"><input type="checkbox" name="kta-coupe-fond"' + (_montrerFond ? " checked" : "") + "><span>" +
         esc(_t("fond")) + '<small class="kta-tx-muted">' + esc(_t("fondAide")) + "</small></span></label>" : "") +
-      '<div class="kta-coupe-legendes">' + _legendesHtml(T) + "</div>" + T.notes.map(function (x) { return F.ligneMessage(x); }).join("") + o.galeries +
+      T.notes.map(function (x) { return F.ligneMessage(x); }).join("") + o.galeries +
       '<div class="kta-coupe-actions">' + btn("image", F.ico("save") + " " + esc(_t("image")), "kta-btn-primary") + btn("refaire", esc(_t("refaire")), "kta-btn-ghost") + "</div>" +
       (o.plan ? '<p class="kta-soussol-aide">' + esc(_t("imagePlan")) + "</p>" : "") + _listeHtml(c, liste) +
       '<p class="kta-soussol-source">' + T.sources.map(esc).join("<br>") + " (" + window.KtaFondsCarte.LIEN_LICENCE_OUVERTE + ")</p>";

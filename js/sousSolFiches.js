@@ -394,16 +394,29 @@
     return d.toLocaleDateString(_locale(), Object.assign({ day: "2-digit", month: "2-digit" }, annee)) +
       (heure ? " " + d.toLocaleTimeString(_locale(), { hour: "2-digit", minute: "2-digit" }) : "");
   }
-  // Toujours là. Une ligne courte ; le texte entier est dans la fenêtre qu'elle ouvre et dans son libellé accessible.
-  // ⚠️ `vide` (la recherche n'a trouvé aucun point) : la phrase entière à l'écran, sinon la carte se lit « rien dessous ».
-  function ligneAvertissement(res, garde, vide) {
+  // « Reçu le 27/12 11:57 », « Gardée le 27/12 » pour une zone gardée : l'âge de ce qui est affiché.
+  function dateRecue(res, garde) {
+    return garde ? _t("soussol.avert.gardee", { date: _jourCourt(res.date) }) : _t("soussol.etat.recu", { date: _jourCourt(res.date, true) });
+  }
+  // Sous le titre, toujours. Une ligne courte ; le texte entier est dans la fenêtre qu'elle ouvre et dans son libellé accessible.
+  // ⚠️ Une recherche sans aucun point dit la phrase entière dans ses messages (vide), sinon la carte se lit « rien dessous ».
+  function ligneAvertissement(res, garde) {
     const entier = (res ? _t(garde ? "soussol.avert.ligneGarde" : "soussol.avert.ligneDate", { date: _jour(res.date, true) }) + " " : "") +
       _t("soussol.avert.ligne");
-    const court = (!res ? "" : (garde ? _t("soussol.avert.gardee", { date: _jourCourt(res.date) }) : _jourCourt(res.date, true)) + " · ") +
-      _t("soussol.avert.court") + " · ";
     return '<button type="button" class="kta-soussol-avert" data-g="avert" aria-label="' + esc(entier + " " + _t("soussol.avert.lire")) + '">' +
-      _ico("triangle-alert") + " <span>" + esc(vide ? entier + " " : court) + "<u>" + esc(_t("soussol.avert.lire")) + "</u></span></button>";
+      _ico("triangle-alert") + " <span>" + esc(_t("soussol.avert.court") + " · ") + "<u>" + esc(_t("soussol.avert.lire")) + "</u></span></button>";
   }
+  // En-tête d'une bande ou de la coupe : titre, avertissement dessous, boutons à droite (HTML déjà sûr).
+  function tete(ico, titre, avert, boutons) {
+    return '<div class="kta-soussol-tete"><div class="kta-soussol-nom"><span class="kta-soussol-titre">' + _ico(ico) + " <span>" + esc(titre) + "</span></span>" +
+      avert + "</div>" + boutons + "</div>";
+  }
+  // Ce que la recherche a donné : date et messages, les boutons qui la relancent ou la gardent à côté.
+  function etatRecherche(res, garde, messages, boutons) {
+    return '<div class="kta-soussol-etat"><div class="kta-soussol-messages" role="status">' + (res ? ligneMessage(dateRecue(res, garde), "kta-soussol-date") : "") +
+      messages + "</div>" + boutons + "</div>";
+  }
+  function vide(cle) { return ligneMessage(_t(cle) + " " + _t("soussol.avert.ligne"), "kta-tx-muted"); }
   // Crédit des données affichées ; `ign` : une ville ou une altitude de l'IGN l'est aussi.
   function creditHtml(ign) {
     return '&copy; <a href="https://www.brgm.fr/" target="_blank" rel="noopener noreferrer">BRGM</a>' +
@@ -437,6 +450,10 @@
     reussie: reussie,
     bouton: bouton,
     ligneAvertissement: ligneAvertissement,
+    dateRecue: dateRecue,
+    tete: tete,
+    etatRecherche: etatRecherche,
+    vide: vide,
     creditHtml: creditHtml
   };
 })();

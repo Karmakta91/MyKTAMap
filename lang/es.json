@@ -7712,6 +7712,7 @@
   "soussol.viser.envoi": "Envía al BRGM ({brgm}) el círculo mostrado, aunque esté sobre uno de tus planos.",
   "soussol.etat.attente": "Buscando…",
   "soussol.etat.avance": "{n} de {total} capas",
+  "soussol.etat.recu": "Recibido el {date}",
   "soussol.etat.vide": "Ningún punto conocido en esta zona.",
   "soussol.etat.tronque": "{couche}: demasiados puntos, solo se muestran {n}. Reduce el radio para verlo todo.",
   "soussol.etat.cavitesIdf": "Cavidades: el BRGM no las publica en los departamentos {deps}. Allí, cero no significa nada.",

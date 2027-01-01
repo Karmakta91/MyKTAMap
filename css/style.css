@@ -19650,9 +19650,8 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
   line-height: 1.4;
 }
 .kta-soussol-tete { display: flex; align-items: center; gap: 6px; align-self: stretch; }
+.kta-soussol-nom { flex: 1 1 auto; min-width: 0; }
 .kta-soussol-titre {
-  flex: 1 1 auto;
-  min-width: 0;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -19660,7 +19659,13 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
   color: var(--kta-texte);
 }
 .kta-soussol-titre > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kta-soussol-tete .kta-btn { padding: 6px 9px; min-height: 32px; }
+.kta-soussol-tete > .kta-btn,
+.kta-soussol-tete > .kta-panneau-close,
+.kta-soussol-etat > .kta-btn { flex: 0 0 auto; min-width: 44px; min-height: 44px; padding: 6px 9px; }
+/* Date et messages de la recherche à gauche, la relancer ou la garder à droite */
+.kta-soussol-etat { display: flex; align-items: center; gap: 6px; align-self: stretch; }
+.kta-soussol-etat > .kta-soussol-messages { flex: 1 1 auto; min-width: 0; }
+.kta-soussol-date { font-variant-numeric: tabular-nums; }
 .kta-soussol-bande .kta-btn:disabled,
 .kta-soussol-bande .kta-btn.kta-btn-primary:disabled {
   background: var(--kta-surface-2) !important; border-color: var(--kta-bordure) !important;
@@ -19743,23 +19748,26 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
 .kta-soussol-case b { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
 /* Quatre tuiles sur un très petit écran : deux libellés passent sur deux lignes, la carte garde sa part */
 @media (max-width: 359px) { .kta-soussol-case { padding: 1px 2px; } .kta-soussol-case small { line-height: 1.1; } }
+/* Une ligne sous le titre, que la cible du doigt couvre aussi : 44 px sans prendre de place. */
 .kta-soussol-avert {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  align-self: stretch;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
   min-height: 44px;
-  padding: 4px 8px;
-  border: 1px solid var(--kta-accent-bord);
+  margin-top: -21px;
+  padding: 22px 0 2px;
+  border: none;
   border-radius: 6px;
-  background: var(--kta-accent-fond);
+  background: none;
   color: var(--kta-texte-2);
   font: inherit;
   font-size: 12px;
+  line-height: 1.35;
   text-align: left;
   cursor: pointer;
 }
-.kta-soussol-avert .kta-ico { flex: 0 0 auto; color: var(--kta-accent-texte); }
+.kta-soussol-avert .kta-ico { color: var(--kta-accent-texte); vertical-align: -2px; }
+.kta-soussol-avert:focus-visible { outline: 2px solid var(--kta-interaction); outline-offset: 1px; }
 .kta-soussol-avert-liste { margin: 0; padding-left: 18px; line-height: 1.5; color: var(--kta-texte-2); }
 .kta-soussol-avert-liste li + li { margin-top: 8px; }
 .kta-soussol-source { margin: 14px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--kta-texte-3); }
@@ -19802,9 +19810,9 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
   font-variant-numeric: tabular-nums;
 }
 .kta-soussol-cercle { stroke: var(--kta-primaire); }
-/* Bande de l'accueil : viser puis chercher, sur une ligne */
-.kta-soussol-viser { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
-.kta-soussol-viser .kta-btn { min-height: 36px; }
+/* Bande de l'accueil : viser puis chercher, sur une ligne si elle est assez large */
+.kta-soussol-viser { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; align-self: stretch; }
+.kta-soussol-viser .kta-coupe-actions { flex: 1 1 250px; }
 .kta-soussol-raison:empty { display: none; }
 /* Rien ne peut partir : la raison remplace ce que l'envoi dirait. */
 .kta-soussol-raison:not(:empty) + .kta-soussol-envoi { display: none; }
@@ -19827,12 +19835,14 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
    reviennent en dépliant (décision produit). */
 .kta-soussol-repliee .kta-soussol-puces,
 .kta-soussol-repliee .kta-soussol-resume,
-.kta-soussol-repliee .kta-soussol-messages:not(.kta-coupe-messages),
+.kta-soussol-repliee .kta-soussol-etat:not(:has(.kta-soussol-attente)),
+.kta-soussol-repliee > .kta-coupe-actions:not(:has([data-coupe])),
+.kta-soussol-repliee .kta-coupe-longueur ~ .kta-soussol-date,
 .kta-soussol-repliee .kta-soussol-viser,
 .kta-soussol-repliee .kta-soussol-raison,
 .kta-soussol-repliee .kta-soussol-envoi,
 .kta-soussol-repliee .kta-soussol-rayons,
-.kta-soussol-repliee > .kta-soussol-avert,
+.kta-soussol-repliee .kta-soussol-avert,
 .kta-soussol-repliee .kta-coupe-galeries,
 .kta-soussol-repliee > .kta-btn:not([data-coupe]) { display: none; }
 .kta-soussol-alti { flex: 1 0 100%; display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
@@ -19843,13 +19853,8 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
   color: var(--kta-texte-3) !important; cursor: not-allowed !important;
 }
 .kta-soussol-bande-plan > .kta-btn { min-height: 40px; }
-.kta-soussol-bande-plan .kta-panneau-close { min-width: 32px; min-height: 32px; }
-/* Bande trop haute pour l'écran : elle défile, l'avertissement reste en vue (fond opaque sous son voile). */
-.kta-soussol-bande > .kta-soussol-avert {
-  position: sticky;
-  bottom: 0;
-  background: linear-gradient(var(--kta-accent-fond), var(--kta-accent-fond)) var(--kta-surface);
-}
+/* Bande trop haute pour l'écran : elle défile sous son en-tête (titre, avertissement, croix). */
+.kta-soussol-bande > .kta-soussol-tete { position: sticky; top: -8px; z-index: 1; background: var(--kta-surface); }
 /* Barre d'outils de droite : elle s'arrête au-dessus de la bande et du crédit, son bas s'atteint en défilant. */
 body.kta-refonte-v1.kta-soussol-ouvert .leaflet-top.leaflet-right {
   max-height: calc(100vh - 72px - var(--kta-statusbar-h, 52px) - var(--kta-soussol-bande-h, 0px) - var(--kta-soussol-credit-h, 0px) - env(safe-area-inset-top, 0px));
@@ -19870,17 +19875,14 @@ body.kta-refonte-v1.kta-soussol-ouvert .leaflet-top.leaflet-right {
 }
 /* Téléphone couché : les puces tiennent sur une ligne qui défile, la carte garde la hauteur. */
 @media (max-height: 500px) {
-  .kta-soussol-bande-plan { max-height: 50vh; max-height: 50dvh; padding-bottom: 12px; }
-  .kta-soussol-bande-plan > .kta-soussol-avert { bottom: -4px; }
+  .kta-soussol-bande-plan { max-height: 50vh; max-height: 50dvh; }
   .kta-soussol-bande .kta-soussol-puces { flex-wrap: nowrap; align-self: stretch; flex: 0 0 auto; overflow-x: auto; scrollbar-width: none; }
-  /* Accueil : viser et titre sur la même ligne, résumé et avertissement sur la dernière */
+  /* Accueil : résumé et date sur la même ligne */
   .kta-soussol-bande:not(.kta-soussol-bande-plan) { flex-flow: row wrap; gap: 3px 12px; padding: 3px 10px; }
   .kta-soussol-bande:not(.kta-soussol-bande-plan) > * { flex: 1 1 100%; }
-  .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-soussol-tete { flex: 1 1 200px; order: -1; }
-  .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-soussol-viser { flex: 0 0 auto; order: -2; }
   .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-btn { flex: 0 0 auto; }
   .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-soussol-resume,
-  .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-soussol-avert { flex: 1 1 280px; order: 1; }
+  .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-soussol-etat { flex: 1 1 280px; }
   .kta-soussol-bande .kta-soussol-puce { flex: 0 0 auto; white-space: nowrap; }
 }
 @media (max-width: 699px) {
@@ -20002,7 +20004,7 @@ body.kta-presentation-mode .kta-soussol-bande-plan { bottom: calc(env(safe-area-
 .kta-coupe-bord { stroke: var(--kta-primaire); }
 .leaflet-container.kta-coupe-poser,
 .leaflet-container.kta-coupe-poser .leaflet-interactive { cursor: crosshair; }
-.kta-soussol-bande > .kta-btn[data-g="coupe"] { min-height: 36px; }
+.kta-soussol-bande > .kta-btn[data-g="coupe"] { min-height: 44px; }
 /* Case de 44 px à prendre, pastille de 26 : la ligne reste visible autour du doigt */
 .kta-coupe-poignee {
   display: flex;
@@ -20064,10 +20066,9 @@ body.kta-presentation-mode .kta-soussol-bande-plan { bottom: calc(env(safe-area-
 .kta-coupe-racine { display: flex; flex-direction: column; gap: 6px; box-sizing: border-box; height: 100%; min-height: 0; background: var(--kta-surface); }
 .kta-coupe-racine > * { flex: 0 0 auto; }
 .kta-coupe-racine > .kta-coupe-corps { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.kta-coupe-tete .kta-btn, .kta-coupe-tete .kta-panneau-close { min-width: 44px; min-height: 40px; }
 .kta-coupe-perimee { margin: 0; font-size: 13px; }
 .kta-coupe-perime .kta-coupe-vue canvas { opacity: 0.35; }
-.kta-coupe-retour, .kta-coupe-tete [data-coupe="reduire"] { display: none; }
+.kta-coupe-retour, .kta-coupe-racine [data-coupe="reduire"] { display: none; }
 .kta-coupe-retour { align-items: center; gap: 10px; }
 .kta-coupe-retour .kta-btn { flex: 0 0 auto; min-height: 44px; }
 .kta-coupe-nom { flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 600; color: var(--kta-texte); overflow-wrap: anywhere; }
@@ -20084,7 +20085,7 @@ body.kta-presentation-mode .kta-soussol-bande-plan { bottom: calc(env(safe-area-
 .kta-coupe-en-deux .kta-soussol-bande-plan,
 .kta-coupe-en-plein .kta-soussol-bande-plan { left: 0; width: auto; height: 51vh; height: 51dvh; border-left: none; border-radius: 0; }
 .kta-coupe-en-carte .kta-soussol-bande { display: block; max-height: none; padding: 6px 10px; overflow: visible; }
-.kta-coupe-en-carte .kta-coupe-tete,
+.kta-coupe-en-carte .kta-soussol-tete,
 .kta-coupe-en-carte .kta-coupe-corps { display: none; }
 .kta-coupe-en-carte .kta-coupe-retour { display: flex; }
 .kta-coupe-en-plein .kta-coupe-racine {
@@ -20094,14 +20095,14 @@ body.kta-presentation-mode .kta-soussol-bande-plan { bottom: calc(env(safe-area-
   height: auto;
   padding: calc(6px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px));
 }
-.kta-ipad-fenetre .kta-coupe-en-plein .kta-coupe-tete { padding-left: 78px; }
+.kta-ipad-fenetre .kta-coupe-en-plein .kta-soussol-tete { padding-left: 78px; }
 /* Sur un plan, la barre du haut (urgence), le guidage et la barre d'état restent. */
 body.kta-coupe-en-plein .kta-coupe-racine {
   inset: var(--kta-guid-sous, calc(44px + env(safe-area-inset-top, 0px))) 0 var(--kta-statusbar-h, 52px) 0;
   padding: 6px 10px;
 }
-.kta-coupe-en-plein .kta-coupe-tete [data-coupe="reduire"] { display: inline-block; }
-.kta-coupe-en-plein .kta-coupe-tete [data-coupe="agrandir"] { display: none; }
+.kta-coupe-en-plein .kta-coupe-racine [data-coupe="reduire"] { display: inline-block; }
+.kta-coupe-en-plein .kta-coupe-racine [data-coupe="agrandir"] { display: none; }
 @media (orientation: landscape) {
   .kta-osm-home-box.kta-osm-home-fullscreen-active .kta-osm-home-content.kta-coupe-en-deux,
   .kta-osm-home-box.kta-osm-home-fullscreen-active .kta-osm-home-content.kta-coupe-en-plein {
@@ -20190,7 +20191,6 @@ body.kta-coupe-en-plein .kta-coupe-racine {
 .kta-coupe-racine .kta-soussol-puces { flex-wrap: wrap; }
 @media (max-width: 600px) {
   .kta-coupe-vue { height: clamp(170px, 22vh, 220px); }
-  .kta-coupe-racine > .kta-soussol-avert { min-height: 36px; }
 }
 .kta-coupe-passe {
   margin: 8px 0;
@@ -20239,7 +20239,6 @@ body.kta-coupe-en-plein .kta-coupe-racine {
   .kta-coupe-en-plein .kta-coupe-vue { height: 186px; }
   .kta-coupe-lecture { min-height: 1.4em; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .kta-coupe-racine { gap: 3px; }
-  .kta-coupe-racine > .kta-soussol-avert { min-height: 36px; }
   .kta-coupe-en-deux .kta-soussol-bande-plan,
   .kta-coupe-en-plein .kta-soussol-bande-plan,
   body.kta-coupe-en-plein .kta-coupe-racine { top: var(--kta-guid-sous, calc(36px + env(safe-area-inset-top, 0px))); }
@@ -20377,7 +20376,8 @@ body.kta-coupe-en-plein .kta-coupe-racine {
 .kta-bloc-boutons .kta-btn { min-height: 44px; }
 .kta-bloc-photo-envoi { flex: 1 1 240px; min-width: 0; font-size: 12px; line-height: 1.4; }
 .kta-bloc-photo-envoi[hidden], .kta-bloc-bas[hidden], .kta-bloc-coupe[hidden], .kta-bloc-recadrer[hidden] { display: none; }
-.kta-btn.kta-bloc-bascule[aria-pressed="true"] { background: var(--kta-primaire); border-color: var(--kta-primaire); color: var(--kta-sur-primaire); }
+.kta-btn.kta-bloc-bascule[aria-pressed="true"] { border-color: var(--kta-accent); color: var(--kta-accent-texte); }
+.kta-btn.kta-bloc-bascule:disabled { border-color: var(--kta-bordure); background: var(--kta-surface-2); color: var(--kta-texte-3); cursor: not-allowed; opacity: 1; }
 .kta-bloc-notes { margin-top: 8px; font-size: 13px; }
 .kta-bloc-notes .kta-soussol-source { margin-top: 6px; }
 @media (min-width: 701px) and (min-height: 501px) { .kta-bloc-voir-reglages { display: none; } }

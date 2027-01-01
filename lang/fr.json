@@ -7712,6 +7712,7 @@
   "soussol.viser.envoi": "Envoie au BRGM ({brgm}) le cercle montré, même s'il est sur un de tes plans.",
   "soussol.etat.attente": "Recherche en cours…",
   "soussol.etat.avance": "{n} calques sur {total}",
+  "soussol.etat.recu": "Reçu le {date}",
   "soussol.etat.vide": "Aucun point connu dans cette zone.",
   "soussol.etat.tronque": "{couche} : trop de points, {n} affichés seulement. Réduis le rayon pour tout voir.",
   "soussol.etat.cavitesIdf": "Cavités : le BRGM ne les publie pas dans les départements {deps}. Zéro n'y veut rien dire.",
