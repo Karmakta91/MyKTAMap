@@ -13713,7 +13713,7 @@ async function sectionNiveauxVoisins(nav) {
       const r = await page.evaluate(async function (rd) {
         const e = await window.__voOuvrir(-20, 0, 90, 0, rd);
         return { mode: e.voisins.mode, niveaux: e.voisins.niveaux, actif: e.niveau, ligne: (function () {
-          const l = document.querySelector("#kta-vue3d .kta-v3d-niveaux-vus");
+          const l = document.querySelector("#kta-vue3d [data-niveaux-vus]").parentNode;
           return l ? { cachee: l.hidden, presse: Array.prototype.map.call(l.querySelectorAll("[data-niveaux-vus]"),
             function (b) { return b.dataset.niveauxVus + ":" + b.getAttribute("aria-pressed"); }) } : null;
         })() };
@@ -13974,7 +13974,7 @@ async function sectionNiveauxVoisins(nav) {
       const K = window.KtaVue3D, C = window.APP_CONFIG;
       C.multiLevel = false;
       const e = await window.__voOuvrir(-20, 0, 90, 0, "galerie");
-      const l = document.querySelector("#kta-vue3d .kta-v3d-niveaux-vus");
+      const l = document.querySelector("#kta-vue3d [data-niveaux-vus]").parentNode;
       const r = { n: e.voisins.niveaux.length, cachee: !!l && l.hidden };
       await K.fermer();
       C.multiLevel = true;
@@ -23178,7 +23178,9 @@ async function sectionMkmgVagues(nav) {
         aB(0);
         await J.attendre(function () { return J.e().remise; }, 1500);
         out.abattu.remise = !!J.e().remise;
-        // 4. Attiré pour de vrai : vu à 10 m de B, il poursuit ; le joueur recule dans la galerie.
+        // 4. Attiré pour de vrai : il voit le joueur, le poursuit ; le joueur recule dans la galerie.
+        // 🩸 Sa place est tirée au sort, jusqu'à 6 m derrière B : le joueur se place d'après lui, jamais d'après B (à plus
+        // de 12 m, il ne voit rien et reste sur place).
         e = await boss();
         J.X().chrono(600000);
         aB(-10);
@@ -23190,7 +23192,7 @@ async function sectionMkmgVagues(nav) {
           max = Math.max(max, d);
           if (J.e().remise) fermeAvant = false;
           // 5 m devant lui, côté départ ; les égarés rencontrés ne tuent pas le joueur du test.
-          const x = Math.min(xB() - 10, g.x / sc - J.P(0, 0).x / sc - 5);
+          const x = g.x / sc - J.P(0, 0).x / sc - 5;
           K.placer(J.P(x, 0).x, J.P(x, 0).y, 90);
           J.X().sante(100);
           await J.pause(120);
