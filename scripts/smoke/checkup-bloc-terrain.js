@@ -211,7 +211,18 @@ async function voirCoupe(p, bande) {
   await p.waitForTimeout(400);
 }
 const fini = function (p) { return attendre(p, function () { const x = window.KtaSousSolBloc.etat(), b = document.querySelector(".kta-bloc-etat"); return !!x && (x.pret || !!b.querySelector(".kta-tx-warn")); }, 25000, 100).then(function () { return p.waitForTimeout(350); }); };
-async function voirBloc(p) { await p.click(COUPE + " [data-coupe='bloc']"); await fini(p); }
+async function voirBloc(p, tel) {
+  await p.click(COUPE + " [data-coupe='bloc']");
+  await fini(p);
+  if (!tel) await repartir(p);
+}
+// Les mesures ci-dessous se lisent à la ligne, aux vraies proportions ; le réglage d'usine a sa partie (`depart`).
+async function repartir(p) {
+  if (!await p.evaluate(function () { return !!document.querySelector("[name='kta-bloc-coupe']"); })) return;
+  await regler(p, "coupe", 0); await regler(p, "transparence", 50); await regler(p, "hauteurs", 1);
+  await p.evaluate(function () { document.querySelector("[data-bloc='recadrer']").click(); });
+  await p.waitForTimeout(200);
+}
 const fermerBloc = function (p) { return p.click(BLOC + " .kta-panneau-close").then(function () { return p.waitForTimeout(300); }); };
 // Ligne d'ouest en est, un peu penchée : elle croise les couloirs nord-sud des deux niveaux.
 const LA = [600, 1000], LB = [3500, 1250];
@@ -308,6 +319,86 @@ async function manques(navig, fermer) {
   await fermer(s);
 }
 
+// Réglage d'usine, structures et zones.
+async function depart(navig, fermer) {
+  console.log("— D : au départ, et ce qui est sous le terrain —");
+  const s = await pretPourBloc(navig, { taille: { width: 1366, height: 1024 } }), p = s.page, R = repere(), m = await p.evaluate(function () { return Number(window.APP_CONFIG.scale); });
+  await p.evaluate(function () { const x = document.querySelector(".kta-coupe-racine [data-coupe='quitter']"); if (x) x.click(); });
+  await p.waitForTimeout(400);
+  // Salle à piliers au niveau 0, sur le couloir est-ouest ; un comblé dans un couloir, de l'eau dans la salle, un front, un mur au -1.
+  const S0 = [1900, 1500], poser = { m: m, c: S0 };
+  await p.evaluate(function (x) {
+    const pt = function (q) { return { x: q[0], y: q[1] }; }, carre = function (cx, cy, r) { return [[cx - r, cy - r], [cx + r, cy - r], [cx + r, cy + r], [cx - r, cy + r]].map(pt); };
+    const st = [], k = x.m;
+    for (let i = -3; i <= 3; i++) for (const j of [-1, 1]) st.push({ uid: "st_bt_" + i + "_" + j, type: "pilier-1", level: 0, points: carre(x.c[0] + i * 7 * k, x.c[1] + j * 5 * k, 2 * k) });
+    // Pilier en L : un contour creux.
+    st.push({ uid: "st_bt_l", type: "pilier-1", level: 0, points: [[0, 0], [12, 0], [12, 4], [4, 4], [4, 12], [0, 12]].map(function (q) { return pt([x.c[0] + (q[0] + 95) * k, x.c[1] + (q[1] + 70) * k]); }) });
+    st.push({ uid: "st_bt_f", type: "front-1", level: 0, points: [[x.c[0] - 25 * k, x.c[1] + 12 * k], [x.c[0], x.c[1] + 14 * k], [x.c[0] + 25 * k, x.c[1] + 12 * k]].map(pt) });
+    st.push({ uid: "st_bt_m", type: "mur", level: -1, points: carre(2000, 1400, 3 * k) });
+    window.setStructures(st);
+    window.setZones([{ uid: "zo_bt_r", type: "remblais", level: 0, points: carre(2600, 1000, 6 * k) }, { uid: "zo_bt_e", type: "eau", level: 0, points: carre(x.c[0] + 3.5 * k, x.c[1], 2.5 * k) }]);
+  }, poser);
+  await p.waitForTimeout(500);
+  await voirCoupe(p, PLAN);
+  await voirBloc(p, true);
+  await capture(p, "d1-depart");
+  let e = await etatBloc(p);
+  const sorties = function () { return p.evaluate(function () { return Array.from(document.querySelectorAll(".kta-bloc-curseur output")).map(function (x) { return x.textContent.replace(/\s/g, " "); }).join("|"); }); };
+  verif("au départ : bloc entier, 35 % de transparence, hauteurs ×2", await sorties() === "Entier|35 %|×2" && Math.abs(e.scene.coupe - e.cadre.e0) < 1e-6 && Math.abs(e.scene.opacite - 0.65) < 1e-9 && e.scene.k === 2, [await sorties(), e.scene, e.cadre]);
+  verif("les hauteurs grossies sont dites à l'écran", /Hauteurs grossies ×2/.test(await texte(p, ".kta-bloc-legende")));
+  verif("bloc entier : dessous, la coupe reste celle de A-B, avec ses galeries", await p.evaluate(function () { return window.KtaSousSolBloc.etat().coupe.profil === window.KtaCoupeVue.etat().D.profil; }) && /traversées : [1-9]/.test(await texte(p, ".kta-bloc-compte")), await texte(p, ".kta-bloc-compte"));
+  const par = function (n, g, t) { return e.niveaux.find(function (x) { return x.niveau === n; }).objets.filter(function (o) { return o.genre === g && o.type === t; }); };
+  verif("structures et zones, chacune à son niveau", par(0, "structures", "pilier-1").length === 15 && par(0, "structures", "front-1").length === 1 && par(0, "structures", "front-1")[0].anneaux.length === 2 && par(-1, "structures", "mur").length === 1 &&
+    par(-1, "structures", "pilier-1").length === 0 && par(0, "zones", "remblais").length === 1 && par(0, "zones", "eau").length === 1, e.niveaux.map(function (n) { return n.objets.map(function (o) { return o.type; }); }));
+  const c0 = R.vers([S0[0] - 21 * m, S0[1] - 5 * m]), a0 = par(0, "structures", "pilier-1")[0].anneaux[0], moy = a0.reduce(function (x, q) { return [x[0] + q[0] / a0.length, x[1] + q[1] / a0.length]; }, [0, 0]);
+  verif("un pilier est à sa place, à 0,5 m près", Math.hypot(moy[0] - c0.d, moy[1] - c0.e) < 0.5, [moy, c0]);
+  const n0 = e.niveaux.find(function (x) { return x.niveau === 0; });
+  const tube = function (q) { const g = R.vers(q); return p.evaluate(function (x) { return window.KtaSousSolBloc.etat().niveaux.find(function (n) { return n.niveau === 0; }).tubes.some(function (a) { return window.KtaBlocCalcul.dansAnneau(a, x.d, x.e); }); }, g); };
+  const t0 = [await tube(S0), await tube([1400, 1500]), await tube([2600, 600])];
+  verif("galerie au milieu de piliers : réduite à son sol ; ailleurs, un volume", JSON.stringify(t0) === "[false,true,true]", t0);
+  verif("zone : au sol dans la salle, pleine dans un couloir", par(0, "zones", "eau")[0].haut < 0.5 && par(0, "zones", "remblais")[0].haut === 1);
+  // Au toucher, sur le dessus ; la bulle nomme ce qui est touché.
+  const toucher = async function (q, z) { const g = R.vers(q), a = await vers(p, g.d, g.e, z); if (!await p.evaluate(function (x) { const el = document.elementFromPoint(x.x, x.y); return !!el && el.className === "kta-bloc-vue"; }, a)) return "hors de la scène"; await p.mouse.click(a.x, a.y); await p.waitForTimeout(250); return (await texte(p, ".kta-bloc-bulle")).replace(/\s/g, " "); };
+  await p.focus(".kta-bloc-vue");
+  for (let i = 0; i < 30; i++) await p.keyboard.press("ArrowDown");
+  for (let i = 0; i < 3; i++) await p.keyboard.press("-");        // tout le bloc dans le cadre, vu de dessus
+  await p.waitForTimeout(200);
+  const dits = [await toucher([S0[0] + 97 * m, S0[1] + 72 * m], n0.zPlafond), await toucher([S0[0] + 105 * m, S0[1] + 80 * m], n0.zPlafond), await toucher([2600, 1000 + 4 * m], n0.zPlafond)];
+  const noms = await p.evaluate(function () { const L = window.LegendCustomization; return [L.getLabel("structures", "pilier-1"), L.getLabel("zones", "remblais")]; });
+  verif("pilier en L touché : son nom et le terrain au-dessus ; dans son creux, rien", dits[0].indexOf(noms[0] + " · Niveau 0 · environ") === 0 && dits[1].indexOf(noms[0]) < 0, dits);
+  verif("comblé touché : son nom", dits[2].indexOf(noms[1] + " · Niveau 0 ·") === 0, dits);
+  await capture(p, "d2-dessus");
+  await p.evaluate(function () { document.querySelector("[data-bloc='recadrer']").click(); });
+  if (CAPTURES) {        // la salle de près : pas de geste qui la vise à coup sûr, on la cherche au doigt
+    for (let i = 0; i < 12; i++) {
+      const g = R.vers(S0), a = await vers(p, g.d, g.e, n0.zPlafond), r = await p.evaluate(function () { const q = document.querySelector(".kta-bloc-vue").getBoundingClientRect(); return { x: q.left + q.width / 2, y: q.top + q.height / 2 }; });
+      await p.keyboard.down("Shift");
+      await p.mouse.move(r.x, r.y); await p.mouse.down(); await p.mouse.move(r.x + (r.x - a.x), r.y + (r.y - a.y), { steps: 3 }); await p.mouse.up();
+      await p.keyboard.up("Shift");
+      if (i < 9) await p.mouse.wheel(0, -260);
+      await p.waitForTimeout(80);
+    }
+    await capture(p, "d3-salle");
+    await p.evaluate(function () { document.querySelector("[data-bloc='recadrer']").click(); });
+  }
+  await regler(p, "coupe", 0);
+  await capture(p, "d4-ab");
+  verif("curseur sur A-B : la coupe s'ouvre à la ligne", await texte(p, ".kta-bloc-curseur output") === "A-B" && (await etatBloc(p)).scene.coupe === 0);
+  await fermerBloc(p);
+  // Ce qui est masqué sur la carte l'est ici ; le filtre des niveaux, non.
+  const tri = async function (f) { await p.evaluate(f); await p.click(COUPE + " [data-coupe='bloc']"); await fini(p); const x = await etatBloc(p); await fermerBloc(p); return x.niveaux.map(function (n) { return n.objets.map(function (o) { return o.type; }); }); };
+  const sans = await tri(function () { window._ktaRuntimeFilters = Object.assign({}, window._ktaRuntimeFilters, { structTypes: new Set(["mur", "front-1"]) }); });
+  verif("piliers masqués sur la carte : absents du bloc, le reste y est", !JSON.stringify(sans).includes("pilier-1") && JSON.stringify(sans).includes("front-1") && JSON.stringify(sans).includes("mur") && JSON.stringify(sans).includes("eau"), sans);
+  // Relevé en structures seules : plus aucun tracé, le bloc s'ouvre quand même.
+  await p.evaluate(function () { window._ktaRuntimeFilters.structTypes = null; window.setRoads([]); const x = document.querySelector(".kta-coupe-racine [data-coupe='quitter']"); if (x) x.click(); });
+  await p.waitForTimeout(500);
+  await voirCoupe(p, PLAN);
+  await voirBloc(p, true);
+  e = await etatBloc(p);
+  verif("relevé sans tracé, en structures seules : le bloc s'ouvre", !!e && e.pret && e.niveaux.every(function (n) { return n.pieces === 0; }) && e.scene.triangles > 5000 && par(0, "structures", "pilier-1").length === 15, e && e.niveaux.map(function (n) { return [n.pieces, n.objets.length]; }));
+  await fermer(s);
+}
+
 async function bloc(navig, fermer) {
   console.log("— B : le bloc —");
   const s = await pretPourBloc(navig), p = s.page, avantBloc = s.etat.url.length, R = repere();
@@ -338,7 +429,7 @@ async function bloc(navig, fermer) {
   verif("l'écran dit : niveaux à plat, épaisseurs approximatives", /Niveaux posés à plat, à la profondeur saisie/.test(await texte(p, ".kta-bloc-reserve")) && /ne juge jamais de la solidité/.test(await texte(p, ".kta-bloc-reserve")));
   verif("forages reçus : rien ne dit qu'ils manquent", !/non reçus/.test(await texte(p, ".kta-bloc-legende")) && !/sans forages/.test(await texte(p, ".kta-bloc-notes")));
   verif("légende : une couleur par niveau, celles de la coupe", await p.evaluate(function () {
-    const l = Array.from(document.querySelectorAll(".kta-bloc-legende li")), c = function (e) { return getComputedStyle(e.querySelector(".kta-coupe-cle")).backgroundColor; };
+    const l = Array.from(document.querySelectorAll(".kta-bloc-legende li")).filter(function (e) { return e.querySelector(".kta-coupe-cle"); }), c = function (e) { return getComputedStyle(e.querySelector(".kta-coupe-cle")).backgroundColor; };
     const coupe = Array.from(document.querySelectorAll(".kta-coupe-racine .kta-coupe-legende li")).filter(function (e) { return /niveau/i.test(e.textContent); });
     return l.length === 2 && c(l[0]) !== c(l[1]) && /Niveau 0/.test(l[0].textContent) && l.every(function (x, i) { return c(x) === c(coupe[i]); });
   }));
@@ -747,6 +838,34 @@ async function dense(navig, fermer) {
   await fermer(s);
 }
 
+// Carrière de plusieurs milliers de piliers : le bloc s'ouvre, se touche et reste léger de loin.
+async function piliers(navig, fermer) {
+  console.log("— S : des milliers de piliers —");
+  const s = await pretPourBloc(navig, { taille: { width: 1366, height: 1024 } }), p = s.page;
+  const nb = await p.evaluate(function () {
+    const l = [];
+    for (let i = 0; i < 90; i++) for (let j = 0; j < 50; j++) {
+      const cx = 250 + i * 39, cy = 200 + j * 37;
+      l.push({ uid: "st_bt_" + i + "_" + j, type: i % 3 ? "pilier-1" : "pilier-2", level: (i + j) % 4 ? 0 : -1,
+        points: Array.from({ length: 16 }, function (_, k) { const r = k % 2 ? 9 : 12; return { x: cx + r * Math.cos(k / 8 * Math.PI), y: cy + r * Math.sin(k / 8 * Math.PI) }; }) });
+    }
+    window.setStructures(l);
+    const x = document.querySelector(".kta-coupe-racine [data-coupe='quitter']"); if (x) x.click();
+    return l.length;
+  });
+  await p.waitForTimeout(600);
+  await p.evaluate(function () { window.__long = []; new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { window.__long.push(Math.round(e.duration)); }); }).observe({ entryTypes: ["longtask"] }); }).catch(function () { /* WebKit : pas de longtask */ });
+  await voirCoupe(p, PLAN);
+  const coupe = await p.evaluate(function () { const x = window.__long; window.__long = []; return x; });
+  await voirBloc(p, true);
+  const bloc2 = await p.evaluate(function () { return window.__long; }), e = await etatBloc(p);
+  console.log("  · " + nb + " piliers · triangles au départ " + e.scene.triangles + " · plus long calcul : coupe " + Math.max.apply(null, coupe.concat(0)) + " ms, bloc " + Math.max.apply(null, bloc2.concat(0)) + " ms");
+  verif("tous les piliers sont là, à leur niveau", e.pret && e.niveaux.reduce(function (a, n) { return a + n.objets.length; }, 0) === nb && e.niveaux.every(function (n) { return n.objets.length > 500; }), e.niveaux.map(function (n) { return n.objets.length; }));
+  verif("moins de 500 000 triangles au départ", e.scene.triangles < 500000, e.scene.triangles);
+  await capture(p, "s1-piliers");
+  await fermer(s);
+}
+
 const MESURE = function (sel) {
   const hors = [], petits = [], racine = document.querySelector(sel);
   racine.querySelectorAll("button, p, li, label, output, canvas, .kta-bloc-compte").forEach(function (e) {
@@ -780,7 +899,7 @@ async function ecrans(navig, fermer) {
   for (const theme of ["dark", "light"]) {
     const s = await pretPourBloc(navig, { ls: { "myktamap_theme_v1": theme } }), p = s.page;
     await p.evaluate(function (t) { if (window.ThemeManager && window.ThemeManager.set) window.ThemeManager.set(t); }, theme);
-    await voirBloc(p);
+    await voirBloc(p, true);
     const clair = await p.evaluate(function () { return document.documentElement.classList.contains("kta-theme-light"); });
     verif("thème " + theme + " en place", clair === (theme === "light"));
     for (const nom in tailles) {
@@ -820,7 +939,7 @@ async function jouer(navig) {
   const erreurs = [];
   photoJpeg = photoJpeg || await fabriquerPhoto(navig);
   const fermer = async function (s) { erreurs.push.apply(erreurs, s.etat.erreurs.concat(s.etat.autres)); await s.ctx.close(); };
-  for (const partie of [manques, bloc, gestes, ouvert, pannes, attente, memoire, dense, ecrans]) {
+  for (const partie of [manques, depart, bloc, gestes, ouvert, pannes, attente, memoire, dense, piliers, ecrans]) {
     if (process.env.PARTIE && process.env.PARTIE.split(",").indexOf(partie.name) < 0) continue;
     try { await partie(navig, fermer); } catch (e) { verif(partie.name + " interrompu : " + (e && e.stack || e), false); }
   }

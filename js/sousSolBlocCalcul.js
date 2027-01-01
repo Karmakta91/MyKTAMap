@@ -5,7 +5,8 @@
  */
 
 // sousSolBlocCalcul.js — « Bloc de terrain » (outil Sous-sol) : le calcul, sans écran, sans three.js, sans réseau.
-// Expose window.KtaBlocCalcul : cadre, dedans, rectangle, pixel, grille, solA, profil, plancher, terrain, flancs, face, galeries, toucherGalerie, troncons, nord.
+// Expose window.KtaBlocCalcul : cadre, dedans, rectangle, pixel, grille, solA, profil, plancher, terrain, flancs, face, galeries, volumes, toucherGalerie,
+//   dansAnneau, troncons, forageMontre, nord.
 // Repère de la ligne A-B, en mètres : `d` le long de la ligne depuis A, `e` à côté (positif à gauche de A vers B), `z` altitude.
 // Scène : x = d, y = z - base, z = -e. Le côté ouvert (`e` plus petit que la coupe) est donc celui de l'observateur, A à sa gauche
 //   comme sur la coupe 2D.
@@ -20,6 +21,7 @@
   const MARGE_MIN = 40;         // m de terrain autour du réseau
   const COTE_MIN = 60;          // m de terrain au moins de chaque côté de la ligne
   const MAILLES = 320;          // au plus sur un côté : ~200 000 triangles, le relief garde ses formes
+  const BASSE = 0.12;           // part de la hauteur du niveau : galerie au milieu de piliers, réduite à son sol
   const FORAGE_PART = 0.12;     // un forage descend au plus d'autant (part du grand côté) sous le reste : plus bas, il est coupé
 
   // Terrain à montrer : toute la ligne et tout le réseau, avec une marge. `pieces` = [[[d, e]…]…] tous niveaux confondus.
@@ -171,10 +173,11 @@
   // Galeries d'un niveau, à plat, à leur largeur et à leur hauteur vraies → { pos, norm, dessus (sommets du dessus, en tête), ecart }.
   // `ecart` : par sommet, la direction (x, z de la scène) où le pousser pour élargir sa galerie à l'écran, vue de très loin. De loin, le
   // dessus suffit : les côtés ne sont pas dessinés.
-  function galeries(pieces, zSol, zPlafond, base) {
+  // `basse` : une bande au sol, au milieu de piliers qu'un volume cacherait (le mode Mixte de la vue 3D).
+  function galeries(pieces, zSol, zPlafond, base, basse) {
     let sommets = 0;
     pieces.forEach(function (p) { if (p.length >= 3) sommets += (p.length - 2) * 3 + p.length * 6; });
-    const pos = new Float32Array(sommets * 3), norm = new Float32Array(sommets * 3), ecart = new Float32Array(sommets * 2), y0 = zSol - base, y1 = zPlafond - base, l = [];
+    const pos = new Float32Array(sommets * 3), norm = new Float32Array(sommets * 3), ecart = new Float32Array(sommets * 2), y0 = zSol - base, y1 = y0 + (zPlafond - zSol) * (basse ? BASSE : 1), l = [];
     let k = 0;
     const poser = function (p, i, y, nx, ny, nz) {
       const q = p.pts[i], v = p.vers[i];
@@ -200,6 +203,39 @@
     });
     return { pos: pos, norm: norm, dessus: dessus, ecart: ecart };
   }
+  // Structures et zones d'un niveau, à plat : chaque objet { anneaux [[[d, e]…]…], bas, haut (parts de la hauteur du niveau), dessus (m ajoutés,
+  // pour qu'un dessus ne scintille pas avec celui d'une galerie) } devient un volume droit → { pos, norm, rang (objet de chaque sommet),
+  // dessus (sommets du dessus, en tête), contour (arêtes des structures, le trait noir de la carte) }. `trianguler(anneau)` → [[i, j, k]…] : un contour peut être creux.
+  function volumes(objets, zSol, zPlafond, base, trianguler) {
+    const pos = [], norm = [], rang = [], h = zPlafond - zSol, l = [];
+    const poser = function (q, y, nx, ny, nz, i) { pos.push(q[0], y, -q[1]); norm.push(nx, ny, nz); rang.push(i); };
+    objets.forEach(function (o, i) {
+      const y0 = zSol - base + o.bas * h, y1 = zSol - base + o.haut * h + (o.dessus || 0);
+      o.anneaux.forEach(function (brut) {
+        const a = brut[0], z = brut[brut.length - 1], ferme = brut.length > 3 && Math.hypot(a[0] - z[0], a[1] - z[1]) < 1e-6, pts = ferme ? brut.slice(0, -1) : brut;
+        if (pts.length < 3) return;
+        let aire = 0;
+        pts.forEach(function (p, j) { const q = pts[(j + 1) % pts.length]; aire += p[0] * q[1] - q[0] * p[1]; });
+        if (Math.abs(aire) < 1e-4) return;
+        const r = aire < 0 ? pts.slice().reverse() : pts;
+        trianguler(r).forEach(function (t) { t.forEach(function (j) { poser(r[j], y1, 0, 1, 0, i); }); });
+        l.push({ r: r, y0: y0, y1: y1, i: i });
+      });
+    });
+    const dessus = pos.length / 3, contour = [];
+    l.forEach(function (x) {
+      const trait = objets[x.i].genre === "structures", angles = x.r.length <= 8;
+      x.r.forEach(function (a, j) {
+        const b = x.r[(j + 1) % x.r.length], dd = b[0] - a[0], de = b[1] - a[1], g = Math.hypot(dd, de);
+        if (g < 1e-9) return;
+        if (trait) contour.push(a[0], x.y1, -a[1], b[0], x.y1, -b[1]);
+        if (trait && angles) contour.push(a[0], x.y0, -a[1], a[0], x.y1, -a[1]);
+        const nx = de / g, nz = dd / g, p = function (q, y) { poser(q, y, nx, 0, nz, x.i); };
+        p(a, x.y0); p(b, x.y0); p(a, x.y1); p(b, x.y0); p(b, x.y1); p(a, x.y1);
+      });
+    });
+    return { pos: new Float32Array(pos), norm: new Float32Array(norm), rang: rang, dessus: dessus, contour: new Float32Array(contour) };
+  }
   // Un tronçon (quatre coins) s'élargit en travers, jamais en long ; une autre pièce, depuis son centre.
   function _versDehors(p) {
     const n = p.length, un = function (x, y) { const g = Math.hypot(x, y); return g > 1e-9 ? [x / g, y / g] : [0, 0]; };
@@ -213,6 +249,13 @@
       r[i] = [-v[0], -v[1]]; r[(i + 1) % 4] = v;
     });
     return r;
+  }
+  function dansAnneau(p, d, e) {
+    let dans = false;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+      if ((p[i][1] > e) !== (p[j][1] > e) && d < (p[j][0] - p[i][0]) * (e - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) dans = !dans;
+    }
+    return dans;
   }
   // Distance (m) de (d, e) à la pièce la plus proche, 0 dedans ; null au-delà de `tol`.
   function toucherGalerie(pieces, d, e, tol) {
@@ -259,6 +302,6 @@
 
   window.KtaBlocCalcul = {
     cadre: cadre, dedans: dedans, rectangle: rectangle, pixel: pixel, grille: grille, solA: solA, profil: profil, plancher: plancher,
-    terrain: terrain, flancs: flancs, face: face, galeries: galeries, toucherGalerie: toucherGalerie, troncons: troncons, forageMontre: forageMontre, nord: nord
+    terrain: terrain, flancs: flancs, face: face, galeries: galeries, volumes: volumes, toucherGalerie: toucherGalerie, dansAnneau: dansAnneau, troncons: troncons, forageMontre: forageMontre, nord: nord
   };
 })();

@@ -10,7 +10,7 @@
 //   prendre(o), centrer(ll, zoom), recu(), calageChange(), profondeursChangees(), etat().
 //   hote = { map, bande, ecran, versGps(ll), versCarte({ lat, lon }), res(), garde(), attente(), progression() (son HTML), erreur(), coches(), replie(), refaire(),
 //   surPoints() (repères et crédit), remesurer(), zone(centre, m) → zone à chercher, chercher(zone), envoi(zone) → texte, fiche(o),
-//   surAltitude(), plan? }. `plan` (carte d'un plan calé) = { sols() → [{ niveau, sol }], multi(), pieces(niveau) → [[[x, y]…]] | null
+//   surAltitude(), plan? }. `plan` (carte d'un plan calé) = { sols() → [{ niveau, sol }], multi(), pieces(niveau) → [[[x, y]…]] | null, objets(niveau) (structures et zones, sousSolPlan.js), tubes(niveau) → { pieces, dedans(x, y) }
 //   sans échelle (même réseau, même tableau), px(ll), gps(x, y), point() → LatLng | null, definirPoint(ll) }.
 // Trois formes, une classe sur `ecran` (CSS) : "deux" (à côté de la carte), "plein" (coupe seule), "carte" (carte entière).
 // Aucune requête ici : KtaSousSol.profil, .altitude et .couches, derrière sa porte. 🔒 Rien ne part avant « Voir la coupe » ;
@@ -615,19 +615,29 @@
   function _montrer(bande) { const x = _contenu(); V.montrer(bande, x.D, x.o); }
 
   // ── Bloc de terrain (sousSolBloc.js) ──────────
-  let _reseau = null;           // { a, b, par: Map(pièces du plan → pièces dans le repère de la ligne) }
-  function _piecesLigne(X, niveau) {
+  let _reseau = null;           // { a, b, par: Map(pièces ou objets du plan → les mêmes dans le repère de la ligne) }
+  function _surLigne(X, l, f) {
     if (!_reseau || _reseau.a !== _a || _reseau.b !== _b) _reseau = { a: _a, b: _b, par: new WeakMap() };
-    const l = _h.plan.pieces(niveau), vers = function (p) { const q = X.projeter(_h.plan.gps(p[0], p[1])); return [q.d, q.e]; };
-    if (!_reseau.par.has(l)) _reseau.par.set(l, l.map(function (pts) { return pts.map(vers); }));
+    const plan = _h.plan, vers = function (pts) { return pts.map(function (p) { const q = X.projeter(plan.gps(p[0], p[1])); return [q.d, q.e]; }); };
+    if (!_reseau.par.has(l)) _reseau.par.set(l, l.map(function (x) { return f(x, vers); }));
     return _reseau.par.get(l);
+  }
+  function _piecesLigne(X, niveau) { return _surLigne(X, _h.plan.pieces(niveau), function (pts, vers) { return vers(pts); }); }
+  function _objetsLigne(X, niveau) { return _surLigne(X, _h.plan.objets(niveau), function (o, vers) { return Object.assign({}, o, { anneaux: o.anneaux.map(vers) }); }); }
+  // Galeries hors des salles à piliers → { pieces, objets : par objet du niveau, son centre est-il dans l'une d'elles ? }.
+  function _tubesLigne(X, niveau) {
+    const t = _h.plan.tubes(niveau);
+    return { pieces: _surLigne(X, t.pieces, function (pts, vers) { return vers(pts); }), objets: _h.plan.objets(niveau).map(function (o) {
+      const pts = o.anneaux[0], n = pts.length, c = pts.reduce(function (a, p) { return [a[0] + p[0] / n, a[1] + p[1] / n]; }, [0, 0]);
+      return t.dedans(c[0], c[1]);
+    }) };
   }
   function _manqueBloc() {
     const g = _etatGaleries();
     if (!g) return "plan";
     if (!g.ok) return g.manque;
     if (!_solConnu() || _sol.z === null) return "sol";
-    return _h.plan.sols().some(function (n) { return _h.plan.pieces(n.niveau).length; }) ? null : "galeries";
+    return _h.plan.sols().some(function (n) { return _h.plan.pieces(n.niveau).length || _h.plan.objets(n.niveau).length; }) ? null : "galeries";
   }
   // Tous les forages reçus, dans le repère de la ligne ; aucun si leur calque est masqué.
   function _foragesBloc(X) {
@@ -658,6 +668,8 @@
       dateIgn: function () { return _profil.date; },
       niveaux: function () { return _niveaux(_calcul()); },
       pieces: function (n) { return _piecesLigne(X, n); },
+      objets: function (n) { return _objetsLigne(X, n); },
+      tubes: function (n) { return _tubesLigne(X, n); },
       forages: function () { return _foragesBloc(X); },
       // Couches demandées et pas (ou mal) reçues ; un calque masqué est un choix, pas un manque.
       foragesManquent: function () { const c = _couchesIci(); return h.coches().forages && (!c || !!c.erreur); },

@@ -88,8 +88,10 @@ s'arrête au plafond de la galerie (son sol plus la hauteur du niveau).
 Décisions du 31/12/2026, sur maquette validée. But : comprendre le réseau sous le relief, pas repérer des creux.
 
 1. **« Voir en 3D » dans la coupe**, sur un plan calé dont les profondeurs sont saisies et le point choisi ; sinon une phrase dit ce qui manque.
-2. **Relief ombré d'office**, photo aérienne en option. Vraies proportions au départ, curseurs de hauteur et de transparence.
-3. **Une couleur par niveau**, celles de la coupe ; galeries visibles du côté ouvert. Toucher une galerie donne son niveau et l'épaisseur approximative de terrain.
+2. **Relief ombré d'office**, photo aérienne en option. Au départ (01/01/2027, après essai) : bloc entier, 35 % de transparence, hauteurs ×2, et c'est
+   écrit sur la scène ; curseurs de coupe, de transparence et de hauteur (×1 : vraies proportions).
+3. **Une couleur par niveau**, celles de la coupe ; galeries visibles du côté ouvert. Structures et zones aux couleurs de la carte (01/01/2027), comme le mode
+   Mixte de la vue 3D : piliers dressés, galeries réduites à leur sol dans les salles. Toucher un objet donne son nom, son niveau et l'épaisseur approximative de terrain.
 4. **Niveaux posés à plat, à la profondeur saisie**, et c'est écrit sur la scène.
 5. **Forages en colonnes**, avec leurs vraies couches. Jamais de couche supposée en volume : elle passerait pour vraie.
    Du côté ouvert, seulement ceux à l'écart choisi de la tranche montrée ; tous côté terrain, et tous quand le bloc est fermé.

@@ -82,6 +82,20 @@ t("flancs : les quatre côtés", K.flancs(g, base).length === 2 * ((g.n - 1) + (
 const piece = [[100, 10], [140, 10], [140, 13], [100, 13]], horaire = piece.slice().reverse(), G1 = K.galeries([piece], 70, 72, 50), G2 = K.galeries([horaire], 70, 72, 50);
 const hauteurs = function (x) { return Array.from(new Set(Array.from({ length: x.pos.length / 3 }, function (_, i) { return x.pos[3 * i + 1]; }))).sort().join(); };
 t("galerie : à plat, du sol au plafond du niveau, dessus d'abord", hauteurs(G1) === "20,22" && G1.dessus === 6 && Array.from({ length: 6 }, function (_, i) { return G1.pos[3 * i + 1]; }).every(function (y) { return y === 22; }));
+// ── Structures et zones ──────────
+const eventail = function (r) { return r.slice(2).map(function (q, i) { return [0, i + 1, i + 2]; }); };
+const objet = function (plus) { return Object.assign({ genre: "structures", anneaux: [[[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]]], bas: 0, haut: 1, dessus: 0.5 }, plus); };
+const V1 = K.volumes([objet(), objet({ genre: "zones", haut: 0.25, dessus: 0, anneaux: [[[9, 9], [9, 12], [12, 12]], [[20, 0], [21, 0]]] })], 70, 78, 50, eventail);
+const ysDe = function (v, r) { return Array.from(new Set(v.rang.map(function (x, i) { return x === r ? v.pos[3 * i + 1] : null; }).filter(function (y) { return y !== null; }))).sort().join(); };
+t("structure : du sol au plafond du niveau ; zone : à sa part de la hauteur", ysDe(V1, 0) === "20,28.5" && ysDe(V1, 1) === "20,22", [ysDe(V1, 0), ysDe(V1, 1)]);
+t("volumes : dessus d'abord, contour refermé compté une fois, moins de trois points : rien", V1.dessus === 9 && V1.pos.length / 3 === 9 + 24 + 18 && V1.rang.length === V1.pos.length / 3, [V1.dessus, V1.pos.length / 3]);
+t("volumes : faces tournées vers l'extérieur, même contour à l'envers", [V1, K.volumes([objet({ anneaux: [[[0, 4], [4, 4], [4, 0], [0, 0]]] })], 70, 78, 50, eventail)].every(function (v) {
+  return v.rang.every(function (r, i) { return r || i < v.dessus || v.norm[3 * i] * (v.pos[3 * i] - 2) + v.norm[3 * i + 2] * (v.pos[3 * i + 2] + 2) > 0; }); }));
+t("contour noir : les structures seules", V1.contour.length === 4 * 12 && K.volumes([objet({ genre: "zones" })], 70, 78, 50, eventail).contour.length === 0, V1.contour.length);
+const Lc = [[0, 0], [12, 0], [12, 4], [4, 4], [4, 12], [0, 12]];
+t("dans un contour creux : le creux est dehors", K.dansAnneau(Lc, 2, 10) && K.dansAnneau(Lc, 10, 2) && !K.dansAnneau(Lc, 10, 10));
+const G3 = K.galeries([piece], 70, 72, 50, true);
+t("galerie d'une salle à piliers : une bande au sol", Math.max.apply(null, Array.from({ length: G3.pos.length / 3 }, function (_, i) { return G3.pos[3 * i + 1]; })) < 20.5 && G3.pos.length === G1.pos.length);
 const dehors = function (x) { return Array.from({ length: x.pos.length / 3 - x.dessus }, function (_, i) { return x.dessus + i; }).every(function (i) { return x.norm[3 * i] * (x.pos[3 * i] - 120) + x.norm[3 * i + 2] * (x.pos[3 * i + 2] + 11.5) > 0; }); };
 t("côtés éclairés de l'extérieur, quel que soit le sens de la pièce", dehors(G1) && dehors(G2));
 t("élargie à l'écran : en travers seulement, vers l'extérieur", Array.from({ length: G1.pos.length / 3 }, function (_, i) { return i; }).every(function (i) {

@@ -4,11 +4,12 @@
  * Usage commercial interdit sans accord ecrit prealable. Voir LICENSE.
  */
 
-// sousSolBloc.js — « Bloc de terrain » (outil Sous-sol) : le terrain en 3D ouvert le long de la ligne A-B d'une coupe, galeries dessous.
+// sousSolBloc.js — « Bloc de terrain » (outil Sous-sol) : le terrain en 3D ouvert le long de la ligne A-B d'une coupe, galeries, structures et zones dessous.
 //   Bouton et ce qui part (dans la coupe), demande du relief, fenêtre, réglages, étiquettes, coupe 2D sous le bloc, photo.
 // Expose window.KtaSousSolBloc : panneauHtml(h), ouvrir(h), fermer(), oublier(), ouvert(), etat().
 //   h (sousSolCoupe.js > _hoteBloc) = { cle, X (axe de la ligne), manque : clé de ce qui empêche le bloc | null, relief : source de la coupe,
-//   niveaux() → [{ niveau, rang, zSol, zPlafond }], pieces(niveau) → [[[d, e]…]…], auRge(signal) → Promise(appliquer), forages() → [{ o, d, e,
+//   niveaux() → [{ niveau, rang, zSol, zPlafond }], pieces(niveau) → [[[d, e]…]…], objets(niveau) (structures et zones, sousSolPlan.js, anneaux
+//   en [d, e]), tubes(niveau) → { pieces, objets } (hors des salles à piliers), auRge(signal) → Promise(appliquer), forages() → [{ o, d, e,
 //   prof, passes, rangs, sol }], foragesManquent() (BRGM en panne), ecart (m), coupe(e, profil(), entier) → { D, T, fond }, nom(niveau), dateIgn() }.
 // ⚠️ contrat (décision produit) : un seul relief à l'écran. Le bloc prend celui de la coupe ; si le LiDAR HD manque quelque part dans le
 //   bloc, bloc ET coupe passent au RGE ALTI, et c'est dit. La coupe 2D reste sous le bloc.
@@ -29,6 +30,7 @@
   const FORAGES_MAX = 150, NOMS_MAX = 8;
   const ECART_ALTITUDE_M = 12;      // altitude du BRGM plus loin du relief : le forage est posé sur le relief (même règle que la coupe)
   const HAUTEURS_MAX = 5;
+  const DEPART = { transparence: 35, hauteurs: 2 };      // décision produit : le bloc s'ouvre entier, réseau lisible au travers
   const PHOTO_PX = 2048;            // grand côté de la photo drapée
   const LENT_MS = 8000;             // rien reçu depuis : l'écran dit que la réponse tarde
 
@@ -50,9 +52,11 @@
 
   // ── Terrain à montrer, et ce qui part ──────────
   function _preparer(h) {
-    const pieces = h.niveaux().map(function (n) { return { niveau: n.niveau, l: h.pieces(n.niveau) }; });
-    if (_cadre && _cadre.ligne === h.cle && _cadre.pieces.length === pieces.length && pieces.every(function (p, i) { return p.l === _cadre.pieces[i].l; })) return _cadre;
-    const c = K.cadre(h.X.L, [].concat.apply([], pieces.map(function (p) { return p.l; })));
+    const pieces = h.niveaux().map(function (n) { return { niveau: n.niveau, l: h.pieces(n.niveau), o: h.objets(n.niveau) }; });
+    if (_cadre && _cadre.ligne === h.cle && _cadre.pieces.length === pieces.length && pieces.every(function (p, i) { return p.l === _cadre.pieces[i].l && p.o === _cadre.pieces[i].o; })) return _cadre;
+    const tout = [];
+    pieces.forEach(function (p) { p.l.forEach(function (x) { tout.push(x); }); p.o.forEach(function (x) { x.anneaux.forEach(function (a) { tout.push(a); }); }); });
+    const c = K.cadre(h.X.L, tout);
     _cadre = { ligne: h.cle, pieces: pieces, c: c, cle: h.cle + "|" + [c.d0, c.d1, c.e0, c.e1].map(Math.round).join() };
     return _cadre;
   }
@@ -92,9 +96,13 @@
       '<canvas class="kta-bloc-coupe" role="img"></canvas>' +
       '<div class="kta-bloc-reglages"></div></div>';
   }
+  function _pasCoupe(c) { return Math.max(1, Math.round((c.e1 - c.e0) / 200)); }
+  // Curseur au minimum : rien n'est retiré. La coupe 2D reste alors celle de la ligne, pas celle du bord du bloc.
+  function _entier(v, x) { return x <= v.G.c.e0 + _pasCoupe(v.G.c); }
+  function _tranche2d(v) { return _entier(v, v.e) ? 0 : v.e; }
   function _reglagesHtml(v) {
-    const c = v.G.c, pas = Math.max(1, Math.round((c.e1 - c.e0) / 200)), borne = function (x) { return Math.trunc(x / pas) * pas; };
-    return '<div class="kta-bloc-curseurs">' + _curseur("coupe", borne(c.e0), borne(c.e1), pas, 0) + _curseur("transparence", 0, 90, 5, 50) + _curseur("hauteurs", 1, HAUTEURS_MAX, 0.5, 1) + "</div>" +
+    const c = v.G.c, pas = _pasCoupe(c), borne = function (x) { return Math.trunc(x / pas) * pas; };
+    return '<div class="kta-bloc-curseurs">' + _curseur("coupe", borne(c.e0), borne(c.e1), pas, v.e) + _curseur("transparence", 0, 90, 5, DEPART.transparence) + _curseur("hauteurs", 1, HAUTEURS_MAX, 0.5, DEPART.hauteurs) + "</div>" +
       '<div class="kta-bloc-boutons">' + _bascule("ouvrir", esc(_t("ouvrirCoupe")), true) + _bascule("photo", F.ico("satellite") + " " + esc(_t("photo")), false) +
         '<div class="kta-bloc-photo-envoi kta-tx-muted">' + esc(_t("photoEnvoi", S.DOMAINES)) + "</div></div>" +
       '<div class="kta-bloc-notes"></div>';
@@ -198,7 +206,12 @@
   // Ce que la scène montre : niveaux, forages du plus proche de la ligne au plus loin.
   function _rassembler(v) {
     const h = v.h, p = _preparer(h), c = p.c, sol = function (d, e) { return K.solA(v.G, d, e); };
-    v.niveaux = h.niveaux().map(function (n, i) { return Object.assign({}, n, { pieces: K.dedans(p.pieces[i].l, c) }); });
+    v.niveaux = h.niveaux().map(function (n, i) {
+      const q = p.pieces[i], pieces = K.dedans(q.l, c), x = q.o.length ? h.tubes(n.niveau) : null, salles = !!x && q.o.some(function (o) { return o.genre === "structures"; });
+      return Object.assign({}, n, { pieces: pieces, tubes: salles ? K.dedans(x.pieces, c) : pieces,
+        // Dans un couloir, une zone posée au sol serait cachée par sa galerie : elle en prend toute la hauteur.
+        objets: q.o.map(function (o, j) { return o.genre === "zones" && x.objets[j] ? Object.assign({}, o, { haut: 1 }) : o; }).filter(function (o) { return K.dedans(o.anneaux, c).length === o.anneaux.length; }) });
+    });
     const l = [];
     h.forages().forEach(function (f) {
       const z = f.d < c.d0 || f.d > c.d1 || f.e < c.e0 || f.e > c.e1 ? null : sol(f.d, f.e);
@@ -229,7 +242,7 @@
     if (avant) avant.replaceWith(cv); else zone.insertBefore(cv, zone.firstChild);
     v.t = _teintes();
     v.base = K.plancher(v.G, v.niveaux, v.forages);
-    v.scene = B.creer({ THREE: v.THREE, canvas: cv, X: v.h.X, G: v.G, base: v.base, niveaux: v.niveaux, forages: v.forages, ecart: v.h.ecart, teintes: v.t,
+    v.scene = B.creer({ THREE: v.THREE, canvas: cv, X: v.h.X, G: v.G, base: v.base, ligne: v.h.X.L, niveaux: v.niveaux, forages: v.forages, ecart: v.h.ecart, teintes: v.t,
       surImage: function () { _placerEtiquettes(v); }, surToucher: function (x, y) { _toucher(v, x, y); },
       surPerte: function (perdue) { if (perdue) _dire(v, _t("perdue"), "relancer", true); else _dire(v, ""); } });
     _dire(v, "");
@@ -238,10 +251,14 @@
   function _remplir(v) {
     _q(v, ".kta-bloc-bas").hidden = false;
     _q(v, ".kta-bloc-recadrer").hidden = false;
+    v.e = Math.trunc(v.G.c.e0 / _pasCoupe(v.G.c)) * _pasCoupe(v.G.c);
     _q(v, ".kta-bloc-legende").innerHTML = v.niveaux.map(function (n) {
       return '<li><i class="kta-coupe-cle" data-jeton="' + n.rang + '"></i>' + esc(v.h.nom(n.niveau)) + "</li>";
-    }).join("") + (v.sansForages ? '<li class="kta-tx-warn">' + esc(_t("sansForages")) + "</li>" : "");
+    }).join("") + '<li class="kta-bloc-grossi"></li>' + (v.sansForages ? '<li class="kta-tx-warn">' + esc(_t("sansForages")) + "</li>" : "");
     _q(v, ".kta-bloc-reglages").innerHTML = _reglagesHtml(v);
+    v.scene.opacite(1 - DEPART.transparence / 100);
+    v.scene.hauteurs(DEPART.hauteurs);
+    _trancher(v);
     _valeurs(v);
     _direNotes(v);
     _replier(v, _coupeRepliee);
@@ -266,14 +283,17 @@
   function _valeurs(v) {
     const dire = function (nom, texte) { const i = _q(v, '[name="kta-bloc-' + nom + '"]'); i.nextElementSibling.textContent = texte; i.setAttribute("aria-valuetext", texte); return Number(i.value); };
     const lire = function (nom) { return Number(_q(v, '[name="kta-bloc-' + nom + '"]').value); };
-    dire("coupe", _ecart(lire("coupe")));
+    dire("coupe", _entier(v, lire("coupe")) ? _t("entier") : _ecart(lire("coupe")));
     dire("transparence", F.nb(lire("transparence")) + " %");
-    dire("hauteurs", "×" + F.nb(lire("hauteurs")));
+    const k = dire("hauteurs", "×" + F.nb(lire("hauteurs"))), g = _q(v, ".kta-bloc-grossi");
+    g.style.display = k === 1 ? "none" : "";
+    g.textContent = _t("grossi", { k: F.nb(k) });
   }
+  function _trancher(v) { v.scene.coupe(_entier(v, v.e) ? v.G.c.e0 : v.e); }
   function _regler(v, i, fini) {
     if (!v.scene || !i.name) return;
     const x = Number(i.value);
-    if (i.name === "kta-bloc-coupe") { if (x !== v.e) { v.e = x; v.scene.coupe(x); _lacherMasque(v); } _demanderCoupe(v, fini); }
+    if (i.name === "kta-bloc-coupe") { if (x !== v.e) { v.e = x; _trancher(v); _lacherMasque(v); } _demanderCoupe(v, fini); }
     else if (i.name === "kta-bloc-transparence") v.scene.opacite(1 - x / 100);
     else if (i.name === "kta-bloc-hauteurs") v.scene.hauteurs(x);
     _valeurs(v);
@@ -314,6 +334,7 @@
     if (e.coupe) v.scene.coupe(e.coupe);
     if (!e.ouvert) v.scene.ouvrir(false);
     if (v.photo && e.photo) v.scene.photo(v.photo.image);
+    v.scene.recadrer();
   }
 
   // ── Photo aérienne ──────────
@@ -364,7 +385,7 @@
     if (!v.image2d) v.image2d = requestAnimationFrame(function () { v.image2d = 0; if (_vue === v && v.scene) _dessinerCoupe(v); });
   }
   function _dessinerCoupe(v) {
-    const x = v.h.coupe(v.e, function () { return K.profil(v.G, v.h.X.L, v.e); }, v.entier);
+    const e = _tranche2d(v), x = v.h.coupe(e, function () { return K.profil(v.G, v.h.X.L, e); }, v.entier);
     v.coupe = x;
     const n = x.D.niveaux.reduce(function (a, y) { return a + y.segments.length; }, 0);
     _q(v, ".kta-bloc-compte").textContent = n ? _t("traversees", { n: F.nb(n) }) : _t("aucuneTraversee");
@@ -403,8 +424,8 @@
   // Les premières de la liste gardent leur place ; une étiquette qui en couvrirait une autre, ou que le bord couperait, se tait.
   function _placerEtiquettes(v) {
     if (!v.scene) return;
-    const zone = _q(v, ".kta-bloc-scene"), l = zone.clientWidth, haut = zone.clientHeight, pris = [], etat = v.scene.etat();
-    v.bouts.forEach(function (x) { x.e = etat.coupe; const z = K.solA(v.G, x.d, x.e); x.cache = z === null || !etat.ouvert; if (z !== null) x.z = z; });
+    const zone = _q(v, ".kta-bloc-scene"), l = zone.clientWidth, haut = zone.clientHeight, pris = [];
+    v.bouts.forEach(function (x) { x.e = _tranche2d(v); const z = K.solA(v.G, x.d, x.e); x.cache = z === null; if (z !== null) x.z = z; });
     v.etiquettes.forEach(function (x) { if (x.f) x.cache = !v.scene.montre(x.f); });
     (v.bulle ? [v.bulle] : []).concat(v.etiquettes.filter(function (x) { return x !== v.bulle; })).forEach(function (x) {
       const p = x.cache ? null : v.scene.vers(x.d, x.e, x.z);
@@ -423,7 +444,8 @@
   function _lireGalerie(v, x) {
     const n = v.niveaux[x.niveau], z = K.solA(v.G, x.d, x.e), nom = v.h.nom(n.niveau), ep = z === null ? null : z - n.zPlafond;
     return { d: x.d, e: x.e, z: z === null || ep < 0 ? n.zPlafond : z, fil: ep > 0 ? { d: x.d, e: x.e, z0: n.zPlafond, z1: z } : null, niveau: n.niveau, ep: ep,
-      texte: ep === null ? _tc("niv.inconnue", { niveau: nom }) : ep <= 0 ? _tc("niv.dehors", { niveau: nom }) : _t("bulle.niveau", { niveau: nom, m: _m(ep) }) };
+      texte: (x.objet === undefined ? "" : n.objets[x.objet].nom + " · ") +
+        (ep === null ? _tc("niv.inconnue", { niveau: nom }) : ep <= 0 ? _tc("niv.dehors", { niveau: nom }) : _t("bulle.niveau", { niveau: nom, m: _m(ep) })) };
   }
   function _lireForage(f, i) {
     const p = i === null || !f.passes ? null : f.passes[i], nom = F.nomDe(f.o), r = p ? f.rangs[i] : null;
@@ -470,7 +492,8 @@
     etat: function () {
       const v = _vue;
       return !v ? null : { pret: !!v.scene, cadre: v.G ? v.G.c : null, grille: v.G ? { n: v.G.n, m: v.G.m, trous: v.G.trous, min: v.G.min, max: v.G.max } : null, base: v.base, e: v.e, relief: v.h.relief,
-        niveaux: (v.niveaux || []).map(function (n) { return { niveau: n.niveau, rang: n.rang, zSol: n.zSol, zPlafond: n.zPlafond, pieces: n.pieces.length }; }),
+        niveaux: (v.niveaux || []).map(function (n) { return { niveau: n.niveau, rang: n.rang, zSol: n.zSol, zPlafond: n.zPlafond, pieces: n.pieces.length, tubes: n.tubes,
+          objets: n.objets.map(function (o) { return { genre: o.genre, type: o.type, haut: o.haut, anneaux: o.anneaux }; }) }; }),
         forages: (v.forages || []).length, colonnes: v.forages, sol: function (d, e) { return K.solA(v.G, d, e); }, lu: v.lu || null, scene: v.scene ? v.scene.etat() : null, coupe: v.coupe ? v.coupe.D : null, notes: v.notes || [] };
     },
     vers: function (d, e, z) { return _vue && _vue.scene ? _vue.scene.vers(d, e, z) : null; }

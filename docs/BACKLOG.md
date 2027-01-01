@@ -134,7 +134,7 @@
 ## Entrant
 
 - **Bloc de terrain (coupe en 3D) : essai sur appareil** — la coupe d'un plan calé s'ouvre en bloc 3D (`docs/ETUDE_SOUS_SOL.md` § Bloc de terrain).
-  Jamais vu sur un vrai iPad ni iPhone : fluidité sur un plan dense, gestes à deux doigts, lecture au téléphone.
+  Vu par KARMA (01/01/2027) : réglages de départ refaits, structures et zones ajoutées. Reste : fluidité sur un plan dense, gestes à deux doigts, téléphone.
   `qui: KARMA · action: sur iPad puis iPhone, tracer une coupe sur un plan calé, « Voir en 3D », tourner, toucher une galerie, mettre la photo
   · fini: validé sur appareil ou défauts listés · depuis: 31/12/2026 · taille: S · id: bloc-terrain-appareil`
 

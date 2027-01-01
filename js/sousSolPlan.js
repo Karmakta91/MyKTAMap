@@ -170,6 +170,63 @@
   // 🔒 La zone cherchée reste _zone() : la place de la ligne n'y change rien.
   function _multi() { return window.APP_CONFIG.multiLevel === true; }
   const _pieces = new WeakMap();
+  // ── Structures et zones d'un niveau, pour le bloc de terrain ──────────
+  // Part de la hauteur du niveau : pleine pour ce qui bouche, le reste posé au sol.
+  const HAUT_ZONE = { remblais: 1, effondrement: 1, inaccessible: 1, eau: 0.2 }, AU_SOL = 0.14;
+  const LIGNE_M = { "mur-ligne": 0.4 }, FRONT_M = 0.3;      // épaisseurs de la vue 3D
+  const _objets = new Map();    // niveau → { cle, l }
+  function _hautZone(z) {
+    if (z.type === "eau" && z.profondeurEau === "noyee") return 1;
+    if (z.type === "masse-sol") return Math.max(AU_SOL, Math.min(1, typeof window.ktaCombleZone === "function" ? window.ktaCombleZone(z) : 0.5));
+    return HAUT_ZONE[z.type] || AU_SOL;
+  }
+  // Ligne épaissie : un rectangle par tronçon, prolongé d'une demi-épaisseur pour fermer les angles.
+  function _epaissir(pts, demi) {
+    const l = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1], g = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (g < 1e-6) continue;
+      const u = (b[0] - a[0]) / g * demi, v = (b[1] - a[1]) / g * demi;
+      l.push([[a[0] - u + v, a[1] - v - u], [b[0] + u + v, b[1] + v - u], [b[0] + u - v, b[1] + v + u], [a[0] - u - v, a[1] - v + u]]);
+    }
+    return l;
+  }
+  // ⚠️ contrat : types et calques masqués sur la carte le sont ici aussi ; le filtre des niveaux, non (le bloc les montre tous).
+  // Même état, même tableau rendu : l'appelant y reconnaît un relevé inchangé.
+  function _objetsDe(n) {
+    const sc = Number(window.APP_CONFIG.scale), f = window._ktaRuntimeFilters || {}, calques = window.dataLayerGroups || {}, niveau = _multi() ? n : null;
+    if (!(sc > 0)) return [];
+    const garder = function (genre, set, session, embarques) {
+      const montre = function (calque) { return function (o) {
+        const c = calque || (o && o.layerId);
+        return !!o && Array.isArray(o.points) && o.points.length > 1 && !(f[set] instanceof Set && !f[set].has(o.type)) && !(c && calques[c] && window.map && !window.map.hasLayer(calques[c])) &&
+          (niveau === null || (genre === "zones" && typeof window.ktaNiveauxObjet === "function" ? window.ktaNiveauxObjet(o).indexOf(niveau) >= 0 : (Number.isInteger(o.level) ? o.level : 0) === niveau));
+      }; };
+      return ((window[session] && window[session]()) || []).filter(montre("editor")).concat(((window[embarques] && window[embarques]()) || []).filter(montre(null)))
+        .map(function (o) { return { genre: genre, o: o }; });
+    };
+    const bruts = garder("zones", "zoneTypes", "getZones", "getAllEmbeddedZones").concat(garder("structures", "structTypes", "getStructures", "getAllEmbeddedStructures"));
+    let h = bruts.length;
+    const mel = function (v) { h = Math.imul(h ^ Math.round(Number(v) * 10 || 0), 16777619); };
+    bruts.forEach(function (x) {
+      const o = x.o, t = String(o.type);
+      for (let i = 0; i < t.length; i++) mel(t.charCodeAt(i));
+      o.points.forEach(function (p) { mel(p.x); mel(p.y); });
+      if (x.genre === "zones") mel(_hautZone(o));
+    });
+    const cle = sc + "|" + h, garde = _objets.get(n);
+    if (garde && garde.cle === cle) return garde.l;
+    const LC = window.LegendCustomization, l = [];
+    bruts.forEach(function (x) {
+      const o = x.o, zone = x.genre === "zones", ligne = !zone && window.isStructurePolylineType(o.type), pts = o.points.map(function (p) { return [Number(p.x), Number(p.y)]; });
+      const anneaux = ligne ? _epaissir(pts, (LIGNE_M[o.type] || FRONT_M) / 2 * sc) : pts.length > 2 ? [pts] : [];
+      if (!anneaux.length || pts.some(function (p) { return !Number.isFinite(p[0] + p[1]); })) return;
+      l.push({ genre: x.genre, type: o.type, anneaux: anneaux, bas: 0, haut: zone ? _hautZone(o) : 1, dessus: zone ? 0.04 : 0.08,
+        couleur: (zone && (o.fillColor || o.color)) || window.ktaSwatchColor(x.genre, o.type) || "#888888", nom: (LC && LC.getLabel(x.genre, o.type)) || String(o.type) });
+    });
+    _objets.set(n, { cle: cle, l: l });
+    return l;
+  }
   const _pourCoupe = {
     get map() { return _map; },
     get bande() { return _bande; },
@@ -199,6 +256,13 @@
         const m = window.KtaGalerie ? window.KtaGalerie.modele(_multi() ? n : null) : null;
         if (m && !_pieces.has(m)) _pieces.set(m, m.pieces.map(function (p) { return p.pts; }));
         return m ? _pieces.get(m) : null;
+      },
+      objets: _objetsDe,
+      // Galeries hors des salles à piliers, comme le mode Mixte de la vue 3D → { pieces, dedans(x, y) }.
+      tubes: function (n) {
+        const m = window.KtaGalerie.modele(_multi() ? n : null, true);
+        if (!_pieces.has(m)) _pieces.set(m, m.pieces.map(function (p) { return p.pts; }));
+        return { pieces: _pieces.get(m), dedans: m.dedans };
       },
       gps: function (x, y) { return _versGps({ lat: _hauteur() - y, lng: x }); },
       px: function (ll) { return { x: ll.lng, y: _hauteur() - ll.lat }; },

@@ -1598,13 +1598,17 @@ galeries, point choisi). Tant qu'elle est active, `_majBande` appelle `K.remplir
 
 ### Bloc de terrain (`js/sousSolBloc*.js`)
 
-« Voir en 3D » dans une coupe posée sur un plan calé : le terrain en bloc, ouvert le long de A-B, galeries dessous. Il aide à comprendre le réseau
+« Voir en 3D » dans une coupe posée sur un plan calé : le terrain en bloc, galeries, structures et zones dessous, à ouvrir le long de A-B. Il aide à comprendre le réseau
 sous le relief ; il ne cherche pas de creux et ne dit rien de la solidité. Consultation seule, rien n'en sort. Décisions : `docs/ETUDE_SOUS_SOL.md`.
 
 - **Repère** : `d` le long de la ligne depuis A, `e` à gauche de A vers B ; scène x = d, y = altitude − bas du bloc, z = −e. Le côté retiré (`e` plus petit
   que la coupe) est celui de l'œil, A à gauche comme en 2D. Le côté retiré n'est pas recalculé : un plan de découpe le cache, la face est refaite.
-- **Terrain montré** (`KtaBlocCalcul.cadre`) : la ligne et tout le réseau avec une marge, 4 km de côté au plus (ou la longueur de la ligne) ; une galerie
-  plus loin n'est pas montrée, et c'est dit.
+- **Terrain montré** (`KtaBlocCalcul.cadre`) : la ligne et tout le réseau avec une marge, 4 km de côté au plus (ou la longueur de la ligne) ; ce qui est
+  plus loin n'est pas montré, et c'est dit.
+- **Structures et zones** (`sousSolPlan.js > _objetsDe`, `KtaBlocCalcul.volumes`) : volumes droits, couleur du canon, contour noir des structures (caché de loin). Les types et
+  calques masqués sur la carte le sont ici ; le filtre des niveaux non, le bloc les montre tous. Un relevé en structures seules suffit à ouvrir le bloc.
+  Salles à piliers : celles du mode Mixte (`KtaGalerie.modele(n, true)`, `tubes` de l'hôte) ; une galerie y est réduite à son sol. Une zone prend la hauteur
+  de son type dans une salle (`_hautZone`), toute celle du niveau dans un couloir, où sa galerie la cacherait.
 - **🔒 Demande** (`KtaSousSol.relief`, `.photo`) : un WMS de la Géoplateforme (`wms-r`), une image de flottants (BIL 32 bits, ~4 Mo) ou un JPEG (1 à 3 Mo), à son tour dans la
   même file que les altitudes (429 compris). Le rectangle est celui du mode plan (`zoneAutour`), appliqué dans le moteur : impossible d'envoyer
   le cadre du réseau. Sa taille est écrite sous le bouton. Photo : à son propre bouton, même rectangle.
@@ -1620,9 +1624,10 @@ sous le relief ; il ne cherche pas de creux et ne dit rien de la solidité. Cons
   le curseur « Coupe ». Un forage masqué ne se touche pas et perd son étiquette. Côté terrain, et bloc fermé : tous. Les galeries restent toutes, des deux côtés.
 - **Coupe sous le bloc** : à « A-B », exactement celle de la carte ; à côté, `sousSolCoupe.js > _coupeA` la recalcule sur le relief déjà reçu, sans requête, avec le même
   dessin (`KtaCoupeDessin.tracer`). Couches supposées redessinées au lâcher du curseur.
-- **Réglages** : place de la coupe, transparence (la face et les flancs suivent), hauteurs de ×1 (vraies proportions, au départ) à ×5, ouvrir ou non, photo. Au téléphone,
+- **Réglages** : place de la coupe, transparence (la face et les flancs suivent), hauteurs de ×1 (vraies proportions) à ×5, ouvrir ou non, photo. Au départ (`sousSolBloc.js > DEPART`,
+  décision produit) : curseur au minimum, 35 %, ×2, écrit en légende. Curseur au minimum = bloc entier : rien n'est retiré, et la coupe 2D reste celle de A-B, tracée sur le sol. Au téléphone,
   derrière « Réglages ».
-- **Toucher** : analytique, sans lancer de rayon sur les triangles ; les niveaux sont plats, le doigt coupe leur plan en un point. L'épaisseur lue va du sol au plafond du niveau.
+- **Toucher** : analytique, sans lancer de rayon sur les triangles ; les niveaux sont plats, le doigt coupe leur plan en un point. Une structure passe avant la zone, la zone avant la galerie. L'épaisseur lue va du sol au plafond du niveau.
 - **Coût** : aucune boucle, une image par geste. De loin, le dessus des galeries seul (`setDrawRange`), élargi par le shader pour rester lisible (`LARGE_MIN_PX`).
   🩸 `liberer` rend le contexte WebGL (`forceContextLoss`) ; sans cela iOS refuse un nouveau contexte après quelques ouvertures. Contexte perdu : « Relancer » refait la
   scène avec les mêmes réglages, sans rien redemander. Le relief reçu, réduit à sa grille, reste tant que la ligne ne change pas.

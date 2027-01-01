@@ -4,12 +4,12 @@
  * Usage commercial interdit sans accord ecrit prealable. Voir LICENSE.
  */
 
-// sousSolBlocScene.js — « Bloc de terrain » (outil Sous-sol) : la scène three.js. Terrain ouvert à la coupe, galeries, forages, gestes.
+// sousSolBlocScene.js — « Bloc de terrain » (outil Sous-sol) : la scène three.js. Terrain ouvert à la coupe, galeries, structures, zones, forages, gestes.
 // Expose window.KtaBlocScene : creer(o) → scène.
-//   o = { THREE, canvas, X (axe de la ligne), G (grille), base (altitude du bas), niveaux [{ rang, zSol, zPlafond, pieces }], forages [{ d, e, tete,
+//   o = { THREE, canvas, X (axe de la ligne), G (grille), base (altitude du bas), niveaux [{ rang, zSol, zPlafond, pieces, tubes (pièces hors des salles à piliers ; `pieces` quand il n'y en a pas), objets }], ligne (longueur de A-B), forages [{ d, e, tete,
 //   prof, passes, rangs }], ecart (m : forages gardés du côté ouvert), teintes, surImage(), surToucher(x, y), surPerte(perdue) }.
 //   scène = { coupe(e), ouvrir(oui), opacite(0…1), hauteurs(k), photo(canvas | null), fil({ d, e, z0, z1 } | null), recadrer(), vers(d, e, z) → { x, y } px |
-//   null derrière l'œil, toucher(x, y) → { niveau (indice), d, e } | { forage, i } | null, montre(forage), redessiner(), etat(), liberer() }.
+//   null derrière l'œil, toucher(x, y) → { niveau (indice), d, e, objet? } | { forage, i } | null, montre(forage), redessiner(), etat(), liberer() }.
 // ⚠️ contrat : une image ne se calcule qu'à la demande (geste, réglage, taille) ; au repos, rien ne tourne.
 // 🩸 `liberer` rend tout à la carte graphique (forceContextLoss, canvas à 0) : iOS garde sinon la mémoire d'un contexte abandonné, et
 //   en refuse un nouveau au bout de quelques ouvertures.
@@ -73,20 +73,48 @@
     const face = poser(new THREE.Mesh(new THREE.BufferGeometry(), matFace), 2);
     const altitudes = poser(lignes(t.lignes, { transparent: true, opacity: 0.22 }), 4), trait = poser(lignes(t.trait), 6);
     trait.position.z = altitudes.position.z = cote / 2000;      // un rien devant la face : dans son plan, les traits scintillent
+    // Place de la ligne sur le sol, vue au travers du terrain quand la coupe est ailleurs.
+    const ab = poser(lignes(t.trait, { depthTest: false }), 7);
+    (function () {
+      const l = K.profil(G, o.ligne, 0), v = [];
+      for (let i = 0; i < l.length - 1; i++) if (l[i].z !== null && l[i + 1].z !== null) v.push(l[i].d, l[i].z - o.base, 0, l[i + 1].d, l[i + 1].z - o.base, 0);
+      ab.geometry.setAttribute("position", attr(new Float32Array(v), 3));
+    })();
     let pasAltitudes = 0;
 
     // ── Galeries ──────────
     // 🩸 Un trait WebGL fait un point de l'écran, soit un demi-pixel sur un téléphone : une galerie vue de loin s'élargit donc elle-même.
     const elargir = { value: 0 };     // m ajoutés de chaque côté
-    const niveaux = o.niveaux.map(function (x) {
-      const g = K.galeries(x.pieces, x.zSol, x.zPlafond, o.base), coul = t.niveaux[x.rang] || t.autre;
-      const mat = new THREE.MeshLambertMaterial({ color: teinte(coul), emissive: teinte(coul), emissiveIntensity: 0.32, side: THREE.DoubleSide }), q = geo(g.pos, g.norm);
+    const niveaux = [], contours = [];
+    const reseau = function (x, pieces, basse) {
+      if (!pieces.length) return;
+      const g = K.galeries(pieces, x.zSol, x.zPlafond, o.base, basse), coul = t.niveaux[x.rang] || t.autre;
+      const fonce = basse ? 0.45 : 1;      // au sol d'une salle : distincte des piliers, souvent de la même teinte
+      const mat = new THREE.MeshLambertMaterial({ color: teinte(coul).multiplyScalar(fonce), emissive: teinte(coul), emissiveIntensity: 0.32 * fonce, side: THREE.DoubleSide }), q = geo(g.pos, g.norm);
       mat.onBeforeCompile = function (sh) {
         sh.uniforms.elargir = elargir;
         sh.vertexShader = "attribute vec2 ecart;\nuniform float elargir;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  transformed.xz += ecart * elargir;");
       };
       q.setAttribute("ecart", attr(g.ecart, 2));
-      return { geo: poser(new THREE.Mesh(q, mat), 0).geometry, dessus: g.dessus, tout: g.pos.length / 3 };
+      niveaux.push({ geo: poser(new THREE.Mesh(q, mat), 0).geometry, dessus: g.dessus, tout: g.pos.length / 3 });
+    };
+    o.niveaux.forEach(function (x) { reseau(x, x.tubes, false); if (x.tubes !== x.pieces) reseau(x, x.pieces, true); });
+    // ── Structures et zones ──────────
+    // Un maillage par niveau, à la couleur du type sur la carte.
+    const anneau = function (r) { return THREE.ShapeUtils.triangulateShape(r.map(function (q) { return new THREE.Vector2(q[0], q[1]); }), []); };
+    o.niveaux.forEach(function (x) {
+      const g = K.volumes(x.objets, x.zSol, x.zPlafond, o.base, anneau);
+      if (!g.pos.length) return;
+      const teintes = x.objets.map(function (q) { return teinte(q.couleur); }), coul = new Float32Array(g.pos.length), q = geo(g.pos, g.norm);
+      g.rang.forEach(function (r, i) { teintes[r].toArray(coul, 3 * i); });
+      q.setAttribute("color", attr(coul, 3));
+      // Un rien en retrait : son contour, dans le même plan, serait haché.
+      poser(new THREE.Mesh(q, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 })), 0);
+      niveaux.push({ geo: q, dessus: g.dessus, tout: g.pos.length / 3 });
+      if (!g.contour.length) return;
+      const c2 = poser(new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x000000 })), 0);
+      c2.geometry.setAttribute("position", attr(g.contour, 3));
+      contours.push(c2);
     });
     const triangles = niveaux.reduce(function (a, x) { return a + x.tout / 3; }, 0);
 
@@ -150,8 +178,12 @@
     function ouvrir(oui) {
       s.ouvert = oui;
       trierForages();
-      face.visible = trait.visible = altitudes.visible = oui;
-      [matSol, matFlanc].forEach(function (m) { m.clippingPlanes = oui ? [plan] : null; m.needsUpdate = true; });
+      ab.visible = !oui || s.coupe !== 0;
+      // Au bord du bloc, la face serait dans le plan du flanc : les deux scintillent.
+      const coupee = oui && s.coupe > c.e0;
+      face.visible = coupee;
+      trait.visible = altitudes.visible = oui;
+      [matSol, matFlanc].forEach(function (m) { m.clippingPlanes = coupee ? [plan] : null; m.needsUpdate = true; });
       redessiner();
     }
     function photo(image) {
@@ -194,7 +226,11 @@
           if (i % N === 0 && j % N === 0) poser(d, e, 0);
         }
       }
-      o.niveaux.forEach(function (x) { x.pieces.forEach(function (p) { p.forEach(function (q) { if (q[1] < e0) poser(q[0], q[1], x.zPlafond - o.base); }); }); });
+      o.niveaux.forEach(function (x) {
+        const garder = function (p) { p.forEach(function (q) { if (q[1] < e0) poser(q[0], q[1], x.zPlafond - o.base); }); };
+        x.pieces.forEach(garder);
+        x.objets.forEach(function (q) { q.anneaux.forEach(garder); });
+      });
       return l;
     }
     // La vue du départ : aussi près que possible, marges gardées pour les étiquettes (haut) et la réserve (bas).
@@ -239,6 +275,7 @@
       s.loin = LARGE_M * parMetre(s.distVue) < (triangles > DENSE ? 4 : 2);
       elargir.value = Math.max(0, (LARGE_MIN_PX / parMetre(s.distVue) - LARGE_M) / 2);
       niveaux.forEach(function (x) { x.geo.setDrawRange(0, s.loin ? x.dessus : x.tout); });
+      contours.forEach(function (x) { x.visible = !s.loin; });     // de loin, le trait noircirait les petits piliers
       rd.render(scene, cam);
       s.images++;
       o.surImage();
@@ -253,11 +290,16 @@
     function toucher(x, y) {
       const v = new THREE.Vector3(x / cv.clientWidth * 2 - 1, 1 - y / cv.clientHeight * 2, 0.5).unproject(cam).sub(cam.position).normalize(), p = cam.position, l = [];
       o.niveaux.forEach(function (n, i) {
-        [n.zPlafond, (n.zPlafond + n.zSol) / 2].forEach(function (z) {
+        [n.zPlafond, (n.zPlafond + n.zSol) / 2, n.zSol].forEach(function (z) {
           const r = ((z - o.base) * s.k - p.y) / v.y;
           if (!(r > 0) || r > cam.far) return;
           const d = p.x + v.x * r, e = -(p.z + v.z * r), m = parMetre(r), pres = K.toucherGalerie(n.pieces, d, e, TOUCHER_PX / m);
           if (pres !== null) l.push({ px: pres * m, r: r, quoi: { niveau: i, d: d, e: e } });
+          // Un pilier passe avant la galerie qu'il coupe, une structure avant la zone qui la porte.
+          n.objets.forEach(function (q, j) {
+            if (z > n.zSol + q.haut * (n.zPlafond - n.zSol) + 0.01 || !q.anneaux.some(function (a) { return K.dansAnneau(a, d, e); })) return;
+            l.push({ px: 0, r: r - (q.genre === "structures" ? 0.02 : 0.01), quoi: { niveau: i, d: d, e: e, objet: j } });
+          });
         });
       });
       colonnes.forEach(function (q) {
