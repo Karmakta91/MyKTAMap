@@ -2714,6 +2714,8 @@ icônes.
   flèche redessinée par la règle commune `@supports (-webkit-hyphens: none)` de `style.css` (sélecteur de l'accueil) :
   le fond du menu s'écrit en `background-color`, le raccourci effacerait la flèche. Choisi au pointeur, le focus revient
   à la vue (les flèches marchent) ; choisi au clavier, le menu le garde et ses lettres restent à la marche (`_brancher`).
+  Au cran Ultra seulement, 🔦 **Place de la lampe** dessous : À la main ou Frontale, deux pastilles exclusives
+  (`getVue3DLampePlace`, `myktamap_v3d_lampe_place_v1`, cet appareil ; `vue3d.md` § Lampe écartée).
   Lignes au sol dessous, Boussole et Mini-carte ensuite, puis Guidage et Fiches ; **Lignes au sol** (`getVue3DLignesSol`, `myktamap_v3d_lignessol_v1`, cet appareil,
   montrées par défaut ; coupées, dans les trois rendus : ni rubans des tracés, ni liseré au sol des galeries, ni ronds
   d'intersection en 3D — l'itinéraire, ses chevrons, les tubes, les filtres ≡, la carte 2D et la mini-carte ne

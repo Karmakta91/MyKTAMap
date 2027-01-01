@@ -35,7 +35,7 @@
     _trackerAttend,
     _urgence, _voirSurCarte, _voisinsPreparer, basculerRendu, basculerSuivi, changerNiveau, incliner, limiterPortee,
     niveauEdition, reglerEstomper, reglerFaisceau, reglerHauteur, reglerLampe, reglerNiveauxVus, reglerPleinJour,
-    reglerCielEau, reglerPoints, reglerPortee, surPlace, zoomer } = V;
+    _majLampePlace, reglerLampePlace, reglerCielEau, reglerPoints, reglerPortee, surPlace, zoomer } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let _ecran, _fermerSansContexte, _permisGreffe, basculerVue, fermer, ouvrir;
   V.aLier.push(function () { ({ _ecran, _fermerSansContexte, _permisGreffe, basculerVue, fermer, ouvrir } = V); });
@@ -2716,6 +2716,7 @@
     const cran = _qualite();
     if (c.value !== cran) c.value = cran;
     e.aideQualite.textContent = _t("vue3d.qualite.aide." + cran);
+    _majLampePlace();
   }
 
   // Lignes au sol montrées (config.js > getVue3DLignesSol, montrées par défaut). ⚠️ contrat : 3D seulement ; les
@@ -2856,6 +2857,7 @@
       return true;
     }
     if (a === "pleinJour") { reglerPleinJour(!_lampeEnVigueur().jour); return true; }
+    if (a === "lampePlace") { reglerLampePlace(b.dataset.lampePlace); return true; }
     if (a === "limiter") { limiterPortee(!_limitee()); return true; }
     if (a === "niveauxVus") { reglerNiveauxVus(b.dataset.niveauxVus); return true; }
     if (a === "cielEau") { reglerCielEau(b.dataset.cielEau); return true; }

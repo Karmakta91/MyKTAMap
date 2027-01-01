@@ -20926,8 +20926,8 @@ async function sectionParoisFines(nav) {
 // ── 73. Lampe écartée de l'œil et ombres portées (js/vue3dOmbres.js ; KTA_V3D_SEUL=ombres, Chromium et WebKit) ───────
 // Relevé FICTIF : un pilier isolé, un couloir de 1,2 m et sa chatière, un bassin. Exigé : l'effet n'existe qu'au cran
 // Ultra, en Mixte et Structures, et se coupe seul (Ultra sans lui : l'image d'Élevé) ; un point du sol caché de la
-// lampe s'assombrit, un point éclairé non ; la lampe, tenue à la main, n'est jamais derrière une paroi et ne
-// saute pas en marchant ; immobile, la carte d'ombre n'est pas refaite, même devant une eau animée ; vue d'en haut,
+// lampe s'assombrit, un point éclairé non ; la lampe, à la main comme frontale, n'est jamais derrière une paroi et ne
+// saute pas en marchant ; sa place se choisit dans la tuile ⚙️, au cran Ultra seulement, et reste retenue ; immobile, la carte d'ombre n'est pas refaite, même devant une eau animée ; vue d'en haut,
 // ni passe ni ombre ; tout est rendu à la fermeture et refait après une perte du contexte.
 const OMBRES_SCENE = function () {
   const P = window.__fxP;
@@ -20987,6 +20987,27 @@ async function sectionOmbres(nav) {
       nom + "Ultra : lampe écartée, carte d'ombre faite, image changée", eUltra.o);
     verifier(eUltra.scene === eEleve.scene, nom + "géométries d'Élevé");
     verifier(Math.hypot(eUltra.o.ecart[0], eUltra.o.ecart[1], eUltra.o.ecart[2]) > 0.4, nom + "à la main : lampe loin de l'œil", eUltra.o);
+    // Place de la lampe, à la tuile ⚙️ : le vrai bouton, l'image, l'appareil ; la main rend l'image d'avant.
+    const tuile = function (place) {
+      return page.evaluate(async function (v) {
+        const l = Array.from(document.querySelectorAll("[data-lampe-place]"));
+        if (v) { l.find(function (b) { return b.dataset.lampePlace === v; }).click(); await window.__fxImages(8); }
+        return { n: l.length, montree: l.length > 0 && !l[0].parentNode.hidden, retenue: window.getVue3DLampePlace(),
+          presses: l.filter(function (b) { return b.getAttribute("aria-pressed") === "true"; }).map(function (b) { return b.dataset.lampePlace; }) };
+      }, place || null);
+    };
+    const p0 = await tuile(), p1 = await tuile("frontale"), front = await cliche(), eFront = await etat();
+    verifier(p0.n === 2 && p0.montree && p0.presses.join() === "main" && p0.retenue === "main", nom + "Ultra : deux places proposées, à la main d'office", p0);
+    verifier(p1.presses.join() === "frontale" && p1.retenue === "frontale" && eFront.o.a === "frontale" && eFront.o.ecart[1] > 0.05 &&
+      Math.abs(eFront.o.ecart[0]) < 0.01 && front.sha !== ultra.sha && front.sha !== eleve.sha, nom + "frontale : au-dessus de l'œil, autre image, retenue", [p1, eFront.o]);
+    await page.evaluate(async function () { window.KtaVue3D.reglerQualite("eleve"); await window.__fxImages(12); });
+    const p2 = await tuile(), elFront = await cliche();
+    verifier(!p2.montree && elFront.sha === eleve.sha, nom + "Élevé : choix caché, image inchangée, au pixel", p2);
+    await ouvrir("ultra", "structures");
+    const p3 = await tuile(), eRouv = await etat();
+    verifier(p3.montree && p3.presses.join() === "frontale" && eRouv.o.a === "frontale", nom + "rouverte : frontale gardée", p3);
+    await tuile("main");
+    verifier((await cliche()).sha === ultra.sha, nom + "retour à la main : même image qu'au départ");
     await regler({ ombres: false, miroir: false });
     const sans = await cliche(), eSans = await etat();
     verifier(eSans.o === null && sans.sha === eleve.sha, nom + "coupé seul : l'image d'Élevé, au pixel", eSans.o);
@@ -21066,7 +21087,8 @@ async function sectionOmbres(nav) {
     await ouvrir("ultra", "structures");
 
     // La lampe jamais derrière une paroi : rien entre l'œil et elle, ni juste après elle ; pas de saut en marchant.
-    {
+    for (const place of ["frontale", "main"]) {
+      await page.evaluate(function (v) { window.KtaVue3D.reglerLampePlace(v); }, place);
       const m = await page.evaluate(async function () {
         const K = window.KtaVue3D, o = { n: 0, dedans: [], saut: 0, min: 9, max: 0, rampe: 0 };
         let av = null;
@@ -21105,9 +21127,9 @@ async function sectionOmbres(nav) {
         }
         return o;
       });
-      verifier(m.dedans.length === 0, nom + "lampe jamais dans une paroi ni derrière (" + m.n + " places)", m.dedans.slice(0, 6));
-      verifier(m.saut < 0.15, nom + "lampe : aucun saut en marchant (" + m.saut.toFixed(3) + " m par pas de 10 cm)", m);
-      verifier(m.min < 0.1 && m.max > 0.4, nom + "lampe : elle se rapproche de l'œil quand la place manque",
+      verifier(m.dedans.length === 0, nom + place + " : lampe jamais dans une paroi ni derrière (" + m.n + " places)", m.dedans.slice(0, 6));
+      verifier(m.saut < 0.15, nom + place + " : aucun saut en marchant (" + m.saut.toFixed(3) + " m par pas de 10 cm)", m);
+      verifier(m.min < 0.1 && m.max > (place === "main" ? 0.4 : 0.1), nom + place + " : elle se rapproche de l'œil quand la place manque",
         [m.min, m.max]);
     }
 

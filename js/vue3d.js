@@ -12,7 +12,7 @@
 //   textures(), mesurer(opts), basculerVue(), basculerSuivi(), basculerRendu(),
 //   reglerQualite("desactive" | "bas" | "moyen" | "eleve" | "ultra"), incliner(deg), zoomer(facteur), panner(dx, dz),
 //   surPlace(), niveauEdition(sens), reglerPortee(m), reglerPoints(m), reglerLampe(%), reglerFaisceau(°),
-//   reglerPleinJour(bool), reglerNiveauxVus("voisins" | "tous" | "mien"), reglerEstomper(bool),
+//   reglerPleinJour(bool), reglerLampePlace("main" | "frontale"), reglerNiveauxVus("voisins" | "tous" | "mien"), reglerEstomper(bool),
 //   changerNiveau(sens), avancer(m), tourner(deg), suivre(), placer(x, y, cap), reglerHauteur(m), origineItineraire(),
 //   placerSurTracker(), allerSurTracker(), trackerRecale(), charge(), gesteAnime(bool), greffer(g) (prise neutre
 //   d'un add-on, _ctxGreffe), viser(cx, cy) (colonne d'outils de la vue d'édition : outils de la carte, _poserSommet),

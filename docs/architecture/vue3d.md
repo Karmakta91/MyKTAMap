@@ -2175,15 +2175,17 @@ des parois, des piliers, des fronts et des murs du niveau affiché.
 
 ### Lampe écartée et ombres portées (cran Ultra)
 
-`js/vue3dOmbres.js`, effet `ombres` : la lampe frontale quitte l'œil, les volumes portent leur ombre. Rien de tout cela
+`js/vue3dOmbres.js`, effet `ombres` : la lampe quitte l'œil, les volumes portent leur ombre. Rien de tout cela
 n'existe à un autre cran : lampe à sa place d'origine, aucune carte d'ombre.
 
-- **Place** (`OMBRES.place`, décision produit) : lampe tenue **à la main**, 35 cm à droite et 45 cm sous l'œil ; le faisceau
-  recoupe l'axe du regard à 5 m. Plus près de l'œil (au front), l'ombre se cache derrière ce qui la porte : même coût,
-  presque rien à voir.
+- **Deux places au choix** (`OMBRES.places`, décision produit) : **à la main** (défaut), 35 cm à droite et 45 cm sous l'œil ;
+  **frontale**, 12 cm au-dessus et 7 cm en avant. Le faisceau recoupe l'axe du regard à 5 m. Au front, l'ombre se cache
+  derrière ce qui la porte : même coût, ombres bien plus discrètes. Ligne « Place de la lampe » sous le menu Textures, montrée
+  au cran Ultra seulement (`_majLampePlace`) ; `reglerLampePlace("main" | "frontale")`, `config.js > getVue3DLampePlace`,
+  `myktamap_v3d_lampe_place_v1`, cet appareil. Une greffe qui fige les réglages n'y touche pas.
 - ⚠️ contrat : la lampe n'est **jamais dans un mur** (`_ecarter`) : son écart se réduit à la distance de la tête à ce qui
   l'entoure (parois, volumes de passage, flancs de masse au sol) moins 15 cm, à la hauteur libre, et revient à l'œil en
-  rampant ; toutes ces distances varient sans saut. L'œil hors de l'eau, elle y reste aussi.
+  rampant ; toutes ces distances varient sans saut. Elle reste du côté de la surface de l'eau où est l'œil.
 - **Ombres** : une seule lumière en porte (la lampe), carte de 1 024 px, volumes à 20 m, force 0,85 (l'ambiante et la
   lumière renvoyée y restent : une ombre noire rend le plan illisible). Portent : les volumes opaques du niveau actif ;
   reçoivent : tous. Ni les plats, ni l'eau, ni les niveaux voisins, ni les membres, ni la greffe d'un add-on n'en portent.

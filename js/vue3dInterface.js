@@ -1326,6 +1326,25 @@
     e.aideQualite.id = "kta-v3d-qualite-aide";
     e.aideQualite.className = "kta-v3d-qualite-aide";
     ligneQ.appendChild(e.aideQualite);
+    // Place de la lampe (reglerLampePlace) : deux choix côte à côte, au cran Ultra seulement (_majLampePlace).
+    const ligneP = document.createElement("div");
+    ligneP.className = "kta-v3d-reglages-ligne kta-v3d-niveaux-vus";
+    ligneP.setAttribute("role", "group");
+    ligneP.setAttribute("aria-label", _t("vue3d.lampePlaceNom"));
+    ligneP.hidden = true;
+    tuile.appendChild(ligneP);
+    const nomP = document.createElement("span");
+    nomP.className = "kta-v3d-niveaux-vus-nom";
+    nomP.setAttribute("aria-hidden", "true");
+    _poserIcone(nomP, "flashlight", _t("vue3d.lampePlaceNom"));
+    ligneP.appendChild(nomP);
+    e.ligneLampePlace = ligneP;
+    e.boutonsLampePlace = ["main", "frontale"].map(function (k) {
+      const b = _bouton(ligneP, "kta-v3d-btn-mode kta-v3d-btn-niveaux", _t("vue3d.lampePlace." + k),
+        _t("vue3d.lampePlace." + k + "Aide"), "lampePlace");
+      b.dataset.lampePlace = k;
+      return b;
+    });
     // Lignes au sol (rubans des tracés, liseré des galeries, ronds) : 3D seulement, l'itinéraire reste.
     const ligneSol = document.createElement("div");
     ligneSol.className = "kta-v3d-reglages-ligne";

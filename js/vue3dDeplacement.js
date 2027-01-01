@@ -30,12 +30,12 @@
     _insererAuSol, _itineraire, _lampeGreffe, _majBarreDessin, _majBoutonSuivre, _majRechercheHaut, _majRepere,
     _objetAuPoint, _outilArme, _ouvrirFiche, _ouvrirFicheObjet, _panneauVise, _permisGreffe, _plaqueVisee,
     _pointVise, _poserAuSol, _poserIcone, _poserSommet, _rayonEcran, _refusDessin, _rendreFocus, _retenirEdition,
-    _suivrePermisDessin;
+    _qualite, _suivrePermisDessin;
   V.aLier.push(function () { ({ TAPE, _ajusteur, _appliquerMiniCarte, _bouton, _dessinActif, _dessinPermis,
     _fichesObjets, _ico, _insererAuSol, _itineraire, _lampeGreffe, _majBarreDessin, _majBoutonSuivre,
     _majRechercheHaut, _majRepere, _objetAuPoint, _outilArme, _ouvrirFiche, _ouvrirFicheObjet, _panneauVise,
     _permisGreffe, _plaqueVisee, _pointVise, _poserAuSol, _poserIcone, _poserSommet, _rayonEcran, _refusDessin,
-    _rendreFocus, _retenirEdition, _suivrePermisDessin } = V); });
+    _qualite, _rendreFocus, _retenirEdition, _suivrePermisDessin } = V); });
   let _gererOmbres, _majEnrichi, _montre, _suivreEnrichi;   // vue3dEnrichi.js
   let _gererGravats;   // vue3dGravats.js
   V.aLier.push(function () { ({ _gererGravats } = V); });
@@ -912,6 +912,28 @@
     return _lampeEnVigueur().jour;
   }
 
+  // D'où part la lumière au cran Ultra (vue3dOmbres.js > OMBRES.places) : "main" ou "frontale", retenu sur l'appareil.
+  // Une greffe qui fige les réglages ne la touche pas : elle relève du cran choisi, pas de ce que l'on voit de plus.
+  function reglerLampePlace(place) {
+    const e = _e;
+    if (!e) return null;
+    const v = place === "frontale" ? "frontale" : "main";
+    e.lampeVoulue.place = typeof window.setVue3DLampePlace === "function" ? window.setVue3DLampePlace(v) : v;
+    _majLampePlace();
+    e.sale = true;
+    return e.lampeVoulue.place;
+  }
+
+  // Ligne « Place de la lampe » de la tuile : au cran Ultra seulement ; ailleurs la lampe reste à l'œil.
+  function _majLampePlace() {
+    const e = _e, l = e && e.ligneLampePlace;
+    if (!l) return;
+    l.hidden = _qualite() !== "ultra";
+    e.boutonsLampePlace.forEach(function (b) {
+      b.setAttribute("aria-pressed", b.dataset.lampePlace === e.lampeVoulue.place ? "true" : "false");
+    });
+  }
+
   function _lampeVoulue() {
     const L = REGLAGE_LAMPE, w = window;
     return {
@@ -919,7 +941,8 @@
         L.intensite) || L.intensite.defaut,
       faisceau: _borner(typeof w.getVue3DFaisceau === "function" ? w.getVue3DFaisceau() : Number.NaN, L.faisceau) ||
         L.faisceau.defaut,
-      jour: typeof w.getVue3DPleinJour === "function" ? w.getVue3DPleinJour() === true : false
+      jour: typeof w.getVue3DPleinJour === "function" ? w.getVue3DPleinJour() === true : false,
+      place: typeof w.getVue3DLampePlace === "function" ? w.getVue3DLampePlace() : "main"
     };
   }
 
@@ -1809,10 +1832,10 @@
     _coince, _degager, _diagPlan,
     _distTuile, _distanceEnVigueur, _ecartTuiles, _enChute, _fige, _gererTuiles, _juger, _lampeEnVigueur,
     _lampeVoulue, _lancerGeste, _limitee, _limiterVoulu, _lireNord, _lisse, _majBandeauNiveau, _majBoutonPlace,
-    _majBoutonsIncl, _majGeste, _majLampe, _majLimiter, _majNiveauEdition, _majPassage, _majPortee, _niveauPas,
+    _majBoutonsIncl, _majGeste, _majLampe, _majLampePlace, _majLimiter, _majNiveauEdition, _majPassage, _majPortee, _niveauPas,
     _niveauxEdition, _orienterSoleil, _panner, _pas, _passerEnLibre, _placerCamera, _pointLibre, _pointsEnVigueur, _pointsVoulus, _porteeVoulue,
     _rattacher, _rayonScene, _rayonVue, _rayons, _rayonsBloques, _reculMax, _rejouerCompteurs, _renduVoulu, _toucher,
     _viseeCamera,
     basculerRendu, changerNiveau, incliner, limiterPortee, niveauEdition, panner, reglerFaisceau, reglerLampe,
-    reglerPleinJour, reglerPoints, reglerPortee, surPlace, zoomer });
+    reglerLampePlace, reglerPleinJour, reglerPoints, reglerPortee, surPlace, zoomer });
 })();

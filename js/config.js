@@ -2063,10 +2063,12 @@ window.V3D_NIVEAUX_VUS = V3D_NIVEAUX_VUS;
 window.getVue3DNiveauxVus = getVue3DNiveauxVus;
 window.setVue3DNiveauxVus = setVue3DNiveauxVus;
 
-// ── Lampe de la vue 3D : intensité, faisceau, Plein jour, réglages de CET appareil ──────────────────────────────
+// ── Lampe de la vue 3D : intensité, faisceau, Plein jour, place, réglages de CET appareil ───────────────────────
 // localStorage["myktamap_v3d_lampe_intensite_v1"] = % entier (V3D_LAMPE.intensite, 100 = la lampe d'origine),
 // ["myktamap_v3d_faisceau_v1"] = ° entiers de cône total (V3D_LAMPE.faisceau), ["myktamap_v3d_jour_v1"] = "1" | "0" ;
 // absente ou illisible → défaut. Réglés dans la tuile ⚙️ (vue3dDeplacement.js > reglerLampe, reglerFaisceau, reglerPleinJour).
+// ["myktamap_v3d_lampe_place_v1"] = "main" (défaut, décision produit) | "frontale" : d'où part la lumière au cran Ultra,
+// le seul où la lampe quitte l'œil (vue3dOmbres.js > OMBRES.places, vue3dDeplacement.js > reglerLampePlace).
 // Ancienne clé myktamap_v3d_lampe_v1 ("normale" | "forte" | "jour") lue tant que la nouvelle est absente : « forte »
 // = V3D_LAMPE_FORTE % (la même lampe, vue3dDeplacement.js > _courbeLampe), « jour » = Plein jour ; jamais réécrite.
 // ⚠️ contrat : c'est la préférence ; la vue peut l'ignorer un temps (greffe qui fige les réglages) sans la réécrire.
@@ -2076,6 +2078,7 @@ const V3D_LAMPE_ANCIENNE_CLE = "myktamap_v3d_lampe_v1";
 const V3D_LAMPE_INTENSITE_CLE = "myktamap_v3d_lampe_intensite_v1";
 const V3D_FAISCEAU_CLE = "myktamap_v3d_faisceau_v1";
 const V3D_JOUR_CLE = "myktamap_v3d_jour_v1";
+const V3D_LAMPE_PLACE_CLE = "myktamap_v3d_lampe_place_v1";
 function _bornerLampe(v, b) {
   const n = Math.round(Number(v));
   return Number.isFinite(n) ? Math.max(b.min, Math.min(b.max, n)) : b.defaut;
@@ -2110,6 +2113,14 @@ function setVue3DPleinJour(oui) {
   _ecrireReglageV3D(V3D_JOUR_CLE, oui ? "1" : "0");
   return !!oui;
 }
+function getVue3DLampePlace() {
+  return _lireReglageV3D(V3D_LAMPE_PLACE_CLE) === "frontale" ? "frontale" : "main";
+}
+function setVue3DLampePlace(place) {
+  const v = place === "frontale" ? "frontale" : "main";
+  _ecrireReglageV3D(V3D_LAMPE_PLACE_CLE, v);
+  return v;
+}
 window.V3D_LAMPE = V3D_LAMPE;
 window.getVue3DLampeIntensite = getVue3DLampeIntensite;
 window.setVue3DLampeIntensite = setVue3DLampeIntensite;
@@ -2117,6 +2128,8 @@ window.getVue3DFaisceau = getVue3DFaisceau;
 window.setVue3DFaisceau = setVue3DFaisceau;
 window.getVue3DPleinJour = getVue3DPleinJour;
 window.setVue3DPleinJour = setVue3DPleinJour;
+window.getVue3DLampePlace = getVue3DLampePlace;
+window.setVue3DLampePlace = setVue3DLampePlace;
 
 // ── Estimation du point B de géoréférencement ──────────────────────
 // GPS d'UN seul point A + échelle fiable (px/m) + Nord calibré suffisent à DÉDUIRE B.

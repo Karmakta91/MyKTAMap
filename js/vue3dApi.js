@@ -45,7 +45,7 @@
     _volumeContenant, allerA, allerSurTracker, altitude, basculerRendu, basculerSuivi, changerNiveau, entremeles,
     incliner, lancerSurvol, limiterPortee, niveauEdition, origineItineraire, panner, pauseSurvol, placerSurTracker,
     raccourcis, rayon, reglerEstomper, reglerFaisceau, reglerHauteur, reglerLampe, reglerNiveauxVus, reglerPleinJour,
-    reglerPoints, reglerPortee, reglerQualite, surPlace, trackerRecale, viser, vitesseSurvol, zoomer } = V;
+    reglerLampePlace, reglerPoints, reglerPortee, reglerQualite, surPlace, trackerRecale, viser, vitesseSurvol, zoomer } = V;
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _dernierGl = V._dernierGl;
@@ -1500,7 +1500,7 @@
     avancer: avancer, tourner: tourner, suivre: suivre, placer: placer, reglerHauteur: reglerHauteur,
     reglerPortee: reglerPortee, reglerPoints: reglerPoints, reglerLampe: reglerLampe, reglerFaisceau: reglerFaisceau,
     reglerPleinJour: reglerPleinJour, limiterPortee: limiterPortee, zoomer: zoomer, reglerNiveauxVus: reglerNiveauxVus,
-    reglerCielEau: reglerCielEau,
+    reglerCielEau: reglerCielEau, reglerLampePlace: reglerLampePlace,
     reglerEstomper: reglerEstomper, altitude: altitude, entremeles: entremeles, rayon: rayon,
     origineItineraire: origineItineraire, placerSurTracker: placerSurTracker, allerSurTracker: allerSurTracker,
     trackerRecale: trackerRecale,
