@@ -245,7 +245,7 @@
     replie: function () { return _replie; },
     zone: function () { return _zone(); },
     chercher: function () { _lancer(); },
-    envoi: function () { return _t("coupeterrain.envoiPlan", { brgm: S.DOMAINES.brgm }); },
+    envoi: function () { return { court: _t("coupeterrain.envoiPlanCourt"), entier: _t("coupeterrain.envoiPlan", { brgm: S.DOMAINES.brgm }) }; },
     fiche: function (o) { F.ouvrirFiche(_vue, o); },
     surAltitude: _vue.surAltitude,
     plan: {
@@ -387,6 +387,13 @@
     const e = _res && _res.couches[id];
     return e ? { n: _surPlan.filter(function (o) { return o.c === id; }).length, tronque: e.tronque, erreur: e.erreur } : null;
   }
+  // Sous « Chercher autour du plan », tant que rien n'est parti.
+  function _invite() {
+    const e = _zone().emprise, p = Object.assign({
+      largeur: window.formatDistance(S.distanceM({ lat: e.sud, lon: e.ouest }, { lat: e.sud, lon: e.est }), 1),
+      hauteur: window.formatDistance(S.distanceM({ lat: e.sud, lon: e.ouest }, { lat: e.nord, lon: e.ouest }), 1) }, S.DOMAINES);
+    return F.envoi(_t("soussol.plan.inviteCourt", p), _t("soussol.plan.invite", p));
+  }
   function _messages() {
     const l = [];
     const dire = function (txt, classe) { l.push(F.ligneMessage(txt, classe)); };
@@ -396,14 +403,6 @@
       const r = S.raison();
       if (r && r !== _erreur) dire(F.texteErreur(r));
       if (r === "horsligne") dire(_t("soussol.plan.horsLigne"), "kta-tx-muted");
-      else if (!r) {
-        const e = _zone().emprise;
-        dire(_t("soussol.plan.invite", {
-          largeur: window.formatDistance(S.distanceM({ lat: e.sud, lon: e.ouest }, { lat: e.sud, lon: e.est }), 1),
-          hauteur: window.formatDistance(S.distanceM({ lat: e.sud, lon: e.ouest }, { lat: e.nord, lon: e.ouest }), 1),
-          brgm: S.DOMAINES.brgm, ign: S.DOMAINES.ign
-        }), "kta-tx-muted");
-      }
       return l.join("");
     }
     if (!S.autorise()) dire(F.texteErreur("coupe"), "kta-tx-muted");
@@ -433,7 +432,7 @@
       (reussie || _attente ? "" : '<div class="kta-coupe-actions">' + (_res ? "" : coupe
         ? '<button type="button" class="kta-btn kta-btn-primary" data-g="rallumer">' + esc(_t("soussol.btn.rallumer")) + "</button>"
         : '<button type="button" class="kta-btn kta-btn-primary" data-g="chercher">' + _ico("search") + " " + esc(_t("soussol.plan.chercher")) + "</button>") +
-        K.bouton() + "</div>");
+        K.bouton() + "</div>" + (_res || S.raison() ? "" : _invite()));
   }
   function _surBande(e) {
     const p = e.target.closest(".kta-soussol-puce");

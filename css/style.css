@@ -19662,10 +19662,11 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
 .kta-soussol-tete > .kta-btn,
 .kta-soussol-tete > .kta-panneau-close,
 .kta-soussol-etat > .kta-btn { flex: 0 0 auto; min-width: 44px; min-height: 44px; padding: 6px 9px; }
+.kta-soussol-etat .kta-soussol-date { white-space: normal; }
 /* Date et messages de la recherche à gauche, la relancer ou la garder à droite */
 .kta-soussol-etat { display: flex; align-items: center; gap: 6px; align-self: stretch; }
 .kta-soussol-etat > .kta-soussol-messages { flex: 1 1 auto; min-width: 0; }
-.kta-soussol-date { font-variant-numeric: tabular-nums; }
+.kta-soussol-date { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .kta-soussol-bande .kta-btn:disabled,
 .kta-soussol-bande .kta-btn.kta-btn-primary:disabled {
   background: var(--kta-surface-2) !important; border-color: var(--kta-bordure) !important;
@@ -19676,10 +19677,10 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 32px;
-  padding: 4px 10px;
+  min-height: 44px;
+  padding: 4px 12px;
   border: 1px solid var(--kta-bordure-forte);
-  border-radius: 16px;
+  border-radius: 22px;
   background: var(--kta-carte);
   color: var(--kta-texte);
   font: inherit;
@@ -19690,9 +19691,9 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
 .kta-soussol-puce[aria-pressed="false"] { background: transparent; border-style: dashed; color: var(--kta-texte-3); }
 .kta-soussol-puce[aria-pressed="false"] span { text-decoration: line-through; }
 .kta-soussol-court { display: none; }
-/* Téléphone : les quatre calques sur une rangée, compte au-dessus, nom court dessous */
-@media (max-width: 600px) {
-  .kta-soussol-puces { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-self: stretch; }
+/* Téléphone, debout ou couché : les quatre calques sur une rangée, compte au-dessus, nom court dessous */
+@media (max-width: 600px), (max-height: 500px) {
+  .kta-soussol-puces { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-self: stretch; max-width: 480px; }
   .kta-soussol-puce {
     display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 1px 5px;
     min-height: 44px; padding: 4px 2px; border-radius: 8px;
@@ -19814,6 +19815,26 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
 .kta-soussol-viser { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; align-self: stretch; }
 .kta-soussol-viser .kta-coupe-actions { flex: 1 1 250px; }
 .kta-soussol-raison:empty { display: none; }
+/* Ce qui part, en court ; toute la ligne ouvre le texte entier */
+button.kta-soussol-envoi {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  width: 100%;
+  min-height: 44px;
+  padding: 2px 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--kta-texte-2);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+button.kta-soussol-envoi u { color: var(--kta-interaction); white-space: nowrap; }
+button.kta-soussol-envoi:focus-visible { outline: 2px solid var(--kta-interaction); outline-offset: 1px; }
 /* Rien ne peut partir : la raison remplace ce que l'envoi dirait. */
 .kta-soussol-raison:not(:empty) + .kta-soussol-envoi { display: none; }
 
@@ -19873,17 +19894,22 @@ body.kta-refonte-v1.kta-soussol-ouvert .leaflet-top.leaflet-right {
     border-radius: 10px 0 0 0;
   }
 }
-/* Téléphone couché : les puces tiennent sur une ligne qui défile, la carte garde la hauteur. */
+/* Écran bas : tout se serre, et ce qui part se lit sans défiler, avant l'écart des forages. */
+@media (max-height: 660px) {
+  .kta-soussol-bande { gap: 3px; padding: 3px 10px; }
+  .kta-soussol-bande-plan > .kta-soussol-rayons { order: 1; }
+}
+/* Téléphone couché : la carte garde la hauteur. */
 @media (max-height: 500px) {
   .kta-soussol-bande-plan { max-height: 50vh; max-height: 50dvh; }
-  .kta-soussol-bande .kta-soussol-puces { flex-wrap: nowrap; align-self: stretch; flex: 0 0 auto; overflow-x: auto; scrollbar-width: none; }
-  /* Accueil : résumé et date sur la même ligne */
-  .kta-soussol-bande:not(.kta-soussol-bande-plan) { flex-flow: row wrap; gap: 3px 12px; padding: 3px 10px; }
+  /* Accueil, toute la largeur : calques et résumé sur la même ligne */
+  .kta-soussol-bande:not(.kta-soussol-bande-plan) { flex-flow: row wrap; gap: 3px 12px; }
   .kta-soussol-bande:not(.kta-soussol-bande-plan) > * { flex: 1 1 100%; }
-  .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-btn { flex: 0 0 auto; }
-  .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-soussol-resume,
-  .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-soussol-etat { flex: 1 1 280px; }
-  .kta-soussol-bande .kta-soussol-puce { flex: 0 0 auto; white-space: nowrap; }
+  .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-btn,
+  .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-soussol-rayons { flex: 0 0 auto; }
+  .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-soussol-rayons + .kta-coupe-actions { flex: 1 1 300px; }
+  .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-soussol-puces { flex: 1 1 300px; }
+  .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-soussol-resume { flex: 1 1 400px; }
 }
 @media (max-width: 699px) {
   body.kta-refonte-v1 .kta-compass-widget,
@@ -19918,7 +19944,7 @@ body.kta-presentation-mode .kta-soussol-bande-plan { bottom: calc(env(safe-area-
   color: var(--kta-texte-3) !important; cursor: not-allowed;
 }
 .kta-soussol-rayons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; color: var(--kta-texte); }
-.kta-soussol-rayons label { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; }
+.kta-soussol-rayons label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; }
 .kta-soussol-rayons input { width: 18px; height: 18px; margin: 0; accent-color: var(--kta-primaire); }
 .kta-soussol-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .kta-soussol-actions .kta-btn { flex: 1 1 auto; min-height: 40px; }
@@ -20053,7 +20079,7 @@ body.kta-presentation-mode .kta-soussol-bande-plan { bottom: calc(env(safe-area-
   color: var(--kta-texte-2);
 }
 .kta-coupe-galeries > span { flex: 1 1 200px; }
-.kta-coupe-galeries .kta-btn { min-height: 36px; }
+.kta-coupe-galeries .kta-btn { min-height: 44px; }
 .kta-coupe-actions + .kta-soussol-aide { margin-top: 8px; }
 
 /* Carte et coupe ensemble (sousSolCoupe.js pose la forme) : « deux » à côté de la carte, « plein » la coupe seule, « carte »

@@ -160,6 +160,15 @@ async function chercher(page) {
   await fini(page);
   await page.waitForTimeout(400);
 }
+// « Détail » d'une ligne d'envoi : le texte entier, lu dans sa fenêtre, refermée par sa croix.
+async function detail(p, sel) {
+  await p.click(sel + " [data-soussol-envoi]");
+  await p.waitForTimeout(250);
+  const t = await texte(p, "#kta-soussol-envoi");
+  await p.click("#kta-soussol-envoi .kta-panneau-close");
+  await p.waitForTimeout(150);
+  return t;
+}
 // Ne garde que `seul` coché (null : tous).
 function cocher(page, seul) {
   return page.evaluate(function (c) {
@@ -269,10 +278,11 @@ async function portes(navig, fermer) {
   verif("entrée dans le panneau du fond de carte", await vu(p, ENTREE));
   await p.click(ENTREE);
   await p.waitForTimeout(500);
-  const invite = await texte(p, BANDE);
+  const invite = await texte(p, BANDE), tout = await detail(p, BANDE);
   verif("ouvrir n'envoie rien ; la bande dit ce qui partira et à qui, l'avertissement est là", s.n() === 0 && await vu(p, BANDE) &&
-    !await vu(p, ".kta-fond-osm-panneau") && /rectangle de .*km sur .*km/.test(invite) && /élargie et arrondie/.test(invite) &&
-    /geoservices\.brgm\.fr/.test(invite) && /data\.geopf\.fr/.test(invite) && /Indicatif, incomplet · En savoir plus/.test(invite), invite);
+    !await vu(p, ".kta-fond-osm-panneau") && /au BRGM un secteur de .*km sur .*km, jamais l'endroit exact/.test(invite) && /Indicatif, incomplet · En savoir plus/.test(invite), invite);
+  verif("« Détail » : le rectangle, l'arrondi, les deux domaines", /rectangle de .*km sur .*km/.test(tout) && /élargie et arrondie/.test(tout) &&
+    /geoservices\.brgm\.fr/.test(tout) && /data\.geopf\.fr/.test(tout) && s.n() === 0, tout);
   await p.evaluate(function () { window.KtaSousSol.definirAutorise(false); });
   await p.waitForTimeout(300);
   verif("case décochée : dit, plus de bouton pour chercher", !await vu(p, BANDE + " [data-g='chercher']") &&

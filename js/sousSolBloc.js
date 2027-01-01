@@ -65,14 +65,14 @@
   function panneauHtml(h) {
     if (h.manque) return '<p class="kta-bloc-manque kta-tx-muted">' + F.ico("box") + " <span>" + esc(_t("manque." + h.manque)) + "</span></p>";
     const deja = _dejaRecu(h), bloque = deja ? null : S.raison();
-    let texte = _t("envoiFait");
-    if (!deja) {
+    let note = '<small class="kta-tx-muted">' + esc(bloque ? F.texteErreur(bloque) : _t("envoiFait")) + "</small>";
+    if (!deja && !bloque) {
       const e = S.zoneAutour(K.rectangle(h.X, _preparer(h).c)).emprise, lat = (e.sud + e.nord) / 2;
       const km = function (a, b) { return window.formatDistance(S.distanceM(a, b), 1); };
-      texte = bloque ? F.texteErreur(bloque) : _t("envoi", { ign: S.DOMAINES.ign, mo: MO_RELIEF,
-        largeur: km({ lat: lat, lon: e.ouest }, { lat: lat, lon: e.est }), hauteur: km({ lat: e.sud, lon: e.ouest }, { lat: e.nord, lon: e.ouest }) });
+      const p = { ign: S.DOMAINES.ign, mo: MO_RELIEF, largeur: km({ lat: lat, lon: e.ouest }, { lat: lat, lon: e.est }), hauteur: km({ lat: e.sud, lon: e.ouest }, { lat: e.nord, lon: e.ouest }) };
+      note = F.envoi(_t("envoiCourt", p), _t("envoi", p));
     }
-    return '<div class="kta-bloc-entree">' + V.btn("bloc", F.ico("box") + " " + esc(_t("voir")), "kta-btn-ghost", !!bloque) + '<small class="kta-tx-muted">' + esc(texte) + "</small></div>";
+    return '<div class="kta-bloc-entree">' + V.btn("bloc", F.ico("box") + " " + esc(_t("voir")), "kta-btn-ghost", !!bloque) + note + "</div>";
   }
 
   // ── Fenêtre ──────────
@@ -103,10 +103,11 @@
   function _reglagesHtml(v) {
     const c = v.G.c, pas = _pasCoupe(c), borne = function (x) { return Math.trunc(x / pas) * pas; };
     return '<div class="kta-bloc-curseurs">' + _curseur("coupe", borne(c.e0), borne(c.e1), pas, v.e) + _curseur("transparence", 0, 90, 5, DEPART.transparence) + _curseur("hauteurs", 1, HAUTEURS_MAX, 0.5, DEPART.hauteurs) + "</div>" +
-      '<div class="kta-bloc-boutons">' + _bascule("ouvrir", esc(_t("ouvrirCoupe")), true) + _bascule("photo", F.ico("satellite") + " " + esc(_t("photo")), false) +
-        '<div class="kta-bloc-photo-envoi kta-tx-muted">' + esc(_t("photoEnvoi", S.DOMAINES)) + "</div></div>" +
+      '<div class="kta-bloc-boutons">' + _bascule("ouvrir", esc(_t("ouvrirCoupe")), true) + _bascule("photo", F.ico("satellite") + " " + esc(_t("photoPoids")), false) +
+        '<div class="kta-bloc-photo-envoi">' + _photoEnvoi() + "</div></div>" +
       '<div class="kta-bloc-notes"></div>';
   }
+  function _photoEnvoi() { return F.envoi(_t("photoCourt"), _t("photoEnvoi", S.DOMAINES)); }
   function _q(v, sel) { return v.fen.corps.querySelector(sel); }
   // Message par-dessus la scène ; `geste` : bouton proposé.
   function _dire(v, texte, geste, erreur) {
@@ -359,12 +360,13 @@
       img.close();
       note.textContent = "";
       note.hidden = true;
+      b.innerHTML = F.ico("satellite") + " " + esc(_t("photo"));      // reçue : plus rien ne pèse
       poser(true);
       _direNotes(v);
     } catch (x) {
       if (_vue !== v) return;
       if (!x.code) console.warn("[Bloc] photo :", x);
-      note.textContent = _t("photoEnvoi", S.DOMAINES);
+      note.innerHTML = _photoEnvoi();
       F.toast(_t("photoErreur") + " " + F.texteErreur(x.code === "annule" ? S.raison() || "annule" : x.code || "reponse"), "warn");
     } finally { suivre.fin(); }
     b.disabled = false;

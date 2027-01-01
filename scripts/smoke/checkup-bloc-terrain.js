@@ -284,6 +284,15 @@ function repere() {
 }
 
 // ── Scénarios ──────────
+// « Détail » d'une ligne d'envoi : le texte entier, lu dans sa fenêtre, refermée par sa croix.
+async function detail(p, sel) {
+  await p.click(sel + " [data-soussol-envoi]");
+  await p.waitForTimeout(250);
+  const t = await texte(p, "#kta-soussol-envoi");
+  await p.click("#kta-soussol-envoi .kta-panneau-close");
+  await p.waitForTimeout(150);
+  return t;
+}
 async function manques(navig, fermer) {
   console.log("— A : ce qui manque —");
   let s = await ouvrir(navig, {}), p = s.page;
@@ -402,9 +411,9 @@ async function depart(navig, fermer) {
 async function bloc(navig, fermer) {
   console.log("— B : le bloc —");
   const s = await pretPourBloc(navig), p = s.page, avantBloc = s.etat.url.length, R = repere();
-  const dit = await texte(p, ".kta-bloc-entree");
+  const court = await texte(p, ".kta-bloc-entree"), dit = await detail(p, ".kta-bloc-entree");
   verif("RIEN N'EST PARTI avant le geste, three.js pas chargé", s.wms().length === 0 && s.etat.three === 0, s.wms());
-  verif("ce qui partira est écrit : à qui, quel rectangle, combien, jamais leur place exacte", /data\.geopf\.fr/.test(dit) && /rectangle de .* sur /.test(dit) && /arrondi à 2 km/.test(dit) && /jamais leur place exacte/.test(dit) && /4 Mo/.test(dit), dit);
+  verif("ce qui partira est écrit, court puis entier : à qui, quel rectangle, combien, jamais leur place exacte", /à l'IGN un secteur de .* sur .*, jamais la place exacte \(environ 4 Mo\)/.test(court) && /data\.geopf\.fr/.test(dit) && /rectangle de .* sur /.test(dit) && /arrondi à 2 km/.test(dit) && /jamais leur place exacte/.test(dit) && /4 Mo/.test(dit), [court, dit]);
   const memoire = await p.evaluate(function () { return JSON.stringify(Object.keys(localStorage).sort()) + (window.layerEditor ? window.layerEditor.getLayers().length : 0) + "/" + (window.editorPoints || []).length; });
   await voirBloc(p);
   await capture(p, "b1-bloc");
@@ -523,7 +532,8 @@ async function gestes(navig, fermer) {
   verif("« Ouvrir à la coupe » relâché : bloc entier, curseur de coupe inactif", !(await etatBloc(p)).scene.ouvert && await p.evaluate(function () { return document.querySelector("[name='kta-bloc-coupe']").disabled && document.querySelector("[data-bloc='ouvrir']").getAttribute("aria-pressed") === "false"; }));
   await capture(p, "g2-ferme");
   // Photo : à son bouton seulement, le même rectangle, dans le bon sens.
-  verif("photo : ce qui partira est écrit, rien n'est parti", /même rectangle/.test(await texte(p, ".kta-bloc-photo-envoi")) && s.etat.url.length === n0);
+  verif("photo : ce qui partira est écrit, poids sur le bouton, rien n'est parti", /à l'IGN le même secteur/.test(await texte(p, ".kta-bloc-photo-envoi")) &&
+    /1 à 3 Mo/.test(await texte(p, "[data-bloc='photo']")) && /data\.geopf\.fr.*même rectangle/.test(await detail(p, ".kta-bloc-photo-envoi")) && s.etat.url.length === n0);
   await regler(p, "transparence", 0);
   await presser(p, "photo");
   await attendre(p, function () { return window.KtaSousSolBloc.etat().scene.photo; }, 8000);

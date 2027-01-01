@@ -413,10 +413,22 @@
   }
   // Ce que la recherche a donné : date et messages, les boutons qui la relancent ou la gardent à côté.
   function etatRecherche(res, garde, messages, boutons) {
-    return '<div class="kta-soussol-etat"><div class="kta-soussol-messages" role="status">' + (res ? ligneMessage(dateRecue(res, garde), "kta-soussol-date") : "") +
+    return !res && !messages && !boutons ? "" : '<div class="kta-soussol-etat"><div class="kta-soussol-messages" role="status">' + (res ? ligneMessage(dateRecue(res, garde), "kta-soussol-date") : "") +
       messages + "</div>" + boutons + "</div>";
   }
   function vide(cle) { return ligneMessage(_t(cle) + " " + _t("soussol.avert.ligne"), "kta-tx-muted"); }
+  // Ce qui part, dit en court avant le geste ; « Détail » le donne en entier (domaines, arrondis, poids), un paragraphe par texte.
+  // 🔒 La version courte suffit à décider : qui reçoit, quoi, ce qui n'est pas envoyé, le poids s'il est gros.
+  function envoi(court, entier) {
+    return '<button type="button" class="kta-soussol-envoi" aria-haspopup="dialog" data-soussol-envoi="' + esc([].concat(entier).join("\n")) + '"><span>' +
+      esc(court) + " <u>" + esc(_t("soussol.envoi.detail")) + "</u></span></button>";
+  }
+  // En capture : la bande et la fenêtre qui portent la ligne arrêtent leurs propres clics.
+  document.addEventListener("click", function (e) {
+    const b = e.target.closest && e.target.closest("[data-soussol-envoi]");
+    if (b) window.ktaFenetre({ id: "kta-soussol-envoi", titre: _t("soussol.envoi.titre"), icone: "info", largeur: 460, zIndex: "sous-modale", fondFerme: true,
+      corps: b.getAttribute("data-soussol-envoi").split("\n").map(function (x) { return "<p>" + esc(x) + "</p>"; }).join("") });
+  }, true);
   // Crédit des données affichées ; `ign` : une ville ou une altitude de l'IGN l'est aussi.
   function creditHtml(ign) {
     return '&copy; <a href="https://www.brgm.fr/" target="_blank" rel="noopener noreferrer">BRGM</a>' +
@@ -454,6 +466,7 @@
     tete: tete,
     etatRecherche: etatRecherche,
     vide: vide,
+    envoi: envoi,
     creditHtml: creditHtml
   };
 })();

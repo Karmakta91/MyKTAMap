@@ -183,6 +183,15 @@ async function parTuile(page) {
   await attendre(page, function () { return !!document.querySelector("#ktaSousSolBande .kta-soussol-viser"); }, 5000);
   await page.waitForTimeout(400);
 }
+// « Détail » d'une ligne d'envoi : le texte entier, lu dans sa fenêtre, refermée par sa croix.
+async function detail(p, sel) {
+  await p.click(sel + " [data-soussol-envoi]");
+  await p.waitForTimeout(250);
+  const t = await texte(p, "#kta-soussol-envoi");
+  await p.click("#kta-soussol-envoi .kta-panneau-close");
+  await p.waitForTimeout(150);
+  return t;
+}
 // Loupe de la bande : ville, point GPS, zones gardées.
 async function parLoupe(page) {
   await page.click(BANDE + " .kta-soussol-tete [data-g='chercher']");
@@ -296,11 +305,11 @@ async function envoiEtResultats(navig, fermer) {
   await parTuile(p);
   await parLoupe(p);
   await capture(p, "s2-recherche");
-  const dit = await texte(p, FENETRE);
-  verif("fenêtre ouverte : deux domaines et ce qui part, au-dessus du bouton, zéro requête", s.n() === 0 && await vu(p, FENETRE + " .kta-soussol-envoi") &&
-    [/geoservices\.brgm\.fr/, /data\.geopf\.fr/].every(function (r) { return r.test(dit); }) && await p.evaluate(function () {
+  const dit = await texte(p, FENETRE + " .kta-soussol-envoi"), tout = await detail(p, FENETRE);
+  verif("fenêtre ouverte : ce qui part et à qui, au-dessus du bouton, les deux domaines sous « Détail », zéro requête", s.n() === 0 && await vu(p, FENETRE + " .kta-soussol-envoi") &&
+    /BRGM/.test(dit) && /IGN/.test(dit) && [/geoservices\.brgm\.fr/, /data\.geopf\.fr/, /arrondie/].every(function (r) { return r.test(tout); }) && await p.evaluate(function () {
     return document.querySelector("#kta-sous-sol-recherche .kta-soussol-envoi").getBoundingClientRect().bottom <= document.querySelector("[data-r='chercher']").getBoundingClientRect().top;
-  }), { n: s.n(), dit: dit });
+  }), { n: s.n(), dit: dit, tout: tout });
   await p.evaluate(function () { const c = document.getElementById("loaderSousSolCb"); c.checked = false; c.dispatchEvent(new Event("change", { bubbles: true })); });
   await chercher(p, "Orléans");
   await attendre(p, function () { return !!document.getElementById("kta-soussol-bloque"); }, 5000);
