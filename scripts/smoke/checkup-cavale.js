@@ -32,7 +32,8 @@
 // § 12 seules (avec KTA_CAVALE_CAPTURES) ; KTA_CAVALE_SEUL=sang : § 33 ; KTA_CAVALE_SEUL=corps : § 34
 // (KTA_CAVALE_PRESSION_S, 20 s par mesure) ; KTA_CAVALE_SEUL=tactile : § 35 (KTA_MOTEURS=chromium pour un seul moteur) ;
 // KTA_CAVALE_SEUL=mkmg : § 36, le bouton Quitter de l'autre jeu (mkmg) au doigt ;
-// KTA_CAVALE_SEUL=niveau : § 37, changer de niveau sous recherche (la police n'a plus de place connue).
+// KTA_CAVALE_SEUL=niveau : § 37, changer de niveau sous recherche (la police n'a plus de place connue) ;
+// KTA_CAVALE_SEUL=fuite : § 38, dernière étoile qui se vide, bord rouge du côté du tir.
 // Doc : docs/architecture/addons.md (§ Add-on cavale)
 // =====================================================================
 "use strict";
@@ -2381,6 +2382,93 @@ async function sectionNiveau(nav) {
   }
 }
 
+// Une section jouée dans chaque moteur (KTA_MOTEURS) : f(t, moteur, nv), page fermée à la fin.
+async function parMoteur(nav, titre, opts, f) {
+  for (const moteur of lancerNavigateur.moteurs()) {
+    const nv = moteur === "chromium" ? nav : await lancerNavigateur.lancerMoteur("webkit");
+    if (!nv) { console.log("  ⚠️ " + moteur + " absent : sauté"); continue; }
+    console.log("Cavale — " + titre + " : " + moteur);
+    const t = await page(nv, opts);
+    try {
+      await f(t, moteur, nv);
+      verifier(t.erreurs.length === 0, moteur + " : aucune erreur de page (" + titre + ")", t.erreurs.slice(0, 3));
+    } finally { await t.ctx.close(); if (nv !== nav) await nv.close(); }
+  }
+}
+
+// § 38. Fuite lisible : la dernière étoile se vide tant qu'on est caché, pleine dès qu'on est vu ; le bord rouge est du
+// côté du tir ; le bandeau ne grandit pas.
+async function sectionFuite(nav) {
+  await parMoteur(nav, "38. fuite lisible", { viewport: { width: 390, height: 844 }, hasTouch: true }, async function (t, moteur) {
+    const pg = t.page;
+    await planFictif(pg, 12);
+    await ouvrir3D(pg);
+    await lancerPartie(pg);
+    await pg.evaluate(outils);
+    const r = await E(pg, async function () {
+      const C = window.__cv, S = C.S, out = {};
+      const haut = function () { return document.querySelector("#kta-vue3d .cavale-carte").getBoundingClientRect().height; };
+      S.seul(true); S.vider(); S.figer(true); S.precisionPolice(0);
+      const q = C.P(-60, 0);
+      C.K.placer(q.x, q.y, 90);
+      out.hautAvant = haut();
+      S.niveau(2);
+      const vu = async function (s) { S.horsDeVue(s); await C.w(220); return C.et().vue.reste; };
+      out.plein = await vu(0);
+      out.moitie = await vu(20);
+      out.presque = await vu(38);
+      out.hautFuite = haut();
+      const e = document.querySelectorAll("#kta-vue3d .cavale-etoile")[1];
+      out.peint = getComputedStyle(e, "::before").backgroundImage.indexOf("gradient") >= 0;
+      // Un agent le voit : pleine.
+      S.figer(false);
+      const id = S.poser("policier", 0, 9);
+      await C.w(400);
+      out.vu = { reste: C.et().vue.reste, cache: C.et().cache, id: id };
+      S.vider(); S.figer(true);
+      // Le cran tombe quand elle est vide : la suivante est pleine.
+      S.niveau(2); S.horsDeVue(39.8);
+      await C.w(500);
+      out.tombe = { niveau: C.et().niveau, reste: C.et().vue.reste };
+      // Un tir de chaque côté.
+      S.figer(false); S.precisionPolice(1);
+      out.tirs = {};
+      const cotes = { devant: [0, 7], droite: [3, 3], derriere: [0, -4] };
+      const m = C.P(-45, 0);
+      for (const k in cotes) {
+        S.vider(); S.vie(100); S.niveau(1);
+        C.K.placer(m.x, m.y, 90);
+        await C.w(500);
+        S.poser("policier", cotes[k][0], cotes[k][1]);
+        for (let i = 0; i < 60 && !C.et().vue.coup; i++) await C.w(40);
+        out.tirs[k] = C.et().vue.coup;
+      }
+      S.vider(); S.figer(true); S.niveau(2); S.horsDeVue(22);
+      await C.w(300);
+      return out;
+    });
+    const pres = function (a, b) { return Math.abs(a - b) <= 4; };
+    verifier(r.plein[0] === 100 && r.plein[1] >= 97 && r.plein[2] === 0 && r.moitie[0] === 100 && pres(r.moitie[1], 50) &&
+      r.presque[1] <= 8 && r.peint, moteur + " : caché, la dernière étoile se vide (à moitié au bout de 20 s sur 40 au cran 2)", r);
+    verifier(r.vu.reste[1] === 100 && r.vu.cache < 0.02, moteur + " : vu, elle se remplit", r.vu);
+    verifier(r.tombe.niveau === 1 && r.tombe.reste[0] >= 97 && r.tombe.reste[1] === 0,
+      moteur + " : vide, le cran tombe et l'étoile d'avant est pleine", r.tombe);
+    verifier(r.hautAvant === r.hautFuite, moteur + " : le bandeau ne grandit pas", { avant: r.hautAvant, fuite: r.hautFuite });
+    const T = r.tirs;
+    verifier(!!T.devant && T.devant[1] > 40 && Math.abs(T.devant[0]) < 15 && !!T.droite && T.droite[0] < -25 &&
+      !!T.derriere && T.derriere[1] < -40, moteur + " : bord rouge du côté d'où vient le tir (devant, droite, derrière)", T);
+    if (CAPTURES) {
+      await pg.screenshot({ path: path.join(CAPTURES, "fuite-etoile-" + moteur + ".png") });
+      await E(pg, async function () {
+        const C = window.__cv;
+        C.S.figer(false); C.S.vie(100); C.S.poser("policier", 3, 3);
+        for (let i = 0; i < 80 && !C.et().vue.coup; i++) await C.w(30);
+      });
+      await pg.screenshot({ path: path.join(CAPTURES, "fuite-tir-droite-" + moteur + ".png") });
+    }
+  });
+}
+
 const etat = function (pg) { return pg.evaluate(function () { return window.KtaAddons.cavale.etat(); }); };
 const E = function (pg, f, a) { return pg.evaluate(f, a); };
 
@@ -2397,6 +2485,7 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
     if (SEUL_VOITURE) { await sectionsVoiture(nav); await sectionsSuite(nav); throw FIN_SEULE; }
     if (process.env.KTA_CAVALE_SEUL === "tactile") { await sectionTactile(nav); await sectionSouris(nav); throw FIN_SEULE; }
     if (process.env.KTA_CAVALE_SEUL === "niveau") { await sectionNiveau(nav); throw FIN_SEULE; }
+    if (process.env.KTA_CAVALE_SEUL === "fuite") { await sectionFuite(nav); throw FIN_SEULE; }
     if (process.env.KTA_CAVALE_SEUL === "mkmg") { await sectionMkmg(nav); throw FIN_SEULE; }
     console.log("Cavale — 1. comme un add-on livré : ConfAdmin, Configuration");
     const ca1 = await lireConfAdmin(nav);
@@ -2744,6 +2833,8 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
     await sectionMkmg(nav);
     // ── 37. Autre niveau sous recherche ──────────────────────────────────────────────────────────────
     await sectionNiveau(nav);
+    // ── 38. Fuite lisible ────────────────────────────────────────────────────────────────────────────
+    await sectionFuite(nav);
   } catch (err) {
     if (err !== FIN_SEULE) {
       problemes.push("exception du harnais : " + (err && err.stack));

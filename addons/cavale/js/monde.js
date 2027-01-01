@@ -751,8 +751,9 @@
           o.tirT = t;
           const forcee = p.essai && Number.isFinite(p.essai.precisionPolice) ? p.essai.precisionPolice : null;
           const k = forcee !== null ? forcee : Math.max(Pol.precisionMin, Pol.precision - Pol.parM * d);
-          if (Math.random() < k) r.balles++;
-          r.sons.push(["policeTir", Math.max(0.15, 1 - d / 40), _R().angle(ctx, o)]);
+          const a = _R().angle(ctx, o);
+          if (Math.random() < k) { r.balles++; r.angleTir = a; }
+          r.sons.push(["policeTir", Math.max(0.15, 1 - d / 40), a]);
         }
         return;
       }

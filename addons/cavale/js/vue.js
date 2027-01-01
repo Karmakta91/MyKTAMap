@@ -38,8 +38,9 @@
   const LUMIERE = { dir: [-0.45, 0.8, 0.4], ambiant: 0.45, diffus: 0.7 };
   const COULEURS = { peau: 0xc8946a, manche: 0x3b4252, metal: 0x2a2c31, bois: 0x6e4424, garde: 0x55585e,
     eclair: 0xffc35a };
-  // Repère « touché » au centre (ms) ; joystick-volant : course du bouton (px).
-  const TOUCHE_MS = 260, VOLANT_PX = 40;
+  // Repère « touché » au centre (ms) ; joystick-volant : course du bouton (px) ; bord rouge du côté du tir : durée (ms)
+  // et décalage de l'ombre (px).
+  const TOUCHE_MS = 260, VOLANT_PX = 40, COUP_MS = 350, COUP_PX = 54;
 
   function _icone(nom, cls) {
     const s = document.createElementNS(SVG, "svg");
@@ -158,6 +159,10 @@
     h.etoile.forEach(function (e, i) {
       e.classList.toggle("cavale-etoile-pleine", i < n);
       e.classList.toggle("cavale-etoile-clignote", i < n && clignote);
+      // La dernière étoile se vide tant qu'on est caché, pleine dès qu'on est vu (cavale.js > _retombee).
+      const fuite = i === n - 1 && (p.cache || 0) > 0.02;
+      e.classList.toggle("cavale-etoile-fuite", fuite);
+      if (fuite) e.style.setProperty("--cavale-reste", Math.round((1 - p.cache) * 100) + "%");
     });
     h.etoiles.setAttribute("aria-label", t("hud.recherche") + " : " + n + " / 5");
     const nv = p.victimes ? p.victimes.passants + p.victimes.policiers : 0;
@@ -315,14 +320,17 @@
     p.accelere = false;
   }
 
-  function coup(p) {
-    const h = p.hud;
+  // Touché : bord rouge du côté d'où vient le tir (angle en degrés : 0 devant = en haut, 90 à droite, 180 derrière).
+  function coup(p, angle) {
+    const h = p.hud, a = (Number.isFinite(angle) ? angle : 0) * Math.PI / 180;
     if (!h) return;
+    h.coup.style.setProperty("--cavale-tir-x", Math.round(-Math.sin(a) * COUP_PX) + "px");
+    h.coup.style.setProperty("--cavale-tir-y", Math.round(Math.cos(a) * COUP_PX) + "px");
     h.coup.classList.remove("cavale-coup-actif");
     void h.coup.offsetWidth;
     h.coup.classList.add("cavale-coup-actif");
     clearTimeout(p.coupMinuterie);
-    p.coupMinuterie = setTimeout(function () { if (p.hud) p.hud.coup.classList.remove("cavale-coup-actif"); }, 140);
+    p.coupMinuterie = setTimeout(function () { if (p.hud) p.hud.coup.classList.remove("cavale-coup-actif"); }, COUP_MS);
   }
 
   // Carte de fin de partie (à terre, arrêté) : titre, victimes de la partie (passants et policiers), texte.
@@ -453,6 +461,13 @@
     return { hud: !!h && !!h.racine.parentNode,
       etoiles: h ? h.etoile.filter(function (e) { return e.classList.contains("cavale-etoile-pleine"); }).length : 0,
       etoilesSvg: h ? h.etoiles.querySelectorAll("svg.kta-ico-star").length : 0,
+      reste: h ? h.etoile.map(function (e) {
+        return e.classList.contains("cavale-etoile-fuite") ? parseInt(e.style.getPropertyValue("--cavale-reste"), 10) :
+          e.classList.contains("cavale-etoile-pleine") ? 100 : 0;
+      }) : null,
+      coup: h && h.coup.classList.contains("cavale-coup-actif") ? [
+        parseInt(h.coup.style.getPropertyValue("--cavale-tir-x"), 10),
+        parseInt(h.coup.style.getPropertyValue("--cavale-tir-y"), 10)] : null,
       clignote: h ? h.etoile.some(function (e) { return e.classList.contains("cavale-etoile-clignote"); }) : false,
       vie: h ? h.vieVal.textContent : null, arme: h ? h.armeNom.textContent : null,
       munitions: h ? h.munitions.textContent : null, fin: h ? !h.fin.hidden : false,

@@ -480,8 +480,9 @@ code en polygones simples, sons synthétisés (WebAudio, `commun/son.js`).
   (rendu au retrait) ; un plan sans tronçon roulable n'a simplement pas de voiture. Pendant la partie : ni vue
   d'édition, ni fiche au toucher, ni itinéraire ni guidage de l'app, réglages figés.
 - **Joueur à pied** : marche avec les commandes de la vue (joystick, pavé, clavier). **Vie** de 100, une balle de
-  policier en ôte 8, regain de 4 / s après 6 s sans être touché (`cavale.js > REGLES.vie`). Bord rouge bref de
-  l'écran quand il est touché. **Viseur** discret au centre de la scène (PC et téléphone ; caché au volant).
+  policier en ôte 8, regain de 4 / s après 6 s sans être touché (`cavale.js > REGLES.vie`). Touché : bord rouge bref
+  (0,35 s), **du côté d'où vient le tir** (devant = en haut, derrière = en bas ; `vue.js > coup`, angle donné par
+  `monde.js`). **Viseur** discret au centre de la scène (PC et téléphone ; caché au volant).
 - **Armes** (`REGLES.armes`) : poing (1,6 m, sans munition), pistolet (chargeur de 12, 25 m, **2 points** par balle :
   un agent tombe en 2 balles), fusil à pompe (5 cartouches, 14 m, 3 points à 5 m ou moins) ; touches 1-2-3, molette,
   bouton **Arme** ; tir : bouton **Tirer**, Espace, clic (souris capturée, `commun/tir.js > viseur`) ; R recharge (pris
@@ -510,7 +511,8 @@ code en polygones simples, sons synthétisés (WebAudio, `commun/son.js`).
   et 2, les agents apparaissent à 35-60 m par les tracés (22-40 m au-delà). Le cran **retombe d'un cran** quand aucun
   policier (ni voiture de police) ne voit le joueur
   pendant 20 s + 10 s par cran, puis le décompte repart ; il tombe à 0 d'un coup au garage, si personne ne voit la
-  voiture y entrer.
+  voiture y entrer. **Fuite lisible** : la dernière étoile se vide par le haut à mesure que ce temps passe (`p.cache`,
+  0 à 1, `cavale.js > _retombee`) et redevient pleine dès qu'on est vu ; rien de plus à l'écran.
 - **Se faire oublier** (décision produit) : la police ne connaît que **la dernière place où elle a vu le joueur**
   (`monde.js > connaitre`, `p.connue`) : vu par un agent ou une voiture de police, place donnée par un témoin au moment
   où il prévient, ou lieu d'un délit qui monte le cran (l'alerte fait venir la police là ; décision prise dans le
@@ -739,7 +741,9 @@ code en polygones simples, sons synthétisés (WebAudio, `commun/son.js`).
   joystick-volant tourne pendant ce temps, tiré vers le bas il freine, relâché la voiture ralentit) ; à la souris
   sans écran touché, pas d'Accélérer et Quitter au clic ; § 37 (`KTA_CAVALE_SEUL=niveau`, Chromium et WebKit) :
   passage d'un niveau à l'autre sous recherche par un vrai 🪜, cran gardé et police sans place connue (ni voiture en
-  route, ni agent qui fouille vers le joueur), puis en route dès qu'elle apprend une place,
+  route, ni agent qui fouille vers le joueur), puis en route dès qu'elle apprend une place ; § 38
+  (`KTA_CAVALE_SEUL=fuite`) : dernière étoile à moitié vide à la moitié du temps, pleine une fois vu, cran qui tombe,
+  bandeau de même hauteur, bord rouge devant, à droite et derrière,
   `KTA_CAVALE_CAPTURES`, `KTA_CAVALE_TEL`), avec
   `KtaAddons.cavale.essai` (`vider`, `viderTout`, `poser`, `poserA` — dont `soin` et `armeAgent` —, `figer`, `seul`,
   `pietonsFiges`, `niveau`, `vie`, `blesse`, `horsDeVue`, `connue`, `arme`, `munitions`, `tirer`, `precisionPolice`,

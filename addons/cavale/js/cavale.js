@@ -430,7 +430,7 @@
       p.vie = Math.max(0, p.vie - r.balles * REGLES.vie.balle);
       p.blesseT = t0;
       _jouer("blesse");
-      _vue().coup(p);
+      _vue().coup(p, r.angleTir);
     } else if (p.vie < REGLES.vie.max && t0 - p.blesseT > REGLES.vie.regainApresS * 1000) {
       p.vie = Math.min(REGLES.vie.max, p.vie + REGLES.vie.regainParS * dt);
     }
@@ -478,6 +478,7 @@
     if (p.niveau === 0) p.reactionFin = Infinity;
     p.reactionFin = Math.min(p.reactionFin, performance.now() + (R.reactionS[v] || 0) * 1000);
     p.niveau = v;
+    p.cache = 0;
     p.niveauMax = Math.max(p.niveauMax, v);
     p.monteT = performance.now();
     p.vuT = p.monteT;
@@ -508,11 +509,13 @@
     _monde().temoins(p, ctx, lieu, "d" + p.delitId, REGLES.recherche.temoinS);
   }
 
+  // p.cache : part du temps à rester hors de vue déjà passée (0 vu, 1 le cran tombe) ; la dernière étoile se vide avec.
   function _retombee(p, t) {
-    if (p.niveau <= 0) return;
     const R = REGLES.recherche, delai = (R.retombeS + R.parCranS * p.niveau) * 1000;
-    if (t - p.vuT < delai) return;
+    p.cache = p.niveau > 0 ? Math.max(0, Math.min(1, (t - p.vuT) / delai)) : 0;
+    if (p.niveau <= 0 || p.cache < 1) return;
     p.niveau--;
+    p.cache = 0;
     p.vuT = t;
     _jouer("retombe");
     _message(_t(p.niveau ? "hud.retombe" : "hud.libre"));
@@ -976,7 +979,7 @@
       accidents: p.accidents, renverses: p.renverses, vols: p.vols, garages: p.garagesFaits,
       victimes: Object.assign({ total: _victimes(p) }, p.victimes), sang: p.sang,
       armesRamassees: p.armesRamassees || 0, barrages: p.barrages || 0,
-      imageMsMax: +M.msMax.toFixed(3), vuIlYa: +((performance.now() - p.vuT) / 1000).toFixed(2),
+      cache: +(p.cache || 0).toFixed(3), imageMsMax: +M.msMax.toFixed(3), vuIlYa: +((performance.now() - p.vuT) / 1000).toFixed(2),
       reactionDans: p.niveau && p.reactionFin > performance.now() ?
         +((p.reactionFin - performance.now()) / 1000).toFixed(2) : 0 };
   }
