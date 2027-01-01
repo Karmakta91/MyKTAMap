@@ -22,7 +22,7 @@
 // jamais de poursuite par la carte jusqu'à la place réelle du joueur. Les apparitions partent de ce point, sauf les
 // patrouilles des crans hauts (décision prise dans le lot : la police quadrille le secteur) : posées hors de vue
 // autour du joueur, elles circulent au hasard et ne le poursuivent qu'à vue ; quand un agent le voit, tous
-// convergent vers ce point.
+// convergent vers ce point. Sans place connue (autre niveau sous recherche), tous patrouillent.
 // ⚠️ contrat : rien n'apparaît dans un remblais, un effondrement ni une zone inaccessible (reseau.placeOk), ni à vue
 // du joueur (apparition hors de sa ligne de vue quand c'est possible).
 // 🩸 Reprise du contexte WebGL : géométries et matériaux morts avec l'ancien contexte (jamais dispose()), tout est refait.
@@ -502,8 +502,10 @@
     const agents = _vivants(p, "policier"), patrouilles = agents.filter(function (o) {
       return o.etat === "patrouille";
     }).length;
-    const plafond = _plafond(niv), voulus = reagit ? Math.min(plafond, Pol.parCran[niv] || 0) : 0;
-    const voulusP = reagit ? Math.min(plafond - voulus, Pol.patrouilles[niv] || 0) : 0;
+    // Sans place connue (autre niveau sous recherche), tout l'effectif patrouille : il ne saurait pas où aller.
+    const plafond = _plafond(niv), cherchent = Math.min(plafond, Pol.parCran[niv] || 0);
+    const tous = reagit ? Math.min(plafond, cherchent + (Pol.patrouilles[niv] || 0)) : 0;
+    const voulus = reagit && p.connue ? cherchent : 0, voulusP = tous - voulus;
     let n = agents.length, np = patrouilles;
     poses = 0;
     while (n - np < voulus && n < plafond && poses < 2) {
@@ -767,8 +769,12 @@
       o.connueN = p.connueN; o.etat = "recherche"; o.fouille = null; o.cible = null; o.noeud = null;
     }
     const k = p.connue, proche = d <= REGLES.regleM;
+    if (!k) {
+      // Rien à chercher : il quadrille au hasard, jamais selon la place réelle du joueur.
+      o.etat = "patrouille"; o.vers = null; o.cible = null; o.noeud = null;
+      return;
+    }
     if (o.etat === "recherche") {
-      if (!k) { o.etat = "disperse"; return; }
       if (_d(o, k, sc) <= Pol.arriveeM) {
         o.etat = "fouille";
         o.fouille = { reste: Pol.fouillePoints, fin: t + Pol.fouilleS * 1000, k: -1, vus: {} };
@@ -833,10 +839,11 @@
     return l.length ? l[Math.floor(Math.random() * l.length)] : -1;
   }
 
-  // S'éloigner du point connu (ou du joueur s'il n'y en a pas), le long des tracés.
+  // S'éloigner du point connu, le long des tracés (sans lui : de carrefour en carrefour au hasard).
   function _seDisperser(p, ctx, o, t, dt, pense, v, d) {
+    if (!p.connue) { _patrouiller(p, ctx, o, t, dt, v, d <= REGLES.regleM); return; }
     if (pense || !o.cible) {
-      const c = _carteC(p, ctx, t) || _carteJ(p, ctx, t);
+      const c = _carteC(p, ctx, t);
       o.cible = c ? _R().suivant(c, o, ctx.sc, -1) : null;
     }
     if (o.cible) _marcher(p, ctx, o, o.cible.x, o.cible.y, v, dt, d <= REGLES.regleM);

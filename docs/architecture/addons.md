@@ -523,7 +523,9 @@ code en polygones simples, sons synthétisés (WebAudio, `commun/son.js`).
   (25-45 m par les tracés à pied, 30-55 m en voiture) et circulent au hasard de carrefour en carrefour, sans le
   chercher ; elles ne le poursuivent qu'à vue, et toutes les patrouilles convergent dès que la police apprend une
   place neuve. Dès le cran 3, un agent dispersé hors de vue à plus de 35 m du joueur, ou une patrouille à plus de 60 m,
-  est retiré et remplacé : le quota ne reste plus occupé par des agents qui s'éloignent.
+  est retiré et remplacé : le quota ne reste plus occupé par des agents qui s'éloignent. ⚠️ contrat : **sans place
+  connue** (cran gardé en changeant de niveau), agents et voitures patrouillent tous au hasard, sans sirène ni
+  fouille, jamais vers la place réelle du joueur ; une place apprise (vu, témoin, délit) les met en route.
 - **Passants** (`monde.js > REGLES.passants`, toutes les valeurs) : ils vivent dans une **bulle** autour du joueur
   (70 m) : un passant pour **50 m de tronçons du niveau dans la bulle** (jonctions exclues), entre 4 et **10 au plus**
   (plafond `max`). Les nouveaux, et ceux laissés au-delà de la bulle hors de vue (replacés, même silhouette),
@@ -656,7 +658,8 @@ code en polygones simples, sons synthétisés (WebAudio, `commun/son.js`).
   vaut sa valeur par défaut. Affichés dans la fenêtre d'avant la partie (« Record : 1:15 · 3 étoiles · 7 victimes »)
   et au bandeau (coupe, « 1:15 · 3 », étoile, « · 7 », viseur ; texte entier en `title`).
 - **Passage 🪜** : le monde du niveau quitté est vidé, voitures garées comprises (la police perd la trace), celui du
-  nouveau niveau peuplé ; au volant on descend d'abord.
+  nouveau niveau peuplé ; au volant on descend d'abord. Le cran de recherche reste et retombe comme d'habitude, la
+  police du nouveau niveau ne sait rien de la place du joueur.
 - **Interface** (`vue.js`, jetons de la charte) : bandeau compact en haut à gauche — le haut à droite reste à la
   mini-carte. Au téléphone, trois lignes serrées (≈ 206 × 79 px à 390 px de large) : cœur et jauge de vie, valeur, **5
   étoiles** de recherche (icône `star` de l'app, `window.ktaIcone` ; vides au trait `--kta-texte-3`, pleines remplies
@@ -734,13 +737,15 @@ code en polygones simples, sons synthétisés (WebAudio, `commun/son.js`).
   sur le bandeau, le joystick, le pavé, la mini-carte ni la boussole ; au volant Accélérer sans voyant dessous, tenu
   (vrai doigt CDP sous Chromium, événements de pointeur à deux doigts dans les deux moteurs : la vitesse monte, le
   joystick-volant tourne pendant ce temps, tiré vers le bas il freine, relâché la voiture ralentit) ; à la souris
-  sans écran touché, pas d'Accélérer et Quitter au clic,
+  sans écran touché, pas d'Accélérer et Quitter au clic ; § 37 (`KTA_CAVALE_SEUL=niveau`, Chromium et WebKit) :
+  passage d'un niveau à l'autre sous recherche par un vrai 🪜, cran gardé et police sans place connue (ni voiture en
+  route, ni agent qui fouille vers le joueur), puis en route dès qu'elle apprend une place,
   `KTA_CAVALE_CAPTURES`, `KTA_CAVALE_TEL`), avec
   `KtaAddons.cavale.essai` (`vider`, `viderTout`, `poser`, `poserA` — dont `soin` et `armeAgent` —, `figer`, `seul`,
   `pietonsFiges`, `niveau`, `vie`, `blesse`, `horsDeVue`, `connue`, `arme`, `munitions`, `tirer`, `precisionPolice`,
   `aTerre`, `voiture`, `commande`, `vitesse`, `degats`, `routes`, `interdit`, `barrage`, `sansBarrage`, `garages`,
   `planter`, `voit`, `remiseMesures`, `abattre`, `pareBrise`). Non joués : son à l'oreille (volume de l'écrasement
-  compris), passage 🪜 en cours de partie, viseur à la souris réelle, joystick-volant au doigt
+  compris), viseur à la souris réelle, joystick-volant au doigt
   (commande simulée ; à deux doigts avec Accélérer : événements de pointeur, pas de vrai multi-touch), place des
   boutons sur une vraie tablette tenue en main, reprise du contexte WebGL (code présent, non testé : corps et flaques refaits compris), accident entre deux voitures du trafic,
   barrage contourné par une autre route (seul le forçage est joué), voiture de police qui suit le joueur au volant

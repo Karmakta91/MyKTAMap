@@ -31,7 +31,8 @@
 // KTA_CAVALE_SEUL=police : § 32 (KTA_CAVALE_PRESSION_S, _N, _V, _DETAIL) ; KTA_CAVALE_SEUL=interface : captures du
 // § 12 seules (avec KTA_CAVALE_CAPTURES) ; KTA_CAVALE_SEUL=sang : § 33 ; KTA_CAVALE_SEUL=corps : § 34
 // (KTA_CAVALE_PRESSION_S, 20 s par mesure) ; KTA_CAVALE_SEUL=tactile : § 35 (KTA_MOTEURS=chromium pour un seul moteur) ;
-// KTA_CAVALE_SEUL=mkmg : § 36, le bouton Quitter de l'autre jeu (mkmg) au doigt.
+// KTA_CAVALE_SEUL=mkmg : § 36, le bouton Quitter de l'autre jeu (mkmg) au doigt ;
+// KTA_CAVALE_SEUL=niveau : § 37, changer de niveau sous recherche (la police n'a plus de place connue).
 // Doc : docs/architecture/addons.md (§ Add-on cavale)
 // =====================================================================
 "use strict";
@@ -2294,6 +2295,92 @@ async function sectionSouris(nav) {
   } finally { await t.ctx.close(); }
 }
 
+// Plan fictif à deux niveaux : la grille au niveau 0 et la même au niveau −1, reliées par un escalier (POI jonction) ;
+// `nbBas` : POI du niveau −1 (12 par défaut).
+async function planDeuxNiveaux(pg, nbBas) {
+  await planFictif(pg, 12);
+  await pg.evaluate(function (nbBas) {
+    const C = window.APP_CONFIG, P = window.__fxP;
+    C.multiLevel = true; C.availableLevels = [-1, 0]; C.visibleLevels = [-1, 0]; C.activeLevel = 0;
+    const bas = function (o, i) { return Object.assign({}, o, { uid: o.uid + "_b", id: (o.id || o.uid) + "_b", level: -1 }); };
+    window.setRoads(window.getRoads().concat(window.getRoads().map(bas)));
+    if (typeof window.ktaSetActiveLevel === "function") window.ktaSetActiveLevel(0);
+    window.setStructures(window.getStructures().concat(window.getStructures().map(bas)));
+    window.setEditorPoints(window.getEditorPoints().concat(window.getEditorPoints().slice(0, nbBas).map(function (q, i) {
+      return Object.assign(bas(q), { nom: "Point du bas " + (i + 1) });
+    }), [Object.assign({ id: "pt_cv_esc", uid: "pt_cv_esc", nom: "Escalier fictif", level: 0, niveaux: [0, -1],
+      tags: ["jes"], updatedAt: 1000 }, P(-22, 0.4))]));
+    if (window.KtaGalerie) window.KtaGalerie.invalider();
+    if (window.RoadGraph) window.RoadGraph.invalidate();
+  }, nbBas === undefined ? 12 : nbBas);
+}
+
+// Dans la page : passer à l'autre niveau par l'escalier ("bas" ou "haut"), sans geste. → niveau.
+async function passerNiveau(pg, sens) {
+  return pg.evaluate(async function (sens) {
+    const K = window.KtaVue3D, P = window.__fxP, w = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+    const q = P(-22, 0);
+    K.gesteAnime(false);
+    K.placer(q.x, q.y, 90);
+    await w(300);
+    K.changerNiveau(sens);
+    await w(700);
+    return K.etat().niveau;
+  }, sens);
+}
+
+// § 37. Autre niveau sous recherche : le cran reste, la police ne sait plus rien. Ni agent ni voiture de police ne vise
+// la place réelle du joueur : tout patrouille tant que personne ne l'a vu (p.connue nul).
+async function sectionNiveau(nav) {
+  for (const moteur of lancerNavigateur.moteurs()) {
+    const nv = moteur === "chromium" ? nav : await lancerNavigateur.lancerMoteur("webkit");
+    if (!nv) { console.log("  ⚠️ " + moteur + " absent : sauté"); continue; }
+    console.log("Cavale — 37. autre niveau sous recherche : " + moteur);
+    const t = await page(nv);
+    const pg = t.page;
+    try {
+      await planDeuxNiveaux(pg);
+      await ouvrir3D(pg);
+      await lancerPartie(pg);
+      await pg.evaluate(outils);
+      await E(pg, function () {
+        const S = window.__cv.S, q = window.__cv.P(40, 20);
+        S.precisionPolice(0); S.niveau(4); S.connue(q.x, q.y);
+      });
+      const niveau = await passerNiveau(pg, "bas");
+      const r = await E(pg, async function () {
+        const C = window.__cv, S = C.S, q = C.P(58, 18);
+        C.K.placer(q.x, q.y, 0);
+        const v = C.P(-58, -20), out = { niveau: C.et().niveau, connue: C.et().monde.connue, sans: 0, voitures: {}, agents: {} };
+        // Six fois : une voiture en route posée loin, et ce que la police pose elle-même, tant que personne ne l'a vu.
+        for (let k = 0; k < 6; k++) {
+          S.vider(); S.connue(null); S.vie(100);
+          S.poserA("voiturePolice", v.x, v.y, { cap: 0, etat: "approche" });
+          S.poserA("policier", C.P(-55, 18).x, C.P(-55, 18).y);
+          await C.w(200);
+          for (let i = 0; i < 12; i++) {
+            const m = C.et().monde;
+            if (m.connue || C.et().fin) break;
+            out.sans++;
+            m.vehicules.forEach(function (x) { if (x.police) out.voitures[x.etat] = (out.voitures[x.etat] || 0) + 1; });
+            m.liste.forEach(function (x) {
+              if (x.type === "policier" && !x.mort) out.agents[x.etat] = (out.agents[x.etat] || 0) + 1;
+            });
+            await C.w(100);
+          }
+        }
+        return out;
+      });
+      const seuls = function (o, permis) { return Object.keys(o).every(function (k) { return permis.indexOf(k) >= 0; }); };
+      verifier(niveau === -1 && r.niveau === 4, moteur + " : passage 🪜 au niveau −1, le cran 4 reste", { niveau: niveau, r: r });
+      verifier(r.sans >= 5 && Object.keys(r.voitures).length > 0 && seuls(r.voitures, ["patrouille", "barrage"]),
+        moteur + " : sans place connue, les voitures de police patrouillent, aucune ne vise le joueur", r);
+      verifier(Object.keys(r.agents).length > 0 && seuls(r.agents, ["patrouille"]), moteur + " : sans place connue, les agents patrouillent", r.agents);
+      verifier(t.erreurs.length === 0, moteur + " : aucune erreur de page (autre niveau)", t.erreurs.slice(0, 3));
+    } finally { await t.ctx.close(); if (nv !== nav) await nv.close(); }
+  }
+}
+
 const etat = function (pg) { return pg.evaluate(function () { return window.KtaAddons.cavale.etat(); }); };
 const E = function (pg, f, a) { return pg.evaluate(f, a); };
 
@@ -2309,6 +2396,7 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
     if (process.env.KTA_CAVALE_SEUL === "interface" && CAPTURES) { await capturesInterface(nav); throw FIN_SEULE; }
     if (SEUL_VOITURE) { await sectionsVoiture(nav); await sectionsSuite(nav); throw FIN_SEULE; }
     if (process.env.KTA_CAVALE_SEUL === "tactile") { await sectionTactile(nav); await sectionSouris(nav); throw FIN_SEULE; }
+    if (process.env.KTA_CAVALE_SEUL === "niveau") { await sectionNiveau(nav); throw FIN_SEULE; }
     if (process.env.KTA_CAVALE_SEUL === "mkmg") { await sectionMkmg(nav); throw FIN_SEULE; }
     console.log("Cavale — 1. comme un add-on livré : ConfAdmin, Configuration");
     const ca1 = await lireConfAdmin(nav);
@@ -2654,6 +2742,8 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
     await sectionTactile(nav);
     await sectionSouris(nav);
     await sectionMkmg(nav);
+    // ── 37. Autre niveau sous recherche ──────────────────────────────────────────────────────────────
+    await sectionNiveau(nav);
   } catch (err) {
     if (err !== FIN_SEULE) {
       problemes.push("exception du harnais : " + (err && err.stack));

@@ -347,12 +347,17 @@
     }
     const police = p.voitures.filter(function (v) {
       return v.police && v.etat !== "depart" && v.etat !== "barrage" && v.etat !== "patrouille" && !_sansAgent(v);
-    }).length, patrouilles = p.voitures.filter(function (v) { return v.police && v.etat === "patrouille"; }).length;
-    const reagit = t >= (p.reactionFin || 0);
-    if (reagit && police < (V.policeParCran[niv] || 0)) {
-      const a = _depart(p, ctx, p.connue || ctx.pos, V.apparitionPoliceM[0], V.apparitionPoliceM[1]);
+    }).length, patrouilles = p.voitures.filter(function (v) { return v.police && v.etat === "patrouille"; });
+    const reagit = t >= (p.reactionFin || 0), quotaP = V.patrouillesParCran[niv] || 0;
+    // Sans place connue (autre niveau sous recherche), tout l'effectif patrouille ; dès qu'une place est apprise, les
+    // patrouilles en trop y vont.
+    const voulus = p.connue ? V.policeParCran[niv] || 0 : 0;
+    const voulusP = quotaP + (p.connue ? 0 : V.policeParCran[niv] || 0);
+    if (police < voulus && patrouilles.length > quotaP) { patrouilles[0].etat = "approche"; patrouilles[0].noeud = null; }
+    else if (reagit && police < voulus) {
+      const a = _depart(p, ctx, p.connue, V.apparitionPoliceM[0], V.apparitionPoliceM[1]);
       if (a) _nouvelle(p, ctx, { x: a.x, y: a.y, noeud: a.noeud, etat: "approche", police: true, couleur: V.police });
-    } else if (reagit && patrouilles < (V.patrouillesParCran[niv] || 0)) {
+    } else if (reagit && patrouilles.length + (p.connue ? 0 : police) < voulusP) {
       const a = _depart(p, ctx, ctx.pos, V.apparitionPoliceM[0], V.apparitionPoliceM[1]);
       if (a) _nouvelle(p, ctx, { x: a.x, y: a.y, noeud: a.noeud, etat: "patrouille", police: true, couleur: V.police });
     }
@@ -543,9 +548,11 @@
     v.prec = s ? (v.noeud === s.a ? s.b : s.a) : null;
   }
 
-  // Carte roulable vers là où la police croit le joueur (refaite au plus chaque seconde, ou si ce point a bougé).
+  // Carte roulable vers là où la police croit le joueur (refaite au plus chaque seconde, ou si ce point a bougé) ; null
+  // sans place connue : jamais la place réelle du joueur.
   function _carteCible(p, ctx, t) {
-    const R = routes(p, ctx), cible = p.connue || ctx.pos, c = p.carteRoute;
+    const R = routes(p, ctx), cible = p.connue, c = p.carteRoute;
+    if (!cible) return null;
     if (c && c.g === R.g && (t - c.t < 1000 || Math.hypot(cible.x - c.x, cible.y - c.y) < 2 * ctx.sc)) return c;
     const n = R.g ? _R().carte(cible, ctx.niveau, R.filtre) : null;
     if (n) n.t = t;
@@ -600,6 +607,8 @@
       return;
     }
     if (v.police && (p.niveau || 0) === 0 && v.etat !== "depart") { v.etat = "depart"; v.noeud = null; }
+    // En route sans place connue : elle patrouille (jamais vers la place réelle du joueur).
+    if (v.police && v.etat === "approche" && !p.connue) { v.etat = "patrouille"; v.noeud = null; }
     if (v.etat === "barrage") {
       const B = V.barrage;
       if ((p.niveau || 0) < B.desCran) { v.etat = "depart"; v.noeud = null; return; }
@@ -635,11 +644,11 @@
     if (pense && d > (v.police ? V.quitteM : 2 * V.apparitionM[1]) && (!v.police || v.etat === "depart") &&
       ctx.ligneBloquee(pos.x, pos.y, v.x, v.y)) { supprimer(p, v); return; }
     if (v.police && v.etat === "approche" && pense) {
-      const cible = p.connue || pos, voit = d <= V.voitM && !ctx.ligneBloquee(pos.x, pos.y, v.x, v.y) && !p.fin;
+      const cible = p.connue, voit = d <= V.voitM && !ctx.ligneBloquee(pos.x, pos.y, v.x, v.y) && !p.fin;
       if (voit) p.vuParPolice = true;
       // Le joueur au volant, vu, aux crans hauts : elle le suit (le point connu le suit aussi) au lieu de s'arrêter.
       const chasse = voit && !!p.conduite && (p.niveau || 0) >= V.chasseDesCran;
-      if (!chasse && (_d(v, cible, sc) <= V.deposerM || voit)) { _garer(p, v, t); return; }
+      if (!chasse && (voit || (cible && _d(v, cible, sc) <= V.deposerM))) { _garer(p, v, t); return; }
     }
     const R = routes(p, ctx);
     if (!R.aretes) { supprimer(p, v); return; }
