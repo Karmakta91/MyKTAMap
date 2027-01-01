@@ -3154,6 +3154,11 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   grésillement situé ; fumigène — lancer, stock, mur pour les marcheurs, figés dedans, silhouette qui traverse hors
   faisceau, dissipation, ramassage, gardien, reprise du contexte WebGL, fin de partie ; coups portés — élan, dégâts,
   cadence, esquive, gardien ; écran de fin — précision, égarés tués, durée, scores gardés sous leur forme.
+  Vagues du jeu (§ 23 quater, `KTA_V3D_SEUL=mkmgvagues`, Chromium et WebKit, plans fictifs d'un à neuf POI) : aucun B
+  répété avant trois autres, relais, petits plans jamais bloqués ; gardien abattu, attiré, absent, B ouvert à 60 s ;
+  fusil à sec puis barre ; objet de la remise pris, gardé, plafonné, place manquante ; partie fermée en cours de remise
+  sans reste ; anciens scores relus. Affichage (§ 23 quinquies, même clé) : 390 × 844, 844 × 390 et 1280 × 800, rien ne
+  sort de l'écran ni ne se recouvre.
   Données changées pendant la vue (§ 26, objets fictifs) : ouverture en libre au centre d'un pilier → place dégagée,
   en suivi (tracker dans le pilier) → rien ; rien sur 40 images sans signal, un rendu sans changement relu sans rien
   refaire ; itinéraire remplacé, puis aperçu posé → aucune reconstruction, ruban seul refait (le nouveau) ; carte

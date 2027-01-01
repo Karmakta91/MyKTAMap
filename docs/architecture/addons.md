@@ -288,16 +288,23 @@ l'add-on.
 ## Add-on `mkmg` (jeu en vagues)
 
 Fichiers : `js/coeur.js` (partie, interface, chrono, pile, eau, éboulis), `js/monde.js` (menaces, objets, tir,
-embuscades, nuages de fumigène, un monde par niveau), `js/son.js`
-(sons WebAudio, aucun fichier), `js/joueur.js` (bras et fusil, silhouette en vue d'édition), `css/coeur.css`,
-`img/fusil.svg` ; `coeur.js` charge les trois autres. Réglages chiffrés en tête de chaque fichier (`REGLES`).
+embuscades, nuages de fumigène, un monde par niveau), `js/remise.js` (objets offerts entre deux vagues), `js/son.js`
+(sons WebAudio, aucun fichier), `js/joueur.js` (bras, fusil et barre, silhouette en vue d'édition), `css/coeur.css`,
+`img/fusil.svg`, `img/barre.svg` ; `coeur.js` charge les quatre autres. Réglages chiffrés en tête de chaque fichier (`REGLES`).
 
 - **Lancement** : code `bas6`. Refus de terrain et d'installation ci-dessus ; sinon confirmation « Descendre plus
   bas ? » avec la difficulté (`ktaConfirm`, `choix`).
-- **Vague** = rejoindre un point B depuis la position de la vue : un POI dont la distance à vol d'oiseau est la plus
-  proche de 40 m + 30 m par vague (10 m au moins), le premier joignable par `Pathfinder.computeRoute` (bout du trajet
-  à 8 m au plus du POI) ; en dernier recours un sommet des tracés du niveau, sinon le plus proche du voulu, sans
-  trajet. B à 2 m : vague suivante, santé, endurance et pile à 100 % (décision produit).
+- **Vague** = rejoindre un point B depuis la position de la vue. Distance voulue (vol d'oiseau) : 40 m + 30 m par
+  vague. Choix (décision produit, `REGLES.destinations`) : les 3 derniers B écartés (`memoire`), tirage au hasard
+  parmi les 3 POI les plus proches de la distance voulue (`parmi`, 10 m au moins, à 30 m au plus du meilleur :
+  `ecartM`), les suivants dans l'ordre ; retenu = le premier joignable par `Pathfinder.computeRoute` (bout du trajet à
+  8 m au plus du POI). Rien de neuf joignable : les derniers B reviennent, le plus ancien d'abord ; puis un sommet des
+  tracés ; puis, sur un bout isolé, une place libre en vue (`monde.js > placeEnVue`), sans trajet. Jamais de vague
+  sans but. B à 2 m, à son niveau : vague réussie, puis la remise (ci-dessous).
+- **Relais** (décision produit, `REGLES.relais`) : trajet vers B plus court que 60 % de la distance voulue (plan trop
+  petit) → un point de passage obligé (POI d'ici, sinon sommet des tracés), choisi pour approcher cette distance. Le
+  trajet, la flèche et la balise mènent au relais, puis à B ; B atteint sans le relais ne valide rien et le dit. Pas
+  de relais quand aucun n'allonge le trajet de 10 m (un seul couloir, deux POI à ses bouts).
 - **B à un autre niveau** (décision produit) : sur un plan multi-niveau (`APP_CONFIG.multiLevel`), dès la vague 1,
   une fois sur 0,4 (`REGLES.autreNiveau.chance`), et toujours quand le niveau où l'on est a moins de 3 POI joignables
   (`minPoi`, comptés sur les candidats triés, arrêt au 3e), B est un POI d'un autre niveau, joint par les jonctions
@@ -348,6 +355,10 @@ embuscades, nuages de fumigène, un monde par niveau), `js/son.js`
   les égarés, plus lentement et plus lourd : 0,6 s d'élan, 36 de santé, 0,2 s de pause (45 par seconde sans
   esquive, contact à 1 m). 10 points (+ 2 par gardien suivant) ; chaque coup le fait reculer d'un demi-mètre. Tué, il
   lâche un champignon, une caisse de munitions et un fumigène. Sa jauge s'affiche sous les autres tant qu'il vit.
+  **Il garde B** (`REGLES.garde`) : B reste fermé tant qu'il vit à moins de 12 m de B. Ouvert, et pour de bon (rentré,
+  il ne le referme pas) : gardien abattu, attiré à 12 m, ou 60 s après la première approche du joueur à 12 m de B. Le
+  panneau dit « Fermé », pourquoi et dans combien de secondes, même replié ; message au joueur à B, rappelé toutes
+  les 8 s. Gardien sans place où le poser : B ouvert. Chrono de la vague : 20 s de plus.
 - **Fumigène** (décision produit ; `monde.js > REGLES.fumigene`) : bouton au-dessus de « Rage » (nuage et nombre en
   poche ; à gauche du fusil sur un écran bas) ou touche G (`KeyG`, libre dans l'app ; prise comme R sur `window` en
   capture). Lancé dans l'axe du regard, il tombe à 8 m, ou là où la règle du pas de la vue arrête sa course (pas de
@@ -387,6 +398,19 @@ embuscades, nuages de fumigène, un monde par niveau), `js/son.js`
 - **Fusil à pompe** (bouton en bas à droite, Espace, clic gauche de la souris capturée) : la menace la plus
   proche dans l'axe (6° ou le gabarit du corps), à 18 m au plus, ligne de vue libre ; un égaré a 2 points, un coup à
   8 m ou moins en ôte 2 ; la silhouette touchée recule et reste sonnée. Recharge automatique de 1,5 s ; départ 2 + 6 cartouches. Son : détonation grave puis coup de pompe (pas en rage).
+- **Barre à mine** (décision produit, `REGLES.barre`) : sort seule quand le fusil est à sec (canon et réserve vides,
+  hors rage), dans les bras et sur le bouton de tir ; aucun bouton de plus ; des cartouches ramassées : fusil
+  rechargé, barre rentrée. Un coup toutes les 0,8 s (détente tenue comprise) : les 2 menaces les plus proches à 1,9 m
+  et à 50° du regard, ligne libre, perdent 1 point, reculent de 1,6 m (gardien 0,4 m) et leur élan est coupé ; la
+  silhouette recule de 4 m, sonnée 1 s. Un coup ne compte pas comme balle tirée ; un égaré tué ainsi charge la rage.
+- **La remise** (décision produit, `REGLES.rendu` et `REGLES.remise`, `remise.js`) : à B, santé, endurance et pile à
+  100 %, puis 10 s de souffle avant la vague suivante : menaces immobiles et sans coup, celles à moins de 18 m renvoyées
+  à 20-35 m, pile à l'arrêt, chrono du souffle au panneau. 3 objets au sol avec leur étiquette, de 1,6 à 4 m, jamais sur le
+  chemin d'un autre (2 ou 1 quand la place manque) ; le premier sur lequel on marche est gardé pour la partie, les
+  autres disparaissent ; aucun pris : ils partent avec le souffle. Tirage parmi ceux sous leur plafond : poumons (endurance usée × 0,8, 3 au plus), pile lente (× 0,8, 3),
+  poche (+1 fumigène porté, 2), cartouchière (+2 par caisse, 2), barre lestée (2 points, 3 menaces, 1) ; une caisse de
+  8 cartouches, sans plafond, complète quand il ne reste pas 3 objets. `p.seconde` : emplacement d'une seconde arme,
+  vide. Rien n'est retenu d'une partie à l'autre.
 - **Rage** (décision produit) : prête après 20 égarés tués hors rage (compteur sur le petit bouton au-dessus du
   fusil, à sa gauche sur un écran bas où il touchait « Quitter » ; puis « Rage » qui pulse ; le bouton du fumigène est
   juste au-dessus de lui) ; bouton ou touche R : toute la santé rendue, 30 s de tir automatique tant que
@@ -406,8 +430,8 @@ embuscades, nuages de fumigène, un monde par niveau), `js/son.js`
   d'édition (`regler({ plongee: false })`, décision produit : voir d'en haut serait tricher). Pas de fiche au
   toucher pendant la partie (`regler({ fiches: false })`) : un tir au doigt ouvrirait celle d'un pilier ou d'un POI.
 - **Interface** : santé, endurance et lampe (pile) en haut à gauche ; panneau en haut à droite réductible (▾ / ▸,
-  retenu sous `myktamap_mkmg_panneau_v1`) : vague, chrono et guidage toujours là ; objectif, statistiques (égarés tués, balles
-  tirées, balles au but) et « Quitter » repliés ; mini-carte montrée, il passe à gauche sous les jauges, au-dessus de
+  retenu sous `myktamap_mkmg_panneau_v1`) : vague, chrono, guidage et « Fermé » toujours là ; objectif, statistiques (égarés tués, balles
+  tirées, balles au but), équipement pris aux remises et « Quitter » repliés ; mini-carte montrée, il passe à gauche sous les jauges, au-dessus de
   la zone du joystick (`z-index` de `.mkmg-colonne` : sans lui, « Quitter » au doigt partait au joystick ; prouvé par
   `checkup-cavale.js` § 36, `KTA_CAVALE_SEUL=mkmg`) ; cartouches sur le bouton de tir. Fin de partie (santé à 0) :
   vague atteinte et vagues réussies, meilleure vague par difficulté, puis le bilan de la partie — précision (balles
@@ -438,7 +462,11 @@ embuscades, nuages de fumigène, un monde par niveau), `js/son.js`
   nuage avec et sans la règle du pas, figé dedans, silhouette qui traverse hors faisceau, dissipation, ramassage,
   gardien, reprise du contexte WebGL, fin de partie ; coups portés — élan sans dégât, coup, cadence, esquive,
   gardien ; écran de fin — précision, égarés tués, durée, partie sans tir, scores d'une ancienne partie gardés
-  tels quels) et § 58 (B à un autre niveau, `=mkmgniveaux`). Non joués par le
+  tels quels), § 23 quater (`=mkmgvagues`, Chromium et WebKit, plans fictifs d'un à neuf POI : destinations, relais,
+  gardien qui garde B, barre, remise, rien qui reste après une partie fermée ; un morceau :
+  `KTA_V3D_MKMG=plans|garde|barre|remise`), § 23 quinquies (même clé, morceau `ecrans` : les trois tailles d'écran, captures
+  par `KTA_V3D_CAPTURES`) et § 58 (B à un autre niveau, `=mkmgniveaux`). `essai` : aussi `finSouffle`, `bonus`,
+  `cartouches`, `garde`, `gardien`. Non joués par le
   checkup : passage de niveau en cours de partie (monde rangé, refuge, nuages abandonnés), recul de la silhouette
   dans un cul-de-sac ou sans place (repli à 25-50 m), nuage dans une salle large (marcheur arrêté au bord, sans
   contournement), rendu sonore et visuel (geste des bras compris).
