@@ -34,7 +34,9 @@
 // KTA_CAVALE_SEUL=mkmg : § 36, le bouton Quitter de l'autre jeu (mkmg) au doigt ;
 // KTA_CAVALE_SEUL=niveau : § 37, changer de niveau sous recherche (la police n'a plus de place connue) ;
 // KTA_CAVALE_SEUL=fuite : § 38, dernière étoile qui se vide, bord rouge du côté du tir ;
-// KTA_CAVALE_SEUL=records : § 39, durée comptée recherché seulement, ancien record tu, écran de fin.
+// KTA_CAVALE_SEUL=records : § 39, durée comptée recherché seulement, ancien record tu, écran de fin ;
+// KTA_CAVALE_SEUL=butin : § 40, livraisons, magot, planque ; KTA_CAVALE_SEUL=petit : § 41, 10 POI dans 12 m, niveau à
+// 2 et 1 POI, changer de niveau en livrant ; KTA_CAVALE_SEUL=partie : § 42, partie complète puis fermée en route.
 // Doc : docs/architecture/addons.md (§ Add-on cavale)
 // =====================================================================
 "use strict";
@@ -1581,6 +1583,75 @@ async function sectionPression(nav) {
 // terre), en paysage (844 × 390), PC (1280 × 800 : bandeau sur une ligne) et tablette tactile (1366 × 1024 et
 // 1024 × 1366), cran 3 à 5 avec quelques personnages ; chaque vue vérifie que la jauge, le nombre, les étoiles et les
 // victimes ne se chevauchent pas (WebKit : KTA_MOTEURS=webkit).
+// Objectif, argent et chrono dans le pire cas (nom long, arme au nom long, 4 chiffres, recherché) : colis devant soi,
+// livraison en cours, planque et colis ensemble, au volant. Rien de coupé hors du nom, rien sur Quitter ni la mini-carte.
+async function capturesButin(pg, nom) {
+  await pg.evaluate(outils);
+  await pg.evaluate(outilsButin);
+  const bords = function () {
+    return E(pg, function () {
+      const q = function (s) { return document.querySelector("#kta-vue3d " + s); };
+      const b = function (e) { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); };
+      const carte = b(q(".cavale-carte")), quitter = b(q(".cavale-bouton")), mini = q(".kta-v3d-mini") || q("[class*=minicarte]");
+      const vus = Array.prototype.filter.call(document.querySelectorAll("#kta-vue3d .cavale-obj-info, #kta-vue3d " +
+        ".cavale-obj-fleche, #kta-vue3d .cavale-magot, #kta-vue3d .cavale-munitions, #kta-vue3d .cavale-duree"), function (e) {
+        return e.getClientRects().length > 0 && e.textContent !== "";
+      });
+      const sur = function (a, c) { return a[0] < c[2] && c[0] < a[2] && a[1] < c[3] && c[1] < a[3]; };
+      return { carte: carte, quitter: quitter, mini: mini ? b(mini) : null, sansMini: !mini || !sur(carte, b(mini)),
+        dehors: vus.filter(function (e) { const r = b(e); return r[0] < carte[0] || r[2] > carte[2] || r[1] < carte[1] || r[3] > carte[3]; })
+          .map(function (e) { return e.className + " " + e.textContent; }),
+        surQuitter: vus.filter(function (e) { return sur(b(e), quitter); }).map(function (e) { return e.className; }),
+        entreEux: vus.some(function (e, i) { return vus.some(function (f, j) { return j > i && sur(b(e), b(f)); }); }) };
+    });
+  };
+  const etats = {
+    colis: async function () {
+      const C = window.__cv;
+      C.S.vider(); C.S.figer(true); C.S.seul(true);
+      const c = await C.attendre(function () { return C.b().colis; }, 8), sc = window.APP_CONFIG.scale;
+      C.K.placer(c.x - 3.2 * sc, c.y, 90);
+    },
+    livraison: async function () {
+      const C = window.__cv, c = C.b().colis;
+      C.K.placer(c.x, c.y, 90);
+      await C.attendre(function () { return C.b().contrat; }, 3);
+    },
+    arrivee: async function () {
+      const C = window.__cv, k = C.b().contrat, sc = window.APP_CONFIG.scale;
+      C.K.placer(k.x - 4.5 * sc, k.y, 90);
+      C.S.chrono(8);
+    },
+    double: async function () {
+      const C = window.__cv, k = C.b().contrat;
+      C.S.porter(1480);
+      C.S.niveau(5); C.S.horsDeVue(30);
+      C.K.placer(k.x, k.y, 90);
+      const q = await C.attendre(function () { return C.b().planque; }, 8), sc = window.APP_CONFIG.scale;
+      C.K.placer(q.x - 4.5 * sc, q.y, 90);
+      await C.attendre(function () { return C.b().colis; }, 8);
+    },
+    volant: async function () {
+      const C = window.__cv, c = C.b().colis;
+      if (c) C.K.placer(c.x, c.y, 90);
+      await C.attendre(function () { return C.b().contrat; }, 3);
+      const ouest = C.rel(C.b().contrat)[0] > 0;
+      await C.prendre(ouest ? -58 : 58, 0, ouest ? 0 : Math.PI);
+      C.S.niveau(3);
+    }
+  };
+  for (const k of Object.keys(etats)) {
+    await pg.evaluate(etats[k]);
+    await pause(pg, 900);
+    await pg.screenshot({ path: path.join(CAPTURES, "butin-" + nom + "-" + k + ".png") });
+    const r = await bords();
+    verifier(!r.dehors.length && !r.surQuitter.length && !r.entreEux && r.sansMini, "bandeau " + nom + ", " + k + " : rien de coupé ni " +
+      "de superposé (" + (r.carte[2] - r.carte[0]) + " × " + (r.carte[3] - r.carte[1]) + " px)", r);
+  }
+  await E(pg, function () { window.__cv.descendre(); });
+  await pause(pg, 400);
+}
+
 async function capturesInterface(nav) {
   fs.mkdirSync(CAPTURES, { recursive: true });
   const vues = [
@@ -1621,10 +1692,11 @@ async function capturesInterface(nav) {
       });
       verifier(rang.finJauge <= rang.debutVal && rang.finVal <= rang.debutEtoiles && rang.finEtoiles <= rang.debutVictimes,
         "bandeau " + o.nom + " : jauge, vie, étoiles et victimes sans chevauchement", rang);
-      if (o.nom === "390") {
-        await E(t.page, function () { window.KtaAddons.cavale.essai.aTerre("terre"); });
+      await capturesButin(t.page, o.nom);
+      if (o.nom === "390" || o.nom === "paysage") {
+        await E(t.page, function () { window.KtaAddons.cavale.essai.porter(90); window.KtaAddons.cavale.essai.aTerre("terre"); });
         await pause(t.page, 300);
-        await t.page.screenshot({ path: path.join(CAPTURES, "cavale-390-terre.png") });
+        await t.page.screenshot({ path: path.join(CAPTURES, "cavale-" + o.nom + "-terre.png") });
       }
     } finally { await t.ctx.close(); }
   }
@@ -2528,6 +2600,329 @@ async function sectionRecords(nav) {
     });
 }
 
+// Dans la page : outils des livraisons (après outils()). suivreFleche : avance de 0,5 m toutes les 50 ms vers le point
+// que vise la flèche du bandeau, comme un joueur qui la suit ; compte les pas qui traversent un pilier.
+function outilsButin() {
+  const C = window.__cv;
+  C.b = function () { return C.et().butin; };
+  C.attendre = async function (f, s) {
+    for (let i = 0; i < s * 20; i++) { const r = f(); if (r) return r; await C.w(50); }
+    return null;
+  };
+  C.suivreFleche = async function (genre, fini, maxS) {
+    const sc = window.APP_CONFIG.scale, out = { m: 0, traverse: 0, ok: false };
+    for (let i = 0; i < maxS * 20; i++) {
+      if (fini()) { out.ok = true; break; }
+      const o = C.b()[genre], pos = C.K.etat().pos;
+      if (!o || !o.visee) { await C.w(50); continue; }
+      const dx = o.visee.x - pos.x, dy = o.visee.y - pos.y, l = Math.hypot(dx, dy) / sc;
+      if (l > 0.05) {
+        const k = Math.min(1, 0.5 / l), x = pos.x + dx * k, y = pos.y + dy * k;
+        if (!C.S.voit(x, y)) out.traverse++;
+        C.K.placer(x, y, (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360);
+        out.m += l * k;
+      }
+      await C.w(50);
+    }
+    out.m = Math.round(out.m);
+    return out;
+  };
+  C.haut = function () { return document.querySelector("#kta-vue3d .cavale-carte").getBoundingClientRect().height; };
+  C.aller = function (o) { C.K.placer(o.x, o.y, 90); };
+}
+
+// § 40. Livraisons, magot, planque (plan normal) : chaque règle.
+async function sectionButin(nav) {
+  await parMoteur(nav, "40. livraisons, magot, planque", { viewport: { width: 390, height: 844 }, hasTouch: true },
+    async function (t, moteur) {
+      const pg = t.page, v = function (c, m, d) { verifier(c, moteur + " : " + m, d); };
+      await planFictif(pg, 12);
+      // Un nom long et un nom qui ressemble à du HTML : rendus tels quels, en texte.
+      await E(pg, function () {
+        const l = window.getEditorPoints();
+        l.forEach(function (q, i) { q.nom = i % 2 ? "<b>Salle</b> & co " + i : "Galerie fictive au nom vraiment très long " + i; });
+        window.setEditorPoints(l);
+      });
+      await ouvrir3D(pg);
+      await E(pg, function () { localStorage.removeItem("myktamap_cavale_v1"); });
+      await lancerPartie(pg);
+      await pg.evaluate(outils);
+      await pg.evaluate(outilsButin);
+      const r = await E(pg, async function () {
+        const C = window.__cv, S = C.S, out = {}, R = window.KtaAddons.cavaleButin.REGLES;
+        S.figer(true); S.seul(true); S.vider(); S.precisionPolice(0);
+        C.aller(C.P(-60, 0));
+        await C.attendre(function () { const c = C.b().colis; return c && c.distance !== null && C.et().vue.objectif; }, 6);
+        await C.w(400);
+        const noms = window.getEditorPoints().map(function (q) { return q.nom; });
+        const c = C.b().colis;
+        out.colis = { c: c, connus: noms.indexOf(c.nom) >= 0 && noms.indexOf(c.vers.nom) >= 0 && c.nom !== c.vers.nom,
+          primeVoulue: Math.round((R.prime.base + R.prime.parM * c.m) / R.prime.pas) * R.prime.pas, haut: C.haut(),
+          objectif: C.et().vue.objectif, distM: R.colis.distM, livM: R.livraison.distM,
+          recordMasque: getComputedStyle(document.querySelector("#kta-vue3d .cavale-bas .cavale-meta")).display };
+        // À pied, en suivant la flèche : pris.
+        out.trajet1 = await C.suivreFleche("colis", function () { return !!C.b().contrat; }, 40);
+        await C.w(350);
+        const k = C.b().contrat;
+        out.pris = { k: k, memeLieu: !!k && k.nom === c.vers.nom && k.prime === c.prime, colis: C.b().colis,
+          message: C.et().vue.message, objectif: C.et().vue.objectif, haut: C.haut(),
+          html: document.querySelectorAll("#kta-vue3d .cavale-racine b").length, chrono: R.chrono };
+        const s0 = C.b().contrat.resteS, t0 = performance.now();
+        await C.w(1000);
+        out.chrono = { joue: s0 - C.b().contrat.resteS, reel: (performance.now() - t0) / 1000 };
+        out.trajet2 = await C.suivreFleche("contrat", function () { return !C.b().contrat; }, 60);
+        await C.w(700);
+        out.livre = { b: C.b(), message: C.et().vue.message, magot: C.et().vue.magot, haut: C.haut(), objectif: C.et().vue.objectif,
+          prime: c.prime };
+        // Planque : refusée à vue d'un agent, acceptée sans lui, prime du cran.
+        const q = C.b().planque;
+        const loin = C.P(q.x === C.P(-60, 0).x ? 60 : -60, 0);
+        S.niveau(2);
+        C.K.placer(q.x, q.y, 90);
+        S.poser("policier", 0, 2); S.poser("policier", 0, -2); S.poser("policier", 2, 0); S.poser("policier", -2, 0);
+        await C.w(900);
+        out.vu = { b: C.b(), message: C.et().vue.message };
+        out.double = { objectif: C.et().vue.objectif, haut: C.haut() };
+        S.vider();
+        const porte = C.b().porte;
+        await C.w(700);
+        out.depot = { b: C.b(), message: C.et().vue.message, porte: porte, parCran: R.planque.parCran };
+        // Cran 0 : sans prime ; la planque a changé.
+        S.niveau(0);
+        S.porter(101);
+        C.aller(loin);
+        await C.attendre(function () { return C.b().planque; }, 4);
+        const q2 = C.b().planque;
+        out.autre = { avant: [q.x, q.y], apres: q2 && [q2.x, q2.y] };
+        const a0 = C.b().abri;
+        C.K.placer(q2.x, q2.y, 90);
+        await C.w(700);
+        out.depot0 = { gain: C.b().abri - a0, porte: C.b().porte };
+        // Trop tard : la livraison est manquée, rien d'autre de perdu.
+        S.porter(70);
+        if (!C.b().contrat) {
+          C.aller(loin);
+          const cc = await C.attendre(function () { return C.b().colis; }, 8);
+          C.K.placer(cc.x, cc.y, 90);
+          await C.attendre(function () { return C.b().contrat; }, 3);
+        }
+        C.aller(C.P(-45, 10));
+        S.chrono(0.3);
+        await C.w(200);
+        out.urgent = !!document.querySelector("#kta-vue3d .cavale-obj-urgent");
+        await C.w(600);
+        out.rate = { b: C.b(), message: C.et().vue.message };
+        // À terre : le magot porté est perdu, l'abri compte ; on repart avec le pistolet.
+        S.aTerre("terre");
+        await C.w(250);
+        out.terre = { vue: C.et().vue, b: C.b(), cle: JSON.parse(localStorage.getItem("myktamap_cavale_v1")) };
+        S.repartirTout();
+        await C.attendre(function () { return !C.et().fin; }, 4);
+        await C.w(250);
+        out.repart = { arme: C.et().arme, munitions: C.et().munitions.pistolet, b: C.b(), magot: C.et().vue.magot };
+        return out;
+      });
+      const d0 = r.colis.c;
+      v(r.colis.connus && d0.m >= r.colis.livM[0] && d0.m <= r.colis.livM[1] && d0.prime === r.colis.primeVoulue && d0.dessine &&
+        d0.distance >= 3 && r.colis.objectif[0].nom === d0.nom && r.colis.objectif[1].genre === "colis" &&
+        /^\d+ m · \+\d+$/.test(r.colis.objectif[1].info) && /^rotate\(-?\d+deg\)$/.test(r.colis.objectif[1].fleche) &&
+        r.colis.recordMasque === "none", "colis proposé à un POI, pour un autre POI nommé, sur la ligne des records", r.colis);
+      v(r.trajet1.ok && r.trajet1.traverse === 0 && r.trajet2.ok && r.trajet2.traverse === 0,
+        "à pied, suivre la flèche mène au colis puis à la livraison sans traverser un pilier (" + r.trajet1.m + " m, " +
+        r.trajet2.m + " m)", [r.trajet1, r.trajet2]);
+      const k = r.pris.k;
+      v(r.pris.memeLieu && !r.pris.colis && r.pris.message.indexOf(k.nom) >= 0 && r.pris.objectif[0].nom === k.nom &&
+        /^\d+ m · \d:\d\d$/.test(r.pris.objectif[1].info) && k.totalS === Math.round(r.pris.chrono.baseS + k.m / r.pris.chrono.mParS),
+      "pris en marchant dessus : lieu de livraison par son nom, distance et chrono de " + (k && k.totalS) + " s", r.pris);
+      v(r.pris.html === 0, "nom de POI qui ressemble à du HTML : rendu en texte", r.pris.html);
+      v(Math.abs(r.chrono.joue - r.chrono.reel) < 0.3, "le chrono suit le temps réel", r.chrono);
+      v(r.livre.b.porte === r.livre.prime && r.livre.b.livres === 1 && r.livre.b.abri === 0 && r.livre.magot === String(r.livre.prime) &&
+        !!r.livre.b.planque && r.livre.b.planque.dessine, "livré : l'argent est sur soi, une planque est désignée", r.livre);
+      v(r.vu.b.porte === r.livre.prime && r.vu.b.abri === 0 && /On te voit/.test(r.vu.message), "planque : impossible si la " +
+        "police voit", r.vu);
+      v(r.depot.b.porte === 0 && r.depot.b.abri === Math.round(r.depot.porte * r.depot.parCran[2]) && /prime × 1,5/.test(r.depot.message),
+        "planque : argent à l'abri, prime du cran 2", r.depot);
+      v(!!r.autre.apres && (r.autre.apres[0] !== r.autre.avant[0] || r.autre.apres[1] !== r.autre.avant[1]),
+        "la planque change après un dépôt", r.autre);
+      v(r.depot0.gain === 101 && r.depot0.porte === 0, "dépôt au cran 0 : sans prime", r.depot0);
+      v(r.urgent && !r.rate.b.contrat && r.rate.b.rates === 1 && r.rate.b.porte === 70 && /Trop tard/.test(r.rate.message),
+        "trop tard : livraison manquée, l'argent porté reste", r.rate);
+      const T = r.terre, abri = r.rate.b.abri;
+      v(T.b.porte === 0 && T.b.abri === abri && T.vue.finArgent === "Argent à l'abri : " + abri + " · perdu : 70" &&
+        /argent à l'abri/.test(T.vue.finRecord) && T.cle.abri === abri && !T.vue.objectif && /pistolet/.test(T.vue.finTexte),
+      "à terre : le magot porté est perdu, l'argent à l'abri fait le record", T);
+      v(r.repart.arme === "pistolet" && r.repart.munitions.chargeur === 12 && r.repart.b.porte === 0 && r.repart.b.abri === 0 &&
+        r.repart.magot === null, "repartir : pistolet chargé, argent à 0", r.repart);
+      v(r.colis.haut === r.pris.haut && r.colis.haut === r.livre.haut && r.colis.haut === r.double.haut && r.colis.haut <= 79,
+        "le bandeau garde sa hauteur (" + r.colis.haut + " px)", [r.colis.haut, r.pris.haut, r.livre.haut, r.double.haut]);
+    });
+}
+
+// § 41. Plan très petit (10 POI dans 12 m), niveau presque vide, changement de niveau avec une livraison en cours.
+async function sectionButinPetit(nav) {
+  await parMoteur(nav, "41. très petit plan, autre niveau", { viewport: { width: 390, height: 844 }, hasTouch: true },
+    async function (t, moteur) {
+      const pg = t.page, v = function (c, m, d) { verifier(c, moteur + " : " + m, d); };
+      await planDeuxNiveaux(pg, 2);
+      await E(pg, function () {
+        const P = window.__fxP, haut = window.getEditorPoints().filter(function (q) { return q.level === 0 && q.tags[0] === "info"; });
+        haut.slice(0, 10).forEach(function (q, i) { Object.assign(q, P(-8 + i * 1.3, i % 2 ? 1 : -1)); });
+        window.setEditorPoints(haut.slice(0, 10).concat(window.getEditorPoints().filter(function (q) { return haut.indexOf(q) < 0; })));
+      });
+      await ouvrir3D(pg);
+      await lancerPartie(pg);
+      await pg.evaluate(outils);
+      await pg.evaluate(outilsButin);
+      const r = await E(pg, async function () {
+        const C = window.__cv, S = C.S, out = {};
+        S.figer(true); S.seul(true); S.vider();
+        const tour = async function () {
+          const c = await C.attendre(function () { const c = C.b().colis; return c && c.distance !== null ? c : null; }, 8);
+          if (!c) return null;
+          const a = await C.suivreFleche("colis", function () { return !!C.b().contrat; }, 20);
+          const b = await C.suivreFleche("contrat", function () { return !C.b().contrat; }, 20);
+          await C.attendre(function () { const q = C.b().planque; return q && q.distance !== null; }, 5);
+          const d = await C.suivreFleche("planque", function () { return C.b().porte === 0; }, 20);
+          return { m: c.m, a: a.ok, b: b.ok, d: d.ok, traverse: a.traverse + b.traverse + d.traverse };
+        };
+        out.tours = [await tour(), await tour(), await tour()];
+        out.b = C.b();
+        // Une livraison en cours et de l'argent sur soi, puis le 🪜.
+        const c = await C.attendre(function () { return C.b().colis; }, 8);
+        C.K.placer(c.x, c.y, 90);
+        await C.attendre(function () { return C.b().contrat; }, 3);
+        S.porter(90); S.niveau(1);
+        await C.w(300);
+        out.avant = C.b();
+        return out;
+      });
+      const niveau = await passerNiveau(pg, "bas");
+      const r2 = await E(pg, async function () {
+        const C = window.__cv, out = { message: C.et().vue.message, b: C.b(), niveau: C.et().niveau };
+        await C.attendre(function () { return C.b().planque; }, 5);
+        out.bas = C.b();
+        const c = await C.attendre(function () { return C.b().colis; }, 5);
+        out.colisBas = !!c;
+        return out;
+      });
+      const ok3 = r.tours.every(function (x) { return x && x.a && x.b && x.d && x.traverse === 0; });
+      v(ok3 && r.b.livres === 3 && r.b.depots === 3 && r.b.abri > 0, "10 POI dans 12 m : trois livraisons et trois dépôts " +
+        "joués à pied", r);
+      v(!!r.avant.contrat && niveau === -1 && !r2.b.contrat && r2.b.porte === 90 && r2.b.rates === r.avant.rates && r2.b.perdu === 0 &&
+        /livraison annulée/.test(r2.message), "autre niveau : livraison annulée sans perte, argent gardé", { avant: r.avant, apres: r2 });
+      v(!!r2.bas.planque && r2.bas.lieux === 2, "niveau à 2 POI : une planque y est trouvée", r2.bas);
+      // Un seul POI en bas : pas de livraison, pas de calcul en boucle, pas d'erreur.
+      await E(pg, function () { window.KtaAddons.cavale.quitter(); });
+      await E(pg, async function () {
+        window.setEditorPoints(window.getEditorPoints().filter(function (q) { return q.level === 0 || q.nom === "Point du bas 1"; }));
+        if (window.RoadGraph) window.RoadGraph.invalidate();
+      });
+      await ouvrir3D(pg);
+      await lancerPartie(pg);
+      await passerNiveau(pg, "bas");
+      const r3 = await E(pg, async function () {
+        const C = window.__cv;
+        C.S.figer(true); C.S.vider();
+        C.S.porter(50);
+        const n0 = C.b().cartes;
+        await C.w(3000);
+        return { b: C.b(), cartes: C.b().cartes - n0, pois: C.et().pois, niveau: C.K.etat().niveau, partie: C.et().partie };
+      });
+      v(r3.partie && r3.niveau === -1 && r3.pois === 1 && !r3.b.colis && !r3.b.contrat && r3.cartes <= 6, "niveau à 1 POI : pas de " +
+        "livraison, le jeu continue (" + r3.cartes + " cartes en 3 s)", r3);
+    });
+}
+
+// § 42. Partie complète : prendre un colis, livrer, être vu, semer, déposer, tomber ; puis une partie fermée en route.
+async function sectionPartie(nav) {
+  await parMoteur(nav, "42. partie complète", { viewport: { width: 390, height: 844 }, hasTouch: true },
+    async function (t, moteur) {
+      const pg = t.page, v = function (c, m, d) { verifier(c, moteur + " : " + m, d); };
+      await planVoitures(pg, false);
+      await ouvrir3D(pg);
+      await E(pg, function () { localStorage.removeItem("myktamap_cavale_v1"); });
+      const ls0 = await E(pg, function () { return Object.keys(localStorage).sort().join(","); });
+      await lancerPartie(pg);
+      await pg.evaluate(outils);
+      await pg.evaluate(outilsButin);
+      const r = await E(pg, async function () {
+        const C = window.__cv, S = C.S, out = {};
+        S.seul(true); S.precisionPolice(0);
+        out.colis = await C.suivreFleche("colis", function () { return !!C.b().contrat; }, 45);
+        out.livre = await C.suivreFleche("contrat", function () { return !C.b().contrat; }, 60);
+        out.porte = C.b().porte;
+        // Tirer sous les yeux d'un agent : recherché.
+        S.poser("policier", 0, 6);
+        S.tirer();
+        await C.w(700);
+        out.vu = { niveau: C.et().niveau, cache: C.et().cache, connue: !!C.et().monde.connue };
+        S.vie(100);
+        S.niveau(3);
+        // Semer : plus personne autour, l'étoile se vide, le cran tombe de lui-même.
+        S.seul(true); S.vider();
+        S.horsDeVue(49.2);
+        await C.w(200);
+        out.cache = C.et().cache;
+        out.seme = !!(await C.attendre(function () { return C.et().niveau === 2; }, 4));
+        S.vider(); S.figer(true);
+        await C.attendre(function () { const q = C.b().planque; return q && q.distance !== null; }, 4);
+        out.planque = await C.suivreFleche("planque", function () { return C.b().porte === 0; }, 60);
+        out.abri = C.b().abri; out.cran = C.et().niveau; out.parCran = window.KtaAddons.cavaleButin.REGLES.planque.parCran;
+        // Tomber sous les balles.
+        S.figer(false); S.porter(40); S.precisionPolice(1); S.vie(14);
+        S.poser("policier", 0, 6);
+        await C.attendre(function () { return C.et().fin; }, 8);
+        await C.w(200);
+        out.fin = C.et().vue; out.raison = C.et().raison;
+        S.precisionPolice(0);
+        await C.attendre(function () { return !C.et().fin; }, 8);
+        S.vider(); S.figer(true);
+        // Nouvelle livraison en cours, fermée en route.
+        const c = await C.attendre(function () { return C.b().colis; }, 8);
+        C.K.placer(c.x, c.y, 90);
+        await C.attendre(function () { return C.b().contrat; }, 3);
+        S.porter(30);
+        out.enCours = !!C.b().contrat;
+        out.cle = JSON.parse(localStorage.getItem("myktamap_cavale_v1"));
+        window.KtaAddons.cavale.quitter();
+        await C.w(400);
+        out.reste = { partie: C.et().partie, greffe: C.K.etat().greffe, ouvert: C.K.etat().ouvert,
+          hud: document.querySelectorAll(".cavale-racine, .kta-v3d-greffe").length, css: !!document.getElementById("cavale-css"),
+          cle: JSON.parse(localStorage.getItem("myktamap_cavale_v1")), ls: Object.keys(localStorage).sort().join(",") };
+        return out;
+      });
+      v(r.colis.ok && r.livre.ok && r.porte > 0 && r.colis.traverse + r.livre.traverse === 0, "colis pris et livré à pied", r);
+      v(r.vu.niveau >= 2 && r.vu.cache < 0.05 && r.vu.connue, "vu en train de tirer : recherché", r.vu);
+      v(r.cache > 0.95 && r.seme, "semé : l'étoile se vide puis le cran tombe", { cache: r.cache, seme: r.seme });
+      v(r.planque.ok && r.abri === Math.round(r.porte * r.parCran[r.cran]), "argent déposé à la planque, prime du cran " + r.cran, r);
+      v(r.raison === "terre" && r.fin.finTitre === "À terre" && /perdu : 40$/.test(r.fin.finArgent) && /Recherché pendant \d+:\d\d · 3 étoiles/
+        .test(r.fin.finBilan) && /^Record battu/.test(r.fin.finRecord), "à terre : " + r.fin.finBilan + " ; " + r.fin.finArgent +
+        " ; " + r.fin.finRecord, r.fin);
+      v(r.enCours && !r.reste.partie && r.reste.greffe === null && r.reste.ouvert && r.reste.hud === 0 && !r.reste.css &&
+        r.reste.cle.abri === r.abri, "fermée en route : rien ne reste, la vue continue, les records gardés", r.reste);
+      // Les deux autres sont les compteurs de l'app (temps d'usage, vérification automatique), jeu ou pas.
+      const neuves = r.reste.ls.split(",").filter(function (x) {
+        return ls0.split(",").indexOf(x) < 0 && !/^myktamap_(total_time_ms|verif_auto_v1)$/.test(x);
+      });
+      v(neuves.every(function (x) { return x === "myktamap_cavale_v1"; }), "seule clé écrite : myktamap_cavale_v1", neuves);
+      // Au volant : mêmes règles, sur le tronçon.
+      await lancerPartie(pg);
+      const c = await E(pg, async function () {
+        const C = window.__cv, S = C.S;
+        S.figer(true); S.seul(true); S.vider();
+        const o = await C.attendre(function () { return C.b().colis; }, 8);
+        C.K.placer(o.x, o.y, 90);
+        await C.attendre(function () { return C.b().contrat; }, 3);
+        // À l'autre bout du plan : au volant, on livre à 5 m.
+        const ouest = C.rel(C.b().contrat)[0] > 0;
+        const auVolant = await C.prendre(ouest ? -58 : 58, 0, ouest ? 0 : Math.PI);
+        await C.w(300);
+        return { auVolant: auVolant, contrat: !!C.b().contrat, objectif: C.et().vue.objectif, haut: C.haut() };
+      });
+      v(c.auVolant && c.contrat && !!c.objectif && c.haut <= 79, "au volant : la livraison continue, même bandeau", c);
+    });
+}
+
 const etat = function (pg) { return pg.evaluate(function () { return window.KtaAddons.cavale.etat(); }); };
 const E = function (pg, f, a) { return pg.evaluate(f, a); };
 
@@ -2546,6 +2941,9 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
     if (process.env.KTA_CAVALE_SEUL === "niveau") { await sectionNiveau(nav); throw FIN_SEULE; }
     if (process.env.KTA_CAVALE_SEUL === "fuite") { await sectionFuite(nav); throw FIN_SEULE; }
     if (process.env.KTA_CAVALE_SEUL === "records") { await sectionRecords(nav); throw FIN_SEULE; }
+    if (process.env.KTA_CAVALE_SEUL === "butin") { await sectionButin(nav); throw FIN_SEULE; }
+    if (process.env.KTA_CAVALE_SEUL === "petit") { await sectionButinPetit(nav); throw FIN_SEULE; }
+    if (process.env.KTA_CAVALE_SEUL === "partie") { await sectionPartie(nav); throw FIN_SEULE; }
     if (process.env.KTA_CAVALE_SEUL === "mkmg") { await sectionMkmg(nav); throw FIN_SEULE; }
     console.log("Cavale — 1. comme un add-on livré : ConfAdmin, Configuration");
     const ca1 = await lireConfAdmin(nav);
@@ -2752,9 +3150,9 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
     verifier(rep.arrete.fin && rep.arrete.raison === "arrete" && rep.arrete.carte && rep.arrete.titre === "Arrêté",
       "policier au contact 2 s : arrêté (carte « Arrêté »)", rep.arrete);
     verifier(!rep.apres.fin && rep.apres.repartis === 1 && loin > 5 && rep.memeNiveau && rep.apres.vie === 100 &&
-      rep.apres.niveau === 0 && rep.apres.arme === "poing" && !rep.apres.armes.pistolet && !rep.apres.armes.fusil &&
-      !rep.apres.carte, "repartir : saut à un POI (" + loin.toFixed(1) + " m, même niveau), vie 100, recherche 0, " +
-      "armes perdues (poing seul)", rep);
+      rep.apres.niveau === 0 && rep.apres.arme === "pistolet" && rep.apres.munitions.pistolet.chargeur === 12 &&
+      !rep.apres.armes.fusil && !rep.apres.carte, "repartir : saut à un POI (" + loin.toFixed(1) + " m, même niveau), " +
+      "vie 100, recherche 0, pistolet chargé, fusil perdu", rep);
     verifier(rep.terre.titre === "À terre" && !rep.fin2.fin && rep.fin2.repartis === 2,
       "à terre : carte « À terre », puis on repart encore", rep);
     const rec = JSON.parse(rep.records || "{}");
@@ -2772,6 +3170,7 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
       const S = window.KtaAddons.cavale.essai, et = function () { return window.KtaAddons.cavale.etat(); };
       const w = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
       S.vider(); S.niveau(0);
+      S.munitions("pistolet", 0, 0);
       S.poser("pistolet", 0, 0.3);
       await w(300);
       return { armes: et().armes, munitions: et().munitions.pistolet, arme: et().arme };
@@ -2898,6 +3297,10 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
     await sectionFuite(nav);
     // ── 39. Records et redémarrage ───────────────────────────────────────────────────────────────────
     await sectionRecords(nav);
+    // ── 40 à 42. Livraisons, magot, planque ; très petit plan, autre niveau ; partie complète ────────
+    await sectionButin(nav);
+    await sectionButinPetit(nav);
+    await sectionPartie(nav);
   } catch (err) {
     if (err !== FIN_SEULE) {
       problemes.push("exception du harnais : " + (err && err.stack));

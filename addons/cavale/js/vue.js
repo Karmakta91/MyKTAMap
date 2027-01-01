@@ -5,13 +5,14 @@
  */
 
 // addons/cavale/js/vue.js — ce que voit le joueur de Cavale : l'interface dans le calque de la greffe (bandeau
-// compact en haut à gauche : vie, 5 étoiles de recherche, victimes, arme et munitions ou vitesse au volant, durée de
-// la cavale et records, Quitter ; boutons Tirer, Arme et Monter / Descendre au pouce, à droite ; viseur au centre et repère
-// « touché » ; au volant, un joystick-volant à gauche et Accélérer à droite) et l'arme en main accrochée à la caméra
-// (poing, pistolet, fusil à pompe).
-// Expose window.KtaAddons.cavaleVue = { monter, maj, message, coup, touche, fin, liberer, etat, armeMonter, armeImage,
-// armeTir }. p.actions = { gachette(oui), arme(), quitter(), voiture() } (posé par cavale.js) ; le joystick-volant
-// écrit p.volantJoy = { x, y } (−1 à 1, y vers le bas), Accélérer tenu p.accelere = true (conduite.js > _commande).
+// compact en haut à gauche : vie, 5 étoiles de recherche, victimes, arme et munitions ou vitesse au volant, argent,
+// temps passé recherché, objectif (flèche, distance, chrono) ou records, Quitter ; boutons Tirer, Arme et Monter /
+// Descendre au pouce, à droite ; viseur au centre et repère « touché » ; au volant, un joystick-volant à gauche et
+// Accélérer à droite) et l'arme en main accrochée à la caméra (poing, pistolet, fusil à pompe).
+// Expose window.KtaAddons.cavaleVue = { monter, maj, message, coup, touche, fin, fleches, facteur, liberer, etat,
+// armeMonter, armeImage, armeTir }. p.actions = { gachette(oui), arme(), quitter(), voiture() } (posé par cavale.js) ;
+// le joystick-volant écrit p.volantJoy = { x, y } (−1 à 1, y vers le bas), Accélérer tenu p.accelere = true
+// (conduite.js > _commande).
 // ⚠️ contrat : l'arme est dessinée PAR-DESSUS la scène (sans test de profondeur, ordre de rendu fixé), en couleurs
 // cuites non éclairées (la lampe, collée à la caméra, la délaverait) ; au volant elle est cachée et le tableau de bord
 // (conduite.js) prend sa place sur la caméra.
@@ -30,8 +31,13 @@
     poing: ["M7 11V8a1.5 1.5 0 0 1 3 0v2", "M10 10V7a1.5 1.5 0 0 1 3 0v3", "M13 10V8a1.5 1.5 0 0 1 3 0v3",
       "M16 11v-1a1.5 1.5 0 0 1 3 0v4a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6v-3"],
     pistolet: ["M3 8h16v4H9", "M9 12l-2 7H4l1.5-7", "M11 12v2h3", "M19 8V6"],
-    fusil: ["M2 10h18", "M2 12.5h12", "M20 10v2.5h-6", "M8 12.5h4v2H8z", "M14 12.5l3 5h4l-3-5"]
+    fusil: ["M2 10h18", "M2 12.5h12", "M20 10v2.5h-6", "M8 12.5h4v2H8z", "M14 12.5l3 5h4l-3-5"],
+    magot: ["M9 3h6l-2 4h-2z",
+      "M11 7C6.5 10 4 13.5 4 16.5A4.5 4.5 0 0 0 8.5 21h7a4.5 4.5 0 0 0 4.5-4.5c0-3-2.5-6.5-7-9.5", "M9.5 14.5h5"],
+    fleche: ["M12 20V5", "M5.5 11.5 12 5l6.5 6.5"]
   };
+  // Objectif du bandeau : icône de l'app de chaque genre (butin.js > affichage) ; chrono en rouge sous URGENT_S s.
+  const OBJECTIFS = { livraison: "package", colis: "package", planque: "house" }, URGENT_S = 10;
   // Arme en main, dans le repère de la caméra (m) ; lumière fixe cuite dans les couleurs.
   const ARME = { echelle: 0.6, x: 0.1, y: -0.14, z: -0.32, recul: 0.06, releve: 0.18, reculMs: 160, eclairMs: 60,
     balance: 0.01, rythme: 4 };
@@ -75,6 +81,9 @@
     return m + ":" + String(n % 60).padStart(2, "0");
   }
 
+  // « 1,5 » : facteur d'une prime, dans la langue de l'app.
+  function facteur(k) { return Number(k).toLocaleString(window.ktaLocale ? window.ktaLocale() : "fr-FR"); }
+
   // ── Interface ───────────────────────────────────────────────────────────────────────────────────────
 
   function monter(p, ctx, t) {
@@ -100,9 +109,18 @@
     const ligne = _el(carte, "div", "cavale-ligne");
     h.armeNom = _el(ligne, "span", "cavale-arme-nom");
     h.munitions = _el(ligne, "span", "cavale-munitions");
+    // Argent sur soi, et à l'abri (au téléphone : l'un ou l'autre, css).
+    h.magot = _el(ligne, "span", "cavale-magot cavale-magot-porte");
+    _el(h.magot, "span", "cavale-magot-ico").appendChild(_icone("magot", "cavale-ico"));
+    h.magotVal = _el(h.magot, "span");
+    h.abri = _el(ligne, "span", "cavale-magot cavale-magot-abri");
+    _icoApp(h.abri, "house", "cavale-magot-ico");
+    h.abriVal = _el(h.abri, "span");
+    [h.magot, h.abri].forEach(function (e) { e.setAttribute("role", "img"); e.hidden = true; });
     h.meta = _el(ligne, "span", "cavale-meta cavale-duree");
     const bas = _el(carte, "div", "cavale-bas");
     h.record = _el(bas, "span", "cavale-meta");
+    _objectifMonter(bas, h);
     h.quitter = _el(bas, "button", "cavale-bouton", t("hud.quitter"));
     h.quitter.type = "button";
     h.quitter.addEventListener("click", function () { p.actions.quitter(); });
@@ -139,6 +157,7 @@
     h.fin.hidden = true;
     h.finTitre = _el(h.fin, "div", "cavale-fin-titre");
     h.finBilan = _el(h.fin, "div", "cavale-fin-victimes");
+    h.finArgent = _el(h.fin, "div", "cavale-fin-victimes");
     h.finVictimes = _el(h.fin, "div", "cavale-fin-victimes");
     h.finRecord = _el(h.fin, "div", "cavale-fin-record");
     h.finTexte = _el(h.fin, "div", "cavale-fin-texte");
@@ -197,7 +216,80 @@
     h.meta.textContent = n ? _duree(p.cavaleS) : "";
     h.meta.title = n ? t("hud.cavale", { d: h.meta.textContent }) : "";
     _records(h, p.records || {}, t);
+    _objectif(p, h, t);
     h.tirer.disabled = !!p.fin;
+  }
+
+  // Objectif, sur la ligne des records (qu'il remplace au téléphone, css) : deux petites lignes, jamais plus hautes que
+  // Quitter.
+  function _objectifMonter(bas, h) {
+    h.objectif = _el(bas, "div", "cavale-objectif");
+    h.objectif.setAttribute("role", "img");
+    h.objectif.hidden = true;
+    h.obj = [0, 1].map(function () {
+      const l = _el(h.objectif, "div", "cavale-obj"), o = { ligne: l, icoNom: null, genre: null };
+      o.ico = _el(l, "span", "cavale-obj-ico");
+      o.nom = _el(l, "span", "cavale-obj-nom");
+      o.fleche = _el(l, "span", "cavale-obj-fleche");
+      o.fleche.appendChild(_icone("fleche", "cavale-ico"));
+      o.info = _el(l, "span", "cavale-obj-info");
+      return o;
+    });
+  }
+
+  // Un seul objectif : son nom, puis flèche, distance et chrono. Deux (planque et colis proposé) : une ligne chacun.
+  function _objectif(p, h, t) {
+    const B = window.KtaAddons.cavaleButin, a = p.fin || !p.ctx ? null : B.affichage(p, p.ctx), l = a ? a.lignes : [];
+    const porte = a ? a.porte : 0, abri = a ? a.abri : 0;
+    h.magot.hidden = !porte;
+    h.magotVal.textContent = String(porte);
+    h.magot.title = t("hud.magot", { n: porte });
+    h.magot.setAttribute("aria-label", h.magot.title);
+    h.abri.hidden = !abri;
+    h.abriVal.textContent = String(abri);
+    h.abri.title = t("hud.abri", { n: abri });
+    h.abri.setAttribute("aria-label", h.abri.title);
+    h.racine.classList.toggle("cavale-porte", porte > 0);
+    h.racine.classList.toggle("cavale-a-objectif", l.length > 0);
+    h.objectif.classList.toggle("cavale-objectif-double", l.length > 1);
+    h.objectif.hidden = !l.length;
+    if (!l.length) { h.obj.forEach(function (o) { o.genre = null; }); return; }
+    const info = function (o) {
+      const d = window.formatDistance(o.m, 0);
+      return d + (o.genre === "livraison" ? " · " + _duree(o.s) : o.genre === "colis" ? " · +" + o.prime :
+        o.k > 1 ? " · × " + facteur(o.k) : "");
+    };
+    const nom = function (o) { return o.nom || t("hud.sansNom"); };
+    const rangs = l.length > 1 ? l.map(function (o) { return { ico: o, nom: o, suite: o }; }) :
+      [{ ico: l[0], nom: l[0], suite: null }, { ico: null, nom: null, suite: l[0] }];
+    rangs.forEach(function (r, i) {
+      const o = h.obj[i], ico = r.ico ? OBJECTIFS[r.ico.genre] : null;
+      if (o.icoNom !== ico) {
+        o.icoNom = ico;
+        o.ico.innerHTML = ico && typeof window.ktaIcone === "function" ? window.ktaIcone(ico) : "";
+      }
+      o.ico.hidden = !ico;
+      o.nom.textContent = r.nom ? nom(r.nom) : "";
+      o.nom.hidden = !r.nom;
+      o.genre = r.suite ? r.suite.genre : null;
+      o.fleche.hidden = o.info.hidden = !r.suite;
+      o.info.textContent = r.suite ? info(r.suite) : "";
+      o.info.classList.toggle("cavale-obj-urgent", !!r.suite && r.suite.genre === "livraison" && r.suite.s <= URGENT_S);
+    });
+    const clair = l.map(function (o) { return t("hud." + o.genre) + " : " + nom(o) + ", " + info(o); }).join(" · ");
+    h.objectif.title = clair;
+    h.objectif.setAttribute("aria-label", clair);
+    fleches(p, p.ctx);
+  }
+
+  // Flèches de l'objectif tournées vers le prochain point du chemin (haut = devant), à chaque image de l'add-on.
+  function fleches(p, ctx) {
+    const h = p.hud;
+    if (!h || h.objectif.hidden) return;
+    h.obj.forEach(function (o) {
+      const a = o.genre ? window.KtaAddons.cavaleButin.angle(p, ctx, o.genre) : null;
+      if (a !== null) o.fleche.style.transform = "rotate(" + Math.round(a) + "deg)";
+    });
   }
 
   // Records : coupe, « 2:14 · 3 », étoile, « · 7 », viseur, seulement ceux qui existent ; le texte entier en title et
@@ -206,6 +298,7 @@
     const l = [];
     if (r.recherche) l.push([_duree(r.recherche), null, _duree(r.recherche)]);
     if (r.niveau) l.push([String(r.niveau), "star", t("hud.etoilesN", { n: r.niveau })]);
+    if (r.abri) l.push([String(r.abri), "magot", t("rec.abriN", { n: r.abri })]);
     if (r.victimes) l.push([String(r.victimes), "crosshair", t("hud.recordVictimes", { n: r.victimes })]);
     const cle = l.map(function (x) { return x[0]; }).join("/");
     if (h.recordCle === cle) return;
@@ -222,7 +315,8 @@
     l.forEach(function (x, i) {
       // Espaces insécables : en tête d'un morceau de texte d'une boîte flex, une espace ordinaire disparaît.
       h.record.appendChild(document.createTextNode((i ? "\u00a0·\u00a0" : "") + x[0]));
-      if (x[1]) _icoApp(h.record, x[1], "cavale-record-ico");
+      if (x[1] === "magot") _el(h.record, "span", "cavale-record-ico").appendChild(_icone("magot", "cavale-ico"));
+      else if (x[1]) _icoApp(h.record, x[1], "cavale-record-ico");
     });
   }
 
@@ -337,8 +431,8 @@
     p.coupMinuterie = setTimeout(function () { if (p.hud) p.hud.coup.classList.remove("cavale-coup-actif"); }, COUP_MS);
   }
 
-  // Carte de fin de partie (à terre, arrêté) : o = { titre, bilan (durée et cran), victimes, record, battu, texte } ;
-  // null : retirée.
+  // Carte de fin de partie (à terre, arrêté) : o = { titre, bilan (durée et cran), argent, victimes, record, battu,
+  // texte } ; null : retirée.
   function fin(p, o) {
     const h = p.hud;
     if (!h) return;
@@ -347,6 +441,7 @@
     h.message.hidden = true;
     h.finTitre.textContent = o.titre;
     h.finBilan.textContent = o.bilan;
+    h.finArgent.textContent = o.argent;
     h.finVictimes.textContent = o.victimes;
     h.finRecord.textContent = o.record;
     h.finRecord.classList.toggle("cavale-fin-battu", !!o.battu);
@@ -483,6 +578,15 @@
       finVictimes: h && !h.fin.hidden ? h.finVictimes.textContent : null,
       finBilan: h && !h.fin.hidden ? h.finBilan.textContent : null,
       finRecord: h && !h.fin.hidden ? h.finRecord.textContent : null, duree: h ? h.meta.textContent : null,
+      finArgent: h && !h.fin.hidden ? h.finArgent.textContent : null,
+      finTexte: h && !h.fin.hidden ? h.finTexte.textContent : null,
+      message: h && !h.message.hidden ? h.message.textContent : null,
+      magot: h && !h.magot.hidden ? h.magotVal.textContent : null,
+      abri: h && !h.abri.hidden ? h.abriVal.textContent : null,
+      objectif: h && !h.objectif.hidden ? h.obj.map(function (o) {
+        return { nom: o.nom.hidden ? null : o.nom.textContent, info: o.info.hidden ? null : o.info.textContent,
+          genre: o.genre, fleche: o.genre ? o.fleche.style.transform : null };
+      }) : null, objectifTitre: h && !h.objectif.hidden ? h.objectif.title : null,
       victimes: h ? h.victimesVal.textContent : null, victimesSvg: h ? h.victimes.querySelectorAll("svg").length : 0,
       record: h ? h.record.textContent : null, recordTitre: h ? h.record.title : null,
       viseur: !!h && !h.viseur.hidden, touche: !!h && h.viseur.classList.contains("cavale-viseur-touche"),
@@ -494,6 +598,6 @@
 
   window.KtaAddons = window.KtaAddons || {};
   window.KtaAddons.cavaleVue = { monter: monter, maj: maj, message: message, coup: coup, touche: touche, fin: fin,
-    liberer: liberer,
+    fleches: fleches, facteur: facteur, liberer: liberer,
     etat: etat, armeMonter: armeMonter, armeImage: armeImage, armeTir: armeTir };
 })();

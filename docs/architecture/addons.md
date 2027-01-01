@@ -466,11 +466,11 @@ Fichiers : `js/cavale.js` (lancement, porte de contrôle, vie, armes, recherche,
 repartir, records, sons propres), `js/voitures.js` (tronçons roulables, trafic, voitures de police, barrages, voitures
 garées, garages, évitement, accidents), `js/conduite.js` (le joueur au volant : physique, chocs et état, tableau de
 bord, champ de vue, moteur), `js/sang.js` (flaques, gerbes, traînées, pare-brise taché), `js/monde.js` (passants,
-policiers, munitions, trousses de soin, arme d'un agent abattu, corps des tués), `js/vue.js` (interface, arme en
-main), `css/cavale.css` ;
+policiers, munitions, trousses de soin, arme d'un agent abattu, corps des tués), `js/butin.js` (livraisons, argent
+porté, planque), `js/vue.js` (interface, arme en main), `css/cavale.css` ;
 `utilise: ["commun"]`. Add-on **visible** (bouton 🎮, Configuration › Add-ons, ConfAdmin), allumé par défaut, sans
 code. Réglages chiffrés en tête de chaque fichier (`REGLES` de `cavale.js`, `monde.js`, `voitures.js`, `conduite.js`,
-`sang.js`). Aucun nom, visuel, son ni icône repris d'un jeu existant : personnages, voitures et sang dessinés par le
+`sang.js`, `butin.js`). Aucun nom, visuel, son ni icône repris d'un jeu existant : personnages, voitures et sang dessinés par le
 code en polygones simples, sons synthétisés (WebAudio, `commun/son.js`).
 
 - **Lancement** : refus de terrain et d'installation (`reglages.addons.cavale`) ; **porte de contrôle** avant la
@@ -497,6 +497,24 @@ code en polygones simples, sons synthétisés (WebAudio, `commun/son.js`).
   premiers secours, jamais une croix rouge), vie + 50, laissée là tant que la vie est pleine. **Touché**
   sans tomber : le personnage clignote, recule de 0,45 m (règle du pas), son d'impact (coup sourd et claquement, situé,
   distinct de la détonation) et le viseur s'ouvre en croix rouge ¼ s (`vue.js > touche`).
+- **But** (`butin.js > REGLES`, toutes les valeurs et les choix de jeu) : gagner de l'argent en **livrant des colis** et
+  le mettre **à l'abri**, sans fin imposée ; l'argent est un score, il ne s'y dépense pas.
+  - **Colis** : une boîte à ruban posée à un POI joignable, à 12-70 m par les tracés (le plus proche de l'intervalle si
+    le plan n'a rien dedans : jouable sur un très petit plan), pour un autre POI à 40-220 m du premier. Accepté en
+    **marchant dessus** (1,8 m ; 4 m au volant), livré de même (aire bleue au sol, 2,5 m ; 5 m au volant). Chrono :
+    20 s + 1 s tous les 3 m (temps réel, au plus 1 s par image) ; dépassé, la livraison est manquée, rien d'autre de
+    perdu. Gain : 50 + 1 par mètre, arrondi à 10. Le suivant vient 2 s après. Un niveau à moins de 2 POI n'en a pas.
+  - Le lieu est désigné par le **nom du POI** (texte, jamais du HTML ; les POI nommés d'abord s'il y en a 4), à sa place
+    si l'on y va droit depuis le tracé, sinon sur le tracé.
+  - **Flèche, distance** : par les tracés (`reseau.carte` depuis l'objectif, faite une fois), la flèche vise un point du
+    chemin à 4 m au moins devant ; le chemin d'un objectif est vérifié tronçon par tronçon par la règle du pas de la vue
+    avant d'être proposé, un tronçon refusé est évité (après 4 refus, pris tel quel : un tracé qui frôle un pilier).
+    Une carte des distances au plus tous les 250 ms.
+  - **Magot** : l'argent gagné se porte **sur soi**, perdu à terre ou arrêté (`REGLES.chute.magotPerdu`).
+  - **Planque** : un POI à 50-250 m, désigné dès qu'on porte de l'argent (coffre et aire verte) ; y passer met tout à
+    l'abri, × 1 / 1,2 / 1,5 / 2 / 2,5 / 3 du cran 0 au cran 5 ; **refusé si un agent ou une voiture de police voit** le
+    joueur (`REGLES.planque.passants` pour que les passants comptent aussi) ; une autre est désignée après chaque dépôt.
+  - **Autre niveau** 🪜 : la livraison en cours est annulée sans perte, l'argent reste, une planque du niveau est choisie.
 - **Recherche** (5 crans, **5 étoiles** en haut à gauche, qui clignotent 3 s quand le cran monte). Délits
   (`REGLES.delits`) : frapper un passant = cran 1 au moins, **tirer en étant vu** = cran 2 au moins (décision produit :
   la police ou un passant encore debout voit le tireur ; un coup de feu que personne ne voit ne compte pas, ceux qui
@@ -636,11 +654,11 @@ code en polygones simples, sons synthétisés (WebAudio, `commun/son.js`).
   (+ 3 Hz pied au plancher), qui glisse en 0,35 s ; force 0,012 au ralenti (presque muet) à 0,094 au plancher, pédale
   lissée en 0,4 s. La sirène garde son réglage (`cavale.js > _sirene`).
 - **À terre ou arrêté** = **fin de la partie** : (au volant : on descend sur place) carte au centre, 4,5 s
-  (`cavale.js > REGLES.repartirMs`), avec le temps passé recherché et le cran atteint, le détail des victimes
-  (« Victimes : 3 passants et 1 policier ») et le record battu ou non (lesquels), puis **repartir** à un POI joignable
-  au hasard (à plus de 10 m), par le saut de la prise, même niveau ; vie pleine, recherche à 0 (la police oublie le
-  point connu), **armes perdues** (poing seul), police dispersée, corps effacés, durée et victimes à 0 (une nouvelle
-  partie).
+  (`cavale.js > REGLES.repartirMs`), avec le temps passé recherché et le cran atteint, l'argent mis à l'abri et celui
+  qui est perdu, le détail des victimes (« Victimes : 3 passants et 1 policier ») et le record battu ou non (lesquels),
+  puis **repartir** à un POI joignable au hasard (à plus de 10 m), par le saut de la prise, même niveau ; vie pleine,
+  recherche à 0 (la police oublie le point connu), **pistolet chargé**, fusil perdu (`butin.js > REGLES.chute.pistolet` ;
+  faux : poing seul), police dispersée, corps effacés, durée, argent et victimes à 0 (une nouvelle partie).
 - **Sang, corps et victimes** (décision produit ; `monde.js > REGLES.corps`, `sang.js > REGLES`) : un passant ou un
   policier tué (balle, poing ou écrasé) **tombe en arrière** — loin du tireur, ou dans le sens de la voiture qui
   l'écrase — et **reste couché** jusqu'à la fin de la partie (repartir, passage 🪜, retrait) ; **30 corps au plus**,
@@ -656,13 +674,13 @@ code en polygones simples, sons synthétisés (WebAudio, `commun/son.js`).
   partie (`ktaConfirm`, `caseACocher`), cochée par défaut, gardée sur l'appareil quand on joue ; décochée, les corps
   restent couchés sans flaque, gerbe, traînée ni pare-brise. **Victimes** (passants + policiers tués par le joueur)
   comptées dans le bandeau, à droite des étoiles ; détail à la fin de la partie ; record.
-- **Records** : ⚠️ contrat `myktamap_cavale_v1` = `{ recherche: secondes, niveau: cran, victimes: nombre, sang:
-  booléen }` (le plus long temps **passé recherché** en une partie, cran le plus haut, le plus de victimes, case
-  « Sang »), seule clé écrite. Le temps ne court qu'à partir du cran 1 (`p.cavaleS`, au plus 1 s par image : app en
+- **Records** : ⚠️ contrat `myktamap_cavale_v1` = `{ recherche: secondes, niveau: cran, abri: nombre, victimes: nombre,
+  sang: booléen }` (le plus long temps **passé recherché** en une partie — entre deux chutes —, cran le plus haut, le
+  plus d'argent mis à l'abri, le plus de victimes, case « Sang »), seule clé écrite. Le temps ne court qu'à partir du cran 1 (`p.cavaleS`, au plus 1 s par image : app en
   arrière-plan). `cavale`, l'ancien record de durée, comptait aussi l'attente : laissé dans l'enregistrement, ni lu ni
   réécrit. Un champ absent ou illisible vaut sa valeur par défaut. Affichés, seulement ceux qui existent, dans la
-  fenêtre d'avant la partie (« Record : 1:15 · 3 étoiles · 7 victimes ») et au bandeau (coupe, « 1:15 · 3 », étoile,
-  « · 7 », viseur ; texte entier en `title`).
+  fenêtre d'avant la partie (« Record : 1:15 · 3 étoiles · 420 à l'abri · 7 victimes ») et au bandeau tant qu'il n'y a
+  pas d'objectif (coupe, « 1:15 · 3 », étoile, « · 420 », sac, « · 7 », viseur ; texte entier en `title`).
 - **Passage 🪜** : le monde du niveau quitté est vidé, voitures garées comprises (la police perd la trace), celui du
   nouveau niveau peuplé ; au volant on descend d'abord. Le cran de recherche reste et retombe comme d'habitude, la
   police du nouveau niveau ne sait rien de la place du joueur.
@@ -670,8 +688,11 @@ code en polygones simples, sons synthétisés (WebAudio, `commun/son.js`).
   mini-carte. Au téléphone, trois lignes serrées (≈ 206 × 79 px à 390 px de large) : cœur et jauge de vie, valeur, **5
   étoiles** de recherche (icône `star` de l'app, `window.ktaIcone` ; vides au trait `--kta-texte-3`, pleines remplies
   en `--kta-accent`, qui clignotent 3 s quand le cran monte ; 15 px au téléphone, 17 au PC) et **victimes** (icône
-  `crosshair` et nombre) ; arme et munitions ou « Voiture » et km/h, temps passé recherché à droite (recherché
-  seulement) ; records (cachés
+  `crosshair` et nombre) ; arme et munitions ou « Voiture » et km/h, argent sur soi (sac ; à l'abri, maison, quand on
+  n'en porte pas), temps passé recherché à droite (recherché seulement) ; l'**objectif** et Quitter : deux petites
+  lignes de 15 px, pas plus hautes que Quitter (le bandeau ne grandit pas) — son nom puis flèche, distance et chrono ou
+  gain ; magot porté et colis proposé à la fois, une ligne chacun (planque `house` avec la prime du cran, colis
+  `package`), sans les noms au téléphone. L'objectif prend la place des records sous 1 300 px de large ; records (cachés
   tant qu'il n'y en a pas, en chiffres et icônes `trophy`, `star`, `crosshair`) et Quitter. À partir de 900 px de large (et 501 px de
   haut), une seule ligne (≈ 40 px de haut). 🩸 La zone invisible du joystick de la vue (moitié gauche, posée après le
   calque de la greffe) couvrait le bandeau : un toucher sur Quitter partait au joystick (au pointeur fin, la vue met
@@ -686,7 +707,7 @@ code en polygones simples, sons synthétisés (WebAudio, `commun/son.js`).
   haut pour ne pas la couvrir). Arme en main accrochée à la caméra, dessinée par-dessus la scène, couleurs
   cuites ; cachée au volant (le tableau de bord la remplace).
 - **Retrait** : rien ne reste — groupe (corps, flaques, gerbes compris), calque, arme, tableau de bord, taches du
-  pare-brise, champ de vue rendu, écouteurs, sons (sirène et moteur compris), feuille de style (`#cavale-css`
+  pare-brise, colis, aires et coffre de la planque, champ de vue rendu, écouteurs, sons (sirène et moteur compris), feuille de style (`#cavale-css`
   retirée) ; plantage : la vue retire la greffe, même chose. Reprise du contexte WebGL : corps refaits couchés,
   flaque et traînée telles qu'elles étaient (`o.sang`), gerbes et pare-brise abandonnés.
 - **Performance** : pensée à 15 Hz, règle du pas à moins de 25 m du joueur seulement, et jugée **une fois par trajet**
@@ -749,12 +770,16 @@ code en polygones simples, sons synthétisés (WebAudio, `commun/son.js`).
   route, ni agent qui fouille vers le joueur), puis en route dès qu'elle apprend une place ; § 38
   (`KTA_CAVALE_SEUL=fuite`) : dernière étoile à moitié vide à la moitié du temps, pleine une fois vu, cran qui tombe,
   bandeau de même hauteur, bord rouge devant, à droite et derrière ; § 39 (`KTA_CAVALE_SEUL=records`) : durée qui ne
-  court que recherché, ancien record tu et gardé, écran de fin, records battus ou non, repartir à zéro,
+  court que recherché, ancien record tu et gardé, écran de fin, records battus ou non, repartir à zéro ; § 40
+  (`KTA_CAVALE_SEUL=butin`) : chaque règle des livraisons, du magot et de la planque, en suivant la flèche à pied sans
+  traverser un pilier, noms rendus en texte, hauteur du bandeau ; § 41 (`KTA_CAVALE_SEUL=petit`) : 10 POI dans 12 m,
+  🪜 avec une livraison en cours, niveaux à 2 et 1 POI ; § 42 (`KTA_CAVALE_SEUL=partie`) : partie complète (colis,
+  livraison, vu, semé, dépôt, à terre), partie fermée en route sans trace, livraison gardée au volant,
   `KTA_CAVALE_CAPTURES`, `KTA_CAVALE_TEL`), avec
   `KtaAddons.cavale.essai` (`vider`, `viderTout`, `poser`, `poserA` — dont `soin` et `armeAgent` —, `figer`, `seul`,
   `pietonsFiges`, `niveau`, `vie`, `blesse`, `horsDeVue`, `connue`, `arme`, `munitions`, `tirer`, `precisionPolice`,
   `aTerre`, `voiture`, `commande`, `vitesse`, `degats`, `routes`, `interdit`, `barrage`, `sansBarrage`, `garages`,
-  `planter`, `voit`, `remiseMesures`, `abattre`, `pareBrise`). Non joués : son à l'oreille (volume de l'écrasement
+  `planter`, `voit`, `remiseMesures`, `abattre`, `pareBrise`, `porter`, `chrono`). Non joués : son à l'oreille (volume de l'écrasement
   compris), viseur à la souris réelle, joystick-volant au doigt
   (commande simulée ; à deux doigts avec Accélérer : événements de pointeur, pas de vrai multi-touch), place des
   boutons sur une vraie tablette tenue en main, reprise du contexte WebGL (code présent, non testé : corps et flaques refaits compris), accident entre deux voitures du trafic,

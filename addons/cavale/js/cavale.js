@@ -7,13 +7,11 @@
 // addons/cavale/js/cavale.js — add-on « Cavale » : jeu libre à pied et en voiture dans la vue 3D du plan ouvert,
 // lancé par le bouton 🎮. Charge la bibliothèque commune de l'app (addons/commun : son, réseau, tir, corps) puis
 // voitures.js (trafic, voitures garées, accidents), conduite.js (le joueur au volant), sang.js (flaques, gerbes,
-// pare-brise), monde.js (passants, policiers, munitions, corps) et vue.js (interface, arme en main). Expose
-// window.KtaAddons.cavale = { lancer(), quitter(), etat(), essai } (etat, essai : checkup). Pas de but : on se promène,
-// on prend une voiture (Monter, touche E), un délit fait monter la recherche (5 crans, 5 étoiles), la police vient à
-// pied et en voiture et tire (barrages aux crans 4-5) ; trousses de soin aux POI, arme d'un agent abattu à ramasser,
-// garage où l'on repeint sa voiture ; à terre ou arrêté (fin de la partie : victimes détaillées), on repart à un POI au
-// hasard (saut de la prise), armes perdues, recherche à 0, corps effacés. Seuls restent les records. Case « Sang »
-// avant la partie (cochée par défaut, gardée sur l'appareil) : décochée, les corps restent couchés sans sang.
+// pare-brise), monde.js (passants, policiers, munitions, corps), butin.js (livraisons, magot, planque) et vue.js
+// (interface, arme en main). Expose window.KtaAddons.cavale = { lancer(), quitter(), etat(), essai } (etat, essai :
+// checkup). But : livrer des colis et mettre l'argent à l'abri, sans fin imposée ; un délit fait monter la recherche
+// (5 étoiles), la police vient à pied et en voiture ; à terre ou arrêté (écran de fin), on repart à un POI au hasard
+// (saut de la prise), recherche à 0. Seuls restent les records et la case « Sang » (corps sans sang si décochée).
 // Porte de contrôle : un plan dessiné en structures et 10 POI joignables au niveau, sinon refus expliqué (ktaAlerte).
 // ⚠️ contrat (décision produit) : refusé pendant le suivi du tracker, une sortie d'urgence, le mode Secours, et sur
 // une installation reliée sauf autorisation de l'hébergeur (reglages.addons.cavale) ; rendu imposé « structures »
@@ -22,14 +20,16 @@
 // 🔒 La greffe est le seul accès à la vue : ni tracker, ni session, ni filtres. Retrait ou plantage : rien ne reste
 // (groupe, calque, arme, sons, écouteurs, feuille de style).
 // Réglages chiffrés : REGLES ci-dessous (vie du joueur, armes, recherche, délits), monde.js > REGLES (personnages),
-// voitures.js > REGLES (trafic, accidents), conduite.js > REGLES (conduite du joueur).
+// voitures.js > REGLES (trafic, accidents), conduite.js > REGLES (conduite du joueur), butin.js > REGLES (livraisons,
+// argent, ce que coûte une chute).
 
 (function () {
   "use strict";
 
   const TEXTES = {
     fr: {
-      "confirmer.titre": "Cavale", "confirmer.texte": "Prendre la cavale ? Pas de but : vis, fuis, recommence ailleurs.",
+      "confirmer.titre": "Cavale", "confirmer.texte": "Prendre la cavale ? Livre des colis, mets l'argent à l'abri, " +
+        "sème la police.",
       "confirmer.oui": "Jouer", "confirmer.non": "Plus tard", "confirmer.records": "Record : {r}",
       "confirmer.sang": "Sang (flaques, éclaboussures)",
       "refus.installation": "Pas sur cette installation.",
@@ -47,8 +47,16 @@
       "hud.temoin": "Un témoin a prévenu la police", "hud.recharge": "Recharge…", "hud.vide": "Plus de munitions",
       "hud.plusPistolet": "Pistolet +{n}", "hud.plusFusil": "Fusil à pompe +{n}",
       "hud.terre": "À terre", "hud.arrete": "Arrêté", "hud.repart": "Tu repars ailleurs, les mains vides…",
+      "hud.repartPistolet": "Tu repars ailleurs, avec ton pistolet…",
       "hud.viser": "Clic sur la scène : viser à la souris · Échap pour la libérer",
       "hud.niveau": "Autre niveau : la police a perdu ta trace",
+      "hud.niveauContrat": "Autre niveau : livraison annulée, tu ne perds rien",
+      "hud.pris": "Colis pour : {l} · {s} s", "hud.livre": "Livré, +{n}. Mets l'argent à l'abri à la planque",
+      "hud.rate": "Trop tard : livraison manquée", "hud.depot": "À l'abri : {n} · total {a}",
+      "hud.depotPrime": "À l'abri : {n} (prime × {k}) · total {a}",
+      "hud.vuPlanque": "On te voit : sème la police pour planquer l'argent",
+      "hud.livraison": "Livraison", "hud.colis": "Colis", "hud.planque": "Planque", "hud.sansNom": "point sans nom",
+      "hud.magot": "Argent sur toi : {n}", "hud.abri": "À l'abri : {n}",
       "hud.voiture": "Voiture", "hud.monter": "Monter", "hud.descendre": "Descendre", "hud.accelerer": "Accélérer",
       "hud.vol": "Voiture volée", "hud.pasDePlace": "Pas la place de descendre ici",
       "hud.etroit": "Trop étroit pour la voiture", "hud.poussive": "La voiture n'en peut plus : prends-en une autre",
@@ -59,13 +67,15 @@
       "hud.garageRepare": "Garage : voiture réparée et repeinte",
       "hud.victimes": "Victimes : {n}", "hud.recordVictimes": "victimes : {n}",
       "fin.victimes": "Victimes : {a} et {b}", "fin.bilan": "Recherché pendant {d} · {n} {e}",
-      "fin.record": "Record battu : {r}", "fin.pasRecord": "Aucun record battu",
+      "fin.argent": "Argent à l'abri : {a}", "fin.argentPerdu": "Argent à l'abri : {a} · perdu : {p}",
+      "fin.record": "Record battu : {r}", "fin.pasRecord": "Aucun record battu", "rec.abri": "argent à l'abri",
+      "rec.abriN": "{n} à l'abri",
       "hud.etoilesN": "{n} {e}", "rec.recherche": "durée", "rec.niveau": "étoiles", "rec.victimes": "victimes",
       "mot.victime": "victime", "mot.victimes": "victimes", "mot.passant": "passant", "mot.passants": "passants",
       "mot.policier": "policier", "mot.policiers": "policiers"
     },
     en: {
-      "confirmer.titre": "Cavale", "confirmer.texte": "Go on the run? No goal: live, flee, start again elsewhere.",
+      "confirmer.titre": "Cavale", "confirmer.texte": "Go on the run? Deliver parcels, stash the money, lose the police.",
       "confirmer.oui": "Play", "confirmer.non": "Later", "confirmer.records": "Record: {r}",
       "confirmer.sang": "Blood (pools, splatter)",
       "refus.installation": "Not on this installation.",
@@ -83,8 +93,16 @@
       "hud.temoin": "A witness called the police", "hud.recharge": "Reloading…", "hud.vide": "Out of ammo",
       "hud.plusPistolet": "Pistol +{n}", "hud.plusFusil": "Pump shotgun +{n}",
       "hud.terre": "Down", "hud.arrete": "Arrested", "hud.repart": "You start again elsewhere, empty-handed…",
+      "hud.repartPistolet": "You start again elsewhere, with your pistol…",
       "hud.viser": "Click the scene to aim with the mouse · Esc to release it",
       "hud.niveau": "Another level: the police lost your trail",
+      "hud.niveauContrat": "Another level: delivery cancelled, nothing lost",
+      "hud.pris": "Parcel for: {l} · {s} s", "hud.livre": "Delivered, +{n}. Stash the money at the hideout",
+      "hud.rate": "Too late: delivery missed", "hud.depot": "Stashed: {n} · total {a}",
+      "hud.depotPrime": "Stashed: {n} (bonus × {k}) · total {a}",
+      "hud.vuPlanque": "You are being watched: lose the police to stash the money",
+      "hud.livraison": "Delivery", "hud.colis": "Parcel", "hud.planque": "Hideout", "hud.sansNom": "unnamed point",
+      "hud.magot": "Money on you: {n}", "hud.abri": "Stashed: {n}",
       "hud.voiture": "Car", "hud.monter": "Get in", "hud.descendre": "Get out", "hud.accelerer": "Accelerate",
       "hud.vol": "Car stolen", "hud.pasDePlace": "No room to get out here",
       "hud.etroit": "Too narrow for the car", "hud.poussive": "The car is worn out: take another one",
@@ -96,12 +114,15 @@
       "hud.garageRepare": "Garage: car repaired and repainted",
       "hud.victimes": "Victims: {n}", "hud.recordVictimes": "victims: {n}", "fin.victimes": "Victims: {a} and {b}",
       "fin.bilan": "Wanted for {d} · {n} {e}", "fin.record": "New record: {r}", "fin.pasRecord": "No new record",
+      "fin.argent": "Money stashed: {a}", "fin.argentPerdu": "Money stashed: {a} · lost: {p}",
+      "rec.abri": "money stashed", "rec.abriN": "{n} stashed",
       "hud.etoilesN": "{n} {e}", "rec.recherche": "time", "rec.niveau": "stars", "rec.victimes": "victims",
       "mot.victime": "victim", "mot.victimes": "victims", "mot.passant": "passer-by", "mot.passants": "passers-by",
       "mot.policier": "officer", "mot.policiers": "officers"
     },
     es: {
-      "confirmer.titre": "Cavale", "confirmer.texte": "¿Darte a la fuga? Sin objetivo: vive, huye, vuelve a empezar.",
+      "confirmer.titre": "Cavale", "confirmer.texte": "¿Darte a la fuga? Entrega paquetes, pon el dinero a salvo, " +
+        "despista a la policía.",
       "confirmer.oui": "Jugar", "confirmer.non": "Más tarde", "confirmer.records": "Récord: {r}",
       "confirmer.sang": "Sangre (charcos, salpicaduras)",
       "refus.installation": "No en esta instalación.",
@@ -118,8 +139,16 @@
       "hud.temoin": "Un testigo avisó a la policía", "hud.recharge": "Recargando…", "hud.vide": "Sin munición",
       "hud.plusPistolet": "Pistola +{n}", "hud.plusFusil": "Escopeta +{n}",
       "hud.terre": "En el suelo", "hud.arrete": "Detenido", "hud.repart": "Vuelves a empezar en otro sitio, sin nada…",
+      "hud.repartPistolet": "Vuelves a empezar en otro sitio, con tu pistola…",
       "hud.viser": "Clic en la escena: apuntar con el ratón · Esc para soltarlo",
       "hud.niveau": "Otro nivel: la policía perdió tu pista",
+      "hud.niveauContrat": "Otro nivel: entrega anulada, no pierdes nada",
+      "hud.pris": "Paquete para: {l} · {s} s", "hud.livre": "Entregado, +{n}. Pon el dinero a salvo en el escondite",
+      "hud.rate": "Demasiado tarde: entrega fallida", "hud.depot": "A salvo: {n} · total {a}",
+      "hud.depotPrime": "A salvo: {n} (prima × {k}) · total {a}",
+      "hud.vuPlanque": "Te están viendo: despista a la policía para esconder el dinero",
+      "hud.livraison": "Entrega", "hud.colis": "Paquete", "hud.planque": "Escondite", "hud.sansNom": "punto sin nombre",
+      "hud.magot": "Dinero encima: {n}", "hud.abri": "A salvo: {n}",
       "hud.voiture": "Coche", "hud.monter": "Subir", "hud.descendre": "Bajar", "hud.accelerer": "Acelerar",
       "hud.vol": "Coche robado", "hud.pasDePlace": "No hay sitio para bajar aquí",
       "hud.etroit": "Demasiado estrecho para el coche", "hud.poussive": "El coche ya no puede más: coge otro",
@@ -131,7 +160,8 @@
       "hud.garageRepare": "Taller: coche reparado y repintado",
       "hud.victimes": "Víctimas: {n}", "hud.recordVictimes": "víctimas: {n}", "fin.victimes": "Víctimas: {a} y {b}",
       "fin.bilan": "Buscado durante {d} · {n} {e}", "fin.record": "Récord batido: {r}",
-      "fin.pasRecord": "Ningún récord batido",
+      "fin.pasRecord": "Ningún récord batido", "rec.abri": "dinero a salvo", "rec.abriN": "{n} a salvo",
+      "fin.argent": "Dinero a salvo: {a}", "fin.argentPerdu": "Dinero a salvo: {a} · perdido: {p}",
       "hud.etoilesN": "{n} {e}", "rec.recherche": "tiempo", "rec.niveau": "estrellas", "rec.victimes": "víctimas",
       "mot.victime": "víctima", "mot.victimes": "víctimas", "mot.passant": "transeúnte", "mot.passants": "transeúntes",
       "mot.policier": "policía", "mot.policiers": "policías"
@@ -164,7 +194,7 @@
       pistolet: { portee: 25, ecart: 3, degats: 2, cadenceMs: 260, chargeur: 12, rechargeS: 1.2 },
       fusil: { portee: 14, ecart: 7, degats: 2, presM: 5, degatsPres: 3, cadenceMs: 900, chargeur: 5, rechargeS: 1.6 }
     },
-    // Départ : poing et pistolet chargé ; repartir = poing seul (armes perdues, décision produit).
+    // Départ : poing et pistolet chargé ; en repartant, pareil ou poing seul (butin.js > REGLES.chute.pistolet).
     depart: { pistolet: { chargeur: 12, reserve: 12 } },
     arrestation: { m: 1.2, s: 2 },
     // Sirène : seulement une voiture de police en route vers le joueur, entendue à sireneM m au plus.
@@ -176,7 +206,7 @@
   const BASE = "addons/cavale/";
   const SCRIPTS = ["addons/commun/js/son.js", "addons/commun/js/reseau.js", "addons/commun/js/tir.js",
     "addons/commun/js/corps.js", BASE + "js/voitures.js", BASE + "js/conduite.js", BASE + "js/sang.js",
-    BASE + "js/monde.js", BASE + "js/vue.js"];
+    BASE + "js/monde.js", BASE + "js/butin.js", BASE + "js/vue.js"];
   // Touches de la conduite (ev.code : la même place en AZERTY et QWERTY) ; E monte et descend.
   const TOUCHES_VOLANT = { ArrowUp: "gaz", KeyW: "gaz", KeyZ: "gaz", ArrowDown: "frein", KeyS: "frein",
     ArrowLeft: "gauche", KeyA: "gauche", KeyQ: "gauche", ArrowRight: "droite", KeyD: "droite" };
@@ -203,6 +233,7 @@
   function _monde() { return window.KtaAddons.cavaleMonde; }
   function _conduite() { return window.KtaAddons.cavaleConduite; }
   function _voitures() { return window.KtaAddons.cavaleVoitures; }
+  function _butin() { return window.KtaAddons.cavaleButin; }
   function _vue() { return window.KtaAddons.cavaleVue; }
   function _jouer(nom, force, angle) { if (_C() && _C().son) _C().son.jouer(nom, force, angle); }
 
@@ -269,8 +300,9 @@
     return null;
   }
 
-  // ⚠️ contrat : myktamap_cavale_v1 = { recherche: secondes, niveau: cran, victimes: nombre, sang: booléen } — les
-  // records d'une partie (temps passé recherché, cran le plus haut, victimes) et la case « Sang ».
+  // ⚠️ contrat : myktamap_cavale_v1 = { recherche: secondes, niveau: cran, abri: nombre, victimes: nombre, sang:
+  // booléen } — les records d'une partie (temps passé recherché, cran le plus haut, argent mis à l'abri, victimes) et
+  // la case « Sang ».
   // `cavale`, l'ancien record de durée (il comptait aussi l'attente), reste dans l'enregistrement sans être lu ni
   // réécrit : rien n'est effacé (Object.assign). Un champ absent ou illisible vaut sa valeur par défaut, jamais une
   // erreur.
@@ -287,7 +319,7 @@
 
   function _records() {
     const r = _lireCle(), n = function (x) { return Number(x) > 0 ? Math.round(Number(x)) : 0; };
-    return { recherche: n(r.recherche), niveau: n(r.niveau), victimes: n(r.victimes) };
+    return { recherche: n(r.recherche), niveau: n(r.niveau), abri: n(r.abri), victimes: n(r.victimes) };
   }
 
   function _sangPermis() { return _lireCle().sang !== false; }
@@ -296,7 +328,7 @@
   function _noterRecords(p) {
     const r = _records();
     const n = { recherche: Math.max(r.recherche, Math.round(p.cavaleS)), niveau: Math.max(r.niveau, p.niveauMax),
-      victimes: Math.max(r.victimes, _victimes(p)) };
+      abri: Math.max(r.abri, p.butin ? p.butin.abri : 0), victimes: Math.max(r.victimes, _victimes(p)) };
     _ecrireCle(Object.assign(_lireCle(), n));
     p.records = n;
     return Object.keys(n).filter(function (k) { return n[k] > r[k]; });
@@ -314,6 +346,7 @@
     const l = [];
     if (r.recherche) l.push(_duree(r.recherche));
     if (r.niveau) l.push(_t("hud.etoilesN", { n: r.niveau }));
+    if (r.abri) l.push(_t("rec.abriN", { n: r.abri }));
     if (r.victimes) l.push(_compte(r.victimes, "victime"));
     return l.length ? _t("confirmer.records", { r: l.join(" · ") }) : "";
   }
@@ -390,22 +423,26 @@
       _brancher();
       _C().son.continu("sirene", _sirene);
       _monde().peupler(p, ctx);
+      _butin().demarrer(p, ctx);
       // Voitures des POI : leur volume de la vue est masqué (et sorti de la règle du pas), le jeu dessine les siennes.
       if (p.voituresPoi > 0) ctx.regler({ masquerPoi: ["vehicule"] });
       _vue().maj(p, _t);
     }
     if (raison === "reprise") {
       _monde().dessiner(p, ctx, true);
+      _butin().dessiner(p, ctx, true);
       _vue().armeMonter(p, ctx, true);
       _conduite().reprise(p, ctx);
     }
     if (raison === "refaite") {
-      // Passage 🪜 : la police perd la trace, le monde du nouveau niveau est repeuplé (escalier = refuge).
+      // Passage 🪜 : la police perd la trace, le monde du nouveau niveau est repeuplé (escalier = refuge) ; la
+      // livraison en cours est annulée sans perte, l'argent porté reste.
       if (p.niveauMonde !== null && ctx.niveau !== p.niveauMonde && !p.fin) {
         if (p.conduite) _sortirVoiture(p, ctx, true);
+        const courait = _butin().annuler(p);
         _monde().changerNiveau(p, ctx);
-        _message(_t("hud.niveau"));
-      } else _monde().recaler(p, ctx);
+        _message(_t(courait ? "hud.niveauContrat" : "hud.niveau"));
+      } else { _monde().recaler(p, ctx); _butin().recaler(p); }
     }
   }
 
@@ -455,6 +492,7 @@
     if (p.vie <= 0) _aTerre(p, "terre");
     else if (p.contactT >= REGLES.arrestation.s) _aTerre(p, "arrete");
     _retombee(p, t0);
+    if (!p.fin) _butinImage(p, ctx, t0, reel);
     if (p.gachette && p.arme !== "poing" && t0 >= p.prochainTir && p.arme === "pistolet") _tirer();
     _rafraichir(p, ctx, t0);
   }
@@ -462,7 +500,7 @@
   function _rafraichir(p, ctx, t0) {
     _sireneSuivre(p, ctx);
     if (t0 - p.majHud > REGLES.majHudMs) { p.majHud = t0; _vue().maj(p, _t); }
-    if (t0 - p.saleT >= REGLES.imageMs) { p.saleT = t0; ctx.sale(); }
+    if (t0 - p.saleT >= REGLES.imageMs) { p.saleT = t0; _vue().fleches(p, ctx); ctx.sale(); }
     const ms = performance.now() - t0, M = p.mesures;
     M.images++; M.ms += ms; M.msMax = Math.max(M.msMax, ms);
   }
@@ -479,12 +517,32 @@
     if (_C() && _C().son) _C().son.arreter();
     clearTimeout(p.messageMinuterie);
     if (!p.fin) _noterRecords(p);
+    if (_butin()) _butin().liberer(p, raison === "contexte");
     _retirerCss();
     _p = null;
     console.log("[Cavale] partie terminée (" + raison + ")");
   }
 
   function quitter() { if (_p && _p.retirer) _p.retirer(); }
+
+  // ── Livraisons, magot, planque (butin.js) ─────────────────────────────────────────────────────────────
+
+  function _butinImage(p, ctx, t, dt) {
+    const B = _butin();
+    B.image(p, ctx, t, dt).forEach(function (e) {
+      let txt = null;
+      if (e.type === "pris") txt = _t("hud.pris", { l: e.nom || _t("hud.sansNom"), s: e.s });
+      else if (e.type === "livre") txt = _t("hud.livre", { n: e.n });
+      else if (e.type === "rate") txt = _t("hud.rate");
+      else if (e.type === "vu") txt = _t("hud.vuPlanque");
+      else if (e.type === "depot") {
+        txt = _t(e.k > 1 ? "hud.depotPrime" : "hud.depot", { n: e.n, a: p.butin.abri, k: _vue().facteur(e.k) });
+      }
+      _jouer(e.type === "rate" ? "retombe" : e.type === "vu" ? "vide" : "ramasse");
+      _vue().message(p, txt, B.REGLES.messageMs);
+      _vue().maj(p, _t);
+    });
+  }
 
   // ── Recherche ─────────────────────────────────────────────────────────────────────────────────────────
 
@@ -661,18 +719,21 @@
     p.gachette = false;
     p.finT = performance.now() + REGLES.repartirMs;
     if (p.conduite) _sortirVoiture(p, p.ctx, true);
-    const battus = _noterRecords(p);
+    const perdu = _butin().chute(p), battus = _noterRecords(p);
     _jouer("chute");
     const V = p.victimes;
     _vue().fin(p, { titre: _t(raison === "arrete" ? "hud.arrete" : "hud.terre"),
       bilan: _t("fin.bilan", { d: _duree(p.cavaleS), n: p.niveauMax }),
+      argent: _t(perdu ? "fin.argentPerdu" : "fin.argent", { a: p.butin.abri, p: perdu }),
       victimes: _t("fin.victimes", { a: _compte(V.passants, "passant"), b: _compte(V.policiers, "policier") }),
       record: battus.length ? _t("fin.record", { r: battus.map(function (k) { return _t("rec." + k); }).join(", ") }) :
-        _t("fin.pasRecord"), battu: battus.length > 0, texte: _t("hud.repart") });
+        _t("fin.pasRecord"), battu: battus.length > 0,
+      texte: _t(_butin().REGLES.chute.pistolet ? "hud.repartPistolet" : "hud.repart") });
     _vue().maj(p, _t);
   }
 
-  // Saut de la prise vers un POI joignable au hasard (place libre, même niveau) ; armes perdues, recherche à 0.
+  // Saut de la prise vers un POI joignable au hasard (place libre, même niveau) ; recherche et argent à 0, arme selon
+  // butin.js > REGLES.chute.
   function _repartirMaintenant(p, ctx) {
     const lieux = (p.pois || []).slice();
     for (let i = lieux.length - 1; i > 0; i--) {
@@ -695,7 +756,8 @@
     p.contactT = 0;
     p.repartis++;
     p.victimes = { passants: 0, policiers: 0 };
-    _armesDepart(p, true);
+    _armesDepart(p, !_butin().REGLES.chute.pistolet);
+    _butin().demarrer(p, ctx);
     _monde().disperser(p, ctx);
     _monde().effacerCorps(p);
     _vue().armeMonter(p, ctx);
@@ -995,7 +1057,7 @@
       raison: p.raison, arme: p.arme, armes: Object.assign({}, p.armes),
       munitions: JSON.parse(JSON.stringify(p.munitions)),
       pois: (p.pois || []).length, repartis: p.repartis, tirs: p.tirs, touches: p.touches, records: p.records,
-      monde: m, vue: _vue() ? _vue().etat(p) : {}, imageMs: M.images ? +(M.ms / M.images).toFixed(3) : 0,
+      monde: m, butin: _butin() ? _butin().etat(p) : null, vue: _vue() ? _vue().etat(p) : {}, imageMs: M.images ? +(M.ms / M.images).toFixed(3) : 0,
       conduite: _conduite() ? _conduite().etat(p, p.ctx) : {}, prenable: p.prenable ? p.prenable.id : null,
       accidents: p.accidents, renverses: p.renverses, vols: p.vols, garages: p.garagesFaits,
       victimes: Object.assign({ total: _victimes(p) }, p.victimes), sang: p.sang,
@@ -1060,6 +1122,9 @@
         if (_monde().toucher(p, p.ctx, o, 99, { de: p.ctx.pos }).tombe) _victime(p, o);
       });
     },
+    // Argent sur soi ; temps restant de la livraison (s).
+    porter: function (n) { if (_p && _p.butin) _butin().gagner(_p, n); },
+    chrono: function (s) { if (_p && _p.butin && _p.butin.contrat) _p.butin.contrat.resteS = s; },
     pareBrise: function () { if (_p && _p.ctx) window.KtaAddons.cavaleSang.pareBrise(_p, _p.ctx); },
     connue: function (x, y) {
       if (!_p) return;

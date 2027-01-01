@@ -9,7 +9,7 @@
 
 ## Le jeu en une minute
 
-Un jeu **sans but** dans la vue 3D du plan ouvert : on se promène, on prend les voitures du plan et on les conduit
+Un jeu libre dans la vue 3D du plan ouvert (sans but au départ ; il en a un, § Un but) : on se promène, on prend les voitures du plan et on les conduit
 dans les galeries, des passants circulent de point en point, on trouve des munitions aux POI. Commettre un délit
 fait monter un **niveau de recherche** (5 crans) : la police arrive, de plus en plus nombreuse. Pas de fin : arrêté
 ou à terre, on repart ailleurs. Seuls les records restent (plus longue cavale, niveau atteint).
@@ -234,3 +234,20 @@ tenir le compteur sans élargir le bandeau ; records du bandeau en chiffres et i
 entier en infobulle ; flaque et traînée plus claires qu'un « rouge sombre » littéral (sous la lampe, un rouge plus
 foncé virait au noir à la capture). Mesures (§ 34) : aucun coût mesurable par image aux crans 4-5 avec 30 corps ; au
 rendu, + ≈ 123 appels de dessin et 6 100 triangles quand les 30 sont dans le champ, 60 images/s inchangées.
+
+## Un but : livraisons, magot, planque (à confirmer par KARMA)
+
+Choix du chef de projet, chacun dans une constante de `addons/cavale/js/butin.js > REGLES` ; les règles complètes :
+`docs/architecture/addons.md` § Add-on `cavale`.
+
+| Sujet | Choix retenu |
+|---|---|
+| But | porter des colis d'un POI à un autre et mettre l'argent à l'abri ; **aucune fin imposée** |
+| Après une chute | on repart **avec le pistolet** (`chute.pistolet`) ; l'argent porté est **perdu** (`chute.magotPerdu`) |
+| Argent | un **score** (record « argent à l'abri ») ; le dépenser (peinture, fausse piste) reste à faire |
+| Planque | refusée si la **police** voit le joueur ; un passant ne l'empêche pas (`planque.passants`) |
+| Prime | au dépôt, selon le cran (`planque.parCran`) ; jamais d'argent pour des victimes |
+| Partie | entre deux chutes, pour tous les records (durée recherché, étoiles, argent, victimes) |
+
+Reste à décider : peinture et fausse piste payantes, témoin à rattraper, police différente par cran, vol sur commande,
+effets visuels.
