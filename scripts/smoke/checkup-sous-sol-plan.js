@@ -793,7 +793,7 @@ async function ecrans(navig, fermer) {
     await cocher(p, "mouvements");
     await p.click(BANDE + " [data-g='replier']");
     await p.waitForTimeout(400);
-    verif("repliée : l'avertissement reste", await vu(p, BANDE + " .kta-soussol-avert") && !await vu(p, BANDE + " .kta-soussol-puce"));
+    verif("repliée : ni avertissement ni puces", !await vu(p, BANDE + " .kta-soussol-avert") && !await vu(p, BANDE + " .kta-soussol-puce"));
     await p.waitForTimeout(300);
     await p.click(".kta-soussol-pt");
     await p.waitForTimeout(600);

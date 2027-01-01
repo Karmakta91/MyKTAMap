@@ -1463,8 +1463,8 @@ ligne, elle passe sous le message : `osmHomePreview.js > _ajouterSousSol`), lign
 - **Carte sans plan** : outil ouvert, `mount()` rend le widget même sans plan calé, fonds coupés ou hors ligne ;
   `_renderWidget` accepte alors `sel` nul. 🔒 `_fondPermis()` garde les tuiles : fonds refusés, la carte est nue.
   Réduire le plein écran ferme l'outil ; les résultats restent en mémoire, rouvrir ne redemande rien.
-- **Réduire la bande** (chevron à côté de la croix, accueil, plan et coupe ; `F.boutonReplier`, `.kta-soussol-repliee`) : le titre et
-  l'avertissement restent. Une recherche lancée la rouvre à l'accueil : une panne doit se lire.
+- **Réduire la bande** (chevron à côté de la croix, accueil, plan et coupe ; `F.boutonReplier`, `.kta-soussol-repliee`) : restent le titre
+  et, pour la coupe, la longueur et ses boutons ; l'avertissement et le texte de ce qui part reviennent en dépliant. Une recherche lancée la rouvre à l'accueil : une panne doit se lire.
 - **Un seul outil à la fois** : ouvrir Sous-sol ou sa coupe ferme Mesurer et Coordonnées et désarme l'outil de la carte du plan
   (`F.desarmerAutres`) ; Mesurer ou Coordonnées arrête la coupe (`arreterCoupe`). Une fenêtre ouverte cache leurs bandeaux
   (CSS). Sur un plan, le bandeau d'un geste en cours (`_autreBandeau`) ferme la bande et l'empêche de s'ouvrir.

@@ -615,8 +615,8 @@ async function icone(navig, fermer) {
       const c = document.getElementById("ktaOsmHomeMap").getBoundingClientRect(), x = document.querySelector(b).getBoundingClientRect();
       return { carte: c.height / window.innerHeight, contigu: Math.abs(c.bottom - x.top) < 1.5 };
     }, BANDE);
-    verif(nom + " : bande réduite, la carte prend sa place, titre et avertissement restent", pli.carte > g.carte + 0.05 && pli.contigu && !await vu(p, BANDE + " .kta-soussol-puce") &&
-      await vu(p, BANDE + " .kta-soussol-avert") && await vu(p, BANDE + " [data-g='replier']"), { avant: g.carte, apres: pli });
+    verif(nom + " : bande réduite, la carte prend sa place, le titre seul reste", pli.carte > g.carte + 0.05 && pli.contigu && !await vu(p, BANDE + " .kta-soussol-puce") &&
+      !await vu(p, BANDE + " .kta-soussol-avert") && await vu(p, BANDE + " [data-g='replier']"), { avant: g.carte, apres: pli });
     await capture(p, nom + "-bande-reduite");
     const pied = await p.evaluate(function () {
       const e = document.querySelector(".kta-osm-home-footer");

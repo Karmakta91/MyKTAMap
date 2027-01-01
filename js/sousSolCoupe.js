@@ -379,7 +379,7 @@
   }
   // Ce qui part, ou pourquoi rien ne peut partir.
   function _envoiHtml(bloque, dejaVue, g) {
-    if (!bloque) return '<div class="kta-tx-muted">' + esc(dejaVue ? _t("envoiFait")
+    if (!bloque) return '<div class="kta-tx-muted kta-soussol-envoi">' + esc(dejaVue ? _t("envoiFait")
       : _t(g && g.ok ? "envoiPoint" : "envoi", S.DOMAINES) + " " + _t(_h.plan ? "envoiCouchesPlan" : "envoiCouches", S.DOMAINES)) + "</div>";
     return F.ligneMessage(F.texteErreur(bloque)) +
       (bloque === "coupe" ? V.btn("rallumer", esc(F.t("soussol.btn.rallumer")), "kta-btn-primary kta-btn-small") : "");
