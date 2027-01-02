@@ -169,10 +169,9 @@
   };
 
   const REGLES = {
-    // Lampe de la partie : intensité (%) et portée (m), plus fortes que celles d'usine de la vue (décision produit).
-    // Au volant, les phares : bien plus loin.
-    lampe: { intensite: 150, portee: 40 },
-    phares: { intensite: 250, portee: 60 },
+    // Au volant, les phares : intensité (%) et portée (m), bien plus loin que la lampe (décision produit). À pied, la
+    // partie garde celles d'usine de la vue (reglagesFiges: true).
+    phares: { intensite: 190, portee: 60 },
     // ⚠️ Vie du joueur, réglée ICI seulement : 100 points, une balle de policier en ôte 8 (13 balles pour tomber),
     // regain lent (4 / s) après 6 s sans être touché.
     vie: { max: 100, balle: 8, regainApresS: 6, regainParS: 4 },
@@ -419,7 +418,7 @@
     p.ctx = ctx;
     if (raison === "greffe") {
       // Pas de vue plongeante (voir d'en haut serait tricher), pas de fiche au toucher (tir au doigt), rendu imposé.
-      ctx.regler({ itineraire: false, guidage: false, plongee: false, fiches: false, reglagesFiges: REGLES.lampe,
+      ctx.regler({ itineraire: false, guidage: false, plongee: false, fiches: false, reglagesFiges: true,
         avatar: false, rendu: "structures" });
       p.actions = { gachette: _gachette, arme: function () { _choisirArme(null); }, quitter: quitter,
         voiture: _voiture };
@@ -807,7 +806,7 @@
   function _sortirVoiture(p, ctx, force) {
     if (!p.conduite || !ctx) return false;
     if (!_conduite().descendre(p, ctx, force)) return false;
-    ctx.regler({ commandes: true, vitesse: 1, course: true, reglagesFiges: REGLES.lampe });
+    ctx.regler({ commandes: true, vitesse: 1, course: true, reglagesFiges: true });
     p.clavier = {};
     if (p.hud && p.hud.volantLacher) p.hud.volantLacher();
     if (!force) _jouer("portiere");

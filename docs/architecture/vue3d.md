@@ -1051,7 +1051,8 @@ Vingt et un fichiers, chargés **tous** au premier toucher du bouton cube, dans 
   (case et rendu basculent), sans être retenue — sinon la case restait figée sur l'ancien état (checkup § 46 ter) ;
   plein : avertissement unique (`ktaStockagePlein`).
 - **Portée** (curseur 🔭 de la tuile ⚙️, `config.js > getVue3DPortee`, réglage de cet appareil, décision produit) :
-  15 à 100 m au mètre près, 30 m par défaut (`V3D_PORTEE`) ; `reglerPortee(m)`. Brouillard noir complet à la portée,
+  15 à 100 m au mètre près, 40 m par défaut (`V3D_PORTEE`, `myktamap_v3d_portee_v2` ; l'ancienne clé `_v1` reste lue
+  tant que la nouvelle manque, ses 30 m, le défaut d'alors, valant 40) ; `reglerPortee(m)`. Brouillard noir complet à la portée,
   profondeur de la caméra (portée + 5 m), portée de la lampe et rayon des tuiles suivent à l'image suivante
   (`_appliquerPortee`, tuiles construites au plus 3 par image : pas d'à-coup). `ouvrir({ distanceVue })` (mesures,
   checkup) passe avant le réglage sans l'écrire. Clavier : flèches, Origine, Fin sur le curseur (le clavier de la vue
@@ -1080,15 +1081,16 @@ Vingt et un fichiers, chargés **tous** au premier toucher du bouton cube, dans 
   lointain) ; mesures : ETUDE_VUE_3D.md § Tout le plan. Checkup : `checkup-vue-3d.js` § 41 (`KTA_V3D_SEUL=limiter`),
   mesures `KTA_V3D_PERF=toutplan` ; panneaux dézoomés : § 42 (`KTA_V3D_SEUL=panneaux`).
 - **Lampe** (réglages de la tuile ⚙️, cet appareil, décision produit : `config.js > getVue3DLampeIntensite`,
-  `getVue3DFaisceau`, `getVue3DPleinJour`) : 💡 **intensité** en curseur, 25 à 300 % par pas de 5, 100 % = la lampe
-  d'origine (`reglerLampe(%)`) ; 🔦 **faisceau** en curseur, 40 à 160° de cône total, 71° par défaut = demi-angle de
+  `getVue3DFaisceau`, `getVue3DPleinJour`) : 💡 **intensité** en curseur, 20 à 230 % par pas de 5, 100 % par défaut
+  (`reglerLampe(%)`) ; 🔦 **faisceau** en curseur, 40 à 160° de cône total, 71° par défaut = demi-angle de
   0,62 rad d'origine (`reglerFaisceau(°)`) ; ☀️ **Plein jour** en interrupteur (`reglerPleinJour(bool)`).
-  Intensité k (`_courbeLampe`) : au-dessus de 100 %, c'est la décroissance qui porte (1,2 · k^−1,263), force
+  Intensité k = curseur × 1,3 (`LAMPE.cent`, décision produit : 100 % éclaire comme 130 % d'avant) ; `_courbeLampe` :
+  au-dessus de k = 1, c'est la décroissance qui porte (1,2 · k^−1,263), force
   × (1 + 0,25 (k − 1)), coupure × (1 + 0,3 (k − 1)) de la portée, halo × (1 + 0,5 (k − 1)), brouillard commencé à
-  45 % + 35 % (k − 1) de la portée, au plus 85 % ; 200 % = l'ancienne lampe Forte exactement (× 1,25, 0,5, × 1,3,
-  × 1,5, 80 %) ; 300 % = × 1,5, 0,3, × 1,6, × 2, 85 % (à 20 m, ~22 fois l'éclairement de 100 % ; 2,8 fois à 2 m :
-  rien ne brûle de près). Sous 100 % : force et halo × k, coupure × √k, décroissance de 1,2 à 1,6, brouillard de 45
-  à 25 % (25 % : force × 0,25, portée moitié). Faisceau (`_coneLampe`) : demi-angle = cône / 2 (160° = 80°, sous la
+  45 % + 35 % (k − 1) de la portée, au plus 85 %. 100 % (k = 1,3) = force × 1,075, décroissance 0,86,
+  coupure × 1,09 (43,6 m), halo × 1,15, brouillard dès 55 % ; 230 % (k = 2,99) = × 1,5, 0,3, × 1,6, × 2, 85 % (rien ne
+  brûle de près). Sous k = 1 : force et halo × k, coupure × √k, décroissance de 1,2 à 1,6, brouillard de 45
+  à 25 % (20 %, k = 0,26 : force × 0,26, portée moitié). Faisceau (`_coneLampe`) : demi-angle = cône / 2 (160° = 80°, sous la
   borne π/2 du SpotLight de three.js), pénombre de 0,4 (40°) à 0,55 (71°), puis jusqu'à 1 (160° : le bord se fond
   dans le noir au lieu de dessiner un rond net). **☀️ Plein jour** (décision produit, `_appliquerPortee`,
   `SOLEIL`) : un **soleil rasant**, `DirectionalLight` blanc chaud (constante physique, pas une couleur de la
@@ -1104,10 +1106,11 @@ Vingt et un fichiers, chargés **tous** au premier toucher du bouton cube, dans 
   dessiner. 🩸 Le soleil reste dans la scène à 0 hors Plein jour : le nombre de lumières entre dans les shaders,
   l'ajouter au gré de la case recompilerait tout. Coût mesuré (`checkup-vue-3d.js` § 12 quater,
   `KTA_V3D_SEUL=pleinjour`, iPhone émulé avec `KTA_V3D_TEL=1`) : dans le bruit de la nuit. Ancienne clé `myktamap_v3d_lampe_v1` lue tant que les
-  nouvelles manquent : « forte » = 200 %, « jour » = Plein jour ; jamais réécrite. ⚠️ contrat : la lampe se
+  nouvelles manquent : « forte » = 155 %, « jour » = Plein jour ; jamais réécrite. De même `myktamap_v3d_lampe_intensite_v1` (ancienne
+  échelle) : 100, le défaut d'alors, rend 100 % ; toute autre valeur est divisée par 1,3, la lampe reste la même. ⚠️ contrat : la lampe se
   **multiplie** au facteur `lampe` d'une greffe (`_lampeGreffe` : force × courbe × k, portée × coupure × max(0,06, k),
   comptée sur la portée réglée et rendue au retrait). ⚠️ contrat : une greffe qui pose
-  **`ctx.regler({ reglagesFiges: true })`** (`_fige`) impose la portée par défaut (30 m), la distance des points par défaut (15 m), la lampe à 100 %, le
+  **`ctx.regler({ reglagesFiges: true })`** (`_fige`) impose la portée par défaut (40 m), la distance des points par défaut (15 m), la lampe à 100 %, le
   faisceau de 71° et Plein jour coupé, quatre curseurs et ☀️ grisés, `reglerPortee` / `reglerPoints` / `reglerLampe` /
   `reglerFaisceau` / `reglerPleinJour` rendent false ; les réglages retenus (`e.porteeVoulue`, `e.lampeVoulue`, et
   ceux de l'appareil) ne sont jamais réécrits et reviennent tels quels au retrait ou avec la clé à false
@@ -2092,7 +2095,7 @@ cassés, arêtes abattues assise par assise.
   `_piedMacon`), margelles, bassins et impostes (`_pierreMargelle`).
 - **Bâties après coup.** ⚠️ contrat : une tuile naît avec ses murs droits, l'ouverture n'attend pas ; `_finirMacon` les
   remplace ensuite, 4 ms par image (`MACON_MS`), la tuile la plus proche d'abord et chacune d'un coup. `e.maconReste`
-  tient la boucle éveillée jusque-là, puis rien n'est refait. Une tuile à plus de 30 m (`PRES`, la portée d'usine) reste
+  tient la boucle éveillée jusque-là, puis rien n'est refait. Une tuile à plus de 40 m (`PRES`, la portée d'usine) reste
   droite tant qu'on ne s'en approche pas ; bâtie, elle le reste. 🩸 À 10 m, le changement se voyait en marchant ; de
   10 à 30 m, damier de murs dense : 32 000 → 97 000 triangles bâtis, 21 000 → 37 000 à l'image, temps d'image
   inchangé sur PC, + 8 Mo en mémoire JS. `mesurer()` et `etat({ scene: true })` finissent d'abord.

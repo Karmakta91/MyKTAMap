@@ -2720,11 +2720,11 @@ icônes.
   montrées par défaut ; coupées, dans les trois rendus : ni rubans des tracés, ni liseré au sol des galeries, ni ronds
   d'intersection en 3D — l'itinéraire, ses chevrons, les tubes, les filtres ≡, la carte 2D et la mini-carte ne
   changent pas ; `_basculerLignesSol` > `_refaireTuiles` + `_majRonds`, voisins refaits par `_sigVoisins`), 🔭 **Portée** (curseur natif `input type=range` `#kta-v3d-portee`, 15 à 100 m,
-  30 m par défaut, `getVue3DPortee`, `myktamap_v3d_portee_v1`, cet appareil ; libellé `<label for>`, valeur écrite à
+  40 m par défaut, `getVue3DPortee`, `myktamap_v3d_portee_v2`, cet appareil ; libellé `<label for>`, valeur écrite à
   droite et dite par `aria-valuetext`, couleur `accent-color: var(--kta-interaction)` (celle des cases de la fenêtre Réglages), contour de focus
   `--kta-interaction` ; flèches, Origine, Fin au clavier), 📍 **Points jusqu'à** (curseur `#kta-v3d-points`, 5 à 100 m
-  par pas de 5 puis un cran « Portée », 15 m par défaut, `getVue3DPoints`, `myktamap_v3d_points_v1`, cet appareil), 💡 **Lampe** (curseur `#kta-v3d-lampe`, 25 à 300 % par
-  pas de 5, 100 % par défaut, valeur en pourcentage de la langue, `myktamap_v3d_lampe_intensite_v1`), 🔦
+  par pas de 5 puis un cran « Portée », 15 m par défaut, `getVue3DPoints`, `myktamap_v3d_points_v1`, cet appareil), 💡 **Lampe** (curseur `#kta-v3d-lampe`, 20 à 230 % par
+  pas de 5, 100 % par défaut, valeur en pourcentage de la langue, `myktamap_v3d_lampe_intensite_v2`), 🔦
   **Faisceau** (curseur `#kta-v3d-faisceau`, 40 à 160°, 71° par défaut, `myktamap_v3d_faisceau_v1`) — même ligne
   que la portée (`.kta-v3d-curseur`, nom, curseur, valeur ; noms d'une même largeur, curseurs alignés, mêmes
   libellé, valeur dite, couleurs et clavier) — puis, sur une même ligne, ☀️ **Plein jour** (interrupteur

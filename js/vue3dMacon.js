@@ -55,7 +55,7 @@
   const MACON_MS = 4;   // temps donné aux maçonneries à bâtir, par image (_finirMacon)
   // m : au-delà, une tuile garde ses murs droits. 🩸 Plus court que la portée d'usine (vue3d.js > PORTEE), le passage
   // du mur droit au mur bâti se voit en marchant, lampe forte surtout.
-  const PRES = 30;
+  const PRES = 40;
   // Feuille (paroi d'un seul côté) : pas sous ces longueur et hauteur (m) — ni margelle, ni facette de cage ronde.
   const FEUILLE = { long: 0.75, haut: 0.6 };
   // Maillage du fond : colonnes tous les `pas` m (`pasPres` près de ce qui touche la face), lit de pose de `lit` m au

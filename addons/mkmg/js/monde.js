@@ -54,7 +54,7 @@
     // près) ; tant qu'elle est dans le faisceau, la pile s'use × `pileX`.
     silhouette: { desVague: 2, vitesseLoin: 1.2, vitessePres: 2.5, presM: 10, vitesseParVague: 0.1,
       vitesseBonusMax: 1.2, contact: 0.8, degats: 50, fuite: [15, 25], reculM: 12, sonneeS: 3, repli: [25, 50],
-      faisceau: 32, vue: 30, bruitM: 25, bruitS: [0.9, 2.6], vacilleM: 8, vacilleHz: 4, pileX: 2 },
+      faisceau: 32, vue: 40, bruitM: 25, bruitS: [0.9, 2.6], vacilleM: 8, vacilleHz: 4, pileX: 2 },
     apparition: { min: 15, max: 35, essais: 40 },
     munitions: { base: 4, parDeuxVagues: 1, min: 1, gain: 4 },
     // Quantités de base ; la difficulté les multiplie (coeur.js > DIFFICULTES.butin, lâchers compris).

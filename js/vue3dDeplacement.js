@@ -15,7 +15,7 @@
   const V = window.KtaVue3DInterne;
   const { _brumeEau, _cielIci, _lisserOeilEau, _majSousEau, _poseEau, _teteSousEau } = V;   // vue3dEau.js
   const { _masseSous } = V;
-  const { AMBIANCE, CHATIERE, COLIMACON, DEBOUCHE, GESTE, INCLINAISON, MASSE, PASSAGE, PENOMBRE, PENTE, POINTS, PORTEE, RAILS,
+  const { AMBIANCE, CHATIERE, COLIMACON, DEBOUCHE, GESTE, INCLINAISON, LAMPE, MASSE, PASSAGE, PENOMBRE, PENTE, POINTS, PORTEE, RAILS,
     RAYON_CORPS, RECUL, REGLAGE_LAMPE, SOLEIL, SOL_PAR_RECUL, TUILE, _bloqueDebouche, _bloqueEnZone, _boucle,
     _basculeDebouche, _calerCarre, _colimaconEn, _construireTuile, _couleurFixe, _croisement, _dansDebouche, _dansRing,
     _echelleMurs, _estLigne,
@@ -834,18 +834,17 @@
       sans ? _t("vue3d.pointsTout") : typeof window.formatDistance === "function" ? window.formatDistance(p, 0) : p + " m");
   }
 
-  // Lampe selon l'intensité k (part de 1 : 0,25 à 3) → facteurs de force, de coupure (part de la portée) et de halo,
-  // décroissance, début du brouillard (part de la portée). ⚠️ contrat (décision produit) : plus on monte, plus la
-  // lumière porte loin — c'est la décroissance qui porte (1,2 · k^−1,263 au-dessus de 100 %), la force ne monte que
-  // de 25 % par 100 % (de près, rien ne brûle) ; coupure, halo et brouillard repoussés avec elle. k = 2 donne
-  // exactement l'ancienne lampe « Forte » (config.js > V3D_LAMPE_FORTE : 1,25 · 1,3 · 1,5 · 0,5 · 0,8). Sous 100 % :
+  // Lampe selon l'intensité k (curseur × LAMPE.cent : 0,26 à 2,99 ; 100 % = 1,3) → facteurs de force,
+  // de coupure (part de la portée) et de halo, décroissance, début du brouillard (part de la portée). ⚠️ contrat (décision produit) : plus on monte, plus la
+  // lumière porte loin — c'est la décroissance qui porte (1,2 · k^−1,263 au-dessus de k = 1), la force ne monte que
+  // de 25 % par unité de k (de près, rien ne brûle) ; coupure, halo et brouillard repoussés avec elle. Sous k = 1 :
   // force et halo ∝ k, coupure √k, décroissance plus rapide, brouillard plus tôt.
   function _courbeLampe(k) {
     if (k >= 1) {
       return { force: 1 + 0.25 * (k - 1), coupure: 1 + 0.3 * (k - 1), halo: 1 + 0.5 * (k - 1),
         decay: +(1.2 * Math.pow(k, -Math.log2(2.4))).toFixed(3), brume: Math.min(0.85, 0.45 + 0.35 * (k - 1)) };
     }
-    const b = (1 - k) / 0.75;   // 0 à 100 %, 1 à 25 %
+    const b = (1 - k) / 0.75;   // 0 à k = 1, 1 à k = 0,25
     return { force: k, coupure: Math.sqrt(k), halo: k, decay: +(1.2 + 0.4 * b).toFixed(3), brume: 0.45 - 0.2 * b };
   }
 
@@ -863,9 +862,10 @@
   // coupé ; la préférence revient au retrait ou avec la clé à false, jamais réécrite).
   function _lampeEnVigueur() {
     const e = _e, v = e && e.lampeVoulue, L = REGLAGE_LAMPE;
-    const r = !v || _fige() ? { intensite: _fige() ? _figeA("intensite", L.intensite) : L.intensite.defaut, faisceau: L.faisceau.defaut, jour: false }
+    const r = !v || _fige() ? { faisceau: L.faisceau.defaut, jour: false,
+      intensite: _fige() ? _figeA("intensite", L.intensite) : L.intensite.defaut }
       : { intensite: v.intensite, faisceau: v.faisceau, jour: v.jour };
-    r.courbe = _courbeLampe(r.intensite / 100);
+    r.courbe = _courbeLampe(r.intensite / 100 * LAMPE.cent);
     r.cone = _coneLampe(r.faisceau);
     return r;
   }

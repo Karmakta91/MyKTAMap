@@ -542,8 +542,8 @@ async function sectionsConduite(t) {
     r.pied = C.et().conduite.auVolant === false && l();
     return r;
   });
-  verifier(phares.volant.join() === "250,60" && phares.pied && phares.pied.join() === "150,40",
-    "phares : 250 % et 60 m au volant, lampe à 150 % et 40 m en descendant", phares);
+  verifier(phares.volant.join() === "190,60" && phares.pied && phares.pied.join() === "100,40",
+    "phares : 190 % et 60 m au volant, lampe d'usine (100 %, 40 m) en descendant", phares);
 
   // ── 18. Chocs : un gros choc ôte un palier, un frottement rien ────────────────────────────────────
   const chq = await E(pg, async function () {
@@ -2999,9 +2999,9 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
       return { rendu: e.rendu, greffe: !!e.greffe, portee: e.portee.distance, lampe: e.eclairage.active.intensite }; });
     verifier(confirme && e.partie && vue0.rendu === "structures" && cam0 === "mixte" && e.pois >= 10 && e.vie === 100 &&
       e.niveau === 0 && e.arme === "pistolet" && e.vue.hud && e.vue.armeSurCamera && e.vue.etoiles === 0 &&
-      e.vue.etoilesSvg === 5 && e.vue.armeDevant && vue0.portee === 40 && vue0.lampe === 150,
+      e.vue.etoilesSvg === 5 && e.vue.armeDevant && vue0.portee === 40 && vue0.lampe === 100,
       "🎮 → confirmation → partie : rendu imposé structures, " + e.pois + " POI joignables, vie 100, pistolet en main, " +
-      "interface montée, 5 étoiles vides, arme devant l'eau et les ombres, lampe à 150 % sur 40 m", { e, vue0 });
+      "interface montée, 5 étoiles vides, arme devant l'eau et les ombres, lampe d'usine (100 %, 40 m)", { e, vue0 });
 
     // ── 4. Tir du joueur ────────────────────────────────────────────────────────────────────────────
     console.log("Cavale — 4. tir du joueur, délits");

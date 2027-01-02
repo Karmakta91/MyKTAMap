@@ -205,7 +205,7 @@ pose la géométrie dans un `THREE.Mesh` à lui (matériau `vertexColors`), la p
 | `plongee` | vue d'édition interdite : bouton ✏️ grisé, `basculerVue` et `zoomer` refusés, retour à hauteur d'yeux si l'on y était |
 | `fiches` | un toucher bref sur la scène n'ouvre plus rien (ni fiche de POI, de structure, de zone ou de tracé, ni nom d'un membre) : il est au greffon (un jeu qui tire au doigt) ; une fiche ouverte se ferme. ⚠️ Coupe aussi le **dessin** depuis la vue plongeante : barre ✏️ masquée, outil éteint, aucun sommet posé même si un outil de la carte était armé (`vue3dOutils.js > _dessinPermis`) ; le jeu `mkmg` n'édite donc jamais le plan. Cache aussi **🔍 Rechercher** de la colonne et refuse « y aller » depuis la recherche (`_rechercheDispo`, toast) |
 | `miniCarte` | mini-carte de la vue masquée (médaillon en haut à droite, refermée si elle était agrandie) ; le réglage 🗺️ de l'appareil n'est pas réécrit et revient au retrait (`vue3dOutils.js > _appliquerMiniCarte`) |
-| `reglagesFiges` (`true` pour l'activer, absent = `false`) | réglages ⚙️ Portée et Lampe de l'utilisateur figés : portée par défaut (30 m), distance des points par défaut (15 m), intensité 100 %, faisceau de 71° et Plein jour coupé, quatre curseurs et ☀️ grisés ; ce qui est retenu (vue et appareil) n'est jamais réécrit et revient au retrait ou avec la clé à `false`. `{ portee, intensite }` à la place de `true` : figés à ces valeurs (m et %, bornées comme les curseurs ; une valeur absente = celle d'usine) — une portée plus longue construit plus de plan, donc coûte des images par seconde. Sans la clé, la greffe garde la portée et la lampe de l'utilisateur, Plein jour compris |
+| `reglagesFiges` (`true` pour l'activer, absent = `false`) | réglages ⚙️ Portée et Lampe de l'utilisateur figés : portée par défaut (40 m), distance des points par défaut (15 m), intensité 100 %, faisceau de 71° et Plein jour coupé, quatre curseurs et ☀️ grisés ; ce qui est retenu (vue et appareil) n'est jamais réécrit et revient au retrait ou avec la clé à `false`. `{ portee, intensite }` à la place de `true` : figés à ces valeurs (m et %, bornées comme les curseurs ; une valeur absente = celle d'usine) — une portée plus longue construit plus de plan, donc coûte des images par seconde. Sans la clé, la greffe garde la portée et la lampe de l'utilisateur, Plein jour compris |
 
 Deux réglages de **scène**, posés hors refus de terrain seulement, appliqués à la scène refaite suivante (l'add-on
 reçoit ensuite `scene(ctx, "refaite")` ; `ctx.rendu` change à ce moment-là) :
@@ -223,7 +223,7 @@ Deux **facteurs** (nombre de 0 à 1, 1 = normal, rendus au retrait) :
 
 | Clé | Effet |
 |---|---|
-| `lampe` | force et portée de la lampe frontale, multipliées aux réglages ⚙️ de la lampe de l'appareil (intensité ; portée comptée sur la portée réglée, jamais sous 6 % ; le halo autour de soi reste un peu) ; réappliqué quand la scène est refaite après une perte du contexte. Avec `reglagesFiges`, ce calcul part de 30 m, de 100 % et de 71° |
+| `lampe` | force et portée de la lampe frontale, multipliées aux réglages ⚙️ de la lampe de l'appareil (intensité ; portée comptée sur la portée réglée, jamais sous 6 % ; le halo autour de soi reste un peu) ; réappliqué quand la scène est refaite après une perte du contexte. Avec `reglagesFiges`, ce calcul part de 40 m, de 100 % et de 71° |
 | `vitesse` | pas au pavé, au clavier et au joystick (course comprise) |
 
 ## Les connecteurs : ce qu'un add-on peut lire
@@ -340,7 +340,7 @@ embuscades, nuages de fumigène, un monde par niveau), `js/remise.js` (objets of
   le joueur est encore au contact, raté s'il s'est écarté — et 0,1 s de pause avant le suivant (24 de santé par
   seconde sans esquive).
 - **Silhouette** (décision produit) dès la vague 2 : une seule, invulnérable, figée dans le faisceau (à moins de
-  30 m × la lampe, à moins de 32° du cap, rien entre elle et soi) ; lampe à plat, elle ne se fige plus qu'à bout
+  40 m × la lampe, à moins de 32° du cap, rien entre elle et soi) ; lampe à plat, elle ne se fige plus qu'à bout
   portant. Hors faisceau, approche en deux temps : 1,2 m/s de loin, 2,5 m/s sous 10 m, + 0,1 m/s par vague après la
   2 (au plus + 1,2 : 3,7 m/s de près, sous la course du joueur à 7 m/s, au-dessus de sa marche).
   Présence : un grésillement situé sous 25 m, plus fort de près (un toutes les 0,9 à 2,6 s) ; sous 8 m la lampe
@@ -737,8 +737,8 @@ code en polygones simples, sons synthétisés (WebAudio, `commun/son.js`).
   bas : au-dessus de Descendre) ; viseur au centre ;
   joystick-volant à gauche au volant (au repos au-dessus de la boussole ; sur un écran bas, à droite de la carte du
   haut pour ne pas la couvrir). Arme en main accrochée à la caméra, dessinée par-dessus la scène (matériau `transparent`,
-  comme chez `mkmg`), couleurs cuites ; lampe à 150 % et portée de 40 m (`REGLES.lampe`), au volant des
-  phares à 250 % et 60 m (`REGLES.phares`), rendus en descendant ; cachée au volant (le tableau de bord la remplace).
+  comme chez `mkmg`), couleurs cuites ; lampe et portée d'usine de la vue, au volant des
+  phares à 190 % et 60 m (`REGLES.phares`), rendus en descendant ; cachée au volant (le tableau de bord la remplace).
 - **Retrait** : rien ne reste — groupe (corps, flaques, gerbes compris), calque, arme, tableau de bord, taches du
   pare-brise, colis, aires et coffre de la planque, champ de vue rendu, écouteurs, sons (sirène et moteur compris), feuille de style (`#cavale-css`
   retirée) ; plantage : la vue retire la greffe, même chose. Reprise du contexte WebGL : corps refaits couchés,

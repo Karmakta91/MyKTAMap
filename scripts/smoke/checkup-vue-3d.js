@@ -366,6 +366,15 @@ async function capture(page, nom) {
 // bandeLibre(x0, y0, x1, y1, pas, niveau) → true si aucune structure du relevé n'arrête un pas dans ce rectangle
 // (px ; quadrillage de segments tous les `pas`) : sert à choisir un départ dégagé. sansStructures() met de côté le
 // registre des structures le temps d'un bloc synchrone et rend la fonction qui le remet.
+// Portée et lampe des scènes du checkup, mesurées à 30 m et à la lampe d'origine (77 % × 1,3 = k 1) : posées tant que
+// l'appareil n'a rien retenu. Les valeurs d'usine se jouent au § 25, qui efface ces clés, et dans les jeux, qui les figent.
+function poserPorteeEtLampe() {
+  try {
+    [["myktamap_v3d_portee_v2", "30"], ["myktamap_v3d_lampe_intensite_v2", "77"]].forEach(function (r) {
+      if (localStorage.getItem(r[0]) === null) localStorage.setItem(r[0], r[1]);
+    });
+  } catch (e) { /* page sans stockage */ }
+}
 function brancherReleve() {
   if (window.__v3dReleve) return;
   const REGISTRES = { getAllEmbeddedZones: "_ktaDataPolygons", getAllEmbeddedStructures: "_ktaDataStructurePolygons" };
@@ -952,7 +961,7 @@ async function sectionDonnees(page, MX) {
     K.incliner(10);
     K.zoomer(0.8);
     K.reglerPortee(42);
-    K.reglerLampe(200);
+    K.reglerLampe(155);
     await pause(200);
     const place = function () {
       const e = K.etat();
@@ -1296,8 +1305,8 @@ async function sectionDonnees(page, MX) {
       "vue, réglages, itinéraire gardés", { refaites: [y.donnees.refaites, x.donnees.refaites], reindex: [y.reindex, x.reindex],
       compte: [y.compte, x.compte], place: [y.place, x.place] });
   });
-  verifier(eq(R.structures.place, P0) && P0.vue === "plongee" && P0.distance === 42 && P0.lampe === 200 && P0.iti &&
-    P0.rendu === "mixte", "place de départ réglée (plongée, inclinaison, zoom, portée 42 m, lampe 200 %, itinéraire)",
+  verifier(eq(R.structures.place, P0) && P0.vue === "plongee" && P0.distance === 42 && P0.lampe === 155 && P0.iti &&
+    P0.rendu === "mixte", "place de départ réglée (plongée, inclinaison, zoom, portée 42 m, lampe 155 %, itinéraire)",
     P0);
   verifier(R.rafale.donnees.refaites === R.sommet.donnees.refaites + 1 &&
     R.rafale.compte.structures === R.sommet.compte.structures + 6 &&
@@ -2441,7 +2450,7 @@ async function sectionPleinJour(page) {
     "nord calibré à 180° : le soleil suit le nord du plan, l'ombre change de côté (" + S.px.join(" / ") + ")", S);
   const L = r.lampe;
   verifier(L.intensite === N.intensite && L.intensite > 0 && L.grises.every(function (g) { return !g; }) &&
-    L.a25 === 25 && Math.abs(L.i25 - 6) < 0.01,
+    L.a25 === 25 && Math.abs(L.i25 - 7.8) < 0.01,
     "lampe en Plein jour : active à son réglage (force " + L.intensite + "), curseurs actifs, 25 % = discrète", L);
   const ES = r.edSans, EJ = r.edJour;
   verifier(ES.vue === "plongee" && ES.soleil.intensite === 0 && ES.ambiance === 0.9 && ES.fond === "#000000" &&
@@ -12140,6 +12149,7 @@ async function sectionPhotosPoi(nav) {
     require("fs").mkdtempSync(path.join(require("os").tmpdir(), "kta-v3d-photos-")) : null;
   const ctx = profil ? await lancerNavigateur.lancerPersistant("webkit", profil, optsCtx)
     : await nav.newContext(optsCtx);
+  if (profil) await ctx.addInitScript(poserPorteeEtLampe);
   if (profil) await ctx.addInitScript(brancherReleve);   // ce que nav.newContext pose sur les autres contextes
   const page = await ctx.newPage();
   const erreurs = [];
@@ -19448,7 +19458,7 @@ async function sectionMaconIrreguliere(nav) {
         (rendu === "structures" || m.macon.feuilles > 2),
         n + "murs et parois bâtis pierre par pierre", m.macon);
       verifier(m.scene !== plat.scene, n + "la scène change avec les maçonneries");
-      if (!tube) verifier(loin.macon.murs > m.macon.murs, n + "mur à plus de 30 m droit, bâti quand on s'en approche",
+      if (!tube) verifier(loin.macon.murs > m.macon.murs, n + "mur à plus de 40 m droit, bâti quand on s'en approche",
         [m.macon.murs, loin.macon.murs]);
       Object.keys(F).forEach(function (k) {
         let perce = 0, devant = 0, max = 0, vus = 0;
@@ -29174,7 +29184,7 @@ async function sectionLimiterPortee(nav) {
       out.apres = { limitee: q.limitee, tout: q.tout, grise: q.limiter.grise };
       return out;
     });
-    verifier(r.jeu.limitee === true && r.jeu.distance === 30 && r.jeu.presse === "true" && r.jeu.grise &&
+    verifier(r.jeu.limitee === true && r.jeu.distance === 40 && r.jeu.presse === "true" && r.jeu.grise &&
       r.jeu.titre.indexOf(r.jeu.suffixe) >= 0 && r.jeu.max === 100 && r.jeu.refus === false &&
       r.jeu.refusPortee === false && r.jeu.pref === "0" && r.jeu.apres.limitee === false && r.jeu.apres.tout === true &&
       !r.jeu.apres.grise,
@@ -32090,6 +32100,7 @@ async function sectionCapture(nav) {
   const nouveauContexte = nav.newContext.bind(nav);
   nav.newContext = async function (options) {
     const c = await nouveauContexte(options);
+    await c.addInitScript(poserPorteeEtLampe);
     await c.addInitScript(brancherReleve);
     return c;
   };
@@ -38227,8 +38238,8 @@ async function sectionCapture(nav) {
         }
         window.setStructures(st);
         window.KtaGalerie.invalider();
-        ["myktamap_v3d_portee_v1", "myktamap_v3d_lampe_v1", "myktamap_v3d_lampe_intensite_v1",
-          "myktamap_v3d_faisceau_v1", "myktamap_v3d_jour_v1"].forEach(function (k) { localStorage.removeItem(k); });
+        ["myktamap_v3d_portee_v1", "myktamap_v3d_portee_v2", "myktamap_v3d_lampe_v1",
+          "myktamap_v3d_lampe_intensite_v1", "myktamap_v3d_lampe_intensite_v2", "myktamap_v3d_faisceau_v1", "myktamap_v3d_jour_v1"].forEach(function (k) { localStorage.removeItem(k); });
       }, { ox: MX.ox, oz: MX.oz, sc: MX.sc });
       const RG = await page.evaluate(async function (a) {
         const K = window.KtaVue3D, P = function (x, z) { return { x: (a.ox + x) * a.sc, y: (a.oz + z) * a.sc }; };
@@ -38244,6 +38255,18 @@ async function sectionCapture(nav) {
         await K.ouvrir({ depart: { x: d.x, y: d.y, cap: 90 } });
         await pose();
         r.defaut = K.etat().portee;
+        r.lampeDefaut = K.etat().eclairage;
+        // Anciennes clés : le défaut d'alors rend le nouveau, un choix est gardé (lampe : la même, autre échelle).
+        const ancien = function (cle, v, lire) {
+          localStorage.setItem(cle, v);
+          const out = lire();
+          localStorage.removeItem(cle);
+          return out;
+        };
+        r.anciens = {
+          p: ["30", "42", "500"].map(function (v) { return ancien("myktamap_v3d_portee_v1", v, window.getVue3DPortee); }),
+          l: ["100", "200", "130", "300", "25"].map(function (v) {
+            return ancien("myktamap_v3d_lampe_intensite_v1", v, window.getVue3DLampeIntensite); }) };
         const c = q("#kta-v3d-portee");
         r.curseur = { dansTuile: !!c.closest("#kta-v3d-reglages"), libelle: !!q('label[for="kta-v3d-portee"]') &&
           q('label[for="kta-v3d-portee"]').textContent.length > 2, valuetext: c.getAttribute("aria-valuetext") };
@@ -38284,14 +38307,14 @@ async function sectionCapture(nav) {
             repere: K.etat().reglages.repere }, K.etat().eclairage);
         };
         r.l100 = lire();
-        curs("kta-v3d-lampe", 200);
-        r.l200 = lire();
-        curs("kta-v3d-lampe", 300);
-        r.l300 = lire();
-        r.l25 = Object.assign({ retenue: K.reglerLampe(5) }, lire());
+        curs("kta-v3d-lampe", 155);
+        r.l155 = lire();
+        curs("kta-v3d-lampe", 230);
+        r.l230 = lire();
+        r.l20 = Object.assign({ retenue: K.reglerLampe(5) }, lire());
         r.lMax = { retenue: K.reglerLampe(900), pref: window.getVue3DLampeIntensite() };
-        curs("kta-v3d-lampe", 150);
-        r.l150 = lire();
+        curs("kta-v3d-lampe", 115);
+        r.l115 = lire();
         curs("kta-v3d-faisceau", 160);
         r.f160 = lire();
         r.f40 = Object.assign({ retenu: K.reglerFaisceau(10) }, lire());
@@ -38305,7 +38328,7 @@ async function sectionCapture(nav) {
         r.jourCoupe = lire();
         // Ancien réglage retenu (Normale / Forte / Plein jour) : relu tant que les nouvelles clés manquent.
         await K.fermer();
-        const neuves = ["myktamap_v3d_lampe_intensite_v1", "myktamap_v3d_faisceau_v1", "myktamap_v3d_jour_v1"];
+        const neuves = ["myktamap_v3d_lampe_intensite_v2", "myktamap_v3d_faisceau_v1", "myktamap_v3d_jour_v1"];
         neuves.forEach(function (k) { localStorage.removeItem(k); });
         localStorage.setItem("myktamap_v3d_lampe_v1", "forte");
         await K.ouvrir({ depart: { x: d.x, y: d.y, cap: 90 } });
@@ -38321,7 +38344,7 @@ async function sectionCapture(nav) {
         K.reglerFaisceau(71);
         r.defautRendu = lire();
         // Greffe SANS reglagesFiges : réglages gardés et permis (Plein jour compris), facteur du jeu multiplié.
-        K.reglerLampe(200);
+        K.reglerLampe(155);
         K.reglerFaisceau(120);
         K.reglerPleinJour(true);
         let ctx = null;
@@ -38336,12 +38359,12 @@ async function sectionCapture(nav) {
         r.greffe100 = lire();
         r.greffe100.jourCoupe = K.reglerPleinJour(false);
         r.greffe100.jourRemis = K.reglerPleinJour(true);
-        // Réglages poussés retenus : greffe sans la clé, rien ne change ; avec la clé, 30 m, 100 %, faisceau par
+        // Réglages poussés retenus : greffe sans la clé, rien ne change ; avec la clé, 40 m, 100 %, faisceau par
         // défaut, Plein jour coupé, contrôles grisés ; clé à false puis retrait : rendus ; l'appareil les garde.
         await K.fermer();
         await K.ouvrir({ depart: { x: d.x, y: d.y, cap: 90 } });
         K.reglerPortee(100);
-        K.reglerLampe(250);
+        K.reglerLampe(190);
         K.reglerFaisceau(140);
         K.reglerPleinJour(true);
         await pause(100);
@@ -38369,7 +38392,7 @@ async function sectionCapture(nav) {
           active: K.etat().eclairage.active };
         ctx2.regler({ reglagesFiges: false });
         r.cleFausse = cliche();
-        ctx2.regler({ lampe: 1, reglagesFiges: { portee: 40, intensite: 200 } });
+        ctx2.regler({ lampe: 1, reglagesFiges: { portee: 60, intensite: 155 } });
         r.valeurs = cliche();
         r.valeurs.refus = K.reglerLampe(50);
         ctx2.regler({ reglagesFiges: { portee: 500 } });
@@ -38390,14 +38413,18 @@ async function sectionCapture(nav) {
         return r;
       }, { ox: MX.ox, oz: MX.oz, sc: MX.sc });
       const RD0 = RG.defaut;
-      verifier(RD0.distance === 30 && RD0.curseur && RD0.curseur.min === 15 && RD0.curseur.max === 100 &&
-        RD0.curseur.valeur === 30 && RG.curseur.dansTuile && RG.curseur.libelle && /30/.test(RG.curseur.valuetext),
-        "portée : curseur de 15 à 100 m dans la tuile ⚙️, 30 m par défaut, libellé et valeur dite",
+      verifier(RD0.distance === 40 && RD0.curseur && RD0.curseur.min === 15 && RD0.curseur.max === 100 &&
+        RD0.curseur.valeur === 40 && RG.curseur.dansTuile && RG.curseur.libelle && /40/.test(RG.curseur.valuetext),
+        "portée : curseur de 15 à 100 m dans la tuile ⚙️, 40 m par défaut, libellé et valeur dite",
         { RD0: RD0, c: RG.curseur });
-      verifier(RD0.brume[1] === 30 && RD0.far === 35 && RD0.tuiles.manquantes === 0 && RD0.tuiles.hors === 0 &&
-        RD0.tuiles.montrees > 0, "portée 30 m : brouillard noir à 30 m, profondeur 35 m, tuiles à portée", RD0);
+      verifier(RD0.brume[1] === 40 && RD0.far === 45 && RD0.tuiles.manquantes === 0 && RD0.tuiles.hors === 0 &&
+        RD0.tuiles.montrees > 0, "portée 40 m : brouillard noir à 40 m, profondeur 45 m, tuiles à portée", RD0);
+      verifier(RG.lampeDefaut.active.intensite === 100 && Math.abs(RG.lampeDefaut.portee - 43.6) < 0.02 &&
+        Math.abs(RG.lampeDefaut.intensite - 25.8) < 0.02, "lampe d'usine : 100 % affiché, celle d'avant à 130 %", RG.lampeDefaut);
+      verifier(RG.anciens.p.join() === "40,42,100" && RG.anciens.l.join() === "100,155,100,230,20",
+        "anciens réglages relus : 30 m et 100 % rendent l'usine, un choix est gardé à la même lampe", RG.anciens);
       const RP5 = RG.p50;
-      verifier(RP5.distance === 50 && RG.pref50 === 50 && RP5.brume[1] === 50 && RP5.far === 55 && RG.lampe50 === 50 &&
+      verifier(RP5.distance === 50 && RG.pref50 === 50 && RP5.brume[1] === 50 && RP5.far === 55 && Math.abs(RG.lampe50 - 54.5) < 0.02 &&
         RP5.rayon === 50 && RP5.tuiles.manquantes === 0 && RP5.tuiles.hors === 0 &&
         RP5.tuiles.montrees > RD0.tuiles.montrees && RP5.sol >= 100,
         "curseur à 50 m : retenu, brouillard, profondeur, lampe, sol et tuiles suivent",
@@ -38408,32 +38435,31 @@ async function sectionCapture(nav) {
         !RG.repere, "portée bornée à 15 / 100 m, tuiles suivies dans les deux sens, aucun repère sur ⚙️",
         { p100: RG.p100, p15: RG.p15 });
       verifier(RG.rouverte.distance === 42 && RG.rouverte.curseur === 42, "portée relue à la réouverture", RG.rouverte);
-      // Lampe : chiffres de vue3dDeplacement.js > _courbeLampe et _coneLampe (100 % = la lampe d'origine, 200 % = l'ancienne
-      // Forte).
+      // Lampe : chiffres de vue3dDeplacement.js > _courbeLampe (k = % × 1,3) et _coneLampe, à 30 m de portée.
       const prL = function (v, att, tol) { return typeof v === "number" && Math.abs(v - att) <= (tol || 0.011); };
       const act = function (o, i, f, j) {
         return !!o.active && o.active.intensite === i && o.active.faisceau === f && o.active.jour === j;
       };
       const rad = function (deg) { return deg * Math.PI / 360; };
-      const L1 = RG.l100, L2 = RG.l200, L3 = RG.l300, L0 = RG.l25, L15 = RG.l150;
+      const L1 = RG.l100, L2 = RG.l155, L3 = RG.l230, L0 = RG.l20, L15 = RG.l115;
       const cI = L1.curseurs[0], cF = L1.curseurs[1];
-      verifier(act(L1, 100, 71, false) && prL(L1.intensite, 24) && L1.decay === 1.2 && prL(L1.portee, 30) &&
-        prL(L1.halo, 1.6) && prL(L1.angle, rad(71), 0.001) && L1.penombre === 0.55 && L1.ambiance === 0.04 &&
-        prL(L1.brume[0], 13.5) && L1.jour.presse === "false" &&
-        cI.id === "kta-v3d-lampe" && cI.min === 25 && cI.max === 300 && cI.valeur === 100 && cI.libelle &&
+      verifier(act(L1, 100, 71, false) && prL(L1.intensite, 25.8) && L1.decay === 0.862 && prL(L1.portee, 32.7) &&
+        prL(L1.halo, 1.84) && prL(L1.angle, rad(71), 0.001) && L1.penombre === 0.55 && L1.ambiance === 0.04 &&
+        prL(L1.brume[0], 16.65) && L1.jour.presse === "false" &&
+        cI.id === "kta-v3d-lampe" && cI.min === 20 && cI.max === 230 && cI.valeur === 100 && cI.libelle &&
         /100/.test(cI.valuetext) && cF.id === "kta-v3d-faisceau" && cF.min === 40 && cF.max === 160 &&
         cF.valeur === 71 && cF.libelle && cF.valuetext === "71°",
-        "lampe : 100 % et faisceau de 71° par défaut (force 24, décroissance 1,2, portée = portée réglée, demi-angle " +
-        "0,62 rad, pénombre 0,55), Plein jour coupé ; curseurs 25–300 % et 40–160°, libellés, valeur dite", L1);
-      verifier(L2.pref.intensite === 200 && prL(L2.intensite, 30) && L2.decay === 0.5 && prL(L2.portee, 39) &&
-        prL(L2.halo, 2.4) && prL(L2.brume[0], 24) && prL(L3.intensite, 36) && L3.decay === 0.3 && prL(L3.portee, 48) &&
-        prL(L3.halo, 3.2) && prL(L3.brume[0], 25.5) && L3.curseurs[0].valeur === 300 &&
+        "lampe : 100 % et faisceau de 71° par défaut (force 25,8, décroissance 0,86, 1,09 × la portée réglée, demi-angle " +
+        "0,62 rad, pénombre 0,55), Plein jour coupé ; curseurs 20–230 % et 40–160°, libellés, valeur dite", L1);
+      verifier(L2.pref.intensite === 155 && prL(L2.intensite, 30.09) && L2.decay === 0.495 && prL(L2.portee, 39.13) &&
+        prL(L2.halo, 2.41) && prL(L2.brume[0], 24.16) && prL(L3.intensite, 35.94) && L3.decay === 0.301 &&
+        prL(L3.portee, 47.91) && prL(L3.halo, 3.19) && prL(L3.brume[0], 25.5) && L3.curseurs[0].valeur === 230 &&
         L15.decay > L2.decay && L15.decay < L1.decay && L15.portee > L1.portee && L15.portee < L2.portee,
-        "intensité : plus haut = plus loin (200 % = l'ancienne Forte : ×1,25, décroissance 0,5, coupure ×1,3, halo " +
-        "×1,5, brouillard à 80 % ; 300 % : ×1,5, 0,3, ×1,6, ×2, 85 %), retenue", { L2: L2, L3: L3, L15: L15 });
-      verifier(RG.l25.retenue === 25 && prL(L0.intensite, 6) && prL(L0.portee, 15) && L0.decay === 1.6 &&
-        prL(L0.halo, 0.4) && prL(L0.brume[0], 7.5) && L0.curseurs[0].valeur === 25 && RG.lMax.retenue === 300 &&
-        RG.lMax.pref === 300, "intensité bornée à 25 / 300 % (25 % : ×0,25, portée moitié, décroissance 1,6)",
+        "intensité : plus haut = plus loin (155 % = l'ancienne Forte : ×1,25, décroissance 0,5, coupure ×1,3, halo " +
+        "×1,5, brouillard à 80 % ; 230 % : ×1,5, 0,3, ×1,6, ×2, 85 %), retenue", { L2: L2, L3: L3, L15: L15 });
+      verifier(RG.l20.retenue === 20 && prL(L0.intensite, 6.24) && prL(L0.portee, 15.3) && L0.decay === 1.595 &&
+        prL(L0.halo, 0.42) && prL(L0.brume[0], 7.58) && L0.curseurs[0].valeur === 20 && RG.lMax.retenue === 230 &&
+        RG.lMax.pref === 230, "intensité bornée à 20 / 230 % (20 % : ×0,26, portée moitié, décroissance 1,6)",
         { L0: L0, max: RG.lMax });
       const F6 = RG.f160, F4 = RG.f40, FC = RG.f100;
       verifier(F6.pref.faisceau === 160 && prL(F6.angle, rad(160), 0.001) && F6.angle <= Math.PI / 2 &&
@@ -38443,63 +38469,63 @@ async function sectionCapture(nav) {
         "faisceau borné à 40 / 160° (demi-angle ≤ π/2), pénombre qui suit (0,4 à 40°, 0,55 à 71°, 0,7 à 100°, 1 à " +
         "160° : le bord se fond dans le noir), retenu", { F6: F6, F4: F4, FC: FC });
       const RJ = RG.jour, RJO = RG.rouverteL, RJC = RG.jourCoupe;
-      verifier(act(RJ, 150, 100, true) && RJ.pref.jour && RJ.ambiance === PJ.ambiance && RJ.jour.presse === "true" &&
-        prL(RJ.brume[0], 12) && RJ.soleil.intensite === PJ.soleil && RJ.fond === PJ.fond && prL(RJ.intensite, 27) && RJ.lampe === 1 && !RJ.repere &&
-        act(RJO, 150, 100, true) && RJO.curseurs[0].valeur === 150 && RJO.curseurs[1].valeur === 100 &&
-        RJO.ambiance === PJ.ambiance && act(RJC, 150, 100, false) && RJC.ambiance === 0.04 && !RJC.pref.jour &&
+      verifier(act(RJ, 115, 100, true) && RJ.pref.jour && RJ.ambiance === PJ.ambiance && RJ.jour.presse === "true" &&
+        prL(RJ.brume[0], 12) && RJ.soleil.intensite === PJ.soleil && RJ.fond === PJ.fond && prL(RJ.intensite, 26.97) && RJ.lampe === 1 && !RJ.repere &&
+        act(RJO, 115, 100, true) && RJO.curseurs[0].valeur === 115 && RJO.curseurs[1].valeur === 100 &&
+        RJO.ambiance === PJ.ambiance && act(RJC, 115, 100, false) && RJC.ambiance === 0.04 && !RJC.pref.jour &&
         RJC.jour.presse === "false",
         "☀️ Plein jour : interrupteur à part (soleil, ambiance baissée, brouillard clair à 40 %, lampe inchangée), les trois " +
         "réglages relus à la réouverture, coupé de nouveau", { J: RJ, O: RJO, C: RJC });
       const MF = RG.migreForte, MJ = RG.migreJour;
-      verifier(act(MF, 200, 71, false) && MF.pref.intensite === 200 && prL(MF.intensite, 30) && MF.decay === 0.5 &&
+      verifier(act(MF, 155, 71, false) && MF.pref.intensite === 155 && prL(MF.intensite, 30.09) && MF.decay === 0.495 &&
         act(MJ, 100, 71, true) && MJ.ambiance === PJ.ambiance && MJ.apres.pref.jour === false &&
         MJ.apres.ancienne === "jour" && act(RG.defautRendu, 100, 71, false),
-        "ancien réglage retenu : « forte » = 200 %, « jour » = Plein jour (ancienne clé jamais réécrite)",
+        "ancien réglage retenu : « forte » = 155 %, « jour » = Plein jour (ancienne clé jamais réécrite)",
         { MF: MF, MJ: MJ });
       const GL = RG.greffeLibre, G1 = RG.greffe100;
       const actifs = function (o) { return !o.jour.grise && o.curseurs.every(function (c) { return !c.grise; }); };
-      verifier(act(GL, 200, 120, true) && GL.lampe === 0.5 && prL(GL.intensite, 15) && prL(GL.portee, 19.5) &&
+      verifier(act(GL, 155, 120, true) && GL.lampe === 0.5 && prL(GL.intensite, 15.05) && prL(GL.portee, 19.57) &&
         prL(GL.angle, rad(120), 0.001) && GL.ambiance === PJ.ambiance && actifs(GL) && act(G1, 100, 120, true) &&
-        prL(G1.intensite, 12) && prL(G1.portee, 15) && G1.lampe === 0.5 && G1.jourCoupe === false &&
+        prL(G1.intensite, 12.9) && prL(G1.portee, 16.35) && G1.lampe === 0.5 && G1.jourCoupe === false &&
         G1.jourRemis === true,
-        "greffe sans reglagesFiges : 200 %, 120° et Plein jour gardés et permis, facteur du jeu multiplié (×0,5 : " +
+        "greffe sans reglagesFiges : 155 %, 120° et Plein jour gardés et permis, facteur du jeu multiplié (×0,5 : " +
         "force et portée), curseur suivi pendant la greffe", { GL: GL, G1: G1 });
       verifier(RG.greffeZoom.apres === RG.greffeZoom.avant && RG.greffeZoom.vueApres === "yeux",
         "greffe qui interdit la plongée : zoom refusé, pas de vue plongeante", RG.greffeZoom);
       const RGA = RG.avant, RGP = RG.pendant, RGR = RG.apres, RGO = RG.rouverteFin;
       const pousses = function (o) {
-        return o.app.portee === 100 && o.app.lampe.intensite === 250 && o.app.lampe.faisceau === 140 &&
+        return o.app.portee === 100 && o.app.lampe.intensite === 190 && o.app.lampe.faisceau === 140 &&
           o.app.lampe.jour === true;
       };
-      verifier(RGA.distance === 100 && act(RGA, 250, 140, true) && pousses(RGA) && RGA.tousActifs &&
-        RGA.brume[1] === 100 && prL(RGA.intensite, 33) && prL(RGA.portee, 145) && RGA.ambiance === PJ.ambiance,
-        "avant la greffe : portée 100 m, lampe 250 %, faisceau 140°, Plein jour, retenus, contrôles actifs", RGA);
+      verifier(RGA.distance === 100 && act(RGA, 190, 140, true) && pousses(RGA) && RGA.tousActifs &&
+        RGA.brume[1] === 100 && prL(RGA.intensite, 32.82) && prL(RGA.portee, 144.1) && RGA.ambiance === PJ.ambiance,
+        "avant la greffe : portée 100 m, lampe 190 %, faisceau 140°, Plein jour, retenus, contrôles actifs", RGA);
       const RGS = RG.sansCle, RGF = RG.cleFausse;
-      verifier(RGS.distance === 100 && act(RGS, 250, 140, true) && RGS.tousActifs && RGS.lampe === 0.3 &&
-        prL(RGS.intensite, 9.9) && prL(RGS.portee, 43.5),
+      verifier(RGS.distance === 100 && act(RGS, 190, 140, true) && RGS.tousActifs && RGS.lampe === 0.3 &&
+        prL(RGS.intensite, 9.85) && prL(RGS.portee, 43.23),
         "greffe sans la clé : réglages gardés, contrôles actifs, facteur du jeu multiplié", RGS);
-      verifier(RGF.distance === 100 && act(RGF, 250, 140, true) && RGF.tousActifs,
+      verifier(RGF.distance === 100 && act(RGF, 190, 140, true) && RGF.tousActifs,
         "reglagesFiges à false, greffe posée : réglages rendus, contrôles actifs", RGF);
-      verifier(RGP.distance === 30 && RGP.brume[1] === 30 && RGP.far === 35 && RGP.rayon === 30 && RGP.curseur === 30 &&
+      verifier(RGP.distance === 40 && RGP.brume[1] === 40 && RGP.far === 45 && RGP.rayon === 40 && RGP.curseur === 40 &&
         act(RGP, 100, 71, false) && RGP.tousGrises && RGP.jour.presse === "false" &&
         RGP.curseurs[0].valeur === 100 && RGP.curseurs[1].valeur === 71 && RGP.ambiance === 0.04 &&
-        prL(RGP.portee, 9) && prL(RGP.intensite, 7.2) && prL(RGP.angle, rad(71), 0.001) && RGP.penombre === 0.55 &&
-        RGP.lampe === 0.3 && RGP.voulue.intensite === 250 && RGP.voulue.faisceau === 140 && RGP.voulue.jour === true &&
+        prL(RGP.portee, 13.08) && prL(RGP.intensite, 7.74) && prL(RGP.angle, rad(71), 0.001) && RGP.penombre === 0.55 &&
+        RGP.lampe === 0.3 && RGP.voulue.intensite === 190 && RGP.voulue.faisceau === 140 && RGP.voulue.jour === true &&
         RGP.porteeVoulue === 100 && pousses(RGP) && RGP.refus.every(function (v) { return v === false; }) &&
-        RGP.apresSaisie.distance === 30 && RGP.apresSaisie.app === 100 &&
-        RGP.apresSaisie.lampe.intensite === 250 && RGP.apresSaisie.lampe.faisceau === 140 &&
+        RGP.apresSaisie.distance === 40 && RGP.apresSaisie.app === 100 &&
+        RGP.apresSaisie.lampe.intensite === 190 && RGP.apresSaisie.lampe.faisceau === 140 &&
         RGP.apresSaisie.lampe.jour === true && RGP.apresSaisie.active.intensite === 100,
-        "reglagesFiges : 30 m, 100 %, 71°, Plein jour coupé, lampe du jeu sur 30 m (×0,3), trois curseurs et ☀️ " +
+        "reglagesFiges : 40 m, 100 %, 71°, Plein jour coupé, lampe du jeu sur 40 m (×0,3), trois curseurs et ☀️ " +
         "grisés, saisies refusées, appareil intact", RGP);
       const RGV = RG.valeurs, RGB = RG.valeursBornees, RGT = RG.valeursRetour;
-      verifier(RGV.distance === 40 && act(RGV, 200, 71, false) && RGV.tousGrises && RGV.refus === false && RGV.app.lampe.intensite === 250 &&
-        RGB.distance === 100 && act(RGB, 100, 71, false) && RGT.distance === 30 && act(RGT, 100, 71, false),
-        "reglagesFiges { portee, intensite } : 40 m et 200 % figés, bornés, valeur absente = usine, appareil intact", { RGV, RGB, RGT });
-      verifier(RGR.distance === 100 && RGR.brume[1] === 100 && act(RGR, 250, 140, true) && RGR.lampe === 1 &&
-        prL(RGR.portee, 145) && RGR.tousActifs && pousses(RGR) && RGR.ambiance === PJ.ambiance,
-        "retrait de la greffe : 100 m, 250 %, 140° et Plein jour rendus, contrôles actifs", RGR);
-      verifier(RGO.distance === 100 && act(RGO, 250, 140, true),
-        "l'appareil garde 100 m, 250 %, 140° et Plein jour (réouverture)", RGO);
+      verifier(RGV.distance === 60 && act(RGV, 155, 71, false) && RGV.tousGrises && RGV.refus === false &&
+        RGV.app.lampe.intensite === 190 && RGB.distance === 100 && act(RGB, 100, 71, false) && RGT.distance === 40 && act(RGT, 100, 71, false),
+        "reglagesFiges { portee, intensite } : 60 m et 155 % figés, bornés, valeur absente = usine, appareil intact", { RGV, RGB, RGT });
+      verifier(RGR.distance === 100 && RGR.brume[1] === 100 && act(RGR, 190, 140, true) && RGR.lampe === 1 &&
+        prL(RGR.portee, 144.1) && RGR.tousActifs && pousses(RGR) && RGR.ambiance === PJ.ambiance,
+        "retrait de la greffe : 100 m, 190 %, 140° et Plein jour rendus, contrôles actifs", RGR);
+      verifier(RGO.distance === 100 && act(RGO, 190, 140, true),
+        "l'appareil garde 100 m, 190 %, 140° et Plein jour (réouverture)", RGO);
 
       // Zoom de la vue plongeante : molette, Maj + molette, boutons, clavier, pincement ; borné ; tuiles suivent.
       await page.evaluate(async function (a) {
@@ -38792,6 +38818,7 @@ async function sectionCapture(nav) {
         const ctxWk = wk.newContext.bind(wk);
         wk.newContext = async function (options) {
           const c = await ctxWk(options);
+          await c.addInitScript(poserPorteeEtLampe);
           await c.addInitScript(brancherReleve);
           return c;
         };
@@ -38837,6 +38864,7 @@ async function sectionCapture(nav) {
         const ctxEn = wkEn.newContext.bind(wkEn);
         wkEn.newContext = async function (options) {
           const c = await ctxEn(options);
+          await c.addInitScript(poserPorteeEtLampe);
           await c.addInitScript(brancherReleve);
           return c;
         };
@@ -38860,6 +38888,7 @@ async function sectionCapture(nav) {
         const ctxWk = wk.newContext.bind(wk);
         wk.newContext = async function (options) {
           const c = await ctxWk(options);
+          await c.addInitScript(poserPorteeEtLampe);
           await c.addInitScript(brancherReleve);
           return c;
         };
@@ -38893,6 +38922,7 @@ async function sectionCapture(nav) {
         const ctxEau = wkEau.newContext.bind(wkEau);
         wkEau.newContext = async function (options) {
           const c = await ctxEau(options);
+          await c.addInitScript(poserPorteeEtLampe);
           await c.addInitScript(brancherReleve);
           return c;
         };
@@ -38923,6 +38953,7 @@ async function sectionCapture(nav) {
         const ctxJeu = wkJeu.newContext.bind(wkJeu);
         wkJeu.newContext = async function (options) {
           const c = await ctxJeu(options);
+          await c.addInitScript(poserPorteeEtLampe);
           await c.addInitScript(brancherReleve);
           return c;
         };

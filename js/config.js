@@ -1957,18 +1957,22 @@ window.getVue3DFichesObjets = getVue3DFichesObjets;
 window.setVue3DFichesObjets = setVue3DFichesObjets;
 
 // ── Portée de la vue 3D (brouillard, profondeur, lampe, tuiles), réglage de CET appareil ────────────────────────
-// localStorage["myktamap_v3d_portee_v1"] = mètres entiers, bornés à V3D_PORTEE ; absente ou illisible → défaut.
+// localStorage["myktamap_v3d_portee_v2"] = mètres entiers, bornés à V3D_PORTEE ; absente ou illisible → défaut.
+// Ancienne clé _v1 (le défaut y valait 30 m) lue tant que la nouvelle est absente, 30 = le défaut ; jamais réécrite.
 // Réglée par le curseur de la tuile ⚙️ (vue3dDeplacement.js > reglerPortee). ⚠️ contrat : la borne haute coûte des tuiles et
 // du temps par image (mesures : checkup-vue-3d.js, KTA_V3D_PERF) ; ne la monter qu'avec de nouvelles mesures.
-const V3D_PORTEE_CLE = "myktamap_v3d_portee_v1";
-const V3D_PORTEE = { min: 15, max: 100, defaut: 30 };
+const V3D_PORTEE_CLE = "myktamap_v3d_portee_v2";
+const V3D_PORTEE_ANCIENNE = { cle: "myktamap_v3d_portee_v1", defaut: 30 };
+const V3D_PORTEE = { min: 15, max: 100, defaut: 40 };
 function _bornerPortee(v) {
   const n = Math.round(Number(v));
   return Number.isFinite(n) ? Math.max(V3D_PORTEE.min, Math.min(V3D_PORTEE.max, n)) : V3D_PORTEE.defaut;
 }
 function getVue3DPortee() {
   const v = _lireReglageV3D(V3D_PORTEE_CLE);
-  return v === null ? V3D_PORTEE.defaut : _bornerPortee(v);
+  if (v !== null) return _bornerPortee(v);
+  const vieux = _lireReglageV3D(V3D_PORTEE_ANCIENNE.cle);
+  return vieux === null || Number(vieux) === V3D_PORTEE_ANCIENNE.defaut ? V3D_PORTEE.defaut : _bornerPortee(vieux);
 }
 function setVue3DPortee(m) {
   const v = _bornerPortee(m);
@@ -2064,18 +2068,20 @@ window.getVue3DNiveauxVus = getVue3DNiveauxVus;
 window.setVue3DNiveauxVus = setVue3DNiveauxVus;
 
 // ── Lampe de la vue 3D : intensité, faisceau, Plein jour, place, réglages de CET appareil ───────────────────────
-// localStorage["myktamap_v3d_lampe_intensite_v1"] = % entier (V3D_LAMPE.intensite, 100 = la lampe d'origine),
+// localStorage["myktamap_v3d_lampe_intensite_v2"] = % entier (V3D_LAMPE.intensite, 100 = vue3d.js > LAMPE.cent),
 // ["myktamap_v3d_faisceau_v1"] = ° entiers de cône total (V3D_LAMPE.faisceau), ["myktamap_v3d_jour_v1"] = "1" | "0" ;
 // absente ou illisible → défaut. Réglés dans la tuile ⚙️ (vue3dDeplacement.js > reglerLampe, reglerFaisceau, reglerPleinJour).
 // ["myktamap_v3d_lampe_place_v1"] = "main" (défaut, décision produit) | "frontale" : d'où part la lumière au cran Ultra,
 // le seul où la lampe quitte l'œil (vue3dOmbres.js > OMBRES.places, vue3dDeplacement.js > reglerLampePlace).
-// Ancienne clé myktamap_v3d_lampe_v1 ("normale" | "forte" | "jour") lue tant que la nouvelle est absente : « forte »
-// = V3D_LAMPE_FORTE % (la même lampe, vue3dDeplacement.js > _courbeLampe), « jour » = Plein jour ; jamais réécrite.
+// Anciennes clés, lues tant que la nouvelle est absente, jamais réécrites : myktamap_v3d_lampe_intensite_v1 (autre
+// échelle : ses V3D_LAMPE_ANCIENNE.cent % valent 100 ; son 100, le défaut d'alors, rend le défaut ; toute autre valeur
+// garde la même lampe, au pas de 5 près) et myktamap_v3d_lampe_v1 ("normale" | "forte" = 200 % de l'ancienne échelle
+// | "jour" = Plein jour).
 // ⚠️ contrat : c'est la préférence ; la vue peut l'ignorer un temps (greffe qui fige les réglages) sans la réécrire.
-const V3D_LAMPE = { intensite: { min: 25, max: 300, defaut: 100 }, faisceau: { min: 40, max: 160, defaut: 71 } };
-const V3D_LAMPE_FORTE = 200;
+const V3D_LAMPE = { intensite: { min: 20, max: 230, defaut: 100 }, faisceau: { min: 40, max: 160, defaut: 71 } };
+const V3D_LAMPE_ANCIENNE = { cle: "myktamap_v3d_lampe_intensite_v1", cent: 130, defaut: 100, forte: 200 };
 const V3D_LAMPE_ANCIENNE_CLE = "myktamap_v3d_lampe_v1";
-const V3D_LAMPE_INTENSITE_CLE = "myktamap_v3d_lampe_intensite_v1";
+const V3D_LAMPE_INTENSITE_CLE = "myktamap_v3d_lampe_intensite_v2";
 const V3D_FAISCEAU_CLE = "myktamap_v3d_faisceau_v1";
 const V3D_JOUR_CLE = "myktamap_v3d_jour_v1";
 const V3D_LAMPE_PLACE_CLE = "myktamap_v3d_lampe_place_v1";
@@ -2089,7 +2095,9 @@ function _ancienneLampeV3D() {
 function getVue3DLampeIntensite() {
   const v = _lireReglageV3D(V3D_LAMPE_INTENSITE_CLE);
   if (v !== null) return _bornerLampe(v, V3D_LAMPE.intensite);
-  return _ancienneLampeV3D() === "forte" ? V3D_LAMPE_FORTE : V3D_LAMPE.intensite.defaut;
+  const A = V3D_LAMPE_ANCIENNE, vieux = _lireReglageV3D(A.cle);
+  const p = vieux !== null ? Number(vieux) : _ancienneLampeV3D() === "forte" ? A.forte : A.defaut;
+  return p === A.defaut ? V3D_LAMPE.intensite.defaut : _bornerLampe(Math.round(p * 100 / A.cent / 5) * 5, V3D_LAMPE.intensite);
 }
 function setVue3DLampeIntensite(p) {
   const v = _bornerLampe(p, V3D_LAMPE.intensite);

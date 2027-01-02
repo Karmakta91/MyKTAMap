@@ -136,7 +136,7 @@
   const URL_THREE = "lib/three/three.module.js";
   // Portée (m) : au-delà, brouillard noir complet et tuiles masquées. Réglage ⚙️ de l'appareil (config.js >
   // getVue3DPortee, curseur : reglerPortee) ; ces bornes ne servent que sans config.js.
-  const PORTEE = window.V3D_PORTEE || { min: 15, max: 100, defaut: 30 };
+  const PORTEE = window.V3D_PORTEE || { min: 15, max: 100, defaut: 40 };
   const POINTS = window.V3D_POINTS || { min: 5, max: 100, pas: 5, defaut: 15 };   // panneaux de POI (reglerPoints)
   const TUILE = 16;                 // m : côté d'une tuile de géométrie
   // m : en marchant, tuiles, voisins et volumes ne sont revus qu'à ce pas du centre de la scène (_sceneARefaire).
@@ -148,12 +148,13 @@
   const RAILS = [0, -1, 1];         // couloirs balayés, en part de RAYON_CORPS de part et d'autre de l'axe
   const VITESSE = 2.8;              // m/s au pavé et au clavier (explorer, pas marcher : le tracker n'en dépend pas)
   const FACTEUR_RAPIDE = 2.5;       // pas rapide : Maj maintenue, ou ▲ maintenu plus de APPUI_LONG
-  // Lampe frontale : force, halo autour de soi, portée minimale (part de la distance de vue) d'une lampe baissée.
-  const LAMPE = { force: 24, halo: 1.6, porteeMin: 0.06 };
+  // Lampe frontale : force, halo autour de soi, portée minimale (part de la distance de vue) d'une lampe baissée, et
+  // `cent` : ce que vaut 100 % du curseur sur la courbe (vue3dDeplacement.js > _courbeLampe, k = 1,3 ; décision produit).
+  const LAMPE = { force: 24, halo: 1.6, porteeMin: 0.06, cent: 1.3 };
   // Réglages ⚙️ de la lampe (config.js > V3D_LAMPE ; ces bornes ne servent que sans config.js) : intensité en % (100 =
-  // la lampe d'origine), faisceau en ° de cône total (71° ≈ demi-angle de 0,62 rad), Plein jour à part.
+  // LAMPE.cent), faisceau en ° de cône total (71° ≈ demi-angle de 0,62 rad), Plein jour à part.
   const REGLAGE_LAMPE = window.V3D_LAMPE ||
-    { intensite: { min: 25, max: 300, defaut: 100 }, faisceau: { min: 40, max: 160, defaut: 71 } };
+    { intensite: { min: 20, max: 230, defaut: 100 }, faisceau: { min: 40, max: 160, defaut: 71 } };
   // Éclairage d'ambiance : nuit (la lampe seule), Plein jour (fond baissé : c'est le soleil qui éclaire). Plein jour
   // commence le brouillard clair à 40 % de la portée à hauteur d'yeux (il pâlit le lointain et cache le bord de la
   // scène construite, fond de la même couleur), la portée restant le seul réglage de « jusqu'où l'on voit ».
@@ -174,7 +175,7 @@
   // zoom de la vue plongeante, borné, retenu tant que la vue est ouverte ; `pas` = facteur d'un cran (molette, + / −,
   // clavier). 🛡️ Portée non limitée (_limitee), `max` cède à la diagonale du plan (_reculMax) : tout le plan à l'écran.
   const RECUL = { defaut: 18.4, min: 6, max: 150, pas: 1.15 };
-  // Rayon vu en plongée : 2,3 m de sol par mètre de recul (au recul par défaut, 1,4 × la portée de 30 m).
+  // Rayon vu en plongée : 2,3 m de sol par mètre de recul (au recul par défaut, 42 m ; jamais moins de 1,4 × la portée).
   const SOL_PAR_RECUL = 2.3;
   const ROTATION = 90;              // °/s
   const EPAISSEUR_MUR_LIGNE = 0.4;  // m
