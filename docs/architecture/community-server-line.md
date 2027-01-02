@@ -262,7 +262,7 @@ pro, utilisables par n'importe quelle extension, **no-op sans extension**) :
   pas les libérer ; `null` (serveur injoignable, erreur) → rien ne bouge. Les étiquettes passent déjà par `tags`.
 - **Actions du compte** : la prise `actionsCompte(lieu)` (« profil » | « config ») rend les actions à proposer ; la
   fenêtre « Mon profil » les montre **après la photo et le pseudo, avant le grade**, et le panneau ⚙️ Configuration dans un bloc
-  « Installation » (ex. gérer les comptes, pour un admin) — même rendu (`blocActionsCompte`). Texte seulement,
+  « Installation » (ex. gérer les comptes, pour un admin), en tête et visible sous tous les onglets — même rendu (`blocActionsCompte`). Texte seulement,
   16 au plus, action protégée ; sans extension, rien n'apparaît. Entrée `{ libelle, action, groupe?, type? }`
   (11/10/2026) : `groupe` pose un intitulé de rubrique quand il change ; `type: "etat"` = ligne d'état (pas un
   bouton ; `action` + `lien` facultatifs donnent un petit lien) ; `type: "fin"` = action à part, en bas (déconnexion).

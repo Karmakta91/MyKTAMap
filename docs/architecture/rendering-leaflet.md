@@ -314,7 +314,7 @@ const url = entry._kta_iconUrl || (entry.options && entry.options.iconUrl) || nu
 
 #### 37.5 Prise en compte d'un changement du réglage
 
-En mode plan, `scaledMarkers` est lu UNE FOIS dans `creerIcones` au load du plan. Le réglage vit dans ⚙️ Configuration de l'accueil → 🎨 Affichage (réglage global) : il prend effet au prochain chargement de plan. Les cartes OSM ouvertes, elles, re-rendent leurs POI à la bascule (`vue-osm.md` §11).
+En mode plan, `scaledMarkers` est lu UNE FOIS dans `creerIcones` au load du plan. Le réglage vit dans ⚙️ Configuration de l'accueil → Carte (réglage global) : il prend effet au prochain chargement de plan. Les cartes OSM ouvertes, elles, re-rendent leurs POI à la bascule (`vue-osm.md` §11).
 
 ---
 

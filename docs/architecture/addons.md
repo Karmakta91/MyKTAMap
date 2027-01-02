@@ -37,7 +37,7 @@ qu'elle avait avant son premier `ctx.placer`.
   |---|---|
   | `nom` | le nom du dossier |
   | `prise` | où il se greffe : `"vue3d"` seulement (une prise nouvelle vient avec l'add-on qui la justifie) |
-  | `secret` | `true` : absent de Configuration › Add-ons et du bouton 🎮, lancé par son code seul (`mkmg`) |
+  | `secret` | `true` : absent de Configuration › Options et du bouton 🎮, lancé par son code seul (`mkmg`) |
   | `parDefaut` | add-on visible : `false` pour le livrer éteint (absent = allumé, décision produit) |
   | `code` | code de la vue 3D qui le lance (`"bas6"`), émis par `vue3dOutils.js > _lancerAddon` ; un seul add-on par code ; obligatoire pour un secret, facultatif pour un visible (🎮 suffit) |
   | `entree` | script chargé en premier, parmi `fichiers` ; il charge lui-même le reste |
@@ -105,9 +105,9 @@ qu'elle avait avant son premier `ctx.placer`.
 
 ## Activation sur une installation
 
-- **Sur l'appareil** : ⚙️ Configuration › **🎮 Add-ons** (accueil, `homeConfig.js > _peindreAddons`) donne un
+- **Sur l'appareil** : ⚙️ Configuration › Options › **Add-ons** (accueil, `homeConfig.js > _peindreAddons`) donne un
   interrupteur à chaque add-on visible (titre du manifeste), retenu sous `myktamap_addons_v1` (`{ <nom>: bool }`) ;
-  rubrique masquée tant qu'aucun add-on visible n'est livré. Un add-on secret n'y est jamais et reste toujours actif.
+  bloc masqué tant qu'aucun add-on visible n'est livré. Un add-on secret n'y est jamais et reste toujours actif.
 
 - **myktamap.fr / instance sans serveur** (`KtaExtensions.etat().etat === "off"`) : permis.
 - **Installation reliée à un serveur** (pro) : refusé par défaut, sauf si son hébergeur l'autorise dans
@@ -500,7 +500,7 @@ garées, garages, évitement, accidents), `js/conduite.js` (le joueur au volant 
 bord, champ de vue, moteur), `js/sang.js` (flaques, gerbes, traînées, pare-brise taché), `js/monde.js` (passants,
 policiers, munitions, trousses de soin, arme d'un agent abattu, corps des tués), `js/butin.js` (livraisons, argent
 porté, planque), `js/vue.js` (interface, arme en main), `css/cavale.css` ;
-`utilise: ["commun"]`. Add-on **visible** (bouton 🎮, Configuration › Add-ons, ConfAdmin), allumé par défaut, sans
+`utilise: ["commun"]`. Add-on **visible** (bouton 🎮, Configuration › Options, ConfAdmin), allumé par défaut, sans
 code. Réglages chiffrés en tête de chaque fichier (`REGLES` de `cavale.js`, `monde.js`, `voitures.js`, `conduite.js`,
 `sang.js`, `butin.js`). Aucun nom, visuel, son ni icône repris d'un jeu existant : personnages, voitures et sang dessinés par le
 code en polygones simples, sons synthétisés (WebAudio, `commun/son.js`).

@@ -2,7 +2,7 @@
 
 > 🏷️ **Nom côté utilisateur : « Vue carte »** (en « Map view », es « Vista mapa ») : boutons, titres, case de
 > Configuration, aides et guides. Le code garde ses noms (`osmView.js`, `window.OsmView`, clés `osm.*` /
-> `osm_home.*`, `myktamap_osm_view_opt_in`). Deux cases de Configuration › Confidentialité & Audit, **une par usage**
+> `osm_home.*`, `myktamap_osm_view_opt_in`). Deux cases de Configuration › Vie privée, **une par usage**
 > et non par fournisseur (l'IGN sert aux deux) : **« Fonds de carte »** (cette clé) et **« Outil Sous-sol »**. Chacune
 > nomme les domaines contactés : le mot « carte » ne doit pas les cacher.
 

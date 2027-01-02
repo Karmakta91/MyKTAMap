@@ -102,17 +102,9 @@ Bouton `.plan-row-info-btn` dans `.plan-row-actions` (avant ▶️ Charger et �
 
 **Retirée de l'accueil le 15/09/2026** (KARMA : « alourdit pour rien le home ») : devenue le réglage ⚙️ Configuration de l'accueil → « Mémoriser le plan dans l'app au premier chargement » — clé `myktamap_memoriser_plan`, défaut activé, getter `window.ktaMemoriserPlanActif()` défini dans `homeLoader.js`, lu par `onLoadPlanClick` (`meta.storeBlob`) et par `importMasse` (défaut de « Précharger le ZIP »), case du réglage câblée dans `homeConfig.js`. Historique : masquée sur Chrome/Edge au profit du bouton 🔐 FS Access, mais cochée sous le masque, donc le ZIP était copié de toute façon et la référence disque jamais lue ; le bouton est retiré, cf. §import multiple « Un seul mécanisme ». Avant v170 : décoché → user devait penser à cocher manuellement → ZIP non mémorisé → re-sélection à chaque chargement → UX piège.
 
-#### 33.5 Réglages : responsive PC ≥ 1024px
+#### 33.5 Réglages : forme selon l'appareil
 
-Modale ⚙️ Réglages reçoit le pattern responsive identique à la modale Doc/Aide (cf §22).
-
-Mobile (< 1024px) : 440px max, 1 colonne — comportement v170 strict.
-
-PC (≥ 1024px) : 1100px max + `columns: 2` via CSS column-flow.
-
-**Différence assumée avec la modale Aide** : `break-inside: avoid` sur chaque section (.kta-aide-section dans le corps). La doc Aide a `columns: 2` SANS break-inside pour équilibrer les hauteurs de sections inégales (au prix d'un split occasionnel). Les Réglages ont des sections d'inputs/grilles homogènes en hauteur → break-inside acceptable, et couper en plein milieu d'un bloc d'inputs serait confusant.
-
-Barre d'actions : `.kta-cfg-actions-bar` avec `column-span: all` sur PC + grid 4 colonnes (les 4 boutons Reset/Appliquer/Réinitialiser/Logs sur 1 ligne). Mobile : grid 2×2.
+Onglets, taille fixe, barre en bas au téléphone et colonne ailleurs : `ui.md` § Fenêtres à onglets.
 
 #### 33.6 Fix critique : icônes sidebar landscape mobile débordent
 
@@ -184,20 +176,15 @@ Regroupement de tout ce qui était éparpillé dans le loader (drawer Perf + sec
 
 **Après v1.7.3** :
 - Header loader : 3 boutons (📖 Documentation, 🚨 Alertes, ⚙️ Configuration)
-- `⚙️ Configuration` ouvre une **modale unique** `#loaderConfigModal` (~140 lignes HTML) regroupant :
-  1. 🖼️ Tiling (segmented 5 presets)
-  2. 🚀 ULTRA (7 toggles)
-  3. 🛠️ Debug → toggle 🐛 Logs détaillés + bouton **📋 Afficher les logs** *(nouveau, suite KARMA)*
-  4. 🔧 **Dépannage** : un seul bouton, qui ouvre la fenêtre `#kta-depannage-modal` rangeant du plus doux au plus radical 🔄 Force update douce → 🔧 Kill SW → 💥 Tout réinitialiser (+ l'adresse de `killsw.html`)
+- `⚙️ Configuration` ouvre une **modale unique** `#loaderConfigModal`, à cinq onglets (Affichage, Carte, Options, Vie
+  privée, Système) : contenu et mécanisme dans `ui.md` § Fenêtres à onglets. **Système** porte 🔧 **Dépannage**, un seul
+  bouton, qui ouvre la fenêtre `#kta-depannage-modal` rangeant du plus doux au plus radical 🔄 Force update douce → 🔧 Kill
+  SW → 💥 Tout réinitialiser (+ l'adresse de `killsw.html`)
 - `🏗️ Générer un plan` reste directement visible dans la home (action de **création**, pas un réglage)
 - `📥 Conf exemple` déplacé en icône dans le modal du Générateur (section "📂 Charger un ZIP existant")
 
-**Symétriquement, retiré de la modale ⚙️ Réglages in-app (map mode)** *(suite KARMA)* :
-- Bouton `🗑️ Réinitialiser` retiré de `kta-cfg-actions-bar` (interface.js)
-- Le reset complet n'est désormais accessible que depuis la modale ⚙️ Configuration du loader (home)
-- Raison : limiter les déclenchements accidentels une fois un plan chargé (user perd potentiellement session active + plans mémorisés en 2 clics)
-- Pour reset depuis la map : 🗂️ titre cliquable → home → ⚙️ Configuration → 🔧 Dépannage → 💥 Tout réinitialiser
-- Conséquence CSS : `.kta-cfg-actions-bar` passe de `grid-template-columns: 1fr 1fr 1fr 1fr` (4 cols PC) / `1fr 1fr` (2 cols mobile) à `1fr 1fr 1fr` partout (3 boutons : Reset / Appliquer / 🐛 Logs)
+**Tout réinitialiser n'est pas dans ⚙️ Réglages (plan)** : un déclenchement accidentel, plan ouvert, ferait perdre la
+session et les plans mémorisés. Chemin : 🗂️ titre cliquable → accueil → ⚙️ Configuration → Système → 🔧 Dépannage.
 
 #### 39.2 Force update douce — `window.mettreAJourCodeSeul()`
 
@@ -227,7 +214,7 @@ Use case : user signale "l'app n'a pas la dernière feature" → un Force update
 
 Modale `#loaderConfigModal` suit le pattern `.kta-readme-modal-overlay` + `.kta-readme-modal-boite` (déjà utilisé partout dans le projet). Handlers dans `js/homeConfig.js` :
 
-- `loaderConfigBtn` → `_ouvrirLoaderConfig()` (set `display:flex`)
+- `loaderConfigBtn` → `_ouvrirLoaderConfig(onglet?)` (`display:flex`, puis l'onglet demandé ou le dernier vu)
 - `loaderConfigClose` + backdrop click + Escape → `_fermerLoaderConfig()`
 - `loaderDepannageBtn` → `_ouvrirDepannage()` : construit `#kta-depannage-modal` (✕, clic-fond, Échap ; ❓ → fiche « depannage » via `AIDE_PAR_MODALE`). Elle s'empile au-dessus de la Configuration et sous les confirmations ; Échap ne la ferme que si elle est au premier plan, et l'Échap de la Configuration s'abstient tant qu'elle existe.
 - Dans cette fenêtre, les ids historiques : `loaderForceUpdateBtn` → `_depannageForceUpdate()` (confirmation puis `window.mettreAJourCodeSeul()`) · `loaderKillSwBtn` → `_depannageKillSw()` (ping Internet, confirmation, puis `killsw.html`) · `loaderResetBtn` → `_depannageReset()` (`window.viderCacheAppli()`, double confirmation)
@@ -269,8 +256,8 @@ Nouvelles classes CSS dédiées : `.loader-titre`, `.loader-titre-logo`, `.loade
 
 #### 39.7 Pour ajouter un nouveau réglage de loader (futur)
 
-1. Ajouter le HTML dans la modale `#loaderConfigModal` (`index.html`) à l'endroit logique (Tiling / ULTRA / Debug / Maintenance)
-2. Bind du handler dans le script inline de `index.html`
+1. Ajouter le HTML dans la modale `#loaderConfigModal` (`index.html`) dans le panneau d'onglet qui lui convient (`data-onglet-panneau`)
+2. Câbler dans `js/homeConfig.js`, puis déclarer l'`id` dans la table `ACCUEIL` de `checkup-reglages-onglets.js`
 3. Ne PAS recréer une section séparée hors de la modale — la philosophie v1.7.3 est : **tout réglage du loader vit dans la modale Configuration**. Seuls les boutons d'**action** (créer un plan, charger un plan) restent dehors.
 
 ---

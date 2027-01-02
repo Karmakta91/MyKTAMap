@@ -492,8 +492,6 @@ Backdrop décoratif sur PC (≥ 1024px) au cas où des bordures résiduelles sub
 Paliers progressifs `≥ 1024 / 1440 / 1920px` → `1400 / 1700 / 2000px` pour :
 - `.kta-readme-modal-boite` (Documentation, base, et toutes celles qui héritent : Enregistrer session)
 - `.kta-aide-modal-boite` (Aide)
-- `.kta-cfg-modal-boite` (⚙️ Réglages map mode)
-- `.kta-loader-config-boite` (⚙️ Configuration loader)
 - `.kta-legende-modal-boite` (Légende, refactor : retrait du `style="max-width:480px"` inline → ajout classe + multi-cols 2/3/4 selon palier)
 - `.kta-export-modal-boite` (Export images, retrait du `style="max-width:580px"` inline + height: auto)
 
@@ -514,31 +512,55 @@ l'opacité, corps `inert`. La roue tourne, et pulse sous `prefers-reduced-motion
 
 ##### 41.15.3 Toggle showRoadIntersections (fix6/fix7)
 
-Réglage **par plan** : ⚙️ Réglages (mode carte) → groupe « 🎨 Affichage » (`#cfg_show_intersections` →
+Réglage **par plan** : ⚙️ Réglages (mode carte) → onglet Affichage (`#cfg_show_intersections` →
 `setPlanShowsIntersections`, clé `myktamap_plan_prefs_<planId>.showRoadIntersections`, cascade plan → global →
 défaut). Plus de réglage global ni de bouton sur l'accueil. Calcul sauté au-delà de `_roadIntersectionMaxRoads()`
 (500 tracés, 50 en ULTRA).
 
-> 🎛️ **v1.46.3 — Refonte ergo des modales config (HOME + PLAN)** : sections réorganisées par **groupes thématiques** (en-têtes `config.group.*` via `I18n.t`/`data-i18n`, **même ordre dans les 2 modales**) : 🌍 Application · 📐 Plan (échelle/Nord/géoréf **regroupés**) · 📍 Navigation · 🎨 Affichage · 🚀 Performance · 🔒 Confidentialité · 🛠️ Système. **Déplacement de blocs uniquement** (tous les `id`/handlers préservés : PLAN `cfg_*`, HOME `loader*`). Échelle (m/px) extraite de « Détection des pas » → groupe calibration (proximité géoréf, demande KARMA). Doublons en-tête/section retirés (Affichage, Mode Perf ULTRA). M-LVL (`_renderMultiLevelSection`) toujours dormant. Fusion tri-langue : `scripts/merge-i18n-frags3.js`.
+#### Fenêtres à onglets : ⚙️ Configuration (accueil) et ⚙️ Réglages (plan)
 
-#### ⚙️ Modale Réglages (mode carte) — état v1.92.0 (L4, audit ergonomie)
+Un seul mécanisme, `js/ktaOnglets.js` : `window.ktaOnglets(boite, { memoire, onglets, ouvrir }) → { ouvrir(id), courant() }`.
+Il pose la liste d'onglets devant le corps et montre un panneau `[data-onglet-panneau="<id>"]` à la fois ; les panneaux
+et leur contenu appartiennent à la fenêtre (les `id` des réglages et leurs écouteurs ne dépendent pas de l'onglet).
+Accessibilité de la vue 3D : `tablist` / `tab` / `tabpanel`, un seul onglet au Tab, flèches, Origine, Fin.
 
-`js/interfaceConfig.js > afficherConfig()`. **Huit groupes**, chacun rendu par `_cfgGroupeDebut(cle, portee)` … `_cfgGroupeFin()` (`.kta-cfg-group` > titre `.kta-cfg-group-titre` cliquable avec badge de portée `.kta-cfg-scope-plan` / `-global` > `.kta-cfg-group-corps`). Le titre est en texte principal, 14 px gras, sans capitales : son style vit dans `css/style.css` seul (bloc « Finitions d'interface »), aucun `style=` inline, ni ici ni dans `index.html` ; repli mémorisé dans `localStorage.myktamap_cfg_groupes_v1`, replié par défaut sur écran étroit sauf le premier groupe. **Même mécanique dans la Configuration de l'ACCUEIL** (`#loaderConfigModal`) : ses 5 rubriques portent le même balisage, écrit dans `index.html` (`data-i18n` sur `.kta-cfg-group-libelle`, pas sur le titre, sinon la traduction effacerait le chevron), liées une fois à la 1re ouverture par `homeConfig.js` via `window.ktaGroupesRepliables(modale, "myktamap_home_cfg_groupes_v1")` — mémoire séparée, les deux fenêtres ont des rubriques de même nom.
+- **Dernier onglet** : gardé par fenêtre (`memoire`) tant que la page vit, jamais en stockage. Premier affichage : le premier.
+- **Arriver sur un onglet** : `afficherConfig("systeme")`, `_ouvrirLoaderConfig("privee")`. Tout lien vers un réglage nomme
+  son onglet (alerte de batterie → Système, recherche GPS sans calage → Plan). `afficherConfig()` sans onglet reste la
+  bascule du bouton ⚙️.
+- **Forme** (`css/style.css` § Fenêtre à onglets) : taille fixe, le corps défile. Tablette et PC : colonne de 190 px à
+  gauche, 860 × 620 px au plus. Largeur ≤ 600 px : barre en bas. Téléphone couché (hauteur ≤ 500 px) : colonne de 84 px,
+  nom sous l'icône, fenêtre sur toute la hauteur. ⚠️ Le seuil de 600 px est aussi dans `ktaOnglets.js > EN_BAS`
+  (orientation dite aux lecteurs d'écran) ; il porte sur la largeur, le clavier d'un téléphone réduit la hauteur.
+- **Hors des panneaux** : le bloc « Installation » d'une extension (`actionsCompte("config")`), en tête du corps de
+  l'accueil, visible sous tous les onglets.
 
-| # | Groupe (clé) | Portée | Contenu |
-|---|---|---|---|
-| 1 | 🌍 `config.group.application` | 🌍 tous | 🎬 mode présentation (une ligne d'action `.kta-cfg-ligne-action`, en tête du groupe : le seul ouvert d'office sur téléphone) · **🏠 Réglés depuis l'accueil** (lecture seule : langue, thème, icônes au zoom, panneaux ancrés, magnétisme, **carnet des sorties** ; bouton → `_retourLoaderAvecConfirm`) |
-| 2 | 📐 `config.group.planCalib` | 📍 ce plan | bandeau cohérence · échelle (`setPlanScale`) · Nord (`setPlanNorthOffset`) · **lanceur 🌐 Géoref** (`#cfg_georef_open`, état `#cfg_georef_etat`) → sous-modale `#kta-cfg-georef-modal` (enfant de `#kta-cfg-modal`, rendue par `_renderCfgGeorefSection`, handlers `_bindCfgGeorefHandlers` posés à l'ouverture) |
-| 3 | 📍 `config.group.navTracker` | 📍 ce plan | départ X/Y (+ pickers) · podomètre ×3 · nav intelligente ×3 |
-| 4 | 🎨 `config.group.affichage` | 📍/🌍 mixte (badge « selon la ligne », chaque ligne dit la sienne) | ronds (ce plan) · wake lock · vocal (tous plans) |
-| 5 | 🚀 `config.group.perf` | 📍 ce plan | toggles ULTRA + `tousNiveaux` (multi-niveau seulement, hors ULTRA) |
-| 6 | 🧩 `config.group.optionnels` | 🌍 tous | **Fonctionnalités optionnelles**, toutes OFF par défaut : replay · heatmap · batterie · vibration (même état que le groupe du même nom à l'accueil ; clés `APP_CONFIG.*Enabled`, lues en `=== true`) |
-| 7 | 🔒 `config.group.privacy` | 🌍 tous | incognito (le **carnet** s'est déplacé à l'accueil en v1.92.0 : `#loaderJournalCb`, câblé par `homeConfig.js`) |
-| 8 | 🛠️ `config.group.system` | 📍 ce plan (lecture seule) | preset perf en lecture seule |
+| Accueil (`index.html` > `#loaderConfigModal`, `homeConfig.js > ONGLETS`) | Contenu |
+|---|---|
+| `affichage` | langue · thème clair · écran allumé · aide des fenêtres · notifications · panneaux ancrés · fiches en fenêtre |
+| `carte` | taille des icônes · épaisseur des traits · boutons de zoom · blocage de la rotation · magnétisme et sa distance |
+| `options` | replay · heatmap · batterie · vibration · carnet · mémoriser le plan · plans du site · add-ons (bloc masqué sans add-on visible) |
+| `privee` | incognito · code d'accès · journal réseau · « Que fait l'app sur le réseau ? » · Fonds de carte · Outil Sous-sol |
+| `systeme` | mode développeur · inspecteur · dépannage |
+
+| Plan (`interfaceConfig.js > afficherConfig`, `_CFG_ONGLETS`) | Contenu |
+|---|---|
+| `plan` | bandeau de cohérence · échelle (`setPlanScale`) · Nord (`setPlanNorthOffset`) · lanceur du géoréférencement (`#cfg_georef_open` → `#kta-cfg-georef-modal`, enfant de la fenêtre, rendue par `_renderCfgGeorefSection`, écouteurs posés à l'ouverture) · repères relevés · niveaux |
+| `tracker` | départ X / Y et ses deux façons de le choisir · lien Réglages du tracker |
+| `affichage` | fond sous le plan · ronds aux intersections · écran allumé · commandes vocales · pavé 3D · mode présentation |
+| `options` | fonctionnalités optionnelles (même état qu'à l'accueil, clés `APP_CONFIG.*Enabled`, lues en `=== true`) · incognito · Réglés depuis l'accueil (lecture seule ; bouton → `_retourLoaderAvecConfirm`) |
+| `systeme` | Mode ULTRA et ses cases · tous les niveaux au lancement · mode de performance (lecture seule) · Valeurs par défaut |
+
+**Portée** : chaque titre de bloc porte son badge (`_cfgTitre(titre, "plan" | "global")`, `.kta-cfg-scope-plan` / `-global`) ;
+une case dont la portée n'est pas celle d'un bloc la dit dans son libellé.
+
+Garde-fous : `check-wakelock.js`, `check-reglages-immediats.js`, `check-portee-reglages.js`. Preuve :
+`scripts/smoke/checkup-reglages-onglets.js`, dont les tables `ACCUEIL` et `PLAN` disent où vit chaque réglage : un
+réglage ajouté s'y déclare.
 
 **Application immédiate** (`_bindReglagesImmediats`) : les 9 champs jadis lus par « Appliquer » (`cfg_scale`, `cfg_startX/Y`, `cfg_stepLength/Threshold/Cooldown`, `cfg_smartNav`, `cfg_smartNavRadius/Heading`) persistent au `change` via `setPlanScale` / `setPlanTracking` / `setPlanSmartNav`. Validation par `_cfgValider(id, brut)` (table `_CFG_BORNES`, exposée `window._ktaCfgValider`, **exécutée** par `scripts/check-reglages-immediats.js`) : hors bornes = rouge + toast, rien d'écrit. Départ X/Y : debounce 600 ms puis `resetTrackingPosition()` seulement si la paire a changé (`_cfgFlushDepart` à la fermeture). Les pickers et le calibrage d'échelle (`interfaceMaintenance.js`) émettent `change` sur le champ. `appliquerConfig` et `_validerReglagesTracking` **n'existent plus**.
 
-**Fermeture** : `_cfgFermer()` (croix, bouton `#kta-cfg-fermer`, clic hors modale, Échap via `_cfgInstallerFermeture`). Échap ignore la modale masquée par un picker, ferme d'abord la sous-modale géoref, et laisse la main à une autre `.kta-readme-modal-overlay` posée par-dessus (Niveaux, Jonction, calibrage).
+**Fermeture** : `_cfgFermer()` (croix, clic hors modale, Échap via `_cfgInstallerFermeture`). Échap ignore la modale masquée par un picker, ferme seulement la sous-modale géoref si elle est ouverte (écouteur en capture : logée dans la fenêtre, elle n'est pas un overlay à part pour l'Échap général de `utils.js`), et laisse la main à une autre `.kta-readme-modal-overlay` posée par-dessus (Niveaux, Jonction, calibrage).
 
 **Reset** (`_resetConfigExecuter`) : **ce plan seulement** — `resetPlanNorthOffset`, suppression de `myktamap_plan_prefs_<pid>`, valeurs du plan-config (bornes podomètre respectées, repli `DEFAULT_CONFIG`), `appliquerSmartNavPerPlan` (repli global), `resetTrackingPosition`. Plus aucun `sauvegarderPrefsUtilisateur()` ici : les globaux ne bougent pas.
 
@@ -3100,7 +3122,7 @@ diagnostic) ont leur fenêtre,
 hors de ⚙️ Réglages. Contenu, écrivains et portées : `tracking.md` § Réglages du tracker.
 
 - **Entrées** : tuile « Réglages » du menu Tracker (section Outils) ; ligne « Réglages du tracker » de ⚙️ Réglages ›
-  Navigation & tracker (`#cfg_tracker_reglages`), qui ferme ⚙️ Réglages avant d'ouvrir la fenêtre. Cette rubrique ne
+  Tracker (`#cfg_tracker_reglages`), qui ferme ⚙️ Réglages avant d'ouvrir la fenêtre. Cet onglet ne
   garde que la position de départ, propre au plan.
 - **Habillage** : celui de la modale Tracker (`.kta-tracker-modal-overlay`, `-box`, `-header`, `-close`, `-body`),
   voile flouté, même largeur au téléphone. Styles propres : `.kta-trk-regl-*` (jetons seulement).
@@ -3247,7 +3269,7 @@ Garde-fous : `scripts/smoke/checkup-sol-relief.js` (barre, panneaux, dessin, fic
 
 Réglage d'accessibilité, décisions KARMA du 18/11/2026 (1b 2a 3a) :
 
-- **Réglage d'appareil** : ⚙️ Configuration de l'accueil › Affichage › curseur « Épaisseur des traits »
+- **Réglage d'appareil** : ⚙️ Configuration de l'accueil › Carte › curseur « Épaisseur des traits »
   (`#loaderEpaisseurTraits`, ×0,75 à ×2 par crans de 0,25, ×1 au départ ; `homeConfig.js > _initEpaisseurTraitsHome`).
   Gardé dans `localStorage["myktamap_epaisseur_traits_v1"]` (copie en mémoire si le stockage est refusé), jamais
   dans la session, un export ou l'export du profil (hors `profileExportImport.js > PREF_KEYS`).
@@ -3411,10 +3433,9 @@ Décision du lot D : la doc entière passe en SVG à l'affichage (§ Substitutio
   `folder-input` ; lignes de plan : plan du site `cloud` (aussi « Afficher les plans du site » et le verrou d'un
   dossier du site), plan d'une installation reliée `database`, plan sur l'appareil `hard-drive` ; Déplacer vers
   `folder`, dossier depuis les étiquettes `folder-plus`.
-- **Configuration de l'accueil** : titre `settings` ; rubriques Application `layout-grid`, Affichage `palette`,
-  Fonctionnalités optionnelles `puzzle`, Add-ons `gamepad-2`, Confidentialité `shield`, Système & maintenance
-  `monitor-cog` (les quatre rubriques partagées avec les Réglages du plan y ont la même icône, `interfaceConfig.js >
-  _CFG_ICONES_GROUPE`) ; réglages taille des icônes `scaling`, aide des fenêtres `circle-help`, notifications `bell`,
+- **Configuration de l'accueil** : titre `settings` ; onglets Affichage `palette`, Carte `map`, Options `puzzle`, Vie privée
+  `shield`, Système `monitor-cog` (mêmes icônes pour les onglets de même nom des Réglages du plan) ; bloc Add-ons
+  `gamepad-2` ; réglages taille des icônes `scaling`, aide des fenêtres `circle-help`, notifications `bell`,
   panneaux ancrés `panels-top-left`, boutons de zoom `zoom-in`, magnétisme `magnet`, thème `sun-moon`, écran allumé
   `smartphone`, Replay `clapperboard`, Heatmap `flame`, batterie `battery`, vibration `vibrate` (ces quatre aussi dans
   les Réglages du plan), incognito `venetian-mask`, carnet `notebook-pen`, mémoriser `hard-drive`, code d'accès
@@ -3425,9 +3446,8 @@ Décision du lot D : la doc entière passe en SVG à l'affichage (§ Substitutio
   Dépannage `wrench` (Forcer la mise à jour `refresh-cw`, Kill SW `unplug`, Tout réinitialiser `trash-2`) ; Inspecteur
   `gauge` (Rafraîchir `refresh-cw`, Copier le rapport `copy`) ; Mode développeur `code-xml` (logs `bug`, afficher les
   logs `scroll-text`, ConfAdmin `server-cog`, état du cache `gauge`).
-- **Réglages du plan** : titre `settings` ; sept rubriques (`interfaceConfig.js > _CFG_ICONES_GROUPE` : Plan `map`,
-  Navigation & tracker `navigation`, Performance `rocket` en plus des quatre partagées) et leurs badges de portée
-  (ce plan `map`, tous les plans `globe`) ; sections Position initiale du tracker `locate-fixed`, ligne Réglages du
+- **Réglages du plan** : titre `settings` ; onglets (`interfaceConfig.js > _CFG_ONGLETS`) Plan `map`, Tracker `navigation`, et
+  les trois partagés ; bloc Performance `rocket` ; badges de portée (ce plan `map`, tous les plans `globe`) ; sections Position initiale du tracker `locate-fixed`, ligne Réglages du
   tracker `settings`, Calibration du Nord `compass`, Géoréférencement GPS `globe`,
   Niveaux `m-niveaux`, Réglés depuis l'accueil `house`, Debug `bug` ; boutons Chercher un point `search`, Cliquer sur
   la carte `mouse-pointer-click` (et le bandeau du clic), Sauvegarder `save`, Effacer `trash-2`, calibrer l'échelle

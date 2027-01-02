@@ -132,7 +132,7 @@ L'auteur peut diffuser à toute la communauté des **alertes de sécurité** : i
 
 L'app ne contacte que son propre site (chargement, mises à jour, alertes, test de connexion) et OpenStreetMap, ou l'IGN si tu choisis un de ses fonds, qui fournit le fond de la **Vue carte** — active par défaut, à couper dans ⚙️ Configuration. Ce service voit donc les zones que tu consultes, mais aucune donnée de tes plans. L'outil **Sous-sol** contacte aussi le BRGM et l'IGN, mais seulement quand tu lances une recherche, demandes une altitude ou une coupe du terrain ; depuis un plan, la zone envoyée est élargie et arrondie. Deux cases de ⚙️ Configuration coupent chacune leur usage : **Fonds de carte** et **Outil Sous-sol**.
 
-Pour le vérifier toi-même : ⚙️ Configuration (écran d'accueil) › **🔒 Confidentialité & Audit** :
+Pour le vérifier toi-même : ⚙️ Configuration (écran d'accueil) › **Vie privée** :
 
 - **📋 Voir le journal réseau** — toutes les requêtes de l'app en direct, et si elles envoient des données ; à copier, exporter ou vider. Si une requête envoie des données, ou si une adresse extérieure autre qu'OpenStreetMap, l'IGN (`data.geopf.fr`) ou le BRGM (`geoservices.brgm.fr`, `data.geoscience.fr`) apparaît (toute adresse extérieure s'affiche en rouge, celles-là comprises), **préviens l'auteur** : Instagram **@karma_kta** ou **contact@myktamap.fr**.
 - **📖 Que fait l'app sur le réseau ?** — la liste des adresses que l'app peut contacter et comment vérifier avec ton navigateur (F12, onglet Réseau). La page d'audit complète décrit l'état actuel ; ce qui a changé à chaque version est dans sa page « Historique des versions ».
@@ -356,9 +356,9 @@ Un clic sur les compteurs du haut ouvre le **tableau de bord** du plan :
 ### 🗺️ Lire le plan
 
 - **Pincer** pour zoomer, **glisser** pour te déplacer (ou les boutons **+** / **−** en haut à gauche).
-- **Tourner deux doigts** fait pivoter la carte (Maj + molette sur ordinateur) ; le bouton **nord**, en bas à gauche (au-dessus de la boussole si elle est ouverte), la remet droite. Un outil de dessin, la mesure ou le recalage la redressent ; 🔃 Plan orienté prend la main pendant le suivi. Pour l'empêcher : ⚙️ Configuration de l'accueil › 🎨 Affichage › **Bloquer la rotation de la carte**.
+- **Tourner deux doigts** fait pivoter la carte (Maj + molette sur ordinateur) ; le bouton **nord**, en bas à gauche (au-dessus de la boussole si elle est ouverte), la remet droite. Un outil de dessin, la mesure ou le recalage la redressent ; 🔃 Plan orienté prend la main pendant le suivi. Pour l'empêcher : ⚙️ Configuration de l'accueil › Carte › **Bloquer la rotation de la carte**.
 - **Toucher une icône** ouvre la fiche du point ; **double-toucher** zoome dessus (comme le bouton « Y aller » de la fiche).
-- Les icônes rapetissent au dézoom pour rester à l'échelle du plan, en mode plan comme sur les cartes OSM (Vue carte et carte de l'accueil). Pour garder une taille fixe : ⚙️ Configuration de l'accueil → 🎨 Affichage → « 📐 Adapter la taille des icônes au zoom ».
+- Les icônes rapetissent au dézoom pour rester à l'échelle du plan, en mode plan comme sur les cartes OSM (Vue carte et carte de l'accueil). Pour garder une taille fixe : ⚙️ Configuration de l'accueil → Carte → « 📐 Adapter la taille des icônes au zoom ».
 
 #### 🌐 Coordonnées GPS dans les fiches
 
@@ -539,7 +539,7 @@ Ton niveau et ceux juste au-dessus et au-dessous, sur 40 m autour de toi par dé
 
 - **Ouvrir** : le **bouton cube** de la barre de droite, juste sous **≡ Filtres**.
 - Un indicateur patiente le temps de l'ouvrir (plus longtemps la première fois). Elle reste ensuite disponible hors ligne.
-- **Bouton grisé** : aucun plan ouvert, ou plan sans échelle (⚙️ Réglages → 📐 Plan : échelle & géolocalisation). Le toucher dit pourquoi.
+- **Bouton grisé** : aucun plan ouvert, ou plan sans échelle (⚙️ Réglages → Plan). Le toucher dit pourquoi.
 - Un navigateur qui ne sait pas afficher la 3D le dit à l'ouverture.
 - **En haut**, une seule ligne : **✕**, **≡** collé à lui, **🚨**, **❓** (l'aide de la vue 3D) et **⚙️**. Les messages de l'app s'affichent sous cette rangée.
 - **Le tracker ne bouge pas** pendant que tu te déplaces en 3D, ni le niveau affiché sur la carte.
@@ -555,7 +555,7 @@ Ton niveau et ceux juste au-dessus et au-dessous, sur 40 m autour de toi par dé
 - Glisse vers le haut pour avancer, vers le bas pour reculer, sur le côté pour un pas de côté.
 - Plus loin, tu vas plus vite. Tenu au bord plus d'une demi-seconde, tu **cours**.
 - Glisser sur la moitié droite tourne et lève les yeux.
-- Tu préfères le pavé : ⚙️ Réglages › 🎨 Affichage › **🕹️ Pavé classique dans la vue 3D** (pour cet appareil).
+- Tu préfères le pavé : ⚙️ Réglages › Affichage › **🕹️ Pavé classique dans la vue 3D** (pour cet appareil).
 
 **Au PC**
 
@@ -600,9 +600,9 @@ Ton niveau et ceux juste au-dessus et au-dessous, sur 40 m autour de toi par dé
 - ✏️ Les panneaux des points restent lisibles même dézoomés ; de très loin, ils ne gardent que leur icône (comme sur la carte), une seule là où elles se chevauchent (danger et favoris d'abord), et le nom revient quand tu te rapproches. Toucher une icône ouvre la fiche, à taille normale.
 - **Rendu** : Mixte, Structures ou Galerie (voir plus bas). Retenu pour ce plan ; par défaut, celui choisi par l'auteur du plan dans le Générateur, sinon Mixte.
 - **⛏️ Hauteur** des galeries : le bouton affiche la hauteur en cours et ouvre **−** / **+**, de 1,5 à 20 m (par 0,1 m jusqu'à 5 m, puis 0,5 m). Sur un plan à plusieurs niveaux, chaque niveau a sa hauteur : le bouton ouvre la fenêtre **Niveaux : profondeur et hauteur** (la même que dans ⚙️ Réglages), par-dessus la vue ; à sa fermeture, la scène prend les nouvelles valeurs.
-- ⛏️ C'est la hauteur **du niveau affiché**, celle de ⚙️ Réglages › 📉 Niveaux, que ⛏️ Volume exploité propose aussi. Sur un plan à un niveau, la changer ici ou dans ⛏️ Volume exploité change les autres ; sur un plan à plusieurs niveaux, elle se change dans la fenêtre des niveaux (⛏️ ou ⚙️ Réglages). La scène se refait sur place, sans te déplacer ; en passant à un autre niveau (🪜, suivi), la vue prend la hauteur de ce niveau.
+- ⛏️ C'est la hauteur **du niveau affiché**, celle de ⚙️ Réglages › Plan › 📉 Niveaux, que ⛏️ Volume exploité propose aussi. Sur un plan à un niveau, la changer ici ou dans ⛏️ Volume exploité change les autres ; sur un plan à plusieurs niveaux, elle se change dans la fenêtre des niveaux (⛏️ ou ⚙️ Réglages). La scène se refait sur place, sans te déplacer ; en passant à un autre niveau (🪜, suivi), la vue prend la hauteur de ce niveau.
 - **Capturer** : enregistre ce que tu vois en image PNG (sans les boutons), pour la partager ou l'insérer dans un compte rendu ; nom `myktamap-vue3d-AAAAMMJJ-HHMMSS.png`. Sur iPhone et iPad, la feuille de partage s'ouvre (Enregistrer dans Fichiers, Mail, Messages…) ; ailleurs, le fichier est téléchargé.
-- **Add-ons** (en bas, à côté de **Capturer**, montré s’il y en a un d’allumé) : lance un jeu greffé à la vue 3D, comme **Cavale**, un jeu libre à pied ou en voiture dans tes galeries (passants, police, voitures). Avant la partie, la case « Sang » montre ou masque le sang. Au volant, sur un écran tactile, garde le doigt sur le bouton **Accélérer** (à droite) et dirige avec le joystick (vers le bas : freiner). Il demande un plan avec des structures et au moins 10 POI joignables. Un interrupteur par add-on dans ⚙️ Configuration › Add-ons.
+- **Add-ons** (en bas, à côté de **Capturer**, montré s’il y en a un d’allumé) : lance un jeu greffé à la vue 3D, comme **Cavale**, un jeu libre à pied ou en voiture dans tes galeries (passants, police, voitures). Avant la partie, la case « Sang » montre ou masque le sang. Au volant, sur un écran tactile, garde le doigt sur le bouton **Accélérer** (à droite) et dirige avec le joystick (vers le bas : freiner). Il demande un plan avec des structures et au moins 10 POI joignables. Un interrupteur par add-on dans ⚙️ Configuration › Options › Add-ons.
 
 **Graphismes**
 
@@ -648,7 +648,7 @@ Ton niveau et ceux juste au-dessus et au-dessous, sur 40 m autour de toi par dé
 
 **🏛️ Structures**
 
-- Piliers, murs et fronts de taille dressés à la hauteur de galerie du niveau (⚙️ Réglages › 📉 Niveaux, ou ⛏️ Volume exploité sur un plan à un niveau ; 2 m sinon).
+- Piliers, murs et fronts de taille dressés à la hauteur de galerie du niveau (⚙️ Réglages › Plan › 📉 Niveaux, ou ⛏️ Volume exploité sur un plan à un niveau ; 2 m sinon).
 - Zones Comblé jusqu'au plafond, effondrements en volume (60 % de cette hauteur), creusés le long des tracés qui les traversent ; zones ⛔ inaccessibles, sols relevés et abaissés à leur hauteur.
 - **Eau à sa profondeur** : la surface reste au niveau du sol, le fond est creusé dessous selon la profondeur choisie dans la bulle de la zone — Flaque 0,15 m, Genoux-cuisses 0,6 m, Profonde 1,5 m (sans profondeur : une flaque). On y descend à pied par une berge en pente douce (plus raide dans une eau courte) et l'on marche au fond ; une eau très courte est moins profonde que son cran. Au-dessus de l'eau, le plafond reste à sa hauteur. En eau profonde la tête passe peu à peu sous la surface : vue sous l'eau, bleutée, la lampe porte moins loin. Une eau **Noyée** a son plafond abaissé jusque sous la surface (un siphon, même courte), en pierre mouillée ; on peut la traverser en 3D, l'itinéraire, lui, ne la prend jamais. Le réglage **Plafond sur l'eau** des réglages de la vue 3D, retenu pour ce plan sur cet appareil, change ce comportement : **Toujours** (le plafond descend avec le fond de toute eau, on garde la hauteur de la galerie), **Noyée seule** (par défaut, ce qui vient d'être décrit) ou **Jamais** (aucun plafond ne descend : une Noyée est remplie d'eau jusqu'au plafond, on y passe sous l'eau et on la voit comme un mur d'eau depuis la rive). Le Générateur peut donner la valeur par défaut d'un plan. La surface ondule et reflète ta lampe tant que de l'eau est à l'écran. Sous un niveau proche, le fond s'arrête avant de le percer. Dans un **sol abaissé**, l'eau est au fond du creux : sa surface au sol du creux, son fond creusé dessous ; une pente du sol abaissé sort de l'eau et en fait la rive. Une eau qui déborde du creux est coupée à son bord : la part dedans est au fond du creux, la part dehors au sol de la galerie, le bord du creux entre les deux. Une **Noyée** qui déborde du creux fait exception : elle reste un seul siphon, sa surface au sol de la galerie jusque dans le creux, son plafond descend une seule fois et le bord du creux est sous l'eau. Sur un sol en pente ou un sol relevé, l'eau reste une nappe posée au sol. **Pentes de l'eau** : dans la bulle de la zone d'eau, la ligne repliée **Pentes (n)** et **Placer une pente** marchent comme pour un sol abaissé — touche le bord d'où l'on entre, puis l'endroit où la pente atteint le fond (**Sans fin** : la longueur de berge habituelle). Sans pente posée, la berge douce fait tout le tour de l'eau, comme avant. Dès qu'une pente est posée, seules les pentes descendent en douceur ; tous les autres bords sont **à pic** : en 3D, on y tombe dans l'eau et l'on en ressort hissé, comme sur un bord droit de sol abaissé (ou à pied par une pente). Des chevrons pointés vers le fond les montrent sur la carte ; la légende les explique. L'itinéraire ne tient compte que de la profondeur de l'eau.
 - Tracés et itinéraire au sol.
@@ -762,7 +762,7 @@ Où et comment un passage se dessine :
 - La vue le redessine dès qu'il change (tracé depuis 🚨 pendant la 3D compris).
 - **Guidage** : le **bandeau** de la carte se place sous la rangée de boutons, avec la même consigne (« Dans ~20 m, tourner à droite ») et le même **✕**, qui coupe le guidage partout, carte comprise (la tuile 🪧 du menu Tracker le rallume). Des **chevrons dorés** au sol montrent le chemin jusqu'à la prochaine manœuvre. **Toucher la consigne** ouvre la **Feuille de route** devant la vue 3D, qui reste ouverte.
 - En **suivi**, c'est la consigne de ton tracker. En **libre**, c'est un **aperçu** calculé depuis l'endroit où tu es en 3D (le guidage réel, lui, suit le tracker) ; si tu t'écartes du trajet en libre, l'itinéraire est recalculé tout seul depuis ta place en 3D, sans bouger le tracker (à la fermeture, **📍 Je suis ici ?** décide s'il reste : voir plus haut), et en suivi le bandeau propose, comme sur la carte, **Recalculer d'ici**, **Je suis ici** ou **Ignorer**. Pas d'annonce vocale.
-- **⚪ Ronds aux intersections** : si l'option est cochée pour ce plan (⚙️ Réglages › 🎨 Affichage), les ronds de la carte sont posés au sol en 3D aussi, à leur couleur, au niveau affiché.
+- **⚪ Ronds aux intersections** : si l'option est cochée pour ce plan (⚙️ Réglages › Affichage), les ronds de la carte sont posés au sol en 3D aussi, à leur couleur, au niveau affiché.
 
 #### ▶️ Survoler l'itinéraire
 
@@ -827,7 +827,7 @@ Pour préparer une sortie : la vue parcourt l'itinéraire à ta place, comme si 
 
 ### ⚙️ Réglages du tracker
 
-La tuile **⚙️ Réglages** du menu Tracker ouvre la fenêtre **Réglages du tracker**. On y arrive aussi par **⚙️ Réglages → 📍 Navigation & tracker → Réglages du tracker**, et depuis la vue 3D sans la quitter : la fenêtre se pose devant.
+La tuile **⚙️ Réglages** du menu Tracker ouvre la fenêtre **Réglages du tracker**. On y arrive aussi par **⚙️ Réglages → Tracker → Réglages du tracker**, et depuis la vue 3D sans la quitter : la fenêtre se pose devant.
 
 En tête, **Refaire la prise en main** relance la prise en main du tracker (fenêtre fermée, panneau sur la carte).
 
@@ -848,9 +848,9 @@ En bas, **Valeurs par défaut** (après confirmation) remet seulement ce que la 
 - **Boussole** *(cet appareil)* — le calage de la boussole décrit dans « 🧭 Boussole », avec le cap affiché en direct et son propre **Remettre à zéro**. Il ne voyage pas avec ton profil : l'erreur est celle de la boussole de cet appareil.
 - **À l'essai** *(tous tes plans, décochés au départ)* — **Nouveau comptage des pas** (moins de pas comptés à l'arrêt, une même sensibilité pour toutes les allures ; le tracker part au troisième pas d'une marche et rattrape les deux premiers), **Avancer le long de la galerie** (avec la navigation intelligente, la distance ne dépend plus de la façon de tenir le téléphone), **Adapter la longueur du pas à ma cadence**. **Avertissement** : la première fois que tu en coches un, une fenêtre rappelle qu'ils sont en développement, sans aucun retour du terrain : garde un regard critique sur ce que le tracker indique, et active si tu veux le 🛠️ Mode Développeur et ses logs détaillés pour remonter un souci.
 
-La **🧭 Position initiale du tracker** (propre à ce plan) reste dans **⚙️ Réglages → 📍 Navigation & tracker** : saisis X / Y, ou utilise **🔍 Choisir via un point** (recherche par nom, identifiant ou tag) ou **📍 Cliquer sur la carte**.
+La **🧭 Position initiale du tracker** (propre à ce plan) reste dans **⚙️ Réglages → Tracker** : saisis X / Y, ou utilise **🔍 Choisir via un point** (recherche par nom, identifiant ou tag) ou **📍 Cliquer sur la carte**.
 
-Tout repose sur l'**échelle** du plan (⚙️ Réglages → 📐 Plan : échelle & géolocalisation, bouton 🎯 pour la calculer d'après une mesure réelle) : vérifie-la en premier.
+Tout repose sur l'**échelle** du plan (⚙️ Réglages → Plan, bouton 🎯 pour la calculer d'après une mesure réelle) : vérifie-la en premier.
 
 ---
 
@@ -986,7 +986,7 @@ Par défaut, le trajet ne franchit qu'une frontière (ton plan et le plan d'arri
 
 ## 🌍 Vue carte
 
-La Vue carte pose tes plans **géoréférencés** sur la carte OpenStreetMap, avec leurs points, tracés, zones et structures, dans tes couleurs de légende. Elle est **active par défaut** : le fond de carte vient d'OpenStreetMap, qui voit donc les zones que tu regardes ; aucune donnée de tes plans ne sort. Pour la couper : ⚙️ Configuration → 🔒 Confidentialité & Audit → décoche **Fonds de carte**.
+La Vue carte pose tes plans **géoréférencés** sur la carte OpenStreetMap, avec leurs points, tracés, zones et structures, dans tes couleurs de légende. Elle est **active par défaut** : le fond de carte vient d'OpenStreetMap, qui voit donc les zones que tu regardes ; aucune donnée de tes plans ne sort. Pour la couper : ⚙️ Configuration → Vie privée → décoche **Fonds de carte**.
 
 - **Sur l'accueil**, le widget **🌍 Vue carte** ; son bouton **⛶** ouvre le mode OSM en plein écran.
 - **Fiche d'un point de la carte de l'accueil** : toucher un point montre sa description entière, son tag et son niveau, sa position GPS et ses photos (celles prises ou ajoutées sur cet appareil ; les photos livrées dans le fichier d'un plan n'y apparaissent qu'une fois ce plan ouvert une première fois). **Ouvrir le plan sur ce point** ouvre le plan centré dessus, à son niveau, sa fiche ouverte. Au téléphone, elle s'ouvre en fenêtre comme la fiche du plan (case **Ouvrir les fiches dans une fenêtre**).
@@ -1011,7 +1011,7 @@ Le fond tourne avec le plan orienté et s'éteint à chaque ouverture de plan (l
 
 **📏 Mesurer** : en mode OSM, l'outil de mesure donne une distance et une surface ; elles ne dépendent d'aucun calibrage de plan.
 
-**🧭 Tourner la carte** : dans la fenêtre Vue carte (Mode Secours) et sur la carte de l'accueil, tourne deux doigts posés sur la carte (Maj + molette sur ordinateur) ; le bouton **nord**, en bas à gauche de la carte, la remet droite. La fenêtre rouvre toujours nord en haut, la carte de l'accueil aussi quand tu y reviens ; choisir un autre plan dans sa liste garde l'angle. Sur l'accueil, un seul doigt déplace toujours la carte : pour faire défiler la page, pose le doigt à côté. Pour l'empêcher : ⚙️ Configuration de l'accueil › 🎨 Affichage › **Bloquer la rotation de la carte**.
+**🧭 Tourner la carte** : dans la fenêtre Vue carte (Mode Secours) et sur la carte de l'accueil, tourne deux doigts posés sur la carte (Maj + molette sur ordinateur) ; le bouton **nord**, en bas à gauche de la carte, la remet droite. La fenêtre rouvre toujours nord en haut, la carte de l'accueil aussi quand tu y reviens ; choisir un autre plan dans sa liste garde l'angle. Sur l'accueil, un seul doigt déplace toujours la carte : pour faire défiler la page, pose le doigt à côté. Pour l'empêcher : ⚙️ Configuration de l'accueil › Carte › **Bloquer la rotation de la carte**.
 
 **🎯 Coordonnées de surface** : un clic sur la carte donne la latitude et la longitude du point juste au-dessus, avec un bouton Copier — c'est ce qu'on transmet à une équipe qui arrive par la surface. Leur justesse dépend du calage du plan.
 
@@ -1040,11 +1040,11 @@ L'outil **Sous-sol** montre ce que les bases publiques du BRGM connaissent autou
 - **Carrières, cavités et mouvements de terrain sur la coupe** : ils viennent d'une recherche ; sans elle, la coupe le dit et propose **Chercher autour de la ligne** (onglet **Réglages**). Leur icône est posée sur le sol, jamais en profondeur : le BRGM ne la donne pas. Décoche un calque : il part de la carte et de la coupe.
 - **Voir la coupe en 3D** : sur un plan géoréférencé dont les profondeurs sont saisies, **Voir en 3D** dans la coupe ouvre un bloc de terrain, que tu peux trancher le long de la ligne A-B, avec dessous tes galeries, tes structures (piliers, fronts, murs), tes zones (comblé, eau, effondrement…) et les forages en colonnes (du côté ouvert, seulement ceux proches de la coupe, à l'écart que tu as choisi). Un doigt le tourne, deux doigts le déplacent et l'agrandissent ; la flèche en bas à droite revient à la vue du départ. Touche une galerie, un pilier ou une zone : son nom ou son niveau, et l'épaisseur approximative de terrain au-dessus, s'affichent. Les types et calques masqués sur la carte ne sont pas dessinés ici non plus. Le bloc s'ouvre **entier**, terrain à demi transparent, hauteurs grossies 2 fois (c'est écrit en haut à droite). Trois onglets dessous, sans changer la taille du bloc. **Coupe A → B** : la coupe de profil et le curseur qui la déplace ; bloc entier, elle montre la ligne A-B ; une fois déplacée, la case **Ouvrir à la coupe** garde ou rend le terrain de devant. **Apparence** : **transparence** du terrain, **hauteurs** (×1 : vraies proportions) et **Photo aérienne** à la place du relief ombré. **Infos** : gestes, limites et sources. La flèche à droite des onglets les replie. L'app demande à l'IGN le relief d'un rectangle élargi et arrondi, jamais la place de tes galeries : environ 4 Mo, écrits à côté du bouton avant l'envoi ; une barre suit ce qui arrive. Si le BRGM n'a pas répondu, le bloc s'ouvre sans forages et le dit. ⚠️ Les niveaux sont posés à plat, à la profondeur saisie : les épaisseurs sont approximatives, ne juge jamais de la solidité du terrain avec. S'il manque une profondeur, l'échelle ou le point de mesure, une phrase le dit à la place du bouton.
 - **Les couches du sous-sol** : une couleur et un numéro par formation (Calcaire grossier, Argile plastique…), de la plus jeune à la plus vieille dans la légende. Touche une couche d'un forage pour lire ses profondeurs et ce que le forage y a trouvé ; les deux flèches passent à la couche voisine. Un vide ou une carrière signalé par le forage est quadrillé. Entre deux forages, les couches pâles aux limites en tireté sont **supposées** : la case **Couches supposées entre les forages** les cache. L'app sait ranger les formations d'Île-de-France ; ailleurs, les couches restent hachurées, avec leur texte. En ville, une coupe peut recevoir jusqu'à une trentaine de Mo.
-- **Tes galeries sur la coupe** : sur un plan géoréférencé, saisis la profondeur de tes niveaux (⚙️ Réglages → **Niveaux : profondeur et hauteur**, ou **Profondeur et hauteur des galeries** sur un plan à un seul niveau), puis touche une seule fois l'endroit du plan où elle est mesurée (le puits, l'entrée). La coupe place tes galeries dessous et dit combien de terrain il y a au-dessus. Ce point reste sur ton appareil et se change quand tu veux.
+- **Tes galeries sur la coupe** : sur un plan géoréférencé, saisis la profondeur de tes niveaux (⚙️ Réglages → **Plan → Niveaux : profondeur et hauteur**, ou **Profondeur et hauteur des galeries** sur un plan à un seul niveau), puis touche une seule fois l'endroit du plan où elle est mesurée (le puits, l'entrée). La coupe place tes galeries dessous et dit combien de terrain il y a au-dessus. Ce point reste sur ton appareil et se change quand tu veux.
 - **Ce que la coupe ne dit pas** : une faille, un fontis ou une carrière entre deux forages n'y paraît pas. Essai à Paris : une couche supposée est à 2 m de la vraie le plus souvent, parfois à plus de 8 m. Tes galeries sont à plat, d'après la profondeur saisie. À ne jamais utiliser pour juger de la solidité du terrain.
 - **Sous terre** : le bouton d'enregistrement de la bande garde la zone sur l'appareil ; elle se relit hors ligne.
 
-⚠️ Ces données sont indicatives et incomplètes : aucun point ne veut pas dire aucun danger. Elles ne donnent aucun droit d'accès et ne servent pas à décider d'une descente. Pour couper l'outil : ⚙️ Configuration → 🔒 Confidentialité & Audit → **Outil Sous-sol**.
+⚠️ Ces données sont indicatives et incomplètes : aucun point ne veut pas dire aucun danger. Elles ne donnent aucun droit d'accès et ne servent pas à décider d'une descente. Pour couper l'outil : ⚙️ Configuration → Vie privée → **Outil Sous-sol**.
 
 ---
 
@@ -1393,7 +1393,7 @@ Dans le groupe **📐 Mesure**, **⛏️ Volume exploité** calcule ce qui a ét
 - la **surface du secteur** ;
 - les **piliers retranchés** : surface et nombre. Comptent les piliers, les murs et les structures personnalisées fermées, les tiens et ceux des calques de données (même masqués), coupés au bord du secteur. Les fronts de taille et les murs en ligne ne comptent pas ;
 - la **surface exploitée** (secteur moins piliers) et le **taux de défruitement** (exploité ÷ secteur) ;
-- le **volume exploité** : surface exploitée × **hauteur moyenne de galerie**, à saisir dans la fenêtre (au départ celle du niveau, 2 m sinon ; recalcul immédiat). Sur un plan à un niveau, elle est retenue pour le plan ; sur un plan à plusieurs niveaux, elle sert au calcul seulement : la hauteur de chaque niveau se règle dans ⚙️ Réglages › Niveaux : profondeur et hauteur, et une phrase le rappelle sous le champ ;
+- le **volume exploité** : surface exploitée × **hauteur moyenne de galerie**, à saisir dans la fenêtre (au départ celle du niveau, 2 m sinon ; recalcul immédiat). Sur un plan à un niveau, elle est retenue pour le plan ; sur un plan à plusieurs niveaux, elle sert au calcul seulement : la hauteur de chaque niveau se règle dans ⚙️ Réglages › Plan › Niveaux : profondeur et hauteur, et une phrase le rappelle sous le champ ;
 - la surface **comblée** (zones « Comblé » dans le vide du secteur) en m² et m³, et le **vide actuel** (exploité moins comblé) ;
 - s'il y en a dans le secteur, le **remblai** (sol relevé), la **masse non exploitée** et le **sol abaissé** (surface et volume), chacun sur sa ligne. Un sol relevé ou abaissé compte pour sa part de la hauteur (¼, ½, ¾…), comme si ses bords étaient verticaux (le talus est négligé, la fenêtre le rappelle). Un **remblai** est retiré du vide, mais reste dans le volume exploité (la roche a bien été extraite). Une **masse non exploitée** est retirée du volume exploité **et** du vide. Un **sol abaissé** est ajouté aux deux. Là où un sol relevé chevauche un Comblé, seul le Comblé compte ; là où une masse non exploitée chevauche un remblai, elle l'emporte. Les surfaces (secteur, exploitée, taux) ne changent pas.
 
@@ -1467,7 +1467,7 @@ Escalier service ouvert) et peut aussi cocher plusieurs niveaux : il reste une s
 
 Sur un plan à **un seul niveau**, ce bloc s'appelle **⛏️ Profondeur et hauteur des galeries** (bouton « Régler la profondeur et la hauteur »), avec deux champs : le **sol** des galeries sous la surface, négatif (-20 pour 20 m), et leur **hauteur**. Le sol est facultatif : laisse-le vide si tu ne le connais pas. Il sert à l'outil Sous-sol seulement (coupe du terrain, forages) ; itinéraire, vue 3D et exports n'en changent pas.
 
-Chaque colonne est expliquée sous la table. Chaque niveau a ses chiffres, en mètres, réglés dans **⚙️ Réglages › 📐 Plan › 📉 Niveaux : profondeur et hauteur** (ou en bas de la fenêtre de la pastille **Niv X**) :
+Chaque colonne est expliquée sous la table. Chaque niveau a ses chiffres, en mètres, réglés dans **⚙️ Réglages › Plan › 📉 Niveaux : profondeur et hauteur** (ou en bas de la fenêtre de la pastille **Niv X**) :
 
 - **Sol** : sa profondeur sous la surface, en mètres (négatif vers le bas). Vide = non renseigné ; **Sans** = un niveau qui n'est pas un étage (un relevé ancien rangé au-dessus, par exemple).
 - **Hauteur** : la hauteur de ses galeries (2 m sinon). La vue 3D et ⛏️ Volume exploité s'en servent.
@@ -1729,57 +1729,69 @@ Un plan **mémorisé** fonctionne déjà hors connexion. Un plan **serveur**, no
 
 ### ⚙️ Configuration (accueil) — toute l'app
 
-Le bouton **⚙️** en haut de l'accueil ouvre **⚙️ Configuration** : les réglages qui valent pour **tous tes plans**. Chaque rubrique se replie d'un appui sur son titre (sur téléphone, seule la première est ouverte au départ) ; ton choix est gardé.
+Le bouton **⚙️** en haut de l'accueil ouvre **⚙️ Configuration** : les réglages qui valent pour **tous tes plans**, rangés en cinq onglets — en bas de la fenêtre sur téléphone, à gauche sur tablette, ordinateur et téléphone couché. La fenêtre se rouvre sur le dernier onglet regardé, tant que l'app reste ouverte.
 
-- **🌍 Application** — la **langue** : Français, English, Español. Elle s'applique tout de suite, guide et tutoriel compris ; le drapeau de la fenêtre 📖 Documentation change la langue du seul guide. Elle se choisit aussi sur l'écran de déverrouillage, et reste gardée en mode incognito.
-- **🎨 Affichage** :
-  - **📐 Adapter la taille des icônes au zoom** (activé au départ) : sur le plan, et aussi dans la Vue carte et la carte OSM de l'accueil ;
+- **Affichage** :
+  - **Langue** : Français, English, Español. Elle s'applique tout de suite, guide et tutoriel compris ; le drapeau de la fenêtre 📖 Documentation change la langue du seul guide. Elle se choisit aussi sur l'écran de déverrouillage, et reste gardée en mode incognito ;
+  - **☀️ Thème clair** ;
+  - **📱 Garder l'écran allumé** tant que l'app est ouverte. Le tracker propose aussi de l'activer à son démarrage ;
   - **❓ Bouton d'aide dans les fenêtres** (activé) : un ❓ dans le titre des fenêtres qui ont une page d'aide, qui ouvre directement la bonne page ;
   - **🔔 Notifications** : **Toutes**, **Essentielles** (au départ : plus de message pour confirmer un geste que tu viens de faire) ou **Silence** (seulement l'important : batterie faible, capteur refusé, erreurs). Les alertes du serveur et les fenêtres qui attendent une décision ne sont jamais coupées ;
+  - **🪟 Ancrer les panneaux d'outils au bouton** : les panneaux Tracés, Zones et Structures s'ouvrent collés à leur bouton au lieu d'être centrés (confortable sur grand écran, déconseillé sur téléphone) ;
+  - **Ouvrir les fiches dans une fenêtre** : la fiche d'un point, d'un tracé, d'une zone ou d'une structure s'ouvre dans une fenêtre au milieu de l'écran, comme celle du Tracker, l'app floutée derrière, au lieu d'une bulle sur la carte ; elle défile dans la fenêtre, les mêmes boutons y agissent, **✕**, Échap ou toucher à côté la referme, la carte ne bouge pas derrière. Tant que tu n'y touches pas, elle suit l'appareil : cochée sur un téléphone (écran tactile de moins de 900 px de large), décochée sur un ordinateur ou une tablette en paysage ; ton choix est gardé sur cet appareil.
+- **Carte** :
+  - **📐 Adapter la taille des icônes au zoom** (activé au départ) : sur le plan, et aussi dans la Vue carte et la carte OSM de l'accueil ;
+  - **Épaisseur des traits** : un curseur de ×0,75 à ×2 (×1 au départ) épaissit ou affine les tracés, les fronts, les murs en ligne, les arcs et l'itinéraire, sur le plan, le widget OSM de l'accueil et la Vue carte, par-dessus l'affinage au dézoom ; les contours des piliers et les exports PNG, PDF et KMZ ne changent pas. Réglage de cet appareil, jamais exporté ;
   - **➕ Boutons de zoom +/− sur les cartes et en 3D** : affiche les boutons + et − sur le plan, le widget OSM de l'accueil et la Vue carte, et dans la vue d'édition de la 🧊 Vue 3D les boutons + / − et ▲ ▼ (inclinaison). Désactivé par défaut : on zoome au doigt (pincer), à la molette ou au clavier ; le ⌖ de la 3D reste ;
   - **Bloquer la rotation de la carte** : deux doigts et Maj + molette ne font plus tourner la carte du plan, le widget OSM de l'accueil ni la Vue carte ; en l'activant, les cartes ouvertes se remettent droites. Utile sur les appareils lents. Désactivé par défaut. Le 🔃 Plan orienté du suivi tourne toujours, et la 🧊 Vue 3D garde ses gestes ;
-  - **Ouvrir les fiches dans une fenêtre** : la fiche d'un point, d'un tracé, d'une zone ou d'une structure s'ouvre dans une fenêtre au milieu de l'écran, comme celle du Tracker, l'app floutée derrière, au lieu d'une bulle sur la carte ; elle défile dans la fenêtre, les mêmes boutons y agissent, **✕**, Échap ou toucher à côté la referme, la carte ne bouge pas derrière. Tant que tu n'y touches pas, elle suit l'appareil : cochée sur un téléphone (écran tactile de moins de 900 px de large), décochée sur un ordinateur ou une tablette en paysage ; ton choix est gardé sur cet appareil ;
-  - **Épaisseur des traits** : un curseur de ×0,75 à ×2 (×1 au départ) épaissit ou affine les tracés, les fronts, les murs en ligne, les arcs et l'itinéraire, sur le plan, le widget OSM de l'accueil et la Vue carte, par-dessus l'affinage au dézoom ; les contours des piliers et les exports PNG, PDF et KMZ ne changent pas. Réglage de cet appareil, jamais exporté ;
-  - **🪟 Ancrer les panneaux d'outils au bouton** : les panneaux Tracés, Zones et Structures s'ouvrent collés à leur bouton au lieu d'être centrés (confortable sur grand écran, déconseillé sur téléphone) ;
-  - **🧲 Magnétisme au dessin** et sa distance : un clic proche d'un point existant s'y colle, pour que tes galeries se rejoignent vraiment ;
-  - **☀️ Thème clair** ;
-  - **📱 Garder l'écran allumé** tant que l'app est ouverte. Le tracker propose aussi de l'activer à son démarrage.
-- **🧩 Fonctionnalités optionnelles** — Replay, Heatmap, batterie et vibration, toutes désactivées au départ : voir « 🔭 Pour aller plus loin ». On y trouve aussi le **🕵️ Mode incognito** : il ouvre une nouvelle fenêtre où rien n'est enregistré (indisponible sur une installation reliée à une base de données, où le serveur enregistre ce que tu fais).
-- **🔒 Confidentialité & sécurité** :
+  - **🧲 Magnétisme au dessin** et sa distance : un clic proche d'un point existant s'y colle, pour que tes galeries se rejoignent vraiment.
+- **Options** :
+  - **Replay**, **Heatmap**, **batterie** et **vibration**, toutes désactivées au départ : voir « 🔭 Pour aller plus loin » ;
   - **📔 Tenir un carnet de mes sorties** (activé, voir « 📔 Mon carnet ») ;
   - **💾 Mémoriser le plan dans l'app au premier chargement** (activé) ;
+  - **📚 Plans du site** : **🚫 Ne pas charger les plans du site au démarrage**, si tu n'utilises que tes propres plans (après rechargement, ils disparaissent de la liste et des statistiques) ;
+  - **Add-ons** : les modules livrés avec l'app, lancés depuis la vue 3D. Décoche-en un pour le retirer de la liste sur cet appareil.
+- **Vie privée** :
+  - **🕵️ Mode incognito** : il ouvre une nouvelle fenêtre où rien n'est enregistré (indisponible sur une installation reliée à une base de données, où le serveur enregistre ce que tu fais) ;
   - **🔐 Code d'accès local** (PIN, Face ID) : voir « 🔭 Pour aller plus loin » ;
-  - **🔒 Confidentialité & Audit** : **📋 Voir le journal réseau**, **📖 Que fait l'app sur le réseau ?** et la case **Fonds de carte** (voir « 🔴 Avertissements importants ») — l'app n'envoie aucune de tes données ; les seuls sites extérieurs qu'elle contacte sont ceux du fond de la Vue carte (OpenStreetMap, ou l'IGN), que cette case coupe, et ceux de l'outil Sous-sol, qui a sa propre case, **Outil Sous-sol** ;
-  - **📚 Plans du site** : **🚫 Ne pas charger les plans du site au démarrage**, si tu n'utilises que tes propres plans (après rechargement, ils disparaissent de la liste et des statistiques).
-- **Add-ons** : les modules livrés avec l'app, lancés depuis la vue 3D. Décoche-en un pour le retirer de la liste sur cet appareil.
-- **🛠️ Système & maintenance** :
+  - **🔒 Confidentialité & Audit** : **📋 Voir le journal réseau**, **📖 Que fait l'app sur le réseau ?** et la case **Fonds de carte** (voir « 🔴 Avertissements importants ») — l'app n'envoie aucune de tes données ; les seuls sites extérieurs qu'elle contacte sont ceux du fond de la Vue carte (OpenStreetMap, ou l'IGN), que cette case coupe, et ceux de l'outil Sous-sol, qui a sa propre case, **Outil Sous-sol**.
+- **Système** :
   - **🛠️ Mode Développeur** : logs détaillés à copier pour signaler un problème, et outils techniques — voir « 🔭 Pour aller plus loin » ;
   - **📊 Voir l'état mémoire** : ce que l'app occupe sur ton appareil, dont la jauge du **stockage local** (environ 5 Mo par site selon le navigateur ; plein, un réglage changé ne vaut que jusqu'à la fermeture de l'app, un accès à Internet jamais choisi reste coupé, et la jauge dit quoi libérer), avec **📋 Copier le rapport** pour signaler un problème ;
   - **🔧 Dépannage** : une fenêtre qui range, du plus doux au plus radical, **🔄 Forcer la mise à jour**, **🔧 Ouvrir l'outil Kill SW** (SW = *Service Worker*, la partie de l'app qui la garde en mémoire pour le hors-ligne) et **💥 Tout réinitialiser** — voir « 🔧 En cas de problème ».
 
 ### ⚙️ Réglages (en mode carte) — ce plan
 
-Le bouton **⚙️ Réglages** de la barre latérale ouvre les réglages du **plan ouvert**. Chaque groupe annonce sa portée — **📍 ce plan** ou **🌍 tous les plans** — et se replie d'un appui sur son titre.
+Le bouton **⚙️ Réglages** de la barre latérale ouvre les réglages du **plan ouvert**, rangés en cinq onglets comme ⚙️ Configuration. Chaque bloc ou chaque case dit sa portée : **📍 ce plan**, **🌍 tous les plans**, ou cet appareil seulement.
 
 #### ✓ Tout s'enregistre dès la modification
 
-Pas de bouton Appliquer : chaque champ s'enregistre aussitôt (un éclair vert le confirme). Une valeur hors limites passe en rouge, le message donne les limites et l'ancienne valeur reste. **Échap**, **✕** ou **Fermer** : rien n'est perdu.
+Pas de bouton Appliquer : chaque champ s'enregistre aussitôt (un éclair vert le confirme). Une valeur hors limites passe en rouge, le message donne les limites et l'ancienne valeur reste. Referme quand tu veux (**✕**, **Échap** ou un appui à côté) : rien n'est perdu.
 
-- **🌍 Application** — **Activer le mode présentation** (plein écran sans interface ; touche **F** sur PC ; sortie par **F**, **Échap** ou le ✕ flottant). **🏠 Réglés depuis l'accueil** montre en lecture les réglages de ⚙️ Configuration, avec un bouton pour y aller (ta session est gardée).
-- **📐 Plan : échelle & géolocalisation** *(ce plan)* :
+- **Plan** :
   - **Échelle**, avec **🎯** pour la calibrer (voir ci-dessous) ;
   - **🧭 Calibration du Nord**, si le haut du plan n'est pas le Nord : un angle, ou **📐 Calibrer (2 clics)** (Sud puis Nord sur la carte), **↺ Reset** pour revenir à 0. La boussole, elle, montre toujours le vrai Nord ;
-  - **🌐 Géoréférencement GPS** : son état s'affiche (non géoréférencé, points A et B, A, B et C, B estimé) et **🌐 Ouvrir le géoréférencement…** ouvre sa fenêtre. Pour les points A et B : **🔍 Chercher un point** ou **📍 Cliquer carte** remplit la position sur le plan, puis tu colles les coordonnées GPS au format Google Maps (`48.856600, 2.352200`). Choisis-les **éloignés** l'un de l'autre. **Estimer B** déduit B de A, de l'échelle et du Nord : une estimation, à vérifier en Vue carte. Le **📐 Point C (optionnel)**, loin de la ligne A-B, corrige un plan déformé (assemblage étiré) pour la Vue carte, les exports et le Mode Secours. **💾 Sauvegarder le calibrage** / **🗑️ Effacer**. Sous les points, la fenêtre annonce la **précision aux coins** du calage enregistré : « Projection exacte » pour tout calage fait aujourd'hui ; « Projection approchée, ± X m » pour un plan calé avant (l'ancien calcul s'écarte de 2 à 3 m sur un plan de 1 km, jusqu'à 20 m sur 6 km). Le bouton **Recaler en projection exacte** corrige ce plan : il annonce d'abord de combien le plan et ses objets vont bouger, sans toucher aux points de calage. Rien ne change tant que tu ne l'as pas confirmé, et réenregistrer le même calage ne le modifie pas. Ce géoréférencement sert à la Vue carte, aux exports KMZ, GPX, GeoJSON et GeoTIFF et à l'import GPX. Enregistré ici, il remplace celui du plan sur cet appareil, tout de suite (fond OpenStreetMap, Mode Secours) et à chaque ouverture, et **🔄 Mettre à jour le plan** l'écrit dans le nouveau plan ; un plan régénéré ailleurs avec un autre calage ne le remplace pas (**Effacer** pour revenir à celui du plan).
-  - **Repères relevés** : sous le géoréférencement, ouvre la liste des positions GPS relevées depuis les fiches (nombre entre parenthèses), décrite dans « 📍 Repères relevés ».
-- **📍 Navigation & tracker** *(ce plan)* :
+  - **🌐 Géoréférencement GPS** : son état s'affiche (non géoréférencé, points A et B, A, B et C, B estimé) et **🌐 Ouvrir le géoréférencement…** ouvre sa fenêtre. Pour les points A et B : **🔍 Chercher un point** ou **📍 Cliquer carte** remplit la position sur le plan, puis tu colles les coordonnées GPS au format Google Maps (`48.856600, 2.352200`). Choisis-les **éloignés** l'un de l'autre. **Estimer B** déduit B de A, de l'échelle et du Nord : une estimation, à vérifier en Vue carte. Le **📐 Point C (optionnel)**, loin de la ligne A-B, corrige un plan déformé (assemblage étiré) pour la Vue carte, les exports et le Mode Secours. **💾 Sauvegarder le calibrage** / **🗑️ Effacer**. Sous les points, la fenêtre annonce la **précision aux coins** du calage enregistré : « Projection exacte » pour tout calage fait aujourd'hui ; « Projection approchée, ± X m » pour un plan calé avant (l'ancien calcul s'écarte de 2 à 3 m sur un plan de 1 km, jusqu'à 20 m sur 6 km). Le bouton **Recaler en projection exacte** corrige ce plan : il annonce d'abord de combien le plan et ses objets vont bouger, sans toucher aux points de calage. Rien ne change tant que tu ne l'as pas confirmé, et réenregistrer le même calage ne le modifie pas. Ce géoréférencement sert à la Vue carte, aux exports KMZ, GPX, GeoJSON et GeoTIFF et à l'import GPX. Enregistré ici, il remplace celui du plan sur cet appareil, tout de suite (fond OpenStreetMap, Mode Secours) et à chaque ouverture, et **🔄 Mettre à jour le plan** l'écrit dans le nouveau plan ; un plan régénéré ailleurs avec un autre calage ne le remplace pas (**Effacer** pour revenir à celui du plan) ;
+  - **Repères relevés** : sous le géoréférencement, ouvre la liste des positions GPS relevées depuis les fiches (nombre entre parenthèses), décrite dans « 📍 Repères relevés » ;
+  - **📉 Niveaux : profondeur et hauteur** : la fenêtre qui règle la profondeur de chaque niveau et la hauteur de ses galeries (sur un plan à un niveau : **⛏️ Profondeur et hauteur des galeries**).
+- **Tracker** :
   - **🧭 Position initiale du tracker** : X/Y, **🔍 Choisir via un point** ou **📍 Cliquer sur la carte**. Changer le départ fait repartir le suivi de là (le parcours en cours est effacé) ;
   - **Réglages du tracker** : ouvre la fenêtre des réglages du tracker (pas, calibrage, navigation intelligente, réglages à l'essai), décrite dans « ⚙️ Réglages du tracker ». Elle s'ouvre aussi par la tuile **⚙️ Réglages** du menu Tracker.
-- **🎨 Affichage** — **🎨 Fond sous le plan** *(ce plan)* : noir, blanc ou gris neutre sous les parties transparentes du plan (par défaut : celui que conseille le plan, sinon selon le thème) ; l'export image le reprend ; **⚪ Afficher les ronds aux intersections** *(ce plan)* ; **🕹️ Pavé classique dans la vue 3D** *(cet appareil seulement)* : au téléphone, les boutons ▲ ▼ ◀ ▶ ↶ ↷ à la place du joystick ; **🎤 Commandes vocales (BETA)** *(tous les plans)* : un bouton 🎤 pour piloter l'app à la voix, dis « aide » pour la liste des commandes ; disponible en français uniquement : le bouton n'apparaît que si l'app est en français. Ta voix est reconnue par le service de ton navigateur (Google, Apple), Internet requis ; éteint, rien ne part. Une option que ton navigateur ne gère pas reste visible, grisée, avec la raison.
-- **🚀 Performance** *(ce plan)* — le **🚀 Mode ULTRA** pour les gros plans qui font planter le téléphone (voir « 🔭 Pour aller plus loin ») ; sur un plan multi-niveau, **🏗️ Afficher tous les niveaux au lancement**.
-- **🧩 Fonctionnalités optionnelles** — les mêmes cases que dans ⚙️ Configuration (options, mode incognito). La confidentialité se règle dans ⚙️ Configuration de l'accueil.
-- **🛠️ Système & maintenance** — le **mode performance** du plan, en lecture seule.
-
-En bas, **↺ Valeurs par défaut** (après confirmation) remet ce plan à ses valeurs d'origine (échelle, départ, ronds, Nord) et replace le suivi au départ. Les réglages du tracker (pas, navigation intelligente) ne sont pas touchés : ils ont leur propre bouton dans la fenêtre Réglages du tracker. Les réglages de l'accueil ne bougent pas.
+- **Affichage** :
+  - **🎨 Fond sous le plan** *(ce plan)* : noir, blanc ou gris neutre sous les parties transparentes du plan (par défaut : celui que conseille le plan, sinon selon le thème) ; l'export image le reprend ;
+  - **⚪ Afficher les ronds aux intersections** *(ce plan)* ;
+  - **📱 Garder l'écran allumé** *(tous les plans)* ;
+  - **🕹️ Pavé classique dans la vue 3D** *(cet appareil seulement)* : au téléphone, les boutons ▲ ▼ ◀ ▶ ↶ ↷ à la place du joystick ;
+  - **🎤 Commandes vocales (BETA)** *(tous les plans)* : un bouton 🎤 pour piloter l'app à la voix, dis « aide » pour la liste des commandes ; disponible en français uniquement : le bouton n'apparaît que si l'app est en français. Ta voix est reconnue par le service de ton navigateur (Google, Apple), Internet requis ; éteint, rien ne part. Une option que ton navigateur ne gère pas reste visible, grisée, avec la raison ;
+  - **Activer le mode présentation** (plein écran sans interface ; touche **F** sur PC ; sortie par **F**, **Échap** ou le ✕ flottant).
+- **Options** :
+  - **🧩 Fonctionnalités optionnelles** *(tous les plans)* : les mêmes cases que dans ⚙️ Configuration ;
+  - **🕵️ Mode incognito**. Le reste de la vie privée se règle dans ⚙️ Configuration de l'accueil ;
+  - **🏠 Réglés depuis l'accueil** montre en lecture les réglages de ⚙️ Configuration, avec un bouton pour y aller (ta session est gardée).
+- **Système** :
+  - **🚀 Mode ULTRA** pour les gros plans qui font planter le téléphone (voir « 🔭 Pour aller plus loin ») ; sur un plan multi-niveau, **🏗️ Afficher tous les niveaux au lancement** ;
+  - le **mode performance** du plan, en lecture seule ;
+  - **↺ Valeurs par défaut**, tout en bas (après confirmation) : remet ce plan à ses valeurs d'origine (échelle, départ, ronds, Nord) et replace le suivi au départ. Les réglages du tracker (pas, navigation intelligente) ne sont pas touchés : ils ont leur propre bouton dans la fenêtre Réglages du tracker. Les réglages de l'accueil ne bougent pas.
 
 #### 🎯 Calibrer l'échelle
 
@@ -1822,7 +1834,7 @@ Le fichier ne contient que la documentation, aucune de tes données : tu peux le
 
 Sur téléphone, le système ferme les applis qui prennent trop de mémoire. Au lancement suivant, une fenêtre rouge **« ATTENTION — ARRÊT BRUTAL DÉTECTÉ »** te l'explique. Pour éviter que ça recommence :
 - ferme les autres applis et les onglets inutiles ;
-- active le **🚀 Mode ULTRA** sur ce plan (**⚙️ Réglages → 🚀 Performance**) ;
+- active le **🚀 Mode ULTRA** sur ce plan (**⚙️ Réglages → Système**) ;
 - exporte régulièrement ta session ;
 - si ça continue sur le même plan, il doit être **découpé à la génération** : demande-le à son créateur.
 
@@ -1884,7 +1896,7 @@ Ce chapitre regroupe ce dont tu n'as pas besoin au quotidien : les **fonctions d
 
 ### 🧩 Fonctionnalités optionnelles
 
-Quatre fonctions secondaires sont **désactivées par défaut**, pour garder l'application légère. Elles se cochent dans **⚙️ Configuration** de l'accueil, groupe **🧩 Fonctionnalités optionnelles**, ou dans **⚙️ Réglages** une fois un plan ouvert : c'est le même réglage, valable pour **tous les plans**.
+Quatre fonctions secondaires sont **désactivées par défaut**, pour garder l'application légère. Elles se cochent dans **⚙️ Configuration** de l'accueil, onglet **Options**, ou dans **⚙️ Réglages** une fois un plan ouvert : c'est le même réglage, valable pour **tous les plans**.
 
 | Option | Ce que ça ajoute |
 |---|---|
@@ -2291,7 +2303,7 @@ Une très grande image est **découpée en tuiles** au chargement pour ne pas sa
 
 #### 🚀 Mode Performance ULTRA
 
-Si un gros plan plante ou rame encore, ouvre **⚙️ Réglages** → **🚀 Performance**. **🚀 Mode ULTRA (active tout)** allège tout ce qui n'est pas l'image : tracés, points, calculs. Ce réglage vaut **pour le plan ouvert seulement**, sur cet appareil.
+Si un gros plan plante ou rame encore, ouvre **⚙️ Réglages** → **Système**. **🚀 Mode ULTRA (active tout)** allège tout ce qui n'est pas l'image : tracés, points, calculs. Ce réglage vaut **pour le plan ouvert seulement**, sur cet appareil.
 
 | Option | Effet | Contrepartie |
 |---|---|---|

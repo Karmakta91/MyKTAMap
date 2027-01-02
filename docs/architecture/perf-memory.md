@@ -99,7 +99,7 @@ iOS Safari et Android Chrome tuent silencieusement les PWA qui dépassent leur b
 **localStorage plein** (`config.js > ktaStockagePlein`, `_ecrireStockage`) : toutes les écritures de `config.js`
 (`app_user_prefs`, préférences par plan, réglages de la 3D) passent par `_ecrireStockage`. Un `QuotaExceededError` (ou
 `NS_ERROR_DOM_QUOTA_REACHED`, codes 22 / 1014) donne UN toast `warn` par page, `stockage.plein.toast` (« Mémoire du
-navigateur pleine… Voir Configuration › Système & maintenance › Inspecteur › Voir l'état mémoire »), émis après `I18n.init` et derrière le splash ;
+navigateur pleine… Voir Configuration › Système › Inspecteur › Voir l'état mémoire »), émis après `I18n.init` et derrière le splash ;
 un accès refusé (`SecurityError`) ou un stockage déjà plein au démarrage a son propre message (`utils.js >
 ktaStockageIndispo`, `stockage.refuse`) : pas de toast en plus. 🩸 Plein, une valeur qui
 RACCOURCIT passe encore (place libérée comptée), une qui s'allonge est refusée : symptômes à sens unique (case figée
@@ -113,7 +113,7 @@ fait revenir à l'ancienne valeur dès le repeint (croix du guidage : bandeau ro
 là : guidage (`itiGuidage.js`, réglage et astuce), pause, minutes, allure et évitements de l'itinéraire, multi-saut,
 bouton Retour, accueil (mémoriser le plan, plans du site, statistiques), kiosque, aide contextuelle, langue et sommaire
 de la doc, Carnet coupé, avertissements déjà lus, prise en main et avertissement du tracker, notifications
-(`oomGuard.js`), garde batterie, Mode Développeur, add-ons, mode du Générateur, groupes repliés des Réglages, épaisseur
+(`oomGuard.js`), garde batterie, Mode Développeur, add-ons, mode du Générateur, épaisseur
 des traits, secteurs et estimation (`volumeExploite.js`), transparence du fond, cases de la détection, outils repliés de
 la vue 3D et de la Vue OSM, réglages du fond d'écran de l'accueil. Le calage d'un calque (`myktamap_plan_prefs_*`) passe par les lecteurs de `config.js`.
 🔒 **Consentements réseau** (« Fonds de carte », « Outil Sous-sol ») : `ktaStockageLocal.consentement /

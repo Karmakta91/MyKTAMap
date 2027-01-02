@@ -293,7 +293,7 @@ Ce n'est qu'une description : aucune requête n'est filtrée sur cette liste. La
 
 #### 40.4 UI (uniquement dans la modale ⚙️ Configuration du loader)
 
-Section "🔒 Confidentialité & Audit" dans `#loaderConfigModal` avec :
+Section "🔒 Confidentialité & Audit" de `#loaderConfigModal`, onglet Vie privée, avec :
 - Bouton 📋 Voir le journal réseau → modale `#loaderNetLogModal` (tableau live + sticky header + scroll body + boutons 📋 Copier / 📤 Exporter / 🗑️ Vider)
 - Bouton 📖 Que fait l'app sur le réseau ? → modale `#loaderNetDocModal` (lead + whitelist + comment vérifier + CSP + bouton 📄 Ouvrir doc complète → `docs/NETWORK_AUDIT.md`)
 - Case « Fonds de carte » (`#loaderOsmOptInCb` → `OsmView.setOptedIn`) — fonds de carte

@@ -132,7 +132,7 @@ The author can broadcast **safety alerts** to the whole community: fire, access 
 
 The app only contacts its own site (loading, updates, alerts, connection test) and OpenStreetMap, or the IGN if you pick one of its backgrounds, which serves the background of the **Map view** — on by default, can be turned off in ⚙️ Configuration. That service therefore sees the areas you look at, but none of your map data. The **Subsurface** tool also contacts the BRGM and the IGN, but only when you start a search or ask for an elevation or a terrain section; from a map, the area sent is enlarged and rounded. Two boxes in ⚙️ Configuration each turn off their own use: **Basemaps** and **Subsurface tool**.
 
-To check it yourself: ⚙️ Configuration (home screen) › **🔒 Privacy & Audit**:
+To check it yourself: ⚙️ Configuration (home screen) › **Privacy**:
 
 - **📋 View the network log** — every request the app makes, live, and whether it sends data; can be copied, exported or emptied. If a request sends data, or an outside address other than OpenStreetMap, IGN (`data.geopf.fr`) or BRGM (`geoservices.brgm.fr`, `data.geoscience.fr`) shows up (every outside address is shown in red, these included), **tell the author**: Instagram **@karma_kta** or **contact@myktamap.fr**.
 - **📖 What does the app do on the network?** — the list of addresses the app can contact and how to check with your browser (F12, Network tab). The full audit page describes the current state; what changed in each version is on its "version history" page.
@@ -356,9 +356,9 @@ A click on the top counters opens the map's **dashboard**:
 ### 🗺️ Reading the map
 
 - **Pinch** to zoom, **drag** to move around (or use the **+** / **−** buttons at the top left).
-- **Twisting two fingers** turns the map (Shift + wheel on a computer); the **north** button, at the bottom left (above the compass when it is open), straightens it. A drawing tool, measurement or realignment straighten it; 🔃 Oriented map takes over while tracking. To prevent it: ⚙️ home screen Configuration › 🎨 Display › **Lock map rotation**.
+- **Twisting two fingers** turns the map (Shift + wheel on a computer); the **north** button, at the bottom left (above the compass when it is open), straightens it. A drawing tool, measurement or realignment straighten it; 🔃 Oriented map takes over while tracking. To prevent it: ⚙️ home screen Configuration › Map › **Lock map rotation**.
 - **Tapping an icon** opens the point's popup; **double-tapping** zooms onto it (like the popup's “Go” button).
-- Icons shrink as you zoom out to stay at the map's scale, on the plan as well as on the OSM maps (Map view and the home screen map). To keep a fixed size: home ⚙️ Configuration → 🎨 Display → “📐 Scale icon size with zoom”.
+- Icons shrink as you zoom out to stay at the map's scale, on the plan as well as on the OSM maps (Map view and the home screen map). To keep a fixed size: home ⚙️ Configuration → Map → “📐 Scale icon size with zoom”.
 
 #### 🌐 GPS coordinates in popups
 
@@ -539,7 +539,7 @@ Your level and those just above and below, 40 m around you by default (🔭 Rang
 
 - **Open**: the **cube button** in the right-hand bar, just below **≡ Filters**.
 - An indicator waits while it opens (longer the first time). It then stays available offline.
-- **Greyed button**: no map open, or a map without a scale (⚙️ Settings → 📐 Map: scale & geolocation). Touching it says why.
+- **Greyed button**: no map open, or a map without a scale (⚙️ Settings → Map). Touching it says why.
 - A browser that cannot display 3D says so when you open it.
 - **At the top**, a single row: **✕**, **≡** right next to it, **🚨**, **❓** (help for the 3D view) and **⚙️**. App messages appear below this row.
 - **The tracker does not move** while you move in 3D, nor does the level shown on the map.
@@ -555,7 +555,7 @@ Your level and those just above and below, 40 m around you by default (🔭 Rang
 - Slide up to move forward, down to move back, sideways to sidestep.
 - Further, you go faster. Held at the edge for more than half a second, you **run**.
 - Dragging on the right half turns and looks up.
-- Prefer the pad: ⚙️ Settings › 🎨 Display › **🕹️ Classic pad in the 3D view** (for this device).
+- Prefer the pad: ⚙️ Settings › Display › **🕹️ Classic pad in the 3D view** (for this device).
 
 **On a computer**
 
@@ -600,7 +600,7 @@ Your level and those just above and below, 40 m around you by default (🔭 Rang
 - ✏️ Point panels stay readable even zoomed out; from very far, they keep only their icon (as on the map), a single one where icons overlap (danger and favourites first), and the name comes back as you get closer. Tapping an icon opens the card, at normal size.
 - **Rendering**: Mixed, Structures or Tunnels (see below). Kept for this map; default: the one chosen by the map's author in the Generator, otherwise Mixed.
 - **⛏️ Height** of the galleries: the button shows the current height and opens **−** / **+**, from 1.5 to 20 m (0.1 m steps up to 5 m, then 0.5 m). On a map with several levels, each level has its own height: the button opens the **Levels: depth and height** window (the same as in ⚙️ Settings), above the view; when it closes, the scene takes the new values.
-- ⛏️ It is the height **of the level shown**, the one in ⚙️ Settings › 📉 Levels, which ⛏️ Mined volume also offers. On a single-level map, changing it here or in ⛏️ Mined volume changes the others; on a map with several levels, it can only be changed in ⚙️ Settings. The scene is rebuilt in place, without moving you; when you move to another level (🪜, tracking), the view takes that level's height.
+- ⛏️ It is the height **of the level shown**, the one in ⚙️ Settings › Map › 📉 Levels, which ⛏️ Mined volume also offers. On a single-level map, changing it here or in ⛏️ Mined volume changes the others; on a map with several levels, it can only be changed in ⚙️ Settings. The scene is rebuilt in place, without moving you; when you move to another level (🪜, tracking), the view takes that level's height.
 - **Capture**: saves what you see as a PNG image (without the buttons), to share it or put it in a report; named `myktamap-vue3d-YYYYMMDD-HHMMSS.png`. On iPhone and iPad the share sheet opens (Save to Files, Mail, Messages…); elsewhere the file is downloaded.
 - **Add-ons** (at the bottom, next to **Capture**, shown when at least one is switched on): starts a game built on the 3D view, such as **Cavale**, a free-roaming game on foot or by car through your galleries (passers-by, police, cars). Before the game, the “Blood” box shows or hides the blood. At the wheel, on a touch screen, keep your finger on the **Accelerate** button (on the right) and steer with the joystick (pull down to brake). It needs a plan with structures and at least 10 reachable POIs. One switch per add-on in ⚙️ Settings › Add-ons.
 
@@ -648,7 +648,7 @@ Your level and those just above and below, 40 m around you by default (🔭 Rang
 
 **🏛️ Structures**
 
-- Pillars, walls and quarry faces raised to the level's gallery height (⚙️ Settings › 📉 Levels, or ⛏️ Mined volume on a single-level map; otherwise 2 m).
+- Pillars, walls and quarry faces raised to the level's gallery height (⚙️ Settings › Map › 📉 Levels, or ⛏️ Mined volume on a single-level map; otherwise 2 m).
 - Filled-to-roof zones up to the ceiling, collapses in volume (60% of that height), dug along the lines that cross them; ⛔ inaccessible zones, raised and lowered floors at their height.
 - **Water at its depth**: the surface stays at floor level, the bottom is dug below it according to the depth chosen in the zone's popup — Puddle 0.15 m, Knee to thigh 0.6 m, Deep 1.5 m (no depth: a puddle). You walk down a gently sloping bank (steeper in short water) and along the bottom; very short water is shallower than its depth setting. Above the water, the ceiling stays at its height. In deep water your head gradually goes under the surface: an underwater, bluish view, and the lamp reaches less far. **Flooded** water has its ceiling lowered below the surface (a sump, even when short), in wet stone; you can cross it in 3D, but the route never takes it. The **Ceiling over water** setting in the 3D view settings, kept for this plan on this device, changes this: **Always** (the ceiling comes down with the bottom of any water, you keep the height of the gallery), **Flooded only** (the default, as just described) or **Never** (no ceiling comes down: a Flooded water is filled up to the ceiling, you go through it underwater and see it as a wall of water from the bank). The Generator can set a plan's default. The surface ripples and reflects your lamp as long as water is on screen. Under a nearby level, the bottom stops before breaking through. In a **lowered floor**, the water sits at the bottom of the hollow: its surface at the hollow's floor, its bottom dug below; a slope of the lowered floor comes out of the water and makes its bank. Water that overflows the hollow is cut at its edge: the part inside sits at the bottom of the hollow, the part outside on the gallery floor, with the edge of the hollow between them. **Flooded** water that overflows the hollow is the exception: it stays a single sump, its surface at the gallery floor even inside the hollow, its ceiling comes down only once and the edge of the hollow is under water. On a sloping floor or a raised floor, water stays a sheet laid on the ground. **Slopes into water**: in the water zone's bubble, the folded line **Slopes (n)** and **Place a slope** work as for a lowered floor — tap the edge you walk in from, then where the slope reaches the bottom (**No end**: the usual bank length). With no slope placed, the gentle bank goes all around the water, as before. As soon as one slope is placed, only the slopes go down gently; all the other edges are **sheer**: in 3D you fall into the water there and get out hoisted, as over a straight edge of a lowered floor (or on foot by a slope). Chevrons pointing to the bottom show them on the map; the legend explains them. The route only takes the water's depth into account.
 - Traces and route on the floor.
@@ -762,7 +762,7 @@ Where and how a way through is drawn:
 - The view redraws it as soon as it changes (drawn from 🚨 during the 3D view included).
 - **Guidance**: the map's **banner** sits under the row of buttons, with the same instruction ("In ~20 m, turn right") and the same **✕**, which turns guidance off everywhere, map included (the 🪧 tile of the Tracker menu turns it back on). **Golden chevrons** on the ground show the way to the next manoeuvre. **Tapping the instruction** opens the **Route sheet** in front of the 3D view, which stays open.
 - In **follow** mode it is your tracker's instruction. In **free** mode it is a **preview** worked out from where you are in 3D (real guidance still follows the tracker); if you stray from the route in free mode, the route is recalculated on its own from your 3D spot, without moving the tracker (when you close the view, **📍 Am I here?** decides whether it stays: see above), and in follow mode the banner offers, as on the map, **Recompute from here**, **I am here** or **Ignore**. No voice announcements.
-- **⚪ Circles at intersections**: if the option is ticked for this map (⚙️ Settings › 🎨 Display), the map's circles are laid on the ground in 3D too, in their colour, on the level shown.
+- **⚪ Circles at intersections**: if the option is ticked for this map (⚙️ Settings › Display), the map's circles are laid on the ground in 3D too, in their colour, on the level shown.
 
 #### ▶️ Flying through the route
 
@@ -827,7 +827,7 @@ To prepare a trip: the view goes along the route for you, as if you were walking
 
 ### ⚙️ Tracker settings
 
-The **⚙️ Settings** tile of the Tracker menu opens the **Tracker settings** window. You can also reach it through **⚙️ Settings → 📍 Navigation & tracker → Tracker settings**, and from the 3D view without leaving it: the window opens in front.
+The **⚙️ Settings** tile of the Tracker menu opens the **Tracker settings** window. You can also reach it through **⚙️ Settings → Tracker → Tracker settings**, and from the 3D view without leaving it: the window opens in front.
 
 At the top, **Run the guide again** restarts getting started with the tracker (window closed, panel on the map).
 
@@ -848,9 +848,9 @@ At the bottom, **Default values** (after confirmation) only resets what the wind
 - **Compass** *(this device)* — the compass calibration described in “🧭 Compass”, with the heading shown live and its own **Reset**. It does not travel with your profile: the error belongs to this device's compass.
 - **Being tested** *(all your maps, unticked at first)* — **New step counting** (fewer steps counted while standing still, one sensitivity for every pace; the tracker starts on the third step of a walk and catches up the first two), **Advance along the gallery** (with smart navigation, the distance no longer depends on how you hold the phone), **Adapt step length to my cadence**. **Warning**: the first time you tick one, a window reminds you they are still in development, with no field feedback yet: stay critical of what the tracker shows, and turn on 🛠️ Developer Mode and its verbose logs if you want to report a problem.
 
-The **🧭 Tracker start position** (specific to this map) stays in **⚙️ Settings → 📍 Navigation & tracker**: enter X / Y, or use **🔍 Pick via a point** (search by name, identifier or tag) or **📍 Click on the map**.
+The **🧭 Tracker start position** (specific to this map) stays in **⚙️ Settings → Tracker**: enter X / Y, or use **🔍 Pick via a point** (search by name, identifier or tag) or **📍 Click on the map**.
 
-Everything relies on the map's **scale** (⚙️ Settings → 📐 Map: scale & geolocation, 🎯 button to compute it from a real measurement): check it first.
+Everything relies on the map's **scale** (⚙️ Settings → Map, 🎯 button to compute it from a real measurement): check it first.
 
 ---
 
@@ -986,7 +986,7 @@ By default, the route crosses only one border (your map and the destination map)
 
 ## 🌍 Map view
 
-The Map view lays your **georeferenced** maps over the OpenStreetMap map, with their points, paths, zones and structures, in your legend colours. It is **on by default**: the background map comes from OpenStreetMap, which therefore sees the areas you look at; no data from your maps leaves the device. To turn it off: ⚙️ Configuration → 🔒 Privacy & Audit → untick **Basemaps**.
+The Map view lays your **georeferenced** maps over the OpenStreetMap map, with their points, paths, zones and structures, in your legend colours. It is **on by default**: the background map comes from OpenStreetMap, which therefore sees the areas you look at; no data from your maps leaves the device. To turn it off: ⚙️ Configuration → Privacy → untick **Basemaps**.
 
 - **On the home screen**, the **🌍 Map view** widget; its **⛶** button opens the OSM mode full screen.
 - **Card of a point on the home screen map**: tapping a point shows its full description, its tag and level, its GPS position and its photos (those taken or added on this device; photos shipped in a map's file only show up once that map has been opened once). **Open the map on this point** opens the map centred on it, at its level, with its card open. On a phone, it opens in a window like the card on the map (**Open cards in a window** box).
@@ -1011,7 +1011,7 @@ The background turns with the oriented map and is off every time a map opens (th
 
 **📏 Measuring**: in OSM mode, the measurement tool gives a distance and an area; they do not depend on any map calibration.
 
-**🧭 Turning the map**: in the Map view window (Rescue Mode) and on the home screen map, twist two fingers on the map (Shift + wheel on a computer); the **north** button, at the bottom left of the map, straightens it. The window always reopens north up, and so does the home screen map when you come back to it; picking another map in its list keeps the angle. On the home screen, one finger still moves the map: to scroll the page, put your finger beside it. To prevent it: ⚙️ home screen Configuration › 🎨 Display › **Lock map rotation**.
+**🧭 Turning the map**: in the Map view window (Rescue Mode) and on the home screen map, twist two fingers on the map (Shift + wheel on a computer); the **north** button, at the bottom left of the map, straightens it. The window always reopens north up, and so does the home screen map when you come back to it; picking another map in its list keeps the angle. On the home screen, one finger still moves the map: to scroll the page, put your finger beside it. To prevent it: ⚙️ home screen Configuration › Map › **Lock map rotation**.
 
 **🎯 Surface coordinates**: a click on the map gives the latitude and longitude of the point right above, with a Copy button — that is what you pass on to a team arriving from the surface. Their accuracy depends on the map's alignment.
 
@@ -1040,11 +1040,11 @@ The **Subsurface** tool shows what the BRGM's public databases know around a pla
 - **Quarries, cavities and ground movements on the section**: they come from a search; without one, the section says so and offers **Search around the line** (**Settings** tab). Their icon is placed on the ground, never at a depth: the BRGM does not give it. Untick a layer: it leaves both the map and the section.
 - **See the section in 3D**: on a georeferenced map whose depths are entered, **See in 3D** in the section opens a block of terrain, which you can cut along line A-B, with your galleries, structures (pillars, faces, walls), areas (backfill, water, collapse…) underneath and the boreholes as columns (on the open side, only those near the section, within the distance you chose). One finger turns it, two fingers move and enlarge it; the arrow at the bottom right goes back to the starting view. Touch a gallery, a pillar or an area: its name or level, and the approximate thickness of ground above it, are shown. Types and layers hidden on the map are not drawn here either. The block opens **whole**, with half-transparent ground and heights exaggerated 2 times (written at the top right). Three tabs below, without changing the size of the block. **Section A → B**: the profile section and the slider that moves it; with the whole block, it shows line A-B; once moved, the **Open at the section** box removes or puts back the ground in front. **Appearance**: **transparency** of the ground, **heights** (×1: true proportions) and **Aerial photo** instead of the shaded relief. **Info**: gestures, limits and sources. The arrow to the right of the tabs collapses them. The app asks the IGN for the relief of a widened, rounded rectangle, never the place of your galleries: about 4 MB, written next to the button before anything is sent; a bar follows what arrives. If the BRGM did not answer, the block opens without boreholes and says so. ⚠️ Levels are laid flat, at the depth entered: thicknesses are approximate, never use them to judge how solid the ground is. If a depth, the scale or the measuring point is missing, a sentence says so instead of the button.
 - **The layers of the ground**: one colour and one number per formation (French names: Calcaire grossier, Argile plastique…), from youngest to oldest in the key. Tap a layer of a borehole to read its depths and what the borehole found there (in French); the two arrows move to the next layer. A void or quarry reported by the borehole is cross-hatched. Between two boreholes, the pale layers with dashed limits are **assumed**: the **Assumed layers between boreholes** box hides them. The app can sort the formations of the Paris region; elsewhere the layers stay hatched, with their text. In a city, a section may receive up to about thirty MB.
-- **Your galleries on the section**: on a georeferenced map, enter the depth of your levels (⚙️ Settings → **Levels: depth and height**, or **Gallery depth and height** on a single-level map), then tap once the place on the map where it is measured (the shaft, the entrance). The section places your galleries below and says how much ground lies above. This point stays on your device and can be changed whenever you like.
+- **Your galleries on the section**: on a georeferenced map, enter the depth of your levels (⚙️ Settings → **Map → Levels: depth and height**, or **Gallery depth and height** on a single-level map), then tap once the place on the map where it is measured (the shaft, the entrance). The section places your galleries below and says how much ground lies above. This point stays on your device and can be changed whenever you like.
 - **What the section does not say**: a fault, a sinkhole or a quarry between two boreholes does not show. Tested in Paris: an assumed layer is 2 m from the real one most of the time, sometimes more than 8 m. Your galleries are flat, from the depth you entered. Never use it to judge how solid the ground is.
 - **Underground**: the save button of the band keeps the area on the device; it can be read again offline.
 
-⚠️ This data is indicative and incomplete: no point does not mean no danger. It gives no right of access and is not meant for deciding on a descent. To turn the tool off: ⚙️ Configuration → 🔒 Privacy & Audit → **Subsurface tool**.
+⚠️ This data is indicative and incomplete: no point does not mean no danger. It gives no right of access and is not meant for deciding on a descent. To turn the tool off: ⚙️ Configuration → Privacy → **Subsurface tool**.
 
 ---
 
@@ -1393,7 +1393,7 @@ In the **📐 Measurement** group, **⛏️ Mined volume** works out what was ex
 - the **sector area**;
 - the **pillars deducted**: area and count. Pillars, walls and closed custom structures count, yours and those of the data layers (even hidden), clipped at the sector edge. Working faces and line walls do not count;
 - the **mined area** (sector minus pillars) and the **extraction ratio** (mined ÷ sector);
-- the **mined volume**: mined area × **average gallery height**, typed in the window (at first the level's height, otherwise 2 m; recalculated at once). On a single-level map, it is remembered for the map; on a map with several levels, it is only used for the calculation: each level's height is set in ⚙️ Settings › Levels: depth and height, and a sentence under the field says so;
+- the **mined volume**: mined area × **average gallery height**, typed in the window (at first the level's height, otherwise 2 m; recalculated at once). On a single-level map, it is remembered for the map; on a map with several levels, it is only used for the calculation: each level's height is set in ⚙️ Settings › Map › Levels: depth and height, and a sentence under the field says so;
 - the **filled** area (“Filled to roof” zones inside the sector void) in m² and m³, and the **current void** (mined minus filled);
 - if the sector has any, the **backfill** (raised floor), the **unworked mass** and the **lowered floor** (area and volume), each on its own line. A raised or lowered floor counts for its share of the height (¼, ½, ¾…), as if its edges were vertical (the slope is ignored, the window says so). **Backfill** is removed from the void but stays in the mined volume (the rock was extracted). An **unworked mass** is removed from the mined volume **and** from the void. A **lowered floor** is added to both. Where a raised floor overlaps a Filled to roof zone, only that zone counts; where an unworked mass overlaps backfill, it wins. Areas (sector, mined, rate) do not change.
 
@@ -1466,7 +1466,7 @@ can also tick several levels: it stays an exit.
 
 On a map with **a single level**, this block is called **⛏️ Gallery depth and height** (button “Set the depth and height”), with two fields: the **floor** of the galleries below the surface, negative (-20 for 20 m), and their **height**. The floor is optional: leave it empty if you do not know it. Only the Subsurface tool uses it (terrain section, boreholes); routes, the 3D view and exports do not change.
 
-Each column is explained under the table. Each level has its figures, in metres, set in **⚙️ Settings › 📐 Map › 📉 Levels: depth and height** (or at the bottom of the window of the **Lvl X** badge):
+Each column is explained under the table. Each level has its figures, in metres, set in **⚙️ Settings › Map › 📉 Levels: depth and height** (or at the bottom of the window of the **Lvl X** badge):
 
 - **Floor**: its depth below the surface, in metres (negative goes down). Empty = not filled in; **None** = a level that is not a floor (an old survey stacked above, for instance).
 - **Height**: the height of its galleries (otherwise 2 m). The 3D view and ⛏️ Mined volume use it.
@@ -1728,57 +1728,69 @@ When the record opens, the app checks whether the server has changed: **⚠️ U
 
 ### ⚙️ Configuration (home screen) — the whole app
 
-The **⚙️** button at the top of the home screen opens **⚙️ Configuration**: the settings that apply to **all your maps**. Each section folds with a tap on its title (on a phone, only the first one starts open); your choice is kept.
+The **⚙️** button at the top of the home screen opens **⚙️ Configuration**: the settings that apply to **all your maps**, sorted into five tabs — at the bottom of the window on a phone, on the left on a tablet, a computer and a phone held sideways. The window reopens on the last tab you viewed, as long as the app stays open.
 
-- **🌍 Application** — the **language**: Français, English, Español. It applies at once, guide and tutorial included; the flag in the 📖 Documentation window changes the language of the guide only. It can also be chosen on the unlock screen, and is kept in incognito mode.
-- **🎨 Display**:
-  - **📐 Scale icon size with zoom** (on by default): on the plan, and also in the Map view and the home screen OSM map;
+- **Display**:
+  - **Language**: Français, English, Español. It applies at once, guide and tutorial included; the flag in the 📖 Documentation window changes the language of the guide only. It can also be chosen on the unlock screen, and is kept in incognito mode;
+  - **☀️ Light theme**;
+  - **📱 Keep screen on** while the app is open. The tracker also offers to turn it on when it starts;
   - **❓ Help button inside windows** (on): a ❓ in the title of windows that have a help page, which opens the right page directly;
   - **🔔 Notifications**: **All**, **Essential** (default: no more messages confirming something you just did) or **Silence** (only what matters: low battery, sensor refused, errors). Server alerts and windows waiting for a decision are never muted;
+  - **🪟 Anchor tool panels to their button**: the Paths, Zones and Structures panels open next to their button instead of centred (comfortable on a large screen, not recommended on a phone);
+  - **Open cards in a window**: the card of a point, path, zone or structure opens in a window in the middle of the screen, like the Tracker one, with the app blurred behind, instead of a bubble on the map; it scrolls inside the window, the same buttons work there, **✕**, Esc or tapping outside closes it, and the map does not move behind. As long as you leave it alone, it follows the device: ticked on a phone (touch screen less than 900 px wide), unticked on a computer or a tablet in landscape; your choice is kept on this device.
+- **Map**:
+  - **📐 Scale icon size with zoom** (on by default): on the plan, and also in the Map view and the home screen OSM map;
+  - **Line thickness**: a slider from ×0.75 to ×2 (×1 at first) thickens or thins paths, quarry faces, line walls, support arches and the route, on the plan, the home OSM widget and the Map view, on top of the thinning when zooming out; pillar outlines and PNG, PDF and KMZ exports do not change. A setting of this device, never exported;
   - **➕ Zoom +/− buttons on maps and in 3D**: shows the + and − buttons on the plan, the home OSM widget and the Map view, and in the edit view of the 🧊 3D view the + / − and ▲ ▼ (tilt) buttons. Off by default: zoom with your fingers (pinch), the mouse wheel or the keyboard; the 3D ⌖ stays;
   - **Lock map rotation**: two fingers and Shift + wheel no longer turn the plan map, the home OSM widget or the Map view; turning it on puts open maps back straight. Useful on slow devices. Off by default. The tracker's 🔃 Oriented map still turns, and the 🧊 3D view keeps its gestures;
-  - **Open cards in a window**: the card of a point, path, zone or structure opens in a window in the middle of the screen, like the Tracker one, with the app blurred behind, instead of a bubble on the map; it scrolls inside the window, the same buttons work there, **✕**, Esc or tapping outside closes it, and the map does not move behind. As long as you leave it alone, it follows the device: ticked on a phone (touch screen less than 900 px wide), unticked on a computer or a tablet in landscape; your choice is kept on this device;
-  - **Line thickness**: a slider from ×0.75 to ×2 (×1 at first) thickens or thins paths, quarry faces, line walls, support arches and the route, on the plan, the home OSM widget and the Map view, on top of the thinning when zooming out; pillar outlines and PNG, PDF and KMZ exports do not change. A setting of this device, never exported;
-  - **🪟 Anchor tool panels to their button**: the Paths, Zones and Structures panels open next to their button instead of centred (comfortable on a large screen, not recommended on a phone);
-  - **🧲 Snap while drawing** and its distance: a click close to an existing point snaps onto it, so that your galleries really join;
-  - **☀️ Light theme**;
-  - **📱 Keep screen on** while the app is open. The tracker also offers to turn it on when it starts.
-- **🧩 Optional features** — Replay, Heatmap, battery and vibration, all off by default: see “🔭 Going further”. This is also where **🕵️ Incognito mode** lives: it opens a new window where nothing is saved (not available on an installation linked to a database, whose server records what you do).
-- **🔒 Privacy & security**:
+  - **🧲 Snap while drawing** and its distance: a click close to an existing point snaps onto it, so that your galleries really join.
+- **Options**:
+  - **Replay**, **Heatmap**, **battery** and **vibration**, all off by default: see “🔭 Going further”;
   - **📔 Keep a logbook of my outings** (on, see “📔 My logbook”);
   - **💾 Store the map in the app on first load** (on);
+  - **📚 Site maps**: **🚫 Don't load the site's maps on startup**, if you only use your own maps (after a reload, they disappear from the list and the statistics);
+  - **Add-ons**: the modules shipped with the app, launched from the 3D view. Untick one to remove it from the list on this device.
+- **Privacy**:
+  - **🕵️ Incognito mode**: it opens a new window where nothing is saved (not available on an installation linked to a database, whose server records what you do);
   - **🔐 Local access code** (PIN, Face ID): see “🔭 Going further”;
-  - **🔒 Privacy & Audit**: **📋 View the network log**, **📖 What does the app do on the network?** and the **Basemaps** box (see “🔴 Important warnings”) — the app sends none of your data; the only outside sites it contacts are those of the Map view's background (OpenStreetMap, or the IGN), which this box turns off, and those of the Subsurface tool, which has its own box, **Subsurface tool**;
-  - **📚 Site maps**: **🚫 Don't load the site's maps on startup**, if you only use your own maps (after a reload, they disappear from the list and the statistics).
-- **Add-ons**: the modules shipped with the app, launched from the 3D view. Untick one to remove it from the list on this device.
-- **🛠️ System & maintenance**:
+  - **🔒 Privacy & Audit**: **📋 View the network log**, **📖 What does the app do on the network?** and the **Basemaps** box (see “🔴 Important warnings”) — the app sends none of your data; the only outside sites it contacts are those of the Map view's background (OpenStreetMap, or the IGN), which this box turns off, and those of the Subsurface tool, which has its own box, **Subsurface tool**.
+- **System**:
   - **🛠️ Developer Mode**: verbose logs to copy when reporting a problem, plus technical tools — see “🔭 Going further”;
   - **📊 View memory state**: what the app takes up on your device, including the **local storage** gauge (about 5 MB per site depending on the browser; when full, a changed setting only lasts until the app is closed, Internet access you never chose stays off, and the gauge says what to free), with **📋 Copy the report** to report a problem;
   - **🔧 Troubleshooting**: a window that lists, from the gentlest to the most radical, **🔄 Force the update**, **🔧 Open the Kill SW tool** (SW = *Service Worker*, the part of the app that keeps it stored for offline use) and **💥 Reset everything** — see “🔧 Troubleshooting”.
 
 ### ⚙️ Settings (in map mode) — this map
 
-The **⚙️ Settings** button in the sidebar opens the settings of the **open map**. Each group states its scope — **📍 this map** or **🌍 all maps** — and collapses with a tap on its title.
+The **⚙️ Settings** button in the sidebar opens the settings of the **open map**, sorted into five tabs like ⚙️ Configuration. Every block or box states its scope: **📍 this map**, **🌍 all maps**, or this device only.
 
 #### ✓ Everything is saved as you change it
 
-No Apply button: every field is saved at once (a green flash confirms it). An out-of-range value turns red, the message gives the bounds and the previous value stays. **Esc**, **✕** or **Close**: nothing is lost.
+No Apply button: every field is saved at once (a green flash confirms it). An out-of-range value turns red, the message gives the bounds and the previous value stays. Close it whenever you like (**✕**, **Esc** or a tap outside): nothing is lost.
 
-- **🌍 Application** — **Enable presentation mode** (full screen with no interface; **F** key on PC; exit with **F**, **Esc** or the floating ✕). **🏠 Set from the home screen** shows the ⚙️ Configuration settings read-only, with a button to go there (your session is kept).
-- **📐 Map: scale & geolocation** *(this map)*:
+- **Map**:
   - **Scale**, with **🎯** to calibrate it (see below);
   - **🧭 North calibration**, if the top of the map is not North: an angle, or **📐 Calibrate (2 clicks)** (South then North on the map), **↺ Reset** to go back to 0. The compass always shows true North;
-  - **🌐 GPS georeferencing**: its state is shown (not georeferenced, points A and B, A, B and C, B estimated) and **🌐 Open georeferencing…** opens its window. For points A and B: **🔍 Search a point** or **📍 Click on map** fills in the position on the map, then you paste the GPS coordinates in Google Maps format (`48.856600, 2.352200`). Pick them **far** from each other. **Estimate B** deduces B from A, the scale and North: an estimate, to be checked in the Map view. The **📐 Point C (optional)**, far from the A-B line, corrects a distorted map (stretched assembly) for the Map view, the exports and Rescue Mode. **💾 Save calibration** / **🗑️ Clear**. Below the points, the window shows the **accuracy at the corners** of the saved calibration: “Exact projection” for any calibration made today; “Approximate projection, ± X m” for a map calibrated earlier (the old calculation drifts by 2 to 3 m on a 1 km map, up to 20 m on 6 km). The **Recalibrate to exact projection** button fixes that map: it first tells you how far the map and its objects will move, without touching the calibration points. Nothing changes until you confirm, and saving the same calibration again does not alter it. This georeferencing is used by the Map view, the KMZ, GPX, GeoJSON and GeoTIFF exports and GPX import. Saved here, it replaces the map's own on this device, right away (OpenStreetMap background, Rescue mode) and every time the map opens, and **🔄 Update the map** writes it into the new map; a map regenerated elsewhere with another calibration does not replace it (**Clear** to go back to the map's).
-  - **Surveyed reference points**: below georeferencing, opens the list of GPS positions recorded from popups (count in brackets), described in “📍 Surveyed reference points”.
-- **📍 Navigation & tracker** *(this map)*:
+  - **🌐 GPS georeferencing**: its state is shown (not georeferenced, points A and B, A, B and C, B estimated) and **🌐 Open georeferencing…** opens its window. For points A and B: **🔍 Search a point** or **📍 Click on map** fills in the position on the map, then you paste the GPS coordinates in Google Maps format (`48.856600, 2.352200`). Pick them **far** from each other. **Estimate B** deduces B from A, the scale and North: an estimate, to be checked in the Map view. The **📐 Point C (optional)**, far from the A-B line, corrects a distorted map (stretched assembly) for the Map view, the exports and Rescue Mode. **💾 Save calibration** / **🗑️ Clear**. Below the points, the window shows the **accuracy at the corners** of the saved calibration: “Exact projection” for any calibration made today; “Approximate projection, ± X m” for a map calibrated earlier (the old calculation drifts by 2 to 3 m on a 1 km map, up to 20 m on 6 km). The **Recalibrate to exact projection** button fixes that map: it first tells you how far the map and its objects will move, without touching the calibration points. Nothing changes until you confirm, and saving the same calibration again does not alter it. This georeferencing is used by the Map view, the KMZ, GPX, GeoJSON and GeoTIFF exports and GPX import. Saved here, it replaces the map's own on this device, right away (OpenStreetMap background, Rescue mode) and every time the map opens, and **🔄 Update the map** writes it into the new map; a map regenerated elsewhere with another calibration does not replace it (**Clear** to go back to the map's);
+  - **Surveyed reference points**: below georeferencing, opens the list of GPS positions recorded from popups (count in brackets), described in “📍 Surveyed reference points”;
+  - **📉 Levels: depth and height**: the window that sets the depth of each level and the height of its galleries (on a single-level map: **⛏️ Gallery depth and height**).
+- **Tracker**:
   - **🧭 Tracker start position**: X/Y, **🔍 Pick via a point** or **📍 Click on the map**. Changing the start restarts tracking from there (the current trail is cleared);
   - **Tracker settings**: opens the tracker settings window (steps, calibration, smart navigation, settings being tested), described in “⚙️ Tracker settings”. It also opens from the **⚙️ Settings** tile of the Tracker menu.
-- **🎨 Display** — **🎨 Background under the map** *(this map)*: black, white or neutral grey under the transparent parts of the map (default: the one the map suggests, otherwise per theme); the image export uses it; **⚪ Show circles at intersections** *(this map)*; **🕹️ Classic pad in the 3D view** *(this device only)*: on a phone, the ▲ ▼ ◀ ▶ ↶ ↷ buttons instead of the joystick; **🎤 Voice commands (BETA)** *(all maps)*: a 🎤 button to drive the app by voice, say “help” for the list of commands; available in French only: the button only appears when the app is in French. Your voice is recognised by your browser's service (Google, Apple), Internet required; switched off, nothing is sent. An option your browser does not support stays visible, greyed out, with the reason.
-- **🚀 Performance** *(this map)* — **🚀 ULTRA mode** for large maps that crash the phone (see “🔭 Going further”); on a multi-level map, **🏗️ Show every level at launch**.
-- **🧩 Optional features** — the same boxes as in ⚙️ Configuration (options, incognito mode). Privacy is set in ⚙️ Configuration on the home screen.
-- **🛠️ System & maintenance** — the map's **performance mode**, read-only.
-
-At the bottom, **↺ Default values** (after confirmation) puts this map back to its original values (scale, start, circles, North) and moves tracking back to the start. The tracker settings (steps, smart navigation) are not touched: they have their own button in the Tracker settings window. The home screen settings do not change.
+- **Display**:
+  - **🎨 Background under the map** *(this map)*: black, white or neutral grey under the transparent parts of the map (default: the one the map suggests, otherwise per theme); the image export uses it;
+  - **⚪ Show circles at intersections** *(this map)*;
+  - **📱 Keep screen on** *(all maps)*;
+  - **🕹️ Classic pad in the 3D view** *(this device only)*: on a phone, the ▲ ▼ ◀ ▶ ↶ ↷ buttons instead of the joystick;
+  - **🎤 Voice commands (BETA)** *(all maps)*: a 🎤 button to drive the app by voice, say “help” for the list of commands; available in French only: the button only appears when the app is in French. Your voice is recognised by your browser's service (Google, Apple), Internet required; switched off, nothing is sent. An option your browser does not support stays visible, greyed out, with the reason;
+  - **Enable presentation mode** (full screen with no interface; **F** key on PC; exit with **F**, **Esc** or the floating ✕).
+- **Options**:
+  - **🧩 Optional features** *(all maps)*: the same boxes as in ⚙️ Configuration;
+  - **🕵️ Incognito mode**. The rest of your privacy is set in ⚙️ Configuration on the home screen;
+  - **🏠 Set from the home screen** shows the ⚙️ Configuration settings read-only, with a button to go there (your session is kept).
+- **System**:
+  - **🚀 ULTRA mode** for large maps that crash the phone (see “🔭 Going further”); on a multi-level map, **🏗️ Show every level at launch**;
+  - the map's **performance mode**, read-only;
+  - **↺ Default values**, at the very bottom (after confirmation): puts this map back to its original values (scale, start, circles, North) and moves tracking back to the start. The tracker settings (steps, smart navigation) are not touched: they have their own button in the Tracker settings window. The home screen settings do not change.
 
 #### 🎯 Calibrating the scale
 
@@ -1821,7 +1833,7 @@ The file only contains the documentation, none of your data: you can share it. T
 
 On a phone, the system closes apps that use too much memory. At the next launch, a red window **“WARNING — ABRUPT SHUTDOWN DETECTED”** explains it. To keep it from happening again:
 - close other apps and unneeded tabs;
-- turn on **🚀 ULTRA mode** for this map (**⚙️ Settings → 🚀 Performance**);
+- turn on **🚀 ULTRA mode** for this map (**⚙️ Settings → System**);
 - export your session regularly;
 - if it keeps happening on the same map, the map must be **split when it is generated**: ask its creator.
 
@@ -1883,7 +1895,7 @@ This chapter gathers what you don't need every day: the **features that are off 
 
 ### 🧩 Optional features
 
-Four secondary features are **off by default**, to keep the app light. You turn them on in the home screen's **⚙️ Configuration**, group **🧩 Optional features**, or in **⚙️ Settings** once a map is open: it is the same setting, and it applies to **every map**.
+Four secondary features are **off by default**, to keep the app light. You turn them on in the home screen's **⚙️ Configuration**, **Options** tab, or in **⚙️ Settings** once a map is open: it is the same setting, and it applies to **every map**.
 
 | Option | What it adds |
 |---|---|
@@ -2290,7 +2302,7 @@ A very large image is **cut into tiles** when it loads, so as not to saturate me
 
 #### 🚀 Performance ULTRA mode
 
-If a large map still crashes or lags, open **⚙️ Settings** → **🚀 Performance**. **🚀 ULTRA mode (enables everything)** lightens everything that is not the image: paths, points, calculations. This setting applies **to the open map only**, on this device.
+If a large map still crashes or lags, open **⚙️ Settings** → **System**. **🚀 ULTRA mode (enables everything)** lightens everything that is not the image: paths, points, calculations. This setting applies **to the open map only**, on this device.
 
 | Option | Effect | Trade-off |
 |---|---|---|

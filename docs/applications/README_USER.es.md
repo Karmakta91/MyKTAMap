@@ -132,7 +132,7 @@ El autor puede difundir a toda la comunidad **alertas de seguridad**: incendio, 
 
 La app solo contacta con su propio sitio (carga, actualizaciones, alertas, prueba de conexión) y con OpenStreetMap, o el IGN si eliges uno de sus fondos, que proporciona el fondo de la **vista mapa** — activa por defecto, se desactiva en ⚙️ Configuración. Ese servicio ve por tanto las zonas que consultas, pero ningún dato de tus mapas. La herramienta **Subsuelo** contacta también con el BRGM y el IGN, pero solo cuando lanzas una búsqueda o pides una altitud o un corte del terreno; desde un plano, la zona enviada se amplía y se redondea. Dos casillas de ⚙️ Configuración cortan cada una su uso: **Fondos de mapa** y **Herramienta Subsuelo**.
 
-Para comprobarlo tú mismo: ⚙️ Configuración (pantalla de inicio) › **🔒 Privacidad y Auditoría**:
+Para comprobarlo tú mismo: ⚙️ Configuración (pantalla de inicio) › **Privacidad**:
 
 - **📋 Ver el registro de red** — todas las peticiones de la app en directo, y si envían datos; se puede copiar, exportar o vaciar. Si una petición envía datos, o aparece una dirección externa distinta de OpenStreetMap, el IGN (`data.geopf.fr`) o el BRGM (`geoservices.brgm.fr`, `data.geoscience.fr`) (toda dirección externa se muestra en rojo, incluidas estas), **avisa al autor**: Instagram **@karma_kta** o **contact@myktamap.fr**.
 - **📖 ¿Qué hace la app en la red?** — la lista de direcciones que la app puede contactar y cómo comprobarlo con tu navegador (F12, pestaña Red). La página de auditoría completa describe el estado actual; lo que cambió en cada versión está en su página «historial de versiones».
@@ -356,9 +356,9 @@ Un clic en los contadores de arriba abre el **panel de control** del mapa:
 ### 🗺️ Leer el mapa
 
 - **Pellizca** para hacer zoom, **arrastra** para moverte (o usa los botones **+** / **−** arriba a la izquierda).
-- **Girar dos dedos** hace pivotar el mapa (Mayús + rueda en un ordenador); el botón **norte**, abajo a la izquierda (encima de la brújula si está abierta), lo endereza. Una herramienta de dibujo, la medición o la recolocación lo enderezan; 🔃 Mapa orientado toma el control durante el seguimiento. Para impedirlo: ⚙️ Configuración de la pantalla de inicio › 🎨 Visualización › **Bloquear la rotación del mapa**.
+- **Girar dos dedos** hace pivotar el mapa (Mayús + rueda en un ordenador); el botón **norte**, abajo a la izquierda (encima de la brújula si está abierta), lo endereza. Una herramienta de dibujo, la medición o la recolocación lo enderezan; 🔃 Mapa orientado toma el control durante el seguimiento. Para impedirlo: ⚙️ Configuración de la pantalla de inicio › Mapa › **Bloquear la rotación del mapa**.
 - **Tocar un icono** abre la ficha del punto; **tocarlo dos veces** hace zoom sobre él (como el botón «Ir» de la ficha).
-- Los iconos se reducen al alejar el zoom para mantenerse a la escala del mapa, en el plano y también en los mapas OSM (Vista mapa y mapa de la pantalla de inicio). Para conservar un tamaño fijo: ⚙️ Configuración de la pantalla de inicio → 🎨 Visualización → «📐 Adaptar el tamaño de los iconos al zoom».
+- Los iconos se reducen al alejar el zoom para mantenerse a la escala del mapa, en el plano y también en los mapas OSM (Vista mapa y mapa de la pantalla de inicio). Para conservar un tamaño fijo: ⚙️ Configuración de la pantalla de inicio → Mapa → «📐 Adaptar el tamaño de los iconos al zoom».
 
 #### 🌐 Coordenadas GPS en las fichas
 
@@ -539,7 +539,7 @@ Tu nivel y los que están justo encima y debajo, a 40 m alrededor de ti por defe
 
 - **Abrir**: el **botón del cubo** de la barra derecha, justo debajo de **≡ Filtros**.
 - Un indicador espera mientras se abre (más tiempo la primera vez). Después sigue disponible sin conexión.
-- **Botón en gris**: ningún plano abierto, o plano sin escala (⚙️ Ajustes → 📐 Mapa: escala y geolocalización). Tocarlo explica por qué.
+- **Botón en gris**: ningún plano abierto, o plano sin escala (⚙️ Ajustes → Mapa). Tocarlo explica por qué.
 - Un navegador que no puede mostrar 3D lo indica al abrirla.
 - **Arriba**, una sola fila: **✕**, **≡** junto a él, **🚨**, **❓** (la ayuda de la vista 3D) y **⚙️**. Los mensajes de la app aparecen debajo de esta fila.
 - **El tracker no se mueve** mientras te desplazas en 3D, ni el nivel mostrado en el mapa.
@@ -555,7 +555,7 @@ Tu nivel y los que están justo encima y debajo, a 40 m alrededor de ti por defe
 - Desliza hacia arriba para avanzar, hacia abajo para retroceder, de lado para un paso lateral.
 - Más lejos, vas más rápido. Mantenido en el borde más de medio segundo, **corres**.
 - Arrastrar en la mitad derecha gira y levanta la vista.
-- ¿Prefieres el pad? ⚙️ Ajustes › 🎨 Visualización › **🕹️ Pad clásico en la vista 3D** (para este dispositivo).
+- ¿Prefieres el pad? ⚙️ Ajustes › Pantalla › **🕹️ Pad clásico en la vista 3D** (para este dispositivo).
 
 **En el ordenador**
 
@@ -600,7 +600,7 @@ Tu nivel y los que están justo encima y debajo, a 40 m alrededor de ti por defe
 - ✏️ Los paneles de los puntos siguen legibles incluso alejados; desde muy lejos, solo conservan su icono (como en el mapa), uno solo donde se superponen (peligro y favoritos primero), y el nombre vuelve al acercarte. Tocar un icono abre la ficha, a tamaño normal.
 - **Representación**: Mixto, Estructuras o Galería (ver más abajo). Guardada para este plano; por defecto, la elegida por el autor del plano en el Generador, si no Mixto.
 - **⛏️ Altura** de las galerías: el botón muestra la altura actual y abre **−** / **+**, de 1,5 a 20 m (de 0,1 en 0,1 m hasta 5 m, luego 0,5 m). En un plano con varios niveles, cada nivel tiene su altura: el botón abre la ventana **Niveles: profundidad y altura** (la misma que en ⚙️ Ajustes), encima de la vista; al cerrarla, la escena toma los nuevos valores.
-- ⛏️ Es la altura **del nivel mostrado**, la de ⚙️ Ajustes › 📉 Niveles, que ⛏️ Volumen explotado también propone. En un plano de un solo nivel, cambiarla aquí o en ⛏️ Volumen explotado cambia las demás; en un plano con varios niveles, solo se cambia en ⚙️ Ajustes. La escena se rehace en el sitio, sin moverte; al pasar a otro nivel (🪜, seguimiento), la vista toma la altura de ese nivel.
+- ⛏️ Es la altura **del nivel mostrado**, la de ⚙️ Ajustes › Mapa › 📉 Niveles, que ⛏️ Volumen explotado también propone. En un plano de un solo nivel, cambiarla aquí o en ⛏️ Volumen explotado cambia las demás; en un plano con varios niveles, solo se cambia en ⚙️ Ajustes. La escena se rehace en el sitio, sin moverte; al pasar a otro nivel (🪜, seguimiento), la vista toma la altura de ese nivel.
 - **Capturar**: guarda lo que ves como imagen PNG (sin los botones), para compartirla o insertarla en un informe; nombre `myktamap-vue3d-AAAAMMDD-HHMMSS.png`. En iPhone y iPad se abre la hoja para compartir (Guardar en Archivos, Mail, Mensajes…); en los demás, el archivo se descarga.
 - **Add-ons** (abajo, junto a **Capturar**, visible si hay al menos uno activado): lanza un juego basado en la vista 3D, como **Cavale**, un juego libre a pie o en coche por tus galerías (transeúntes, policía, coches). Antes de la partida, la casilla «Sangre» muestra u oculta la sangre. Al volante, en una pantalla táctil, mantén el dedo en el botón **Acelerar** (a la derecha) y dirige con el joystick (hacia abajo: frenar). Necesita un plano con estructuras y al menos 10 POI accesibles. Un interruptor por add-on en ⚙️ Configuración › Add-ons.
 
@@ -648,7 +648,7 @@ Tu nivel y los que están justo encima y debajo, a 40 m alrededor de ti por defe
 
 **🏛️ Estructuras**
 
-- Pilares, muros y frentes de explotación levantados a la altura de galería del nivel (⚙️ Ajustes › 📉 Niveles, o ⛏️ Volumen explotado en un plano de un solo nivel; si no 2 m).
+- Pilares, muros y frentes de explotación levantados a la altura de galería del nivel (⚙️ Ajustes › Mapa › 📉 Niveles, o ⛏️ Volumen explotado en un plano de un solo nivel; si no 2 m).
 - Zonas colmatadas hasta el techo, derrumbes en volumen (60 % de esa altura), excavados a lo largo de los trazados que los cruzan; zonas ⛔ inaccesibles, suelos elevados y rebajados a su altura.
 - **Agua a su profundidad**: la superficie queda al nivel del suelo y el fondo se excava debajo según la profundidad elegida en la ficha de la zona — Charco 0,15 m, Rodillas-muslos 0,6 m, Profunda 1,5 m (sin profundidad: un charco). Se baja a pie por una orilla en pendiente suave (más empinada en un agua corta) y se camina por el fondo; un agua muy corta es menos profunda que su nivel. Sobre el agua, el techo se queda a su altura. En agua profunda la cabeza pasa poco a poco bajo la superficie: vista bajo el agua, azulada, y la lámpara alcanza menos. Un agua **Inundada** tiene el techo rebajado hasta bajo la superficie (un sifón, incluso corta), de piedra mojada; se puede cruzar en 3D, pero el itinerario nunca la toma. El ajuste **Techo sobre el agua** de los ajustes de la vista 3D, guardado para este plano en este dispositivo, cambia este comportamiento: **Siempre** (el techo baja con el fondo de toda agua, se conserva la altura de la galería), **Solo Inundada** (por defecto, lo que se acaba de describir) o **Nunca** (ningún techo baja: un agua Inundada se llena hasta el techo, se pasa bajo el agua y desde la orilla se ve como un muro de agua). El Generador puede dar el valor por defecto de un plano. La superficie ondula y refleja tu lámpara mientras haya agua en pantalla. Bajo un nivel cercano, el fondo se detiene antes de perforarlo. En un **suelo rebajado**, el agua queda en el fondo del hueco: su superficie al nivel del suelo del hueco y su fondo excavado debajo; una pendiente del suelo rebajado sale del agua y forma su orilla. Un agua que desborda del hueco se corta en su borde: la parte de dentro queda en el fondo del hueco, la de fuera en el suelo de la galería, con el borde del hueco entre las dos. Un agua **Inundada** que desborda del hueco es la excepción: sigue siendo un solo sifón, con la superficie al nivel del suelo de la galería también dentro del hueco, el techo baja una sola vez y el borde del hueco queda bajo el agua. En un suelo en pendiente o un suelo elevado, el agua sigue siendo una lámina posada en el suelo. **Pendientes del agua**: en la burbuja de la zona de agua, la línea plegada **Pendientes (n)** y **Colocar una pendiente** funcionan como en un suelo rebajado: toca el borde por el que se entra y luego el punto donde la pendiente llega al fondo (**Sin fin**: la longitud de orilla habitual). Sin pendiente puesta, la orilla suave rodea toda el agua, como antes. En cuanto se pone una pendiente, solo las pendientes bajan con suavidad; todos los demás bordes son **a pico**: en 3D, ahí se cae al agua y se sale aupado, como por un borde recto de un suelo rebajado (o a pie por una pendiente). Unos galones que apuntan al fondo las muestran en el mapa; la leyenda los explica. El itinerario solo tiene en cuenta la profundidad del agua.
 - Trazados e itinerario en el suelo.
@@ -762,7 +762,7 @@ Dónde y cómo se dibuja un paso:
 - La vista la vuelve a dibujar en cuanto cambia (trazada desde 🚨 durante la vista 3D incluida).
 - **Guiado**: la **banda** del mapa se coloca bajo la fila de botones, con la misma indicación (« En ~20 m, gira a la derecha ») y la misma **✕**, que desactiva el guiado en todas partes, mapa incluido (la ficha 🪧 del menú del Tracker lo vuelve a activar). **Chevrones dorados** en el suelo muestran el camino hasta la próxima maniobra. **Tocar la indicación** abre la **Hoja de ruta** delante de la vista 3D, que sigue abierta.
 - En **seguimiento**, es la indicación de tu tracker. En **libre**, es una **vista previa** calculada desde donde estás en 3D (el guiado real sigue al tracker); si te apartas del trayecto en libre, el itinerario se recalcula solo desde tu lugar en 3D, sin mover el tracker (al cerrar la vista, **📍 ¿Estoy aquí?** decide si se queda: ver más arriba), y en seguimiento la banda ofrece, como en el mapa, **Recalcular desde aquí**, **Estoy aquí** o **Ignorar**. Sin anuncios de voz.
-- **⚪ Círculos en las intersecciones**: si la opción está marcada para este plano (⚙️ Ajustes › 🎨 Visualización), los círculos del mapa también se colocan en el suelo en 3D, de su color, en el nivel mostrado.
+- **⚪ Círculos en las intersecciones**: si la opción está marcada para este plano (⚙️ Ajustes › Pantalla), los círculos del mapa también se colocan en el suelo en 3D, de su color, en el nivel mostrado.
 
 #### ▶️ Sobrevolar el itinerario
 
@@ -827,7 +827,7 @@ Para preparar una salida: la vista recorre el itinerario por ti, como si lo cami
 
 ### ⚙️ Ajustes del tracker
 
-La ficha **⚙️ Ajustes** del menú Tracker abre la ventana **Ajustes del tracker**. También se llega por **⚙️ Ajustes → 📍 Navegación y tracker → Ajustes del tracker**, y desde la vista 3D sin salir de ella: la ventana se abre delante.
+La ficha **⚙️ Ajustes** del menú Tracker abre la ventana **Ajustes del tracker**. También se llega por **⚙️ Ajustes → Tracker → Ajustes del tracker**, y desde la vista 3D sin salir de ella: la ventana se abre delante.
 
 Arriba, **Repetir la guía** vuelve a lanzar los primeros pasos con el tracker (ventana cerrada, panel en el mapa).
 
@@ -848,9 +848,9 @@ Abajo, **Valores por defecto** (tras confirmación) solo devuelve lo que la vent
 - **Brújula** *(este dispositivo)* — la calibración de la brújula descrita en «🧭 Brújula», con el rumbo mostrado en directo y su propio **Restablecer**. No viaja con tu perfil: el error es el de la brújula de este dispositivo.
 - **En pruebas** *(todos tus mapas, desmarcados al principio)* — **Nuevo conteo de pasos** (menos pasos contados en parado, una misma sensibilidad para todos los ritmos; el tracker arranca en el tercer paso de una marcha y recupera los dos primeros), **Avanzar a lo largo de la galería** (con la navegación inteligente, la distancia ya no depende de cómo sujetes el teléfono), **Adaptar la longitud del paso a mi cadencia**. **Aviso**: la primera vez que marcas uno, una ventana recuerda que están en desarrollo, sin ninguna opinión del terreno: mantén una mirada crítica sobre lo que indica el tracker, y activa si quieres el 🛠️ Modo Desarrollador y sus registros detallados para comunicar un problema.
 
-La **🧭 Posición inicial del tracker** (propia de este mapa) sigue en **⚙️ Ajustes → 📍 Navegación y tracker**: introduce X / Y, o usa **🔍 Elegir mediante un punto** (búsqueda por nombre, identificador o tag) o **📍 Hacer clic en el mapa**.
+La **🧭 Posición inicial del tracker** (propia de este mapa) sigue en **⚙️ Ajustes → Tracker**: introduce X / Y, o usa **🔍 Elegir mediante un punto** (búsqueda por nombre, identificador o tag) o **📍 Hacer clic en el mapa**.
 
-Todo depende de la **escala** del mapa (⚙️ Ajustes → 📐 Mapa: escala y geolocalización, botón 🎯 para calcularla a partir de una medición real): compruébala primero.
+Todo depende de la **escala** del mapa (⚙️ Ajustes → Mapa, botón 🎯 para calcularla a partir de una medición real): compruébala primero.
 
 ---
 
@@ -986,7 +986,7 @@ Por defecto, el trayecto solo cruza una frontera (tu mapa y el mapa de llegada).
 
 ## 🌍 Vista mapa
 
-La Vista mapa coloca tus mapas **georreferenciados** sobre el mapa de OpenStreetMap, con sus puntos, trazados, zonas y estructuras, en tus colores de leyenda. Está **activa por defecto**: el fondo de mapa procede de OpenStreetMap, que por tanto ve las zonas que miras; ningún dato de tus mapas sale del dispositivo. Para desactivarla: ⚙️ Configuración → 🔒 Privacidad y Auditoría → desmarca **Fondos de mapa**.
+La Vista mapa coloca tus mapas **georreferenciados** sobre el mapa de OpenStreetMap, con sus puntos, trazados, zonas y estructuras, en tus colores de leyenda. Está **activa por defecto**: el fondo de mapa procede de OpenStreetMap, que por tanto ve las zonas que miras; ningún dato de tus mapas sale del dispositivo. Para desactivarla: ⚙️ Configuración → Privacidad → desmarca **Fondos de mapa**.
 
 - **En la pantalla de inicio**, el widget **🌍 Vista mapa**; su botón **⛶** abre el modo OSM a pantalla completa.
 - **Ficha de un punto del mapa de inicio**: tocar un punto muestra su descripción completa, su etiqueta y su nivel, su posición GPS y sus fotos (las tomadas o añadidas en este dispositivo; las fotos incluidas en el archivo de un plano solo aparecen una vez abierto ese plano por primera vez). **Abrir el plano en este punto** abre el plano centrado en él, en su nivel, con su ficha abierta. En el teléfono, se abre en una ventana como la ficha del plano (casilla **Abrir las fichas en una ventana**).
@@ -1011,7 +1011,7 @@ El fondo gira con el mapa orientado y se desactiva cada vez que se abre un mapa 
 
 **📏 Medir**: en modo OSM, la herramienta de medición da una distancia y una superficie; no dependen de ninguna calibración del mapa.
 
-**🧭 Girar el mapa**: en la ventana Vista mapa (Modo Rescate) y en el mapa de la pantalla de inicio, gira dos dedos sobre el mapa (Mayús + rueda en un ordenador); el botón **norte**, abajo a la izquierda del mapa, lo endereza. La ventana siempre se vuelve a abrir con el norte arriba, y el mapa de la pantalla de inicio también cuando vuelves a ella; elegir otro mapa en su lista conserva el ángulo. En la pantalla de inicio, un solo dedo sigue moviendo el mapa: para desplazar la página, pon el dedo al lado. Para impedirlo: ⚙️ Configuración de la pantalla de inicio › 🎨 Visualización › **Bloquear la rotación del mapa**.
+**🧭 Girar el mapa**: en la ventana Vista mapa (Modo Rescate) y en el mapa de la pantalla de inicio, gira dos dedos sobre el mapa (Mayús + rueda en un ordenador); el botón **norte**, abajo a la izquierda del mapa, lo endereza. La ventana siempre se vuelve a abrir con el norte arriba, y el mapa de la pantalla de inicio también cuando vuelves a ella; elegir otro mapa en su lista conserva el ángulo. En la pantalla de inicio, un solo dedo sigue moviendo el mapa: para desplazar la página, pon el dedo al lado. Para impedirlo: ⚙️ Configuración de la pantalla de inicio › Mapa › **Bloquear la rotación del mapa**.
 
 **🎯 Coordenadas de superficie**: un clic en el mapa da la latitud y la longitud del punto situado justo encima, con un botón Copiar — es lo que se transmite a un equipo que llega por la superficie. Su exactitud depende de la calibración del mapa.
 
@@ -1040,11 +1040,11 @@ La herramienta **Subsuelo** muestra lo que las bases públicas del BRGM conocen 
 - **Canteras, cavidades y movimientos del terreno en el corte**: vienen de una búsqueda; sin ella, el corte lo dice y propone **Buscar alrededor de la línea** (pestaña **Ajustes**). Su icono se coloca en el suelo, nunca en profundidad: el BRGM no la da. Desmarca una capa: desaparece del mapa y del corte.
 - **Ver el corte en 3D**: en un plano georreferenciado con las profundidades introducidas, **Ver en 3D** en el corte abre un bloque de terreno, que puedes cortar a lo largo de la línea A-B, con tus galerías, estructuras (pilares, frentes, muros) y zonas (relleno, agua, derrumbe…) debajo y los sondeos en columnas (del lado abierto, solo los cercanos al corte, a la distancia que elegiste). Un dedo lo gira, dos dedos lo mueven y lo amplían; la flecha de abajo a la derecha vuelve a la vista inicial. Toca una galería, un pilar o una zona: se muestran su nombre o su nivel y el espesor aproximado de terreno encima. Los tipos y capas ocultos en el mapa tampoco se dibujan aquí. El bloque se abre **entero**, con el terreno semitransparente y las alturas exageradas 2 veces (está escrito arriba a la derecha). Tres pestañas debajo, sin cambiar el tamaño del bloque. **Corte A → B**: el corte de perfil y el cursor que lo mueve; con el bloque entero, muestra la línea A-B; una vez movido, la casilla **Abrir en el corte** quita o devuelve el terreno de delante. **Aspecto**: **transparencia** del terreno, **alturas** (×1: proporciones reales) y **Foto aérea** en lugar del relieve sombreado. **Info**: gestos, límites y fuentes. La flecha a la derecha de las pestañas las pliega. La app pide al IGN el relieve de un rectángulo ampliado y redondeado, nunca el lugar de tus galerías: unos 4 MB, escritos junto al botón antes del envío; una barra sigue lo que llega. Si el BRGM no ha respondido, el bloque se abre sin sondeos y lo dice. ⚠️ Los niveles se colocan en plano, a la profundidad introducida: los espesores son aproximados, nunca juzgues con ellos la solidez del terreno. Si falta una profundidad, la escala o el punto de medida, una frase lo dice en lugar del botón.
 - **Las capas del subsuelo**: un color y un número por formación (nombres franceses: Calcaire grossier, Argile plastique…), de la más joven a la más antigua en la leyenda. Toca una capa de un sondeo para leer sus profundidades y lo que encontró el sondeo (en francés); las dos flechas pasan a la capa vecina. Un vacío o una cantera señalados por el sondeo aparecen cuadriculados. Entre dos sondeos, las capas pálidas de límites discontinuos son **supuestas**: la casilla **Capas supuestas entre los sondeos** las oculta. La app sabe ordenar las formaciones de la región de París; en otros lugares, las capas quedan rayadas, con su texto. En ciudad, un corte puede recibir hasta unos treinta MB.
-- **Tus galerías en el corte**: en un mapa georreferenciado, introduce la profundidad de tus niveles (⚙️ Ajustes → **Niveles: profundidad y altura**, o **Profundidad y altura de las galerías** en un mapa de un solo nivel) y luego toca una sola vez el lugar del mapa donde se mide (el pozo, la entrada). El corte coloca tus galerías debajo y dice cuánto terreno hay encima. Ese punto se queda en tu dispositivo y se cambia cuando quieras.
+- **Tus galerías en el corte**: en un mapa georreferenciado, introduce la profundidad de tus niveles (⚙️ Ajustes → **Mapa → Niveles: profundidad y altura**, o **Profundidad y altura de las galerías** en un mapa de un solo nivel) y luego toca una sola vez el lugar del mapa donde se mide (el pozo, la entrada). El corte coloca tus galerías debajo y dice cuánto terreno hay encima. Ese punto se queda en tu dispositivo y se cambia cuando quieras.
 - **Lo que el corte no dice**: una falla, un hundimiento o una cantera entre dos sondeos no aparece. Prueba en París: una capa supuesta está a 2 m de la real la mayoría de las veces, a veces a más de 8 m. Tus galerías son planas, según la profundidad introducida. Nunca sirve para juzgar la solidez del terreno.
 - **Bajo tierra**: el botón de guardar de la banda conserva la zona en el dispositivo; se vuelve a leer sin conexión.
 
-⚠️ Estos datos son indicativos e incompletos: ningún punto no significa ningún peligro. No dan ningún derecho de acceso ni sirven para decidir un descenso. Para desactivar la herramienta: ⚙️ Configuración → 🔒 Privacidad y Auditoría → **Herramienta Subsuelo**.
+⚠️ Estos datos son indicativos e incompletos: ningún punto no significa ningún peligro. No dan ningún derecho de acceso ni sirven para decidir un descenso. Para desactivar la herramienta: ⚙️ Configuración → Privacidad → **Herramienta Subsuelo**.
 
 ---
 
@@ -1393,7 +1393,7 @@ En el grupo **📐 Medición**, **⛏️ Volumen explotado** calcula lo que se e
 - la **superficie del sector**;
 - los **pilares descontados**: superficie y número. Cuentan los pilares, los muros y las estructuras personalizadas cerradas, las tuyas y las de las capas de datos (incluso ocultas), recortados en el borde del sector. Los frentes de explotación y los muros en línea no cuentan;
 - la **superficie explotada** (sector menos pilares) y la **tasa de extracción** (explotada ÷ sector);
-- el **volumen explotado**: superficie explotada × **altura media de galería**, que se escribe en la ventana (al principio la del nivel, si no 2 m; recalculada al instante). En un plano de un solo nivel, se guarda para el plano; en un plano con varios niveles, solo sirve para el cálculo: la altura de cada nivel se ajusta en ⚙️ Ajustes › Niveles: profundidad y altura, y una frase lo recuerda bajo el campo;
+- el **volumen explotado**: superficie explotada × **altura media de galería**, que se escribe en la ventana (al principio la del nivel, si no 2 m; recalculada al instante). En un plano de un solo nivel, se guarda para el plano; en un plano con varios niveles, solo sirve para el cálculo: la altura de cada nivel se ajusta en ⚙️ Ajustes › Mapa › Niveles: profundidad y altura, y una frase lo recuerda bajo el campo;
 - la superficie **colmatada** (zonas «Colmatado» dentro del vacío del sector) en m² y m³, y el **vacío actual** (explotado menos colmatado);
 - si el sector los tiene, el **relleno** (suelo elevado), la **masa sin explotar** y el **suelo rebajado** (superficie y volumen), cada uno en su línea. Un suelo elevado o rebajado cuenta según su parte de la altura (¼, ½, ¾…), como si sus bordes fueran verticales (el talud se desprecia, la ventana lo recuerda). Un **relleno** se quita del vacío pero sigue en el volumen explotado (la roca sí se extrajo). Una **masa sin explotar** se quita del volumen explotado **y** del vacío. Un **suelo rebajado** se añade a ambos. Donde un suelo elevado se superpone a un Colmatado, solo cuenta el Colmatado; donde una masa sin explotar se superpone a un relleno, prevalece. Las superficies (sector, explotada, tasa) no cambian.
 
@@ -1466,7 +1466,7 @@ marcar varios niveles: sigue siendo una salida.
 
 En un plano de **un solo nivel**, este bloque se llama **⛏️ Profundidad y altura de las galerías** (botón «Ajustar la profundidad y la altura»), con dos campos: el **suelo** de las galerías bajo la superficie, negativo (-20 para 20 m), y su **altura**. El suelo es opcional: déjalo vacío si no lo conoces. Solo lo usa la herramienta Subsuelo (corte del terreno, sondeos); el itinerario, la vista 3D y las exportaciones no cambian.
 
-Cada columna se explica debajo de la tabla. Cada nivel tiene sus cifras, en metros, que se ajustan en **⚙️ Ajustes › 📐 Mapa › 📉 Niveles: profundidad y altura** (o abajo en la ventana de la pastilla **Niv X**):
+Cada columna se explica debajo de la tabla. Cada nivel tiene sus cifras, en metros, que se ajustan en **⚙️ Ajustes › Mapa › 📉 Niveles: profundidad y altura** (o abajo en la ventana de la pastilla **Niv X**):
 
 - **Suelo**: su profundidad bajo la superficie, en metros (negativo hacia abajo). Vacío = sin indicar; **Sin** = un nivel que no es una planta (un levantamiento antiguo colocado encima, por ejemplo).
 - **Altura**: la altura de sus galerías (si no, 2 m). La vista 3D y ⛏️ Volumen explotado la usan.
@@ -1728,57 +1728,69 @@ Al abrir la ficha, la app comprueba si el servidor ha cambiado: **⚠️ Actuali
 
 ### ⚙️ Configuración (inicio) — toda la app
 
-El botón **⚙️** arriba en la pantalla de inicio abre **⚙️ Configuración**: los ajustes que valen para **todos tus mapas**. Cada sección se pliega tocando su título (en el teléfono, solo la primera empieza abierta); tu elección se conserva.
+El botón **⚙️** arriba en la pantalla de inicio abre **⚙️ Configuración**: los ajustes que valen para **todos tus mapas**, ordenados en cinco pestañas — abajo en la ventana en el teléfono, a la izquierda en la tableta, el ordenador y el teléfono en horizontal. La ventana se vuelve a abrir en la última pestaña vista, mientras la app siga abierta.
 
-- **🌍 Aplicación** — el **idioma**: Français, English, Español. Se aplica al momento, guía y tutorial incluidos; la bandera de la ventana 📖 Documentación cambia solo el idioma de la guía. También se elige en la pantalla de desbloqueo, y se conserva en modo incógnito.
-- **🎨 Visualización**:
-  - **📐 Adaptar el tamaño de los iconos al zoom** (activado por defecto): en el plano, y también en la Vista mapa y el mapa OSM de la pantalla de inicio;
+- **Pantalla**:
+  - **Idioma**: Français, English, Español. Se aplica al momento, guía y tutorial incluidos; la bandera de la ventana 📖 Documentación cambia solo el idioma de la guía. También se elige en la pantalla de desbloqueo, y se conserva en modo incógnito;
+  - **☀️ Tema claro**;
+  - **📱 Mantener la pantalla encendida** mientras la app está abierta. El tracker también propone activarlo al arrancar;
   - **❓ Botón de ayuda en las ventanas** (activado): un ❓ en el título de las ventanas que tienen página de ayuda, que abre directamente la página correcta;
   - **🔔 Notificaciones**: **Todas**, **Esenciales** (por defecto: ya no hay mensajes que confirman un gesto que acabas de hacer) o **Silencio** (solo lo importante: batería baja, sensor denegado, errores). Las alertas del servidor y las ventanas que esperan una decisión nunca se silencian;
+  - **🪟 Anclar los paneles de herramientas a su botón**: los paneles Trazados, Zonas y Estructuras se abren junto a su botón en lugar de centrados (cómodo en pantalla grande, desaconsejado en el teléfono);
+  - **Abrir las fichas en una ventana**: la ficha de un punto, un trazado, una zona o una estructura se abre en una ventana en el centro de la pantalla, como la del Tracker, con la app difuminada detrás, en lugar de una burbuja en el mapa; se desplaza dentro de la ventana, los mismos botones funcionan, **✕**, Esc o tocar fuera la cierra, y el mapa no se mueve detrás. Mientras no la toques, sigue al dispositivo: marcada en un teléfono (pantalla táctil de menos de 900 px de ancho), desmarcada en un ordenador o una tableta en horizontal; tu elección se guarda en este dispositivo.
+- **Mapa**:
+  - **📐 Adaptar el tamaño de los iconos al zoom** (activado por defecto): en el plano, y también en la Vista mapa y el mapa OSM de la pantalla de inicio;
+  - **Grosor de las líneas**: un control deslizante de ×0,75 a ×2 (×1 al principio) engrosa o afina los trazados, los frentes de explotación, los muros en línea, los arcos de sostenimiento y el itinerario, en el plano, el widget OSM de la pantalla de inicio y la Vista mapa, además del afinado al alejar; los contornos de los pilares y las exportaciones PNG, PDF y KMZ no cambian. Ajuste de este dispositivo, nunca exportado;
   - **➕ Botones de zoom +/− en los mapas y en 3D**: muestra los botones + y − en el plano, el widget OSM de la pantalla de inicio y la vista mapa, y en la vista de edición de la 🧊 Vista 3D los botones + / − y ▲ ▼ (inclinación). Desactivado por defecto: se hace zoom con los dedos (pellizcar), la rueda del ratón o el teclado; el ⌖ de la 3D se queda;
   - **Bloquear la rotación del mapa**: dos dedos y Mayús + rueda ya no giran el mapa del plano, el widget OSM de la pantalla de inicio ni la vista mapa; al activarla, los mapas abiertos vuelven a quedar rectos. Útil en dispositivos lentos. Desactivado por defecto. El 🔃 Plano orientado del seguimiento sigue girando, y la 🧊 Vista 3D conserva sus gestos;
-  - **Abrir las fichas en una ventana**: la ficha de un punto, un trazado, una zona o una estructura se abre en una ventana en el centro de la pantalla, como la del Tracker, con la app difuminada detrás, en lugar de una burbuja en el mapa; se desplaza dentro de la ventana, los mismos botones funcionan, **✕**, Esc o tocar fuera la cierra, y el mapa no se mueve detrás. Mientras no la toques, sigue al dispositivo: marcada en un teléfono (pantalla táctil de menos de 900 px de ancho), desmarcada en un ordenador o una tableta en horizontal; tu elección se guarda en este dispositivo;
-  - **Grosor de las líneas**: un control deslizante de ×0,75 a ×2 (×1 al principio) engrosa o afina los trazados, los frentes de explotación, los muros en línea, los arcos de sostenimiento y el itinerario, en el plano, el widget OSM de la pantalla de inicio y la Vista mapa, además del afinado al alejar; los contornos de los pilares y las exportaciones PNG, PDF y KMZ no cambian. Ajuste de este dispositivo, nunca exportado;
-  - **🪟 Anclar los paneles de herramientas a su botón**: los paneles Trazados, Zonas y Estructuras se abren junto a su botón en lugar de centrados (cómodo en pantalla grande, desaconsejado en el teléfono);
-  - **🧲 Imantación al dibujar** y su distancia: un clic cerca de un punto existente se engancha a él, para que tus galerías se unan de verdad;
-  - **☀️ Tema claro**;
-  - **📱 Mantener la pantalla encendida** mientras la app está abierta. El tracker también propone activarlo al arrancar.
-- **🧩 Funciones opcionales** — Replay, mapa de calor, batería y vibración, todas desactivadas por defecto: ver «🔭 Para ir más lejos». Aquí está también el **🕵️ Modo incógnito**: abre una ventana nueva donde no se guarda nada (no disponible en una instalación conectada a una base de datos, cuyo servidor registra lo que haces).
-- **🔒 Privacidad y seguridad**:
+  - **🧲 Imantación al dibujar** y su distancia: un clic cerca de un punto existente se engancha a él, para que tus galerías se unan de verdad.
+- **Opciones**:
+  - **Replay**, **mapa de calor**, **batería** y **vibración**, todas desactivadas por defecto: ver «🔭 Para ir más lejos»;
   - **📔 Llevar un cuaderno de mis salidas** (activado, ver «📔 Mi cuaderno»);
   - **💾 Memorizar el mapa en la app en la primera carga** (activado);
+  - **📚 Mapas del sitio**: **🚫 No cargar los mapas del sitio al arrancar**, si solo usas tus propios mapas (tras recargar, desaparecen de la lista y de las estadísticas);
+  - **Complementos**: los módulos incluidos en la app, que se abren desde la vista 3D. Desmarca uno para quitarlo de la lista en este dispositivo.
+- **Privacidad**:
+  - **🕵️ Modo incógnito**: abre una ventana nueva donde no se guarda nada (no disponible en una instalación conectada a una base de datos, cuyo servidor registra lo que haces);
   - **🔐 Código de acceso local** (PIN, Face ID): ver «🔭 Para ir más lejos»;
-  - **🔒 Privacidad y Auditoría**: **📋 Ver el registro de red**, **📖 ¿Qué hace la app en la red?** y la casilla **Fondos de mapa** (ver «🔴 Advertencias importantes») — la app no envía ninguno de tus datos; los únicos sitios externos que contacta son los del fondo de la Vista mapa (OpenStreetMap, o el IGN), que esta casilla desactiva, y los de la herramienta Subsuelo, que tiene su propia casilla, **Herramienta Subsuelo**;
-  - **📚 Mapas del sitio**: **🚫 No cargar los mapas del sitio al arrancar**, si solo usas tus propios mapas (tras recargar, desaparecen de la lista y de las estadísticas).
-- **Complementos**: los módulos incluidos en la app, que se abren desde la vista 3D. Desmarca uno para quitarlo de la lista en este dispositivo.
-- **🛠️ Sistema y mantenimiento**:
+  - **🔒 Privacidad y Auditoría**: **📋 Ver el registro de red**, **📖 ¿Qué hace la app en la red?** y la casilla **Fondos de mapa** (ver «🔴 Advertencias importantes») — la app no envía ninguno de tus datos; los únicos sitios externos que contacta son los del fondo de la Vista mapa (OpenStreetMap, o el IGN), que esta casilla desactiva, y los de la herramienta Subsuelo, que tiene su propia casilla, **Herramienta Subsuelo**.
+- **Sistema**:
   - **🛠️ Modo Desarrollador**: registros detallados para copiar al informar de un problema, y herramientas técnicas — ver «🔭 Para ir más lejos»;
   - **📊 Ver el estado de memoria**: lo que ocupa la app en tu dispositivo, incluido el indicador del **almacenamiento local** (unos 5 MB por sitio según el navegador; lleno, un ajuste cambiado solo vale hasta cerrar la app, un acceso a Internet nunca elegido queda apagado, y el indicador dice qué liberar), con **📋 Copiar el informe** para señalar un problema;
   - **🔧 Resolución de problemas**: una ventana que ordena, de lo más suave a lo más radical, **🔄 Forzar la actualización**, **🔧 Abrir la herramienta Kill SW** (SW = *Service Worker*, la parte de la app que la guarda para usarla sin conexión) y **💥 Reiniciar todo** — ver «🔧 En caso de problema».
 
 ### ⚙️ Ajustes (en modo mapa) — este mapa
 
-El botón **⚙️ Ajustes** de la barra lateral abre los ajustes del **mapa abierto**. Cada grupo indica su alcance — **📍 este mapa** o **🌍 todos los mapas** — y se pliega con un toque en su título.
+El botón **⚙️ Ajustes** de la barra lateral abre los ajustes del **mapa abierto**, ordenados en cinco pestañas como ⚙️ Configuración. Cada bloque o casilla indica su alcance: **📍 este mapa**, **🌍 todos los mapas**, o solo este dispositivo.
 
 #### ✓ Todo se guarda en cuanto lo cambias
 
-Sin botón Aplicar: cada campo se guarda al momento (un destello verde lo confirma). Un valor fuera de límites se pone en rojo, el mensaje da los límites y el valor anterior se mantiene. **Esc**, **✕** o **Cerrar**: no se pierde nada.
+Sin botón Aplicar: cada campo se guarda al momento (un destello verde lo confirma). Un valor fuera de límites se pone en rojo, el mensaje da los límites y el valor anterior se mantiene. Ciérrala cuando quieras (**✕**, **Esc** o un toque fuera): no se pierde nada.
 
-- **🌍 Aplicación** — **Activar el modo presentación** (pantalla completa sin interfaz; tecla **F** en PC; salida con **F**, **Esc** o la ✕ flotante). **🏠 Ajustados desde el inicio** muestra en modo lectura los ajustes de ⚙️ Configuración, con un botón para ir allí (tu sesión se conserva).
-- **📐 Mapa: escala y geolocalización** *(este mapa)*:
+- **Mapa**:
   - **Escala**, con **🎯** para calibrarla (ver más abajo);
   - **🧭 Calibración del Norte**, si la parte superior del mapa no es el Norte: un ángulo, o **📐 Calibrar (2 clics)** (Sur y luego Norte en el mapa), **↺ Restablecer** para volver a 0. La brújula siempre muestra el Norte verdadero;
-  - **🌐 Georreferenciación GPS**: se muestra su estado (no georreferenciado, puntos A y B, A, B y C, B estimado) y **🌐 Abrir la georreferenciación…** abre su ventana. Para los puntos A y B: **🔍 Buscar un punto** o **📍 Haz clic en el mapa** rellena la posición en el mapa, y luego pegas las coordenadas GPS en formato Google Maps (`48.856600, 2.352200`). Elígelos **alejados** entre sí. **Estimar B** deduce B a partir de A, la escala y el Norte: una estimación, que hay que comprobar en la Vista mapa. El **📐 Punto C (opcional)**, lejos de la línea A-B, corrige un mapa deformado (ensamblaje estirado) para la Vista mapa, las exportaciones y el Modo Rescate. **💾 Guardar la calibración** / **🗑️ Borrar**. Debajo de los puntos, la ventana indica la **precisión en las esquinas** de la calibración guardada: «Proyección exacta» para cualquier calibración hecha hoy; «Proyección aproximada, ± X m» para un mapa calibrado antes (el cálculo antiguo se desvía de 2 a 3 m en un mapa de 1 km, hasta 20 m en 6 km). El botón **Recalibrar con proyección exacta** corrige ese mapa: primero indica cuánto se moverán el mapa y sus objetos, sin tocar los puntos de calibración. Nada cambia hasta que lo confirmes, y volver a guardar la misma calibración no la modifica. Esta georreferenciación sirve para la Vista mapa, las exportaciones KMZ, GPX, GeoJSON y GeoTIFF y la importación GPX. Guardada aquí, sustituye a la del plano en este dispositivo, al momento (fondo OpenStreetMap, Modo Rescate) y en cada apertura, y **🔄 Actualizar el mapa** la escribe en el nuevo plano; un plano regenerado en otro sitio con otro calibrado no la sustituye (**Borrar** para volver a la del plano).
-  - **Puntos de referencia medidos**: debajo de la georreferenciación, abre la lista de posiciones GPS registradas desde las fichas (número entre paréntesis), descrita en «📍 Puntos de referencia medidos».
-- **📍 Navegación y tracker** *(este mapa)*:
+  - **🌐 Georreferenciación GPS**: se muestra su estado (no georreferenciado, puntos A y B, A, B y C, B estimado) y **🌐 Abrir la georreferenciación…** abre su ventana. Para los puntos A y B: **🔍 Buscar un punto** o **📍 Haz clic en el mapa** rellena la posición en el mapa, y luego pegas las coordenadas GPS en formato Google Maps (`48.856600, 2.352200`). Elígelos **alejados** entre sí. **Estimar B** deduce B a partir de A, la escala y el Norte: una estimación, que hay que comprobar en la Vista mapa. El **📐 Punto C (opcional)**, lejos de la línea A-B, corrige un mapa deformado (ensamblaje estirado) para la Vista mapa, las exportaciones y el Modo Rescate. **💾 Guardar la calibración** / **🗑️ Borrar**. Debajo de los puntos, la ventana indica la **precisión en las esquinas** de la calibración guardada: «Proyección exacta» para cualquier calibración hecha hoy; «Proyección aproximada, ± X m» para un mapa calibrado antes (el cálculo antiguo se desvía de 2 a 3 m en un mapa de 1 km, hasta 20 m en 6 km). El botón **Recalibrar con proyección exacta** corrige ese mapa: primero indica cuánto se moverán el mapa y sus objetos, sin tocar los puntos de calibración. Nada cambia hasta que lo confirmes, y volver a guardar la misma calibración no la modifica. Esta georreferenciación sirve para la Vista mapa, las exportaciones KMZ, GPX, GeoJSON y GeoTIFF y la importación GPX. Guardada aquí, sustituye a la del plano en este dispositivo, al momento (fondo OpenStreetMap, Modo Rescate) y en cada apertura, y **🔄 Actualizar el mapa** la escribe en el nuevo plano; un plano regenerado en otro sitio con otro calibrado no la sustituye (**Borrar** para volver a la del plano);
+  - **Puntos de referencia medidos**: debajo de la georreferenciación, abre la lista de posiciones GPS registradas desde las fichas (número entre paréntesis), descrita en «📍 Puntos de referencia medidos»;
+  - **📉 Niveles: profundidad y altura**: la ventana que ajusta la profundidad de cada nivel y la altura de sus galerías (en un mapa de un solo nivel: **⛏️ Profundidad y altura de las galerías**).
+- **Tracker**:
   - **🧭 Posición inicial del tracker**: X/Y, **🔍 Elegir mediante un punto** o **📍 Hacer clic en el mapa**. Cambiar el inicio hace que el seguimiento vuelva a empezar desde ahí (el recorrido en curso se borra);
   - **Ajustes del tracker**: abre la ventana de los ajustes del tracker (pasos, calibración, navegación inteligente, ajustes en pruebas), descrita en «⚙️ Ajustes del tracker». También se abre con la ficha **⚙️ Ajustes** del menú Tracker.
-- **🎨 Visualización** — **🎨 Fondo bajo el mapa** *(este mapa)*: negro, blanco o gris neutro bajo las partes transparentes del mapa (por defecto: el que recomienda el mapa, si no según el tema); la exportación de imagen lo usa; **⚪ Mostrar círculos en las intersecciones** *(este mapa)*; **🕹️ Pad clásico en la vista 3D** *(solo este dispositivo)*: en el teléfono, los botones ▲ ▼ ◀ ▶ ↶ ↷ en lugar del joystick; **🎤 Comandos de voz (BETA)** *(todos los mapas)*: un botón 🎤 para manejar la app con la voz, di «ayuda» para la lista de comandos; disponible solo en francés: el botón solo aparece si la app está en francés. Tu voz la reconoce el servicio de tu navegador (Google, Apple), requiere Internet; apagado, no se envía nada. Una opción que tu navegador no admite sigue visible, en gris, con el motivo.
-- **🚀 Rendimiento** *(este mapa)* — el **🚀 Modo ULTRA** para los mapas grandes que hacen fallar el teléfono (ver «🔭 Para ir más lejos»); en un mapa multinivel, **🏗️ Mostrar todos los niveles al iniciar**.
-- **🧩 Funciones opcionales** — las mismas casillas que en ⚙️ Configuración (opciones, modo incógnito). La privacidad se ajusta en ⚙️ Configuración de la pantalla de inicio.
-- **🛠️ Sistema y mantenimiento** — el **modo rendimiento** del mapa, en modo lectura.
-
-Abajo, **↺ Valores por defecto** (tras confirmación) devuelve este mapa a sus valores de origen (escala, inicio, círculos, Norte) y vuelve a colocar el seguimiento en el inicio. Los ajustes del tracker (pasos, navegación inteligente) no se tocan: tienen su propio botón en la ventana Ajustes del tracker. Los ajustes de la pantalla de inicio no cambian.
+- **Pantalla**:
+  - **🎨 Fondo bajo el mapa** *(este mapa)*: negro, blanco o gris neutro bajo las partes transparentes del mapa (por defecto: el que recomienda el mapa, si no según el tema); la exportación de imagen lo usa;
+  - **⚪ Mostrar círculos en las intersecciones** *(este mapa)*;
+  - **📱 Mantener la pantalla encendida** *(todos los mapas)*;
+  - **🕹️ Pad clásico en la vista 3D** *(solo este dispositivo)*: en el teléfono, los botones ▲ ▼ ◀ ▶ ↶ ↷ en lugar del joystick;
+  - **🎤 Comandos de voz (BETA)** *(todos los mapas)*: un botón 🎤 para manejar la app con la voz, di «ayuda» para la lista de comandos; disponible solo en francés: el botón solo aparece si la app está en francés. Tu voz la reconoce el servicio de tu navegador (Google, Apple), requiere Internet; apagado, no se envía nada. Una opción que tu navegador no admite sigue visible, en gris, con el motivo;
+  - **Activar el modo presentación** (pantalla completa sin interfaz; tecla **F** en PC; salida con **F**, **Esc** o la ✕ flotante).
+- **Opciones**:
+  - **🧩 Funciones opcionales** *(todos los mapas)*: las mismas casillas que en ⚙️ Configuración;
+  - **🕵️ Modo incógnito**. El resto de la privacidad se ajusta en ⚙️ Configuración de la pantalla de inicio;
+  - **🏠 Ajustados desde el inicio** muestra en modo lectura los ajustes de ⚙️ Configuración, con un botón para ir allí (tu sesión se conserva).
+- **Sistema**:
+  - **🚀 Modo ULTRA** para los mapas grandes que hacen fallar el teléfono (ver «🔭 Para ir más lejos»); en un mapa multinivel, **🏗️ Mostrar todos los niveles al iniciar**;
+  - el **modo rendimiento** del mapa, en modo lectura;
+  - **↺ Valores por defecto**, abajo del todo (tras confirmación): devuelve este mapa a sus valores de origen (escala, inicio, círculos, Norte) y vuelve a colocar el seguimiento en el inicio. Los ajustes del tracker (pasos, navegación inteligente) no se tocan: tienen su propio botón en la ventana Ajustes del tracker. Los ajustes de la pantalla de inicio no cambian.
 
 #### 🎯 Calibrar la escala
 
@@ -1821,7 +1833,7 @@ El archivo solo contiene la documentación, ninguno de tus datos: puedes compart
 
 En el teléfono, el sistema cierra las aplicaciones que consumen demasiada memoria. En el siguiente arranque, una ventana roja **«ATENCIÓN — CIERRE BRUSCO DETECTADO»** te lo explica. Para que no vuelva a pasar:
 - cierra las demás aplicaciones y las pestañas que no uses;
-- activa el **🚀 Modo ULTRA** en este mapa (**⚙️ Ajustes → 🚀 Rendimiento**);
+- activa el **🚀 Modo ULTRA** en este mapa (**⚙️ Ajustes → Sistema**);
 - exporta tu sesión con regularidad;
 - si sigue pasando con el mismo mapa, hay que **dividirlo al generarlo**: pídeselo a su creador.
 
@@ -1883,7 +1895,7 @@ Este capítulo reúne lo que no necesitas a diario: las **funciones desactivadas
 
 ### 🧩 Funciones opcionales
 
-Cuatro funciones secundarias están **desactivadas por defecto**, para mantener la aplicación ligera. Se marcan en **⚙️ Configuración** de la pantalla de inicio, grupo **🧩 Funciones opcionales**, o en **⚙️ Ajustes** con un mapa abierto: es el mismo ajuste, válido para **todos los mapas**.
+Cuatro funciones secundarias están **desactivadas por defecto**, para mantener la aplicación ligera. Se marcan en **⚙️ Configuración** de la pantalla de inicio, pestaña **Opciones**, o en **⚙️ Ajustes** con un mapa abierto: es el mismo ajuste, válido para **todos los mapas**.
 
 | Opción | Lo que añade |
 |---|---|
@@ -2188,7 +2200,7 @@ Para dibujar un mapa **sin imagen de origen**, elige **Imagen en blanco** en lug
 
 - **ancho** y **alto** de 500 a 12 000 px — en iPhone / iPad, 16 Mpx como máximo (unos 4096 × 4096), un fondo mayor se genera en un ordenador (tomados del mapa al recargar un ZIP: para hacer transparente el fondo de un mapa ya hecho, elige **🫥 transparente** y vuelve a generar);
 - **color de fondo**: blanco, gris, negro, sepia o **🫥 transparente** (en la vista mapa se ve debajo el mapa de fondo; en modo mapa, el fondo elegido en los Ajustes);
-- **🎨 Fondo recomendado** (opcional): el fondo mostrado bajo las partes transparentes en modo mapa — cada uno puede cambiarlo en ⚙️ Ajustes › Visualización;
+- **🎨 Fondo recomendado** (opcional): el fondo mostrado bajo las partes transparentes en modo mapa — cada uno puede cambiarlo en ⚙️ Ajustes › Pantalla;
 - **🎨 Generar la imagen vacía** la instala como imagen principal.
 
 Termina el formulario y genera el ZIP como de costumbre; después dibuja pilares, frentes, trazados y puntos con las herramientas del mapa.
@@ -2290,7 +2302,7 @@ Una imagen muy grande se **corta en teselas** al cargarse para no saturar la mem
 
 #### 🚀 Modo Rendimiento ULTRA
 
-Si un mapa grande sigue fallando o va lento, abre **⚙️ Ajustes** → **🚀 Rendimiento**. **🚀 Modo ULTRA (activa todo)** aligera todo lo que no es la imagen: trazados, puntos, cálculos. Este ajuste vale **solo para el mapa abierto**, en este dispositivo.
+Si un mapa grande sigue fallando o va lento, abre **⚙️ Ajustes** → **Sistema**. **🚀 Modo ULTRA (activa todo)** aligera todo lo que no es la imagen: trazados, puntos, cálculos. Este ajuste vale **solo para el mapa abierto**, en este dispositivo.
 
 | Opción | Efecto | Contrapartida |
 |---|---|---|
