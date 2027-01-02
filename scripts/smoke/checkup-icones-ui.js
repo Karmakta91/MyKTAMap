@@ -97,7 +97,7 @@ async function jouer(page, theme) {
       siteCase: S(document.querySelector(".loader-plans-filter-row")), zip: S(document.querySelector(".zip-icon")) };
   });
   const fA = accueil.titres.concat(accueil.outils, accueil.lignes).filter(function (b) { return !b.svg || b.emoji; });
-  verifier(accueil.titres.length === 4 && accueil.outils.length === 6 && accueil.lignes.length >= 1 && fA.length === 0,
+  verifier(accueil.titres.length === 4 && accueil.outils.length === 7 && accueil.lignes.length >= 1 && fA.length === 0,
     "accueil : " + accueil.titres.length + " titres de section, " + accueil.outils.length + " outils, " +
     accueil.lignes.length + " ligne(s) de plan en SVG, sans emoji", fA);
   verifier(accueil.siteCase.svg && !accueil.siteCase.emoji && accueil.zip.svg, "accueil : case des plans du site et " +
@@ -692,7 +692,7 @@ async function jouer(page, theme) {
       " emoji");
     verifier(doc.fils > 0 && doc.filsEmoji === 0, p + doc.fils + " lignes à fil d'Ariane, " + doc.filsEmoji + " emoji avant le dernier ›");
     verifier(doc.h2Carte === "map", p + "chapitre « Utiliser la carte » → icône map", doc.h2Carte);
-    verifier(doc.pied && doc.pied.emoji === 0 && doc.pied.svg === 8, p + "crédits du pied de fenêtre en SVG", doc.pied);
+    verifier(doc.pied && doc.pied.emoji === 0 && doc.pied.svg === 12, p + "crédits du pied de fenêtre en SVG", doc.pied);
     const t = doc.taille || {};
     verifier(t.h2 && t.li && t.h2.h >= t.h2.fs * 0.95 && t.h2.h <= t.h2.fs * 1.3 && t.li.h >= t.li.fs * 0.95 &&
       t.li.h <= t.li.fs * 1.3 && t.h2.h > t.li.h, p + "icône proportionnée au texte (h2 " + (t.h2 && t.h2.h) + " px pour " +
