@@ -826,7 +826,7 @@ const ensembleVu = function (p, bande) {
       const c = centre(e);
       if (!c || c.x < carte.x0 + 55 || c.x > carte.x1 - 55 || c.y < carte.y0 + 55 || c.y > carte.y1) return;
       const s = document.elementFromPoint(c.x, c.y);
-      if (Array.from(document.querySelectorAll(".kta-coupe-poignee")).some(function (q) { const w = centre(q); return Math.hypot(w.x - c.x, w.y - c.y) < 24; })) return;
+      if (Array.from(document.querySelectorAll(".kta-coupe-poignee")).some(function (q) { const w = centre(q); return Math.max(Math.abs(w.x - c.x), Math.abs(w.y - c.y)) < 24; })) return;
       (s && e.contains(s) ? touchables : caches).push({ x: c.x, y: c.y, seul: !e.querySelector(".kta-soussol-groupe"), titre: e.title, dessus: s && String(s.className.baseVal || s.className || s.tagName).slice(0, 60) });
     });
     return { carte: carte, racine: racine, cadre: cadre, forme: window.KtaSousSolCoupe.etat().forme, ouverte: window.KtaSousSolCoupe.etat().ouverte,
