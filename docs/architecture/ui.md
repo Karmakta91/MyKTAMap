@@ -2696,7 +2696,9 @@ icônes.
   produit) noms et ordre : **Vue · Graphismes · Repères · Niveaux**. Un seul DOM pour trois formes (`_forme`, relue à
   l'ouverture et au redimensionnement, `_majForme`) :
   - **panneau** (tablette, ordinateur) : ancré sous ⚙️, aligné à droite, boîte de la fenêtre ⚙️ Réglages (rayon 14 px),
-    les quatre volets à la suite sous leur titre ;
+    les quatre volets à la suite sous leur titre ; bandeau et mini-carte (agrandie comprise) se rangent à sa gauche tant
+    qu'il est ouvert (`.kta-v3d-panneau-ouvert`, `--kta-v3d-panneau` = largeur mesurée), sauf s'il leur reste moins de
+    240 px ;
   - **feuille** (téléphone debout : `max-width: 700px` ou `max-height: 500px`) : toute la largeur, collée en bas,
     onglets sous le pouce, un volet à la fois ; au plus haut sous la rangée, le bandeau de guidage et la mini-carte
     (`_placerReglages`, `--kta-v3d-feuille-haut`), 45 % de l'écran au moins : la galerie reste visible pendant qu'on

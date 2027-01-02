@@ -43,7 +43,7 @@ Vingt-deux fichiers, chargés **tous** au premier toucher du bouton cube, dans l
 | `vue3dEau.js` | Eau à sa profondeur : bassin creusé, berge douce et zone courte, eaux voisines (bord commun, recouvrement, joint, couleur fondue), borne du niveau du dessous, ciel qui suit le fond (noyée : siphon mouillé), surface animée et fond à caustiques, vue sous l'eau, cadence de l'animation | 1 098 | 63 |
 | `vue3dDeplacement.js` | Geste d'un passage, rendu mixte / structures / galerie, caméra plongeante, 🛡️ portée, lampe, pas, jamais coincé, changement de niveau | 1 561 | 82 |
 | `vue3dInterface.js` | Menus du haut, fiches, recherche, place montrée à l'équipe, DOM et écouteurs, hauteur, fenêtres de l'app, clavier | 1 578 | 85 |
-| `vue3dReglages.js` | Tuile ⚙️ des réglages : quatre volets, trois formes (panneau, feuille, rail), onglets, explications ⓘ, indice de suite (`ui.md` § Vue 3D) | 529 | 27 |
+| `vue3dReglages.js` | Tuile ⚙️ des réglages : quatre volets, trois formes (panneau, feuille, rail), onglets, explications ⓘ, indice de suite (`ui.md` § Vue 3D) | 551 | 27 |
 | `vue3dOutils.js` | Visée et dessin en vue d'édition, ajuster, plan au sol, guidage, survol, mini-carte, capture PNG, joystick | 3 602 | 202 |
 | `vue3dEnrichi.js` | Rendu enrichi (crans Élevé et Ultra) : ombres aux raccords, shaders des textures sans répétition, lampe, parois irrégulières (§ Qualité graphique) | 862 | 46 |
 | `vue3dHumide.js` | Eau et roche mouillée du rendu enrichi : carte d'humidité, rive, teinte, pierre assombrie (§ Eau et roche mouillée) | 259 | 16 |

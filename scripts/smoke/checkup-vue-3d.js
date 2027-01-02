@@ -9657,6 +9657,45 @@ async function sectionOngletsReglages(nav) {
       tab.volets.join() === "vue:group,graphismes:group,reperes:group,niveaux:group",
     nom + "1024 × 1366 : panneau entier, sections Vue, Graphismes, Repères, Niveaux, sans barre d'onglets", tab);
 
+    // Panneau ouvert : bandeau et mini-carte à sa gauche, agrandie comprise ; fermé, ils reprennent leur place.
+    const places = function () {
+      return page.evaluate(function () {
+        const b = function (s) {
+          const r = document.querySelector("#kta-vue3d " + s).getBoundingClientRect();
+          return [r.left, r.top, r.right, r.bottom].map(Math.round).join();
+        };
+        return { bandeau: b(".kta-v3d-bandeau"), miniCarte: b(".kta-v3d-minicarte"), ouvert: window.KtaVue3D.etat().reglages.ouvert,
+          classe: document.getElementById("kta-vue3d").classList.contains("kta-v3d-panneau-ouvert") };
+      });
+    };
+    for (const d of [[1024, 1366], [1366, 1024], [768, 1024], [744, 1133], [1920, 1080]]) {
+      const ici = nom + d.join(" × ") + " : ";
+      await page.setViewportSize({ width: d[0], height: d[1] });
+      await page.waitForTimeout(400);
+      if ((await places()).ouvert) await page.tap(GEAR);
+      await page.waitForTimeout(250);
+      const avant = await places();
+      await page.tap(GEAR);
+      await page.waitForTimeout(300);
+      const ouvert = await lire();
+      await capture(page, "onglets-" + moteur + "-panneau-" + d[0]);
+      await page.evaluate(function () { document.querySelector("#kta-vue3d .kta-v3d-minicarte").click(); });
+      await page.waitForTimeout(300);
+      const grande = await lire();
+      await capture(page, "onglets-" + moteur + "-panneau-" + d[0] + "-grande");
+      await page.evaluate(function () { document.querySelector("#kta-vue3d .kta-v3d-minicarte").click(); });
+      if ((await places()).ouvert) await page.tap(GEAR);
+      await page.waitForTimeout(300);
+      const apres = await places();
+      verifier(libres(ouvert) && sain(ouvert), ici + "panneau ouvert, bandeau, mini-carte et 🚨 visibles à sa gauche", ouvert);
+      verifier(grande.ouvert && grande.miniCarte === true && grande.bandeau === true,
+        ici + "mini-carte agrandie à côté du panneau, sans le toucher", grande);
+      verifier(!avant.classe && JSON.stringify(avant) === JSON.stringify(apres),
+        ici + "panneau fermé : bandeau et mini-carte à leur place d'avant", { avant: avant, apres: apres });
+    }
+    await page.setViewportSize({ width: 1024, height: 1366 });
+    await page.waitForTimeout(300);
+
     // Un seul niveau, sans eau : ni onglet ni section Niveaux.
     await page.setViewportSize({ width: 390, height: 844 });
     const un = await page.evaluate(async function () {

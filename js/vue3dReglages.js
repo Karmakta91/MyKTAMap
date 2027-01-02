@@ -30,6 +30,8 @@
   const COUCHE = "(max-height: 500px) and (orientation: landscape)";
   const VOLETS = [["vue", "box"], ["graphismes", "sparkles"], ["reperes", "map-pin"], ["niveaux", "layers"]];
 
+  const PLACE_MIN = 240;   // px gardés au bandeau et à la mini-carte à gauche du panneau
+
   function _media(m) { return !!(window.matchMedia && window.matchMedia(m).matches); }
   function _telephone() { return _media(TELEPHONE); }
   function _forme() { return !_telephone() ? "panneau" : _media(COUCHE) ? "rail" : "feuille"; }
@@ -335,6 +337,15 @@
     _placerReglages();
   }
 
+  // Largeur du panneau ouvert (tablette, ordinateur) que le bandeau et la mini-carte laissent libre à droite, en px ;
+  // 0 s'il ne leur resterait pas PLACE_MIN à sa gauche (fenêtre étroite : ils gardent leur place).
+  function _largeurPanneau(o) {
+    const e = _e, t = e.tuileReglages;
+    if (t.hidden || e.formeReglages !== "panneau") return 0;
+    const l = Math.ceil(t.getBoundingClientRect().width);
+    return o.width - l - 30 >= PLACE_MIN ? l : 0;
+  }
+
   // Place de la tuile ouverte : sous ⚙️, ou (feuille) collée en bas, au plus haut sous ce qui doit rester visible :
   // rangée du haut, bandeau de guidage, mini-carte. Refaite quand l'un d'eux bouge (_majSousHaut).
   function _placerReglages() {
@@ -345,6 +356,14 @@
     if (e.ov.classList.contains("kta-v3d-rail-ouvert") !== rail) {
       e.ov.classList.toggle("kta-v3d-rail-ouvert", rail);
       _majSousHaut();   // le bandeau change de largeur : son bas aussi
+      return;
+    }
+    const large = _largeurPanneau(o);
+    if (large !== (e.largeurPanneau || 0)) {
+      e.largeurPanneau = large;
+      e.ov.classList.toggle("kta-v3d-panneau-ouvert", large > 0);
+      e.ov.style.setProperty("--kta-v3d-panneau", large + "px");
+      _majSousHaut();
       return;
     }
     if (!ouverte) return;
@@ -504,7 +523,10 @@
     b.addEventListener("click", function () { if (performance.now() - appui > 700) defiler(); });
     t.addEventListener("scroll", _majSuiteReglages, { passive: true });
     if (typeof ResizeObserver === "function") {
-      e.observateurSuite = new ResizeObserver(_majSuiteReglages);
+      e.observateurSuite = new ResizeObserver(function () {
+        _majSuiteReglages();
+        if (_e && _e.formeReglages === "panneau") _placerReglages();   // sa largeur suit son contenu
+      });
       e.observateurSuite.observe(t);
       VOLETS.forEach(function (d) { e.observateurSuite.observe(e.volets[d[0]]); });
     }

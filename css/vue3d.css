@@ -535,6 +535,18 @@ html.kta-vue3d-ouverte .kta-racc-bandeau.kta-iti-alt-haut { top: var(--kta-v3d-s
   --kta-v3d-mc: max(64px, min(117px, calc(100vh - var(--kta-v3d-sous-haut, 80px) - 24px)));
   top: var(--kta-v3d-sous-haut, 80px); right: calc(var(--kta-v3d-rail) + 20px);
 }
+/* Panneau des réglages ouvert (tablette, ordinateur) : même règle, à la largeur mesurée du panneau
+   (--kta-v3d-panneau, vue3dReglages.js > _placerReglages) ; la mini-carte garde sa taille, agrandie elle se centre dans
+   la place qui reste. */
+.kta-vue3d.kta-v3d-panneau-ouvert .kta-v3d-bandeau { right: calc(var(--kta-v3d-panneau) + 20px); }
+.kta-vue3d.kta-v3d-panneau-ouvert .kta-v3d-minicarte {
+  top: var(--kta-v3d-sous-haut, 80px); right: calc(var(--kta-v3d-panneau) + 20px);
+}
+.kta-vue3d.kta-v3d-panneau-ouvert .kta-v3d-minicarte.kta-v3d-minicarte-grande {
+  --kta-v3d-mc: max(64px, min(calc(100vw - var(--kta-v3d-panneau) - 40px), calc(var(--kta-v3d-mc-haut) - 16px), 480px));
+  top: calc(var(--kta-v3d-sous-haut, 80px) + (var(--kta-v3d-mc-haut) - var(--kta-v3d-mc)) / 2);
+  right: auto; left: calc((100% - var(--kta-v3d-panneau) - 10px) / 2);
+}
 .kta-v3d-minicarte-canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
 
 /* Passage vers un autre niveau (🪜 près d'un POI jonction ou d'un bout de tracé jonction, mode libre) : à gauche, au
