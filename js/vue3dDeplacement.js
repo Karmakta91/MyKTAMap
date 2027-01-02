@@ -29,13 +29,13 @@
   let TAPE, _ajusteur, _appliquerMiniCarte, _bouton, _dessinActif, _dessinPermis, _fichesObjets, _ico,
     _insererAuSol, _itineraire, _lampeGreffe, _majBarreDessin, _majBoutonSuivre, _majRechercheHaut, _majRepere,
     _objetAuPoint, _outilArme, _ouvrirFiche, _ouvrirFicheObjet, _panneauVise, _permisGreffe, _plaqueVisee,
-    _pointVise, _poserAuSol, _poserIcone, _poserSommet, _rayonEcran, _refusDessin, _rendreFocus, _retenirEdition,
-    _qualite, _suivrePermisDessin;
+    _pointVise, _poserAuSol, _poserSommet, _rayonEcran, _refusDessin, _rendreFocus, _retenirEdition,
+    _majSansObjet, _qualite, _suivrePermisDessin;
   V.aLier.push(function () { ({ TAPE, _ajusteur, _appliquerMiniCarte, _bouton, _dessinActif, _dessinPermis,
     _fichesObjets, _ico, _insererAuSol, _itineraire, _lampeGreffe, _majBarreDessin, _majBoutonSuivre,
     _majRechercheHaut, _majRepere, _objetAuPoint, _outilArme, _ouvrirFiche, _ouvrirFicheObjet, _panneauVise,
-    _permisGreffe, _plaqueVisee, _pointVise, _poserAuSol, _poserIcone, _poserSommet, _rayonEcran, _refusDessin,
-    _qualite, _rendreFocus, _retenirEdition, _suivrePermisDessin } = V); });
+    _permisGreffe, _plaqueVisee, _pointVise, _poserAuSol, _poserSommet, _rayonEcran, _refusDessin,
+    _majSansObjet, _qualite, _rendreFocus, _retenirEdition, _suivrePermisDessin } = V); });
   let _gererOmbres, _majEnrichi, _montre, _suivreEnrichi;   // vue3dEnrichi.js
   let _gererGravats;   // vue3dGravats.js
   V.aLier.push(function () { ({ _gererGravats } = V); });
@@ -157,13 +157,8 @@
   // choix retenu du plan, puis rendu par défaut du plan-config (Générateur), puis mixte. Sans KtaGalerie :
   // structures seules.
   const RENDUS = ["mixte", "structures", "galerie"];
-  // Icônes de la barre de la carte (ktaIcones.js) : m-pilier = les structures, m-galerie = les tracés ; le mixte
-  // montre les deux.
-  const RENDU_UI = {
-    mixte: { icones: ["m-pilier", "m-galerie"], nom: "vue3d.modeMixte", passer: "vue3d.passerMixte" },
-    structures: { icones: ["m-pilier"], nom: "vue3d.modeStructures", passer: "vue3d.passerStructures" },
-    galerie: { icones: ["m-galerie"], nom: "vue3d.modeGalerie", passer: "vue3d.passerGalerie" }
-  };
+  // Ce que montre chaque rendu : titre de son bouton (« Rendu » de la tuile ⚙️, vue3dReglages.js).
+  const RENDU_UI = { mixte: "vue3d.passerMixte", structures: "vue3d.passerStructures", galerie: "vue3d.passerGalerie" };
 
   function _renduVoulu() {
     if (!window.KtaGalerie) return "structures";
@@ -184,22 +179,20 @@
 
   // Sol et plafond d'un seul tenant en mixte et en structures ; en galerie, ceux des pièces (_construireTuileGalerie).
   function _appliquerRendu() {
-    const e = _e, gal = !!e.galerie, b = e.boutonRendu;
+    const e = _e, gal = !!e.galerie;
     const cache = e.plansCaches || {};
     _majEnrichi();
     e.sol.visible = !gal && !cache.sol;
     _majSolActif();
     e.plafond.visible = !gal && e.vue !== "plongee" && !cache.plafond;
-    if (b) {
-      const ici = RENDU_UI[e.rendu] || RENDU_UI.structures, apres = RENDU_UI[_renduSuivant(e.rendu)];
-      _poserIcone(b, ici.icones, _t(ici.nom));
-      b.title = _t(apres.passer);
-      // Rendu imposé par la greffe : bouton grisé, il dit pourquoi.
+    (e.boutonsRendu || []).forEach(function (b) {
+      const ici = b.dataset.rendu === e.rendu;
+      b.setAttribute("aria-pressed", ici ? "true" : "false");
+      // Rendu imposé par la greffe : choix grisés, ils disent pourquoi.
       b.disabled = !!_renduGreffe();
-      if (b.disabled) b.title += " · " + _t("vue3d.reglageGreffe");
-      b.setAttribute("aria-label", _t("vue3d.renduActuel", { mode: _t(ici.nom) }) + " · " + b.title);
-      b.dataset.rendu = e.rendu;
-    }
+      b.title = _t(RENDU_UI[b.dataset.rendu]) + (b.disabled ? " · " + _t("vue3d.reglageGreffe") : "");
+      b.setAttribute("aria-label", b.textContent + " · " + b.title);
+    });
     _majRepere();
     e.sale = true;
   }
@@ -709,7 +702,11 @@
     _majSolActif();
     e.avatar.visible = haut && _permisGreffe("avatar");
     _appliquerPortee();
-    if (e.boutonVue) e.boutonVue.setAttribute("aria-pressed", haut ? "true" : "false");
+    if (e.boutonVue) {
+      e.boutonVue.setAttribute("aria-pressed", haut ? "true" : "false");
+      e.boutonYeux.setAttribute("aria-pressed", haut ? "false" : "true");
+    }
+    _majSansObjet();
     _majRepere();
     _majBoutonsIncl();
     _appliquerMiniCarte();

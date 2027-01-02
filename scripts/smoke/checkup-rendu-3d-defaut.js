@@ -133,7 +133,7 @@ async function rendu3D(page, garder) {
     }
     await K.ouvrir({ depart: { x: 500, y: 400, cap: 90, niveau: 0 }, commandes: "pave" });
     for (let i = 0; i < 20; i++) await new Promise(function (r) { requestAnimationFrame(r); });
-    const b = document.querySelector(".kta-v3d-btn-rendu");
+    const b = document.querySelector('.kta-v3d-btn-rendu[aria-pressed="true"]');
     const r = { ouvert: K.etat().ouvert, rendu: K.etat().rendu, bouton: b ? b.dataset.rendu : null,
       lu: window.getRenduVue3D(), choix: window.getPlanRenduVue3D() };
     if (!garder) await K.fermer();
@@ -197,7 +197,7 @@ async function rendu3D(page, garder) {
 
     // ── C. Choix à l'interrupteur, puis rechargement ──
     console.log("\n══ Choix de l'utilisateur ══");
-    await page.evaluate(function () { document.querySelector(".kta-v3d-btn-rendu").click(); });
+    await page.evaluate(function () { document.querySelector('.kta-v3d-btn-rendu[data-rendu="mixte"]').click(); });
     await page.waitForTimeout(800);
     r = await page.evaluate(function () {
       return { rendu: window.KtaVue3D.etat().rendu, choix: window.getPlanRenduVue3D(),

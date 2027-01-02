@@ -134,30 +134,110 @@ html.kta-theme-light .kta-v3d-mode-indic {
   border-color: var(--kta-light-border-strong, var(--kta-bordure));
 }
 
-/* Tuile des réglages : petit panneau ancré sous ⚙️ (`top` posé par _basculerReglages), au-dessus de tout dans la
-   vue ; la boîte de la fenêtre ⚙️ Réglages (surface, liseré, rayon 14 px), chaque réglage sur une ligne écrite.
+/* Tuile des réglages (vue3dReglages.js) : la boîte de la fenêtre ⚙️ Réglages (surface, liseré, rayon 14 px), barre
+   d'onglets puis corps qui défile. Trois formes, classe posée par _majForme : panneau ancré sous ⚙️ (`top` posé par
+   _placerReglages), et au téléphone .kta-v3d-reglages-feuille (debout) ou -rail (couché), plus bas.
    🩸 z-index au-dessus de .leaflet-control (800, leaflet.css) : la colonne 🛠️ de la vue d'édition en porte la classe
    et passait sur la tuile ouverte, valeurs des curseurs coupées. */
 .kta-v3d-reglages {
   position: absolute; right: 10px; top: 80px; z-index: 900; width: max-content; max-width: calc(100% - 20px);
-  display: flex; flex-direction: column; align-items: stretch; gap: 4px; box-sizing: border-box;
-  padding: 10px; border-radius: 14px; border: 1px solid var(--kta-bordure);
+  display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden;
+  border-radius: 14px; border: 1px solid var(--kta-bordure);
   background: var(--kta-surface); color: var(--kta-texte); box-shadow: 0 16px 48px rgba(0, 0, 0, 0.65);
-  /* 🩸 Téléphone en paysage : la tuile dépasse l'écran (≈ 400 px de haut), le bas défile dans la tuile. */
-  max-height: calc(100% - 80px - max(10px, env(safe-area-inset-bottom))); overflow-y: auto;
-  overscroll-behavior: contain;
+  max-height: calc(100% - 80px - max(10px, env(safe-area-inset-bottom)));
 }
-.kta-v3d-reglages > * { flex-shrink: 0; }
-/* 🩸 Les lignes sont des .kta-v3d-btn (`touch-action: none`) et remplissent la tuile : sans ce retour au défilement
-   vertical, le doigt posé sur une ligne ne fait pas défiler, et le bas de la tuile reste hors d'atteinte en paysage. */
-.kta-v3d-reglages .kta-v3d-btn { touch-action: pan-y; }
 .kta-v3d-reglages[hidden] { display: none; }
+.kta-v3d-reglages-corps {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 4px; padding: 10px;
+}
+.kta-v3d-reglages-corps > * { flex-shrink: 0; }
+.kta-v3d-volet { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.kta-v3d-volet[hidden] { display: none; }
+/* Titre d'un volet (panneau) : les noms des onglets du téléphone. */
+.kta-v3d-volet-titre { display: flex; align-items: center; justify-content: space-between; min-height: 26px; }
+/* ⓘ du panneau : sa zone de toucher (44 px) déborde du titre sans l'agrandir. */
+.kta-v3d-volet-titre > .kta-v3d-onglet-outil { margin: -9px 0; }
+.kta-v3d-volet + .kta-v3d-volet > .kta-v3d-volet-titre {
+  margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--kta-bordure);
+}
+.kta-v3d-volet-nom { padding: 0 2px; font-size: 14px; font-weight: 700; color: var(--kta-titre-section); }
+/* Explication d'un réglage (ⓘ). 🩸 `width: 0; min-width: 100%` : elle passe à la ligne sans élargir la tuile. */
+.kta-v3d-explication {
+  width: 0; min-width: 100%; box-sizing: border-box; margin: 0; padding: 0 10px 4px;
+  font-size: 12px; line-height: 1.35; white-space: normal; color: var(--kta-texte-3);
+}
+.kta-v3d-explication[hidden] { display: none; }
+/* Barre d'onglets, téléphone seulement (bas de la feuille, colonne du rail) ; ⓘ et la croix hors de la liste. */
+.kta-v3d-onglets { display: none; }
+.kta-v3d-reglages-onglets > .kta-v3d-onglets {
+  display: flex; flex: 0 0 auto; align-items: stretch; box-sizing: border-box; background: var(--kta-fond);
+}
+.kta-v3d-reglages-onglets .kta-v3d-volet-titre { display: none; }
+.kta-v3d-onglets-liste { display: flex; flex: 1 1 auto; min-width: 0; }
+.kta-v3d-onglet, .kta-v3d-onglet-outil {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; box-sizing: border-box;
+  min-width: var(--kta-v3d-cible); min-height: var(--kta-v3d-cible); margin: 0; padding: 4px 2px;
+  border: none; border-radius: 0; background: transparent; color: var(--kta-texte-2);
+  font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1.2; cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.kta-v3d-onglet { flex: 1 1 auto; }
+.kta-v3d-onglet[hidden] { display: none; }
+.kta-v3d-onglet-outil { flex: 0 0 var(--kta-v3d-cible); color: var(--kta-texte-3); }
+.kta-v3d-onglet .kta-ico, .kta-v3d-onglet-outil .kta-ico { width: 20px; height: 20px; }
+.kta-v3d-onglet[aria-selected="true"] {
+  color: var(--kta-accent-texte); box-shadow: inset 0 3px 0 var(--kta-accent);
+}
+.kta-v3d-onglet-outil[aria-pressed="true"] { color: var(--kta-interaction); }
+.kta-v3d-onglet:focus-visible, .kta-v3d-onglet-outil:focus-visible {
+  outline: 2px solid var(--kta-interaction); outline-offset: -2px;
+}
+/* Feuille (téléphone debout) : toute la largeur, collée en bas, onglets sous le pouce ; au plus haut, sous la rangée,
+   le bandeau de guidage et la mini-carte (--kta-v3d-feuille-haut, _placerReglages), 45 % de l'écran au moins. */
+.kta-v3d-reglages.kta-v3d-reglages-feuille {
+  left: 0; right: 0; top: auto; bottom: 0; width: auto; max-width: none; flex-direction: column-reverse;
+  border-width: 1px 0 0; border-radius: 14px 14px 0 0;
+  max-height: max(45%, calc(100% - var(--kta-v3d-feuille-haut, 50%)));
+}
+.kta-v3d-reglages-feuille > .kta-v3d-onglets {
+  border-top: 1px solid var(--kta-bordure);
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.kta-v3d-reglages-feuille .kta-v3d-onglet { min-height: 52px; }
+/* Rail (téléphone couché) : à droite sous la rangée, onglets en colonne. Le bandeau et la mini-carte lui laissent la
+   place tant qu'il est ouvert (classe kta-v3d-rail-ouvert sur la vue), l'un sous l'autre à sa gauche. */
+.kta-vue3d { --kta-v3d-rail: clamp(340px, 62%, 430px); }
+.kta-v3d-reglages.kta-v3d-reglages-rail {
+  right: max(10px, env(safe-area-inset-right)); width: var(--kta-v3d-rail); flex-direction: row;
+  /* Hauteur fixe : d'un volet à l'autre, les onglets ne bougent pas sous le doigt. */
+  height: 326px; max-height: calc(100% - 46px - max(10px, env(safe-area-inset-bottom)));
+}
+.kta-v3d-reglages-rail > .kta-v3d-onglets {
+  flex: 0 0 76px; flex-direction: column; border-right: 1px solid var(--kta-bordure);
+}
+.kta-v3d-reglages-rail .kta-v3d-onglets-liste { flex-direction: column; }
+.kta-v3d-reglages-rail .kta-v3d-onglet { font-size: 11px; gap: 2px; }
+.kta-v3d-reglages-rail .kta-v3d-onglet[aria-selected="true"] { box-shadow: inset 3px 0 0 var(--kta-accent); }
+.kta-v3d-reglages-rail .kta-v3d-reglages-corps { padding: 8px; }
+/* 🩸 Les lignes sont des .kta-v3d-btn (`touch-action: none`) et remplissent la tuile : sans ce retour au défilement
+   vertical, le doigt posé sur une ligne ne fait pas défiler, et le bas du corps reste hors d'atteinte en paysage. */
+.kta-v3d-reglages .kta-v3d-btn { touch-action: pan-y; }
 /* 🩸 Un bouton de la tuile masqué par `hidden` (🎮 Add-ons sans add-on visible) : le `display: flex` ci-dessous
    l'emporterait sur l'attribut (même spécificité, plus loin : d'où l'identifiant). */
 #kta-vue3d .kta-v3d-reglages .kta-v3d-btn[hidden] { display: none; }
 .kta-v3d-reglages-ligne { display: flex; gap: 4px; }
-/* Indice de suite (vue3dInterface.js > _monterSuiteReglages) : collé au bas visible de la tuile, dégradé vers la
-   surface et chevron touchable. 🩸 bottom et marges latérales à −10 px = le padding de la tuile (le collage se fait
+/* 🩸 Ligne sans objet masquée par `hidden` : le `display: flex` des lignes et des curseurs l'emporterait. */
+.kta-v3d-reglages-ligne[hidden], .kta-v3d-curseur[hidden] { display: none; }
+/* Repères : interrupteurs à la suite, deux par ligne au téléphone. 🩸 `width: 0; min-width: 100%`, comme l'explication :
+   le panneau prendrait sinon la largeur des cinq. Actions (Capturer, 🎮) : au centre, sans case. */
+.kta-v3d-reglages-grille { flex-wrap: wrap; width: 0; min-width: 100%; }
+.kta-v3d-reglages-grille > .kta-v3d-btn.kta-v3d-btn-mode { flex: 1 1 auto; width: auto; }
+.kta-v3d-reglages-onglets .kta-v3d-reglages-grille { width: auto; }
+.kta-v3d-reglages-onglets .kta-v3d-reglages-grille > .kta-v3d-btn.kta-v3d-btn-mode { flex-basis: calc(50% - 2px); }
+.kta-v3d-reglages-actions > .kta-v3d-btn.kta-v3d-btn-mode { justify-content: center; }
+/* Indice de suite (vue3dReglages.js > _monterSuiteReglages) : collé au bas visible du corps, dégradé vers la
+   surface et chevron touchable. 🩸 bottom et marges latérales à −10 px = le padding du corps (le collage se fait
    au bord du contenu) ; marge haute = −(hauteur + écart 4 px) : il recouvre les dernières lignes sans rien ajouter
    à la hauteur défilable. Le dégradé laisse passer les touchers, seul le chevron les prend. */
 .kta-v3d-reglages-suite {
@@ -197,24 +277,33 @@ html.kta-theme-light .kta-v3d-mode-indic {
 .kta-v3d-reglages .kta-v3d-btn[aria-pressed="true"]::before {
   content: "✓"; border-color: var(--kta-interaction); background: var(--kta-interaction);
 }
-/* Réglage qui tourne (rendu) ou qui s'ouvre (⛏️ hauteur) : chevron à droite, comme une ligne d'action 2D. */
-.kta-v3d-reglages .kta-v3d-btn-rendu::after, .kta-v3d-reglages .kta-v3d-btn-hauteur::after {
-  content: "›"; margin-left: auto; padding-left: 6px; font-size: 18px; line-height: 1; color: var(--kta-texte-3);
+/* Réglage qui s'ouvre (⛏️ hauteur) : chevron à droite, comme une ligne d'action 2D. */
+.kta-v3d-reglages .kta-v3d-btn-hauteur::after {
+  content: "›"; padding-left: 6px; font-size: 18px; line-height: 1; color: var(--kta-texte-3);
 }
+.kta-v3d-reglages .kta-v3d-btn-valeur { margin-left: auto; }
 .kta-v3d-reglages .kta-v3d-btn-hauteur[aria-expanded="true"]::after { content: "▾"; font-size: 14px; }
-/* 🏗️ Niveaux montrés : nom sur sa ligne, trois choix exclusifs dessous, en pastilles rondes (un seul pressé). */
-.kta-v3d-reglages-ligne.kta-v3d-niveaux-vus { flex-wrap: wrap; }
-.kta-v3d-reglages-ligne.kta-v3d-niveaux-vus[hidden] { display: none; }
+/* Choix exclusif (Se déplacer, Regarder, Rendu, niveaux montrés, plafond sur l'eau) : nom, puis les choix en pastilles
+   rondes, un seul pressé. Nom devant les choix dans le panneau, sur sa ligne au téléphone. */
+.kta-v3d-reglages-ligne.kta-v3d-niveaux-vus { align-items: center; }
 .kta-v3d-niveaux-vus-nom {
-  flex: 1 0 100%; padding: 2px 2px 0; font-size: 13px; font-weight: 600; color: var(--kta-texte);
+  flex: 0 0 auto; min-width: 10.2em; padding: 0 2px 0 10px; box-sizing: border-box;
+  font-size: 13px; font-weight: 600; color: var(--kta-texte);
 }
+.kta-v3d-reglages-onglets .kta-v3d-niveaux-vus { flex-wrap: wrap; }
+.kta-v3d-reglages-onglets .kta-v3d-niveaux-vus-nom { flex: 1 0 100%; padding: 2px 2px 0; }
+.kta-v3d-reglages .kta-v3d-niveaux-vus > .kta-v3d-btn.kta-v3d-btn-niveaux {
+  flex: 1 1 auto; width: auto; min-width: max-content;
+}
+.kta-v3d-reglages-onglets .kta-v3d-niveaux-vus > .kta-v3d-btn.kta-v3d-btn-niveaux { flex-basis: 0; }
 .kta-v3d-reglages .kta-v3d-btn-niveaux { padding: 6px 8px; gap: 6px; }
 .kta-v3d-reglages .kta-v3d-btn-niveaux[aria-pressed]::before { border-radius: 50%; }
 .kta-v3d-reglages .kta-v3d-btn-niveaux[aria-pressed="true"]::before {
   content: ""; box-shadow: inset 0 0 0 3px var(--kta-surface);
 }
-/* Qualité graphique : libellé et menu natif sur une ligne, dessous ce que fait le cran choisi. 🩸 L'aide ne compte pas
-   dans la largeur de la tuile (`width: 0; min-width: 100%`) : elle passe à la ligne au lieu de l'élargir.
+/* Qualité graphique : libellé et menu natif sur une ligne, dessous ce que fait le cran choisi (au téléphone, avec ⓘ
+   ou quand le cran vient de changer). 🩸 L'aide ne compte pas dans la largeur de la tuile (`width: 0; min-width:
+   100%`) : elle passe à la ligne au lieu de l'élargir.
    ⚠️ `background-color`, jamais le raccourci : il effacerait la flèche redessinée sous WebKit (style.css). */
 .kta-v3d-qualite {
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 0 0 4px 10px;
@@ -233,6 +322,7 @@ html.kta-theme-light .kta-v3d-mode-indic {
   width: 0; min-width: 100%; box-sizing: border-box; padding-right: 10px;
   font-size: 12px; line-height: 1.35; white-space: normal; color: var(--kta-texte-3);
 }
+.kta-v3d-qualite-aide[hidden] { display: none; }
 .kta-v3d-btn-icone { width: 18px; height: 18px; flex: 0 0 auto; vertical-align: middle; }
 span.kta-v3d-btn-icone { display: inline-flex; align-items: center; justify-content: center; }
 .kta-v3d-btn-icone > .kta-ico { width: 18px; height: 18px; }
@@ -241,7 +331,7 @@ span.kta-v3d-btn-icone { display: inline-flex; align-items: center; justify-cont
 .kta-v3d-curseur { display: flex; align-items: center; gap: 8px; min-height: var(--kta-v3d-cible); padding: 0 10px; }
 .kta-v3d-curseur-nom { min-width: 8em; font-size: 13px; font-weight: 600; white-space: nowrap; }
 .kta-v3d-curseur-champ {
-  flex: 1 1 auto; min-width: 120px; height: 32px; margin: 0; accent-color: var(--kta-interaction);
+  flex: 1 1 auto; min-width: 100px; height: var(--kta-v3d-cible); margin: 0; accent-color: var(--kta-interaction);
 }
 .kta-v3d-curseur-champ:focus-visible { outline: 2px solid var(--kta-interaction); outline-offset: 2px; }
 .kta-v3d-curseur-valeur { min-width: 52px; text-align: right; font-size: 13px; font-weight: 600; }
@@ -438,6 +528,12 @@ html.kta-vue3d-ouverte .kta-racc-bandeau.kta-iti-alt-haut { top: var(--kta-v3d-s
     --kta-v3d-mc: var(--kta-v3d-mc-cote); top: var(--kta-v3d-sous-rangee, 80px);
   }
   .kta-vue3d.kta-v3d-mc-cote .kta-v3d-bandeau { right: calc(var(--kta-v3d-mc-cote) + 20px); }
+}
+/* Rail des réglages ouvert : bandeau à sa gauche, mini-carte dessous. 🩸 Après le bloc précédent (même spécificité). */
+.kta-vue3d.kta-v3d-rail-ouvert .kta-v3d-bandeau { right: calc(var(--kta-v3d-rail) + 20px); }
+.kta-vue3d.kta-v3d-rail-ouvert .kta-v3d-minicarte {
+  --kta-v3d-mc: max(64px, min(117px, calc(100vh - var(--kta-v3d-sous-haut, 80px) - 24px)));
+  top: var(--kta-v3d-sous-haut, 80px); right: calc(var(--kta-v3d-rail) + 20px);
 }
 .kta-v3d-minicarte-canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
 

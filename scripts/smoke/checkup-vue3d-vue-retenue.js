@@ -96,13 +96,14 @@ async function ouvrir(page) {
   await page.waitForTimeout(400);
   return page.evaluate(function () { return window.KtaVue3D.etat().vue; });
 }
-// ✏️ dans la tuile ⚙️, au doigt.
+// « Regarder » dans la tuile ⚙️ (onglet Vue, celui du départ), au doigt : l'autre des deux vues.
 async function basculer(page) {
   const ouverte = await page.evaluate(function () {
     const t = document.getElementById("kta-v3d-reglages"); return !!t && !t.hidden;
   });
   if (!ouverte) await page.tap('#kta-vue3d [data-v3d="reglages"]');
-  await page.tap('#kta-vue3d [data-v3d="vue"]');
+  const vers = await page.evaluate(function () { return window.KtaVue3D.etat().vue === "plongee" ? "yeux" : "vue"; });
+  await page.tap('#kta-vue3d [data-v3d="' + vers + '"]');
   await page.waitForTimeout(200);
   return page.evaluate(function () { return window.KtaVue3D.etat().vue; });
 }
