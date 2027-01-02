@@ -19903,7 +19903,7 @@ body.kta-refonte-v1.kta-soussol-ouvert .leaflet-top.leaflet-right {
 @media (max-height: 500px) {
   .kta-soussol-bande-plan { max-height: 50vh; max-height: 50dvh; }
   /* Accueil, toute la largeur : calques et résumé sur la même ligne */
-  .kta-soussol-bande:not(.kta-soussol-bande-plan) { flex-flow: row wrap; gap: 3px 12px; }
+  .kta-soussol-bande:not(.kta-soussol-bande-plan) { flex-flow: row wrap; gap: 2px 12px; }
   .kta-soussol-bande:not(.kta-soussol-bande-plan) > * { flex: 1 1 100%; }
   .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-btn,
   .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-soussol-rayons { flex: 0 0 auto; }
@@ -20316,14 +20316,15 @@ body.kta-coupe-en-plein .kta-coupe-racine {
   .kta-coupe-racine .kta-soussol-panneau { padding-top: 3px; }
   /* Onglets plus bas que le doigt ne les sent : leur cible déborde sur le dessin et sur le panneau */
   .kta-coupe-racine .kta-soussol-onglet { position: relative; min-height: 34px; padding: 0 6px; }
-  .kta-coupe-racine .kta-soussol-onglet::after { content: ""; position: absolute; inset: -7px 0 -3px; }
+  .kta-coupe-racine .kta-soussol-onglet::after { content: ""; position: absolute; inset: -9px 0 -7px; }
   /* La consigne laisse sa place aux boutons ; ce que « Voir en 3D » envoie se lit avant lui */
   .kta-coupe-en-deux .kta-coupe-passe:has(> .kta-tx-muted:only-child) { display: none; }
   .kta-coupe-en-deux .kta-coupe-racine [data-panneau="lecture"]:not([hidden]) { display: flex; flex-direction: column; }
   .kta-coupe-en-deux .kta-coupe-racine [data-panneau="lecture"] > * { flex: 0 0 auto; }
   .kta-coupe-en-deux .kta-coupe-racine [data-panneau="lecture"] > .kta-coupe-actions ~ :not(.kta-soussol-envoi) { order: 2; }
   .kta-coupe-en-deux .kta-coupe-racine [data-panneau="lecture"] > .kta-coupe-actions { order: 1; }
-  .kta-coupe-en-deux .kta-coupe-racine button.kta-soussol-envoi { min-height: 0; }
+  .kta-coupe-en-deux .kta-coupe-racine [data-panneau="lecture"] > button.kta-soussol-envoi { position: relative; min-height: 0; }
+  .kta-coupe-en-deux .kta-coupe-racine .kta-coupe-passe:has(> .kta-tx-muted:only-child) ~ button.kta-soussol-envoi::after { content: ""; position: absolute; inset: -20px 0 -4px; }
   /* En grand : le dessin à gauche sur toute la hauteur, les onglets à droite */
   .kta-coupe-en-plein .kta-coupe-racine > .kta-coupe-corps { flex-direction: row; gap: 12px; }
   .kta-coupe-en-plein .kta-coupe-vue { flex: 1 1 0; height: auto; }

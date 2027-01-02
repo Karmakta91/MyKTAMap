@@ -798,7 +798,7 @@ async function avecPlanCale(navig, fermer) {
   };
   const c0 = await cercle();
   verif("bouton de la carte : bande prête, ni fenêtre ni requête, cercle entier au centre, ce qui part est écrit", s.n() === 0 && !await vu(p, FENETRE) &&
-    c0 && c0.entier && c0.dx < 3 && c0.dy < 3 && c0.v.rayonM === 1000 && /geoservices\.brgm\.fr/.test(await texte(p, BANDE)), c0);
+    c0 && c0.entier && c0.dx < 3 && c0.dy < 3 && c0.v.rayonM === 1000 && /Envoie au BRGM/.test(await texte(p, BANDE)), c0);
   await capture(p, "s12-prete");
   await p.mouse.move(600, 300);
   await p.mouse.down();

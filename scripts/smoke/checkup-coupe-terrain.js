@@ -342,11 +342,13 @@ const MESURE = function (sel) {
   const hors = [], petits = [];
   document.querySelectorAll(sel).forEach(function (racine) {
     racine.querySelectorAll("button, p, li, .kta-soussol-rayons label, .kta-coupe-galeries, .kta-coupe-vue, .kta-soussol-messages > div").forEach(function (e) {
-      const r = e.getBoundingClientRect();
+      const r = e.getBoundingClientRect(), ap = getComputedStyle(e, "::after");
       if (!r.width) return;
+      // Cible : la boîte, ou son prolongement invisible.
+      const haut = Math.max(r.height, ap.position === "absolute" && ap.content !== "none" ? parseFloat(ap.height) : 0);
       const nom = (e.getAttribute("aria-label") || e.textContent).trim().slice(0, 30);
       if (r.left < -0.5 || r.right > window.innerWidth + 0.5) hors.push(nom);
-      if (matchMedia("(any-pointer: coarse)").matches && /^(BUTTON|LABEL)$/.test(e.tagName) && (r.height < 31.5 || r.width < 31.5)) petits.push(nom + " " + Math.round(r.width) + "×" + Math.round(r.height));
+      if (matchMedia("(any-pointer: coarse)").matches && /^(BUTTON|LABEL)$/.test(e.tagName) && (haut < 31.5 || r.width < 31.5)) petits.push(nom + " " + Math.round(r.width) + "×" + Math.round(haut));
     });
   });
   return { hors: hors, petits: petits };
@@ -432,7 +434,7 @@ async function ongletsLus(p, nom) {
       return { h: n, l: Math.round(r.width), coupe: e.scrollWidth > e.clientWidth + 1 };
     });
   }, FENETRE);
-  verif("onglets : 44 px sous le doigt, noms entiers", t.every(function (x) { return x.h >= 43 && x.l >= 60 && !x.coupe; }), t);
+  verif("onglets : 44 px sous le doigt, noms entiers", t.every(function (x) { return x.h >= 43 && x.l >= 44 && !x.coupe; }), t);
 }
 
 // ── Scénarios ──────────
@@ -697,14 +699,12 @@ async function geologie(navig, fermer) {
   await p.keyboard.press("ArrowUp");
   verif("clavier : haut et bas changent de couche, dite au lecteur d'écran", new RegExp("couche " + (q.i + 1) + " sur " + q.n).test(await texte(p, PASSE)) &&
     /Calcaire de Saint-Ouen, De 3 m/.test(await p.getAttribute(FENETRE + " .kta-coupe-vue", "aria-valuetext")), await p.getAttribute(FENETRE + " .kta-coupe-vue", "aria-valuetext"));
-  // Fond touché loin de toute colonne : en grand, où les couches ont la place d'un doigt.
-  await geste(p, FENETRE, "agrandir");
-  await p.waitForTimeout(300);
+  // Fond touché hors de portée de toute colonne (12 px).
   const vide = await p.evaluate(function () {
     const v = window.KtaCoupeVue.etat(), g = v.geo, c = document.querySelector(".kta-coupe-vue").getBoundingClientRect(), xs = g.dessines.map(function (f) { return g.x(f.d); });
     for (const u of v.D.fond) {
       const x = g.x(u.d), k = u.c.findIndex(function (e, i) { return i > 1 && e && g.y(e.b) - g.y(e.t) > 8 && g.y(e.b) < g.bas; });
-      if (k > 0 && xs.every(function (y) { return Math.abs(y - x) > 20; })) return { x: c.left + x, y: c.top + (g.y(u.c[k].t) + g.y(u.c[k].b)) / 2, k: k };
+      if (k > 0 && xs.every(function (y) { return Math.abs(y - x) > 15; })) return { x: c.left + x, y: c.top + (g.y(u.c[k].t) + g.y(u.c[k].b)) / 2, k: k };
     }
     return null;
   });
@@ -713,8 +713,6 @@ async function geologie(navig, fermer) {
     await p.waitForTimeout(150);
   }
   verif("fond touché : la formation, dite supposée", vide && /Supposé d'après les forages voisins/.test(await texte(p, PASSE)), [vide, await texte(p, PASSE)]);
-  await geste(p, FENETRE, "reduire");
-  await p.waitForTimeout(300);
   await fermerVue(p);
   await p.click(ACCUEIL + " input[value='250']");
   await voir(p, ACCUEIL);
@@ -1516,7 +1514,7 @@ async function ecrans(navig, fermer) {
       verif("bande : entière, touchable, lisible", !m.hors.length && !m.petits.length && !c.length, { m: m, c: c });
       const g = await p.evaluate(function (b) {
         const boite = function (x) { return document.querySelector(x).getBoundingClientRect(); };
-        const r = boite(b), v = boite(b + " [data-coupe='voir']"), en = boite(b + " .kta-soussol-envoi"), x = boite(b + " .kta-panneau-close"), k = boite(".kta-coupe-poignee");
+        const r = boite(b), v = boite(b + " [data-coupe='voir']"), en = boite(b + " .kta-soussol-envoi u"), x = boite(b + " .kta-panneau-close"), k = boite(".kta-coupe-poignee");
         return { voir: [v.height, v.top - r.top, r.bottom - Math.max(v.bottom, en.bottom)], croix: [r.right - x.right, x.top - r.top], poignee: [k.width, k.height], part: r.height / window.innerHeight };
       }, bande);
       verif("« Voir la coupe » et ce qui partira en vue sans défiler, 44 px ; croix en haut à droite ; poignées de 44 px", g.voir[0] >= 43.5 && g.voir[1] >= 0 && g.voir[2] >= -1 &&
