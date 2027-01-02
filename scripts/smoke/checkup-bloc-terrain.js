@@ -10,7 +10,7 @@
 // FABRIQUÉES ici (page.route) d'après un même relief : aucune requête ne sort. 🩸 Service worker bloqué, sinon page.route ne voit pas la page.
 // A  accueil, plan sans profondeur, sans point : pas de bouton, une phrase dit ce qui manque.
 // B  bloc : rien avant le geste, un rectangle élargi et arrondi, altitudes, galeries, épaisseur au toucher, forages, coupe 2D, repos.
-// G  gestes et réglages : doigt, deux doigts, molette, clavier, curseurs, ouvrir, replier, recadrer, photo dans le bon sens.
+// G  gestes et réglages : doigt, deux doigts, molette, clavier, curseurs, onglets, ouvrir, replier, recadrer, photo dans le bon sens.
 // O  forages du côté ouvert : seulement ceux à l'écart choisi de la tranche, au dessin, au toucher et aux noms ; tous quand le bloc est fermé.
 // P  pannes : case coupée, incognito, hors ligne = zéro requête ; service en panne, réponse d'erreur en 200, 429, trou du LiDAR HD, mer.
 // F  attente : la barre suit les octets reçus, l'étape de plus au RGE ALTI, réponse lente ; BRGM muet ou en panne : bloc sans forages, dit.
@@ -258,6 +258,9 @@ const regler = function (p, nom, v) {
     i.dispatchEvent(new Event("change", { bubbles: true }));
   }, [nom, v]).then(function () { return p.waitForTimeout(300); });
 };
+const onglet = function (p, id) { return p.click(BLOC + " [data-onglet='" + id + "']").then(function () { return p.waitForTimeout(250); }); };
+// Place de la scène à l'écran : la même quel que soit le réglage.
+const placeScene = function (p) { return p.evaluate(function () { const r = document.querySelector(".kta-bloc-scene").getBoundingClientRect(); return [r.left, r.top, r.width, r.height].join(); }); };
 const presser = function (p, geste) { return p.click(BLOC + " [data-bloc='" + geste + "']").then(function () { return p.waitForTimeout(350); }); };
 // Couleurs de la scène aux points demandés (px de l'écran), lues dans l'image qui vient d'être calculée. 🩸 Pas sur une capture : le WebKit
 // de Playwright sous Windows n'affiche plus un canvas WebGL redimensionné (vrai d'un canvas nu, sans three.js), alors qu'il le dessine.
@@ -528,9 +531,33 @@ async function gestes(navig, fermer) {
   b = await etatBloc(p);
   verif("transparence et hauteurs", Math.abs(b.scene.opacite - 0.2) < 1e-9 && b.scene.k === 3 && await p.evaluate(function () { return Array.from(document.querySelectorAll(".kta-bloc-curseur output")).map(function (x) { return x.textContent.replace(/\s/g, " "); }).join("|") === "A-B|80 %|×3"; }));
   await regler(p, "hauteurs", 1);
-  await presser(p, "ouvrir");
-  verif("« Ouvrir à la coupe » relâché : bloc entier, curseur de coupe inactif", !(await etatBloc(p)).scene.ouvert && await p.evaluate(function () { return document.querySelector("[name='kta-bloc-coupe']").disabled && document.querySelector("[data-bloc='ouvrir']").getAttribute("aria-pressed") === "false"; }));
+  // « Ouvrir à la coupe » : seulement une fois la coupe placée ; sa place est gardée.
+  const caseVue = function () { return p.evaluate(function () { const e = document.querySelector(".kta-bloc-ouvrir"); return getComputedStyle(e).visibility === "visible" && e.getBoundingClientRect().height >= 43.5; }); };
+  const cadre0 = (await etatBloc(p)).cadre, avec = await caseVue(), y0 = await p.evaluate(function () { return document.querySelector(".kta-bloc-coupe").getBoundingClientRect().top; });
+  await regler(p, "coupe", Math.trunc(cadre0.e0));
+  verif("bloc entier : pas de case « Ouvrir à la coupe », rien ne bouge ; coupe placée : elle revient", avec && !await caseVue() && /Entier/.test(await texte(p, ".kta-bloc-curseur output")) &&
+    await p.evaluate(function () { return document.querySelector(".kta-bloc-coupe").getBoundingClientRect().top; }) === y0 && (await regler(p, "coupe", 0), await caseVue()));
+  await p.click(".kta-bloc-ouvrir");
+  await p.waitForTimeout(300);
+  verif("« Ouvrir à la coupe » décochée : bloc entier, curseur de coupe inactif", !(await etatBloc(p)).scene.ouvert && await p.evaluate(function () { return document.querySelector("[name='kta-bloc-coupe']").disabled; }));
   await capture(p, "g2-ferme");
+  // Onglets : la scène garde sa place et sa taille, et l'image n'est pas recalculée pour rien.
+  const place = await placeScene(p), places = [], crans = [];
+  await p.focus(BLOC + " [data-onglet='coupe']");
+  for (const t of ["ArrowRight", "ArrowRight", "ArrowRight", "ArrowLeft", "Home", "End"]) {
+    await p.keyboard.press(t);
+    await p.waitForTimeout(120);
+    places.push(await placeScene(p));
+    crans.push(await p.evaluate(function (x) {
+      const a = document.activeElement.getAttribute("data-onglet"), l = Array.from(document.querySelectorAll(x + " [role='tabpanel']:not([hidden])")), s = document.querySelectorAll(x + " [role='tab'][aria-selected='true']");
+      return l.length === 1 && s.length === 1 && l[0].getAttribute("data-panneau") === a && s[0].getAttribute("data-onglet") === a && s[0].getAttribute("aria-controls") === l[0].id && window.KtaSousSolBloc.etat().onglet === a ? a : "?";
+    }, BLOC));
+  }
+  verif("onglets au clavier : flèches, Début, Fin", crans.join() === "apparence,infos,coupe,infos,coupe,infos", crans);
+  verif("changer d'onglet ne change ni la place ni la taille de la scène", places.every(function (x) { return x === place; }), [place, places]);
+  verif("Infos : gestes, relief et date, licence", await vu(p, ".kta-bloc-notes") && /Un doigt tourne le bloc/.test(await texte(p, ".kta-bloc-notes")) && /reçu le/.test(await texte(p, ".kta-bloc-notes")));
+  verif("crédit et licence toujours affichés", await vu(p, ".kta-bloc-credit") && /BRGM et IGN \(Licence Ouverte/.test(await texte(p, ".kta-bloc-credit")));
+  await onglet(p, "apparence");
   // Photo : à son bouton seulement, le même rectangle, dans le bon sens.
   verif("photo : ce qui partira est écrit, poids sur le bouton, rien n'est parti", /à l'IGN le même secteur/.test(await texte(p, ".kta-bloc-photo-envoi")) &&
     /1 à 3 Mo/.test(await texte(p, "[data-bloc='photo']")) && /data\.geopf\.fr.*même rectangle/.test(await detail(p, ".kta-bloc-photo-envoi")) && s.etat.url.length === n0);
@@ -558,10 +585,13 @@ async function gestes(navig, fermer) {
   await capture(p, "g3-photo");
   await presser(p, "photo"); await presser(p, "photo");
   verif("photo retirée puis remise : rien ne repart, sa source est écrite", s.wms().length === 2 && (await etatBloc(p)).scene.photo && /BD ORTHO/.test(await texte(p, ".kta-bloc-notes")));
+  await onglet(p, "coupe");
+  const tenue = await placeScene(p);
   await presser(p, "replier");
-  verif("coupe repliée : la scène prend la place", !await vu(p, ".kta-bloc-coupe") && await p.evaluate(function () { return document.querySelector("[data-bloc='replier']").getAttribute("aria-expanded") === "false"; }));
-  await presser(p, "replier");
-  verif("coupe dépliée : redessinée", await p.evaluate(function () { const cv = document.querySelector(".kta-bloc-coupe"); return cv.width > 200 && cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data.some(function (x) { return x > 0; }); }));
+  verif("onglets repliés au chevron : la scène prend la place, réserve et crédit restent", !await vu(p, ".kta-bloc-coupe") && await placeScene(p) !== tenue && await vu(p, ".kta-bloc-reserve") && await vu(p, ".kta-bloc-credit") &&
+    await p.evaluate(function () { return document.querySelector("[data-bloc='replier']").getAttribute("aria-expanded") === "false"; }));
+  await onglet(p, "coupe");
+  verif("un onglet touché les rouvre, la scène retrouve sa taille, la coupe est redessinée", await placeScene(p) === tenue && await p.evaluate(function () { const cv = document.querySelector(".kta-bloc-coupe"); return cv.width > 200 && cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data.some(function (x) { return x > 0; }); }));
   await p.keyboard.press("Escape");
   await p.waitForTimeout(300);
   verif("Échap ferme le bloc, pas la coupe", !await vu(p, BLOC) && await vu(p, COUPE));
@@ -618,9 +648,9 @@ async function ouvert(navig, fermer) {
   await regler(p, "coupe", 60);
   await juger("tranche déplacée", 100, (await etatBloc(p)).e);
   await capture(p, "o2-deplacee");
-  await presser(p, "ouvrir");
+  await p.click(".kta-bloc-ouvrir");
   await juger("bloc fermé", 100, null);
-  await presser(p, "ouvrir");
+  await p.click(".kta-bloc-ouvrir");
   await juger("rouvert", 100, (await etatBloc(p)).e);
   verif("les galeries ne bougent pas", await galeries() === g0);
   await fermerBloc(p);
@@ -755,16 +785,17 @@ async function attente(navig, fermer) {
   for (let i = 0; i < 3; i++) await goutte();
   await fini(p);
   verif("tout reçu : la barre laisse la place au bloc", (await etatBloc(p)).pret && !await lire());
-  await presser(p, "reglages");
+  await onglet(p, "apparence");
   await p.click(BLOC + " [data-bloc='photo']");
   await p.waitForTimeout(500);
   await goutte();
-  const f = await lire(".kta-bloc-photo-envoi");
+  await onglet(p, "infos");
+  const f = await lire(".kta-bloc-attente");
   await capture(p, "f3-attente-photo");
-  verif("photo : la même barre", f && f.part === 25 && /Photo aérienne/.test(f.texte), f);
+  verif("photo : la même barre, sur la scène, visible quel que soit l'onglet", await vu(p, ".kta-bloc-attente .kta-soussol-attente") && f && f.part === 25 && /Photo aérienne/.test(f.texte), f);
   for (let i = 0; i < 3; i++) await goutte();
   await p.waitForTimeout(700);
-  verif("photo reçue : barre partie, photo posée", !await lire(".kta-bloc-photo-envoi") && (await etatBloc(p)).scene.photo && !s.etat.erreurs.length, s.etat.erreurs);
+  verif("photo reçue : barre partie, photo posée", !await lire(".kta-bloc-attente") && !await vu(p, ".kta-bloc-attente") && (await etatBloc(p)).scene.photo && !s.etat.erreurs.length, s.etat.erreurs);
   await fermer(s);
 
   for (const cas of [["muet", "BRGM muet (abandonné à 30 s)"], ["panne", "BRGM en panne"]]) {
@@ -773,7 +804,7 @@ async function attente(navig, fermer) {
     if (possible) await voirBloc(p);
     const e = await etatBloc(p);
     verif(cas[1] + " : le bloc s'ouvre quand même, galeries comprises, sans forage", !!e && e.pret && e.forages === 0 && e.niveaux.every(function (n) { return n.pieces > 0; }), [possible, e && e.forages]);
-    verif(cas[1] + " : dit sur la scène, réglages repliés, et dans les notes", /Forages non reçus/.test(await texte(p, ".kta-bloc-legende")) && await vu(p, ".kta-bloc-legende .kta-tx-warn") && !await vu(p, ".kta-bloc-notes") && /montré sans forages/.test(await texte(p, ".kta-bloc-notes")), await texte(p, ".kta-bloc-notes"));
+    verif(cas[1] + " : dit sur la scène sans ouvrir un onglet, et dans Infos", /Forages non reçus/.test(await texte(p, ".kta-bloc-legende")) && await vu(p, ".kta-bloc-legende .kta-tx-warn") && !await vu(p, ".kta-bloc-notes") && /montré sans forages/.test(await texte(p, ".kta-bloc-notes")), await texte(p, ".kta-bloc-notes"));
     await capture(p, "f4-sans-forages-" + cas[0]);
     await fermer(s);
   }
@@ -917,18 +948,20 @@ async function ecrans(navig, fermer) {
       await p.waitForTimeout(500);
       await presser(p, "recadrer");
       await capture(p, "t-" + nom + "-" + theme);
-      const replie = await vu(p, "[data-bloc='reglages']");
+      await onglet(p, "coupe");
       const x = await p.evaluate(function () {
         const r = function (q) { const e = document.querySelector(q); return e ? e.getBoundingClientRect() : null; }, s2 = r(".kta-bloc-scene"), c = r(".kta-bloc-boite .kta-panneau-close"), cv = document.querySelector(".kta-bloc-vue");
         return { scene: [Math.round(s2.width), Math.round(s2.height)], croix: c.top >= 0 && c.right <= window.innerWidth && c.right > window.innerWidth * 0.7, etiquettes: Array.from(document.querySelectorAll(".kta-bloc-etiquette")).filter(function (e) { const q = e.getBoundingClientRect(); return getComputedStyle(e).visibility === "visible" && (q.left < s2.left - 0.5 || q.right > s2.right + 0.5 || q.top < s2.top - 0.5); }).map(function (e) { return e.textContent; }), taille: Math.abs(cv.width - Math.floor(cv.clientWidth * Math.min(2, window.devicePixelRatio))) <= 1 };
       });
-      if (replie) {
-        await presser(p, "reglages");
-        await capture(p, "t-" + nom + "-" + theme + "-reglages");
+      const place = await placeScene(p), pb = [], coupe2d = await p.evaluate(function () { const c = document.querySelector(".kta-bloc-coupe"); return [c.clientWidth, c.clientHeight, c.width > 0]; });
+      for (const id of ["coupe", "apparence", "infos"]) {
+        await onglet(p, id);
+        await capture(p, "t-" + nom + "-" + theme + "-" + id);
+        const m = await p.evaluate(MESURE, BLOC), k = await p.evaluate(CONTRASTE, BLOC + " .kta-bloc-bas");
+        if (m.hors.length || m.petits.length || k.length || await placeScene(p) !== place) pb.push([id, m, k]);
       }
-      const m = await p.evaluate(MESURE, BLOC), k = await p.evaluate(CONTRASTE, BLOC + " .kta-bloc-bas"), regle = await vu(p, "[name='kta-bloc-transparence']");
-      verif(nom + " " + theme + " : rien de coupé, croix en haut à droite, cibles, contrastes, scène d'au moins 200 px", !m.hors.length && !m.petits.length && !k.length && !x.etiquettes.length && x.croix && x.taille && x.scene[1] >= 200 && x.scene[0] >= 200 && regle, [m, k, x, regle]);
-      if (replie) await presser(p, "reglages");
+      verif(nom + " " + theme + " : rien de coupé, croix en haut à droite, cibles, contrastes, scène d'au moins 200 px, la même sous chaque onglet", !pb.length && !x.etiquettes.length && x.croix && x.taille && x.scene[1] >= 200 && x.scene[0] >= 200 &&
+        coupe2d[1] >= 60 && coupe2d[2], [pb, x, coupe2d]);
     }
     await fermer(s);
   }

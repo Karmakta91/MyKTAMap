@@ -5,7 +5,7 @@
  */
 
 // sousSolBloc.js — « Bloc de terrain » (outil Sous-sol) : le terrain en 3D ouvert le long de la ligne A-B d'une coupe, galeries, structures et zones dessous.
-//   Bouton et ce qui part (dans la coupe), demande du relief, fenêtre, réglages, étiquettes, coupe 2D sous le bloc, photo.
+//   Bouton et ce qui part (dans la coupe), demande du relief, fenêtre, étiquettes, et sous la scène trois onglets : Coupe A → B, Apparence, Infos.
 // Expose window.KtaSousSolBloc : panneau(h), ouvrir(h), fermer(), oublier(), ouvert(), etat().
 //   h (sousSolCoupe.js > _hoteBloc) = { cle, X (axe de la ligne), manque : clé de ce qui empêche le bloc | null, relief : source de la coupe,
 //   niveaux() → [{ niveau, rang, zSol, zPlafond }], pieces(niveau) → [[[d, e]…]…], objets(niveau) (structures et zones, sousSolPlan.js, anneaux
@@ -13,6 +13,8 @@
 //   prof, passes, rangs, sol }], foragesManquent() (BRGM en panne), ecart (m), coupe(e, profil(), entier) → { D, T, fond }, nom(niveau), dateIgn() }.
 // ⚠️ contrat (décision produit) : un seul relief à l'écran. Le bloc prend celui de la coupe ; si le LiDAR HD manque quelque part dans le
 //   bloc, bloc ET coupe passent au RGE ALTI, et c'est dit. La coupe 2D reste sous le bloc.
+// ⚠️ contrat (décision produit) : la scène garde sa taille quand on règle, les onglets ont une hauteur fixe et défilent chez eux ; seul le
+//   chevron les replie.
 // ⚠️ contrat : niveaux à plat, épaisseurs approximatives, aucune couche en volume : l'écran le dit en permanence.
 // 🔒 Ce qui part (KtaSousSol.relief, .photo) est écrit sous le bouton avant le geste ; la photo ne part qu'à son propre bouton.
 // ⚠️ Consultation seule : rien dans la session, les exports, l'itinéraire ni la vue 3D du plan.
@@ -38,7 +40,7 @@
   let _recu = null;                 // { cle, G, source, date } : relief du dernier bloc, réduit à sa grille
   let _cadre = null;                // { cle, pieces, c } : terrain à montrer pour cette ligne et ce réseau
   let _import = null;
-  let _coupeRepliee = false;        // retenu tant que la page est ouverte
+  let _replie = false;              // onglets repliés : retenu tant que la page est ouverte
 
   const esc = function (s) { return window.ktaEsc(s); };
   const _t = function (cle, p) { return F.t("coupeterrain.bloc." + cle, p); };
@@ -76,9 +78,6 @@
   }
 
   // ── Fenêtre ──────────
-  function _bascule(geste, html, actif, classe) {
-    return '<button type="button" class="kta-btn kta-btn-ghost kta-bloc-bascule' + (classe || "") + '" data-bloc="' + geste + '" aria-pressed="' + actif + '">' + html + "</button>";
-  }
   function _curseur(nom, min, max, pas, val) {
     return '<label class="kta-bloc-curseur"><span>' + esc(_t(nom)) + '</span><input type="range" name="kta-bloc-' + nom + '" min="' + min + '" max="' + max + '" step="' + pas + '" value="' + val +
       '"><output></output></label>';
@@ -88,26 +87,26 @@
         '<div class="kta-bloc-etiquettes"></div><ul class="kta-bloc-legende"></ul>' +
         '<p class="kta-bloc-reserve">' + esc(_t("plat")) + "<br>" + esc(_t("reserve")) + "</p>" +
         '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small kta-bloc-recadrer" data-bloc="recadrer" title="' + esc(_t("recadrer")) + '" aria-label="' + esc(_t("recadrer")) + '" hidden>' + F.ico("rotate-ccw") + "</button>" +
-        '<div class="kta-bloc-etat" role="status"></div></div>' +
-      '<div class="kta-bloc-bas" hidden><div class="kta-bloc-barre">' +
-        '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small" data-bloc="replier" aria-expanded="' + !_coupeRepliee + '"></button>' +
-        '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small kta-bloc-voir-reglages" data-bloc="reglages" aria-expanded="false">' + F.ico("sliders-horizontal") + " " + esc(_t("reglages")) + "</button>" +
-        '<span class="kta-bloc-compte kta-tx-muted" role="status"></span></div>' +
-      '<canvas class="kta-bloc-coupe" role="img"></canvas>' +
-      '<div class="kta-bloc-reglages"></div></div>';
+        '<div class="kta-bloc-attente" role="status"></div><div class="kta-bloc-etat" role="status"></div></div>' +
+      '<div class="kta-bloc-bas" hidden></div>';
   }
   function _pasCoupe(c) { return Math.max(1, Math.round((c.e1 - c.e0) / 200)); }
   // Curseur au minimum : rien n'est retiré. La coupe 2D reste alors celle de la ligne, pas celle du bord du bloc.
   function _entier(v, x) { return x <= v.G.c.e0 + _pasCoupe(v.G.c); }
   function _tranche2d(v) { return _entier(v, v.e) ? 0 : v.e; }
-  function _reglagesHtml(v) {
+  function _ongletsHtml(v) {
     const c = v.G.c, pas = _pasCoupe(c), borne = function (x) { return Math.trunc(x / pas) * pas; };
-    return '<div class="kta-bloc-curseurs">' + _curseur("coupe", borne(c.e0), borne(c.e1), pas, v.e) + _curseur("transparence", 0, 90, 5, DEPART.transparence) + _curseur("hauteurs", 1, HAUTEURS_MAX, 0.5, DEPART.hauteurs) + "</div>" +
-      '<div class="kta-bloc-boutons">' + _bascule("ouvrir", esc(_t("ouvrirCoupe")), true) + _bascule("photo", F.ico("satellite") + " " + esc(_t("photoPoids")), false) +
-        '<div class="kta-bloc-photo-envoi">' + _photoEnvoi() + "</div></div>" +
-      '<div class="kta-bloc-notes"></div>';
+    return F.onglets("kta-bloc", _t("titre"), [
+      { id: "coupe", texte: _tc("titreAB"), html: '<div class="kta-bloc-barre"><span class="kta-bloc-compte kta-tx-muted" role="status"></span>' +
+          '<label class="kta-bloc-ouvrir"><input type="checkbox" name="kta-bloc-ouvrir" checked><span>' + esc(_t("ouvrirCoupe")) + "</span></label></div>" +
+          '<canvas class="kta-bloc-coupe" role="img"></canvas>' + _curseur("coupe", borne(c.e0), borne(c.e1), pas, v.e) },
+      { id: "apparence", texte: _t("onglet.apparence"), html: '<div class="kta-bloc-curseurs">' + _curseur("transparence", 0, 90, 5, DEPART.transparence) + _curseur("hauteurs", 1, HAUTEURS_MAX, 0.5, DEPART.hauteurs) + "</div>" +
+          '<div class="kta-bloc-boutons"><button type="button" class="kta-btn kta-btn-ghost kta-bloc-bascule" data-bloc="photo" aria-pressed="false">' + F.ico("satellite") + " " + esc(_t("photoPoids")) + "</button>" +
+          '<div class="kta-bloc-photo-envoi">' + F.envoi(_t("photoCourt"), _t("photoEnvoi", S.DOMAINES)) + "</div></div>" },
+      { id: "infos", texte: _tc("onglet.infos"), nb: v.notes.length, html: '<div class="kta-bloc-notes"></div>' }
+    ], v.onglet) + '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small kta-bloc-chevron" data-bloc="replier"></button>' +
+      '<p class="kta-bloc-credit">' + F.creditHtml(true) + "</p>";
   }
-  function _photoEnvoi() { return F.envoi(_t("photoCourt"), _t("photoEnvoi", S.DOMAINES)); }
   function _q(v, sel) { return v.fen.corps.querySelector(sel); }
   // Message par-dessus la scène ; `geste` : bouton proposé.
   function _dire(v, texte, geste, erreur) {
@@ -155,12 +154,13 @@
     if (_vue || h.manque) return;
     const bloque = _dejaRecu(h) ? null : S.raison();
     if (bloque) { F.toast(F.texteErreur(bloque), "warn"); return; }
-    const v = _vue = { h: h, ctrl: new AbortController(), scene: null, G: null, e: 0, etiquettes: [], bulle: null, photo: null, notes: [], obs: null, image2d: 0 };
+    const v = _vue = { h: h, ctrl: new AbortController(), scene: null, G: null, e: 0, etiquettes: [], bulle: null, photo: null, notes: [], obs: null, image2d: 0, onglet: "coupe", hauts: {} };
     v.fen = window.ktaFenetre({ titre: _t("titre"), icone: "box", classe: "kta-bloc-overlay", classeBoite: "kta-bloc-boite", classeCorps: "kta-bloc-corps", corps: _html(),
       label: "Bloc de terrain", onClose: function () { _liberer(v); } });
     v.fen.on(v.fen.corps, "click", function (e) { const b = e.target.closest("[data-bloc]"); if (b && !b.disabled) _geste(v, b.getAttribute("data-bloc")); });
     v.fen.on(v.fen.corps, "input", function (e) { _regler(v, e.target, false); });
     v.fen.on(v.fen.corps, "change", function (e) { _regler(v, e.target, true); });
+    F.brancherOnglets(v.fen.corps, function (id) { _ouvrirOnglet(v, id); });
     await _charger(v);
   }
   async function _charger(v) {
@@ -255,19 +255,19 @@
     v.e = Math.trunc(v.G.c.e0 / _pasCoupe(v.G.c)) * _pasCoupe(v.G.c);
     _q(v, ".kta-bloc-legende").innerHTML = v.niveaux.map(function (n) {
       return '<li><i class="kta-coupe-cle" data-jeton="' + n.rang + '"></i>' + esc(v.h.nom(n.niveau)) + "</li>";
-    }).join("") + '<li class="kta-bloc-grossi"></li>' + (v.sansForages ? '<li class="kta-tx-warn">' + esc(_t("sansForages")) + "</li>" : "");
-    _q(v, ".kta-bloc-reglages").innerHTML = _reglagesHtml(v);
+    }).join("") + '<li class="kta-bloc-grossi"></li>' + (v.sansForages ? '<li class="kta-tx-warn">' + esc(_t("sansForages")) + "</li>" : v.h.foragesManquent() ? '<li class="kta-tx-warn">' + esc(_t("foragesPartiels")) + "</li>" : "");
+    _q(v, ".kta-bloc-bas").innerHTML = _ongletsHtml(v);
     v.scene.opacite(1 - DEPART.transparence / 100);
     v.scene.hauteurs(DEPART.hauteurs);
     _trancher(v);
     _valeurs(v);
     _direNotes(v);
-    _replier(v, _coupeRepliee);
+    _replier(v, _replie);
     if (typeof ResizeObserver === "function") {
       v.obs = new ResizeObserver(function () { if (v.scene) v.scene.redessiner(); _demanderCoupe(v, true); });
       v.obs.observe(_q(v, ".kta-bloc-scene"));
     }
-    v.scene.recadrer();                // la coupe et les réglages viennent de prendre leur place
+    v.scene.recadrer();                // les onglets viennent de prendre leur place
     _demanderCoupe(v, true);
     _q(v, ".kta-bloc-vue").focus({ preventScroll: true });
   }
@@ -286,7 +286,7 @@
     const lire = function (nom) { return Number(_q(v, '[name="kta-bloc-' + nom + '"]').value); };
     const entier = _entier(v, lire("coupe"));
     dire("coupe", entier ? _t("entier") : _ecart(lire("coupe")));
-    _q(v, '[data-bloc="ouvrir"]').disabled = entier;        // rien à ouvrir : le bouton ne changerait rien
+    _q(v, ".kta-bloc-ouvrir").style.visibility = entier ? "hidden" : "";        // rien à ouvrir ; sa place reste, le dessin ne bouge pas
     dire("transparence", F.nb(lire("transparence")) + " %");
     const k = dire("hauteurs", "×" + F.nb(lire("hauteurs"))), g = _q(v, ".kta-bloc-grossi");
     g.style.display = k === 1 ? "none" : "";
@@ -299,6 +299,11 @@
     if (i.name === "kta-bloc-coupe") { if (x !== v.e) { v.e = x; _trancher(v); _lacherMasque(v); } _demanderCoupe(v, fini); }
     else if (i.name === "kta-bloc-transparence") v.scene.opacite(1 - x / 100);
     else if (i.name === "kta-bloc-hauteurs") v.scene.hauteurs(x);
+    else if (i.name === "kta-bloc-ouvrir" && fini) {
+      v.scene.ouvrir(i.checked);
+      _lacherMasque(v);
+      _q(v, '[name="kta-bloc-coupe"]').disabled = !i.checked;
+    }
     _valeurs(v);
   }
   function _geste(v, quoi) {
@@ -306,23 +311,25 @@
     if (!v.scene) return;
     if (quoi === "relancer") _relancer(v);
     else if (quoi === "recadrer") v.scene.recadrer();
-    else if (quoi === "replier") { _coupeRepliee = !_coupeRepliee; _replier(v, _coupeRepliee); _demanderCoupe(v, true); }
-    else if (quoi === "reglages") {
-      const b = _q(v, '[data-bloc="reglages"]'), oui = v.fen.corps.classList.toggle("kta-bloc-regle");
-      b.setAttribute("aria-expanded", String(oui));
-    } else if (quoi === "ouvrir") {
-      const oui = !v.scene.etat().ouvert;
-      v.scene.ouvrir(oui);
-      _lacherMasque(v);
-      _q(v, '[data-bloc="ouvrir"]').setAttribute("aria-pressed", String(oui));
-      _q(v, '[name="kta-bloc-coupe"]').disabled = !oui;
-    } else if (quoi === "photo") _photo(v);
+    else if (quoi === "replier") _replier(v, !_replie);
+    else if (quoi === "photo") _photo(v);
   }
+  function _ouvrirOnglet(v, id) {
+    v.onglet = id;
+    if (_replie) _replier(v, false);
+    F.ouvrirOnglet(v.fen.corps, id, v.hauts);
+    _demanderCoupe(v, true);
+  }
+  // Panneaux cachés, les onglets restent : en toucher un les rouvre.
   function _replier(v, oui) {
-    const b = _q(v, '[data-bloc="replier"]');
-    b.innerHTML = F.ico(oui ? "chevron-up" : "chevron-down") + " " + esc(_tc("titreAB"));
+    const b = _q(v, '[data-bloc="replier"]'), nom = _t(oui ? "deplier" : "replier");
+    _replie = oui;
+    v.fen.corps.classList.toggle("kta-bloc-replie", oui);
+    b.innerHTML = F.ico(oui ? "chevron-up" : "chevron-down");
+    b.title = nom;
+    b.setAttribute("aria-label", nom);
     b.setAttribute("aria-expanded", String(!oui));
-    _q(v, ".kta-bloc-coupe").hidden = oui;
+    _demanderCoupe(v, true);
   }
   // Contexte rendu impossible : une scène neuve, avec les mêmes réglages, sans rien redemander.
   function _relancer(v) {
@@ -347,7 +354,8 @@
     const bloque = S.raison();
     if (bloque) { F.toast(F.texteErreur(bloque), "warn"); return; }
     b.disabled = true;
-    const note = _q(v, ".kta-bloc-photo-envoi"), suivre = _attendre(v, note, _t("photoAttente"));
+    // Sur la scène : l'attente se voit quel que soit l'onglet.
+    const attente = _q(v, ".kta-bloc-attente"), suivre = _attendre(v, attente, _t("photoAttente"));
     const recu = function (n, total) {
       if (_vue !== v) return;
       suivre(total ? Math.min(0.95, n / total) : 0, [{ texte: _t("etape.photo"), etat: "cours", note: !n ? "" : total ? _t("etape.recus", { n: _mo(n), total: _mo(total) }) : _t("etape.recusSeul", { n: _mo(n) }) }]);
@@ -358,17 +366,15 @@
       if (_vue !== v) { img.close(); return; }
       v.photo = { image: _draper(v.h.X, c, r, img), date: new Date().toISOString() };
       img.close();
-      note.textContent = "";
-      note.hidden = true;
+      _q(v, ".kta-bloc-photo-envoi").hidden = true;
       b.innerHTML = F.ico("satellite") + " " + esc(_t("photo"));      // reçue : plus rien ne pèse
       poser(true);
       _direNotes(v);
     } catch (x) {
       if (_vue !== v) return;
       if (!x.code) console.warn("[Bloc] photo :", x);
-      note.innerHTML = _photoEnvoi();
       F.toast(_t("photoErreur") + " " + F.texteErreur(x.code === "annule" ? S.raison() || "annule" : x.code || "reponse"), "warn");
-    } finally { suivre.fin(); }
+    } finally { suivre.fin(); attente.textContent = ""; }
     b.disabled = false;
   }
   // Le morceau de photo du bloc, tourné dans le sens de la ligne : le reste du rectangle reçu n'est pas gardé.
@@ -498,7 +504,7 @@
       return !v ? null : { pret: !!v.scene, cadre: v.G ? v.G.c : null, grille: v.G ? { n: v.G.n, m: v.G.m, trous: v.G.trous, min: v.G.min, max: v.G.max } : null, base: v.base, e: v.e, relief: v.h.relief,
         niveaux: (v.niveaux || []).map(function (n) { return { niveau: n.niveau, rang: n.rang, zSol: n.zSol, zPlafond: n.zPlafond, pieces: n.pieces.length, tubes: n.tubes,
           objets: n.objets.map(function (o) { return { genre: o.genre, type: o.type, haut: o.haut, anneaux: o.anneaux }; }) }; }),
-        forages: (v.forages || []).length, colonnes: v.forages, sol: function (d, e) { return K.solA(v.G, d, e); }, lu: v.lu || null, scene: v.scene ? v.scene.etat() : null, coupe: v.coupe ? v.coupe.D : null, notes: v.notes || [] };
+        forages: (v.forages || []).length, colonnes: v.forages, sol: function (d, e) { return K.solA(v.G, d, e); }, lu: v.lu || null, onglet: v.onglet, scene: v.scene ? v.scene.etat() : null, coupe: v.coupe ? v.coupe.D : null, notes: v.notes || [] };
     },
     vers: function (d, e, z) { return _vue && _vue.scene ? _vue.scene.vers(d, e, z) : null; }
   };
