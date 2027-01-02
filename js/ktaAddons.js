@@ -9,7 +9,7 @@
 // { liste(), parCode(code), charger(m), actif(m), regler(nom, oui), titre(m) } : liste() lit addons/index.json puis
 // chaque addons/<nom>/addon.json (à la première demande, jamais au démarrage ; promesse gardée, refaite après un
 // échec), parCode() rend le manifeste qui déclare ce code de la vue 3D, charger() pose une fois le script d'entrée et
-// dit s'il est arrivé. actif() / regler() : interrupteur d'APPAREIL d'un add-on visible (Configuration › Add-ons).
+// dit s'il est arrivé. actif() / regler() : interrupteur d'APPAREIL d'un add-on visible (Configuration › Options).
 // Manifeste : { nom, prise: "vue3d", secret, parDefaut, code, entree, fichiers: [ "js|css|img/<fichier>" ],
 // utilise: [ <dossier d'add-on> ], titre: { fr, en, es } } ; bibliothèque : { nom, bibliotheque: true, fichiers,
 // utilise } — jamais lancée, absente de liste(), elle n'existe que par l'add-on qui l'utilise.

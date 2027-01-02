@@ -1165,7 +1165,7 @@
       cfgBtn.addEventListener("click", function() {
         _fermerModal();
         if (typeof window.afficherConfig === "function") {
-          window.afficherConfig();
+          window.afficherConfig("plan");   // onglet du géoréférencement
         } else if (window.OOMGuard) {
           window.OOMGuard.showToast(window.I18n.t("search.gps.noCalib.toast"), "info");
         }

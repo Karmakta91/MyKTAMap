@@ -132,8 +132,8 @@ t("🌍 langue atteignable : écran de déverrouillage",
 // Auto par défaut (décision produit). Sur un plan V2 la branche tuiles passe AVANT le preset :
 // le réglage n'agit que sur un gros plan V1. Il vit donc dans la fiche Infos, seulement pour un plan
 // non V2, et y est mémorisé.
-t("🖼️ le groupe « Performance » a disparu de la config de l'accueil",
-  IDX.indexOf('data-i18n="config.group.perf"') < 0);
+t("🖼️ le bloc « Performance » n'est pas dans la config de l'accueil",
+  IDX.indexOf('config.perfultra.titre') < 0);
 
 // 🩸 Ni le contrôle, ni son câblage : un câblage resté seul lit un DOM absent (réglage fantôme).
 [["loaderPerfSegmented", "le sélecteur"],

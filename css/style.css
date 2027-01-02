@@ -3190,8 +3190,8 @@ html.kta-theme-light .kta-popup-photos-arattacher-titre { color: var(--kta-avert
 }
 
 /* Modales plus grandes sur PC (≥ 1024px), mobile inchangé. Vaut pour toute modale .kta-readme-modal-boite
-   sans largeur propre ; celles qui en ont une (.kta-aide-modal-boite, .kta-cfg-modal-boite,
-   .kta-loader-config-boite) sont surchargées plus bas à valeur identique. vh/dvh et max-height : idem base. */
+   sans largeur propre ; .kta-aide-modal-boite est surchargée plus bas à valeur identique, les fenêtres à onglets
+   (.kta-onglets-boite) ont leur taille fixe. vh/dvh et max-height : idem base. */
 @media (min-width: 1024px) {
   .kta-readme-modal-boite {
     width: min(1400px, 96vw);
@@ -3906,55 +3906,108 @@ html.kta-theme-light .kta-popup-photos-arattacher-titre { color: var(--kta-avert
 }
 
 
-/* ── Modale Réglages : 440px sur mobile, 1100px + 2 colonnes sur PC (comme l'Aide) ──
+/* ── Fenêtre à onglets (js/ktaOnglets.js) : ⚙️ Configuration de l'accueil, ⚙️ Réglages du plan ──
+   Taille FIXE : elle ne change pas d'un onglet à l'autre, le corps défile. Tablette et PC : onglets en colonne à gauche,
+   leur nom à côté de l'icône ; téléphone couché : même colonne, étroite, nom sous l'icône, fenêtre sur toute la hauteur ;
+   téléphone debout : barre en bas, sous le pouce. ⚠️ 600 px : même seuil que ktaOnglets.js > EN_BAS (orientation dite
+   aux lecteurs d'écran). */
+.kta-readme-modal-boite.kta-onglets-boite {
+  display: grid;
+  grid-template: "tete tete" auto "onglets corps" minmax(0, 1fr) / 190px minmax(0, 1fr);
+  box-sizing: border-box;
+  width: min(860px, 94vw);
+  height: min(620px, 90vh);
+  height: min(620px, 90dvh);
+  max-height: none;
+}
+.kta-onglets-boite > .kta-readme-modal-header { grid-area: tete; }
+.kta-onglets-boite > .kta-readme-modal-corps { grid-area: corps; min-width: 0; padding: 14px 18px 18px; }
+.kta-onglets {
+  grid-area: onglets;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 8px 0;
+  overflow-y: auto;
+  background: var(--kta-fond);
+  border-right: 1px solid var(--kta-bordure);
+}
+.kta-onglet {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 10px;
+  box-sizing: border-box;
+  min-width: var(--kta-cible-toucher);
+  min-height: 46px;
+  margin: 0;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--kta-texte-2);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.kta-onglet > .kta-ico { width: 20px; height: 20px; }
+.kta-onglet:hover { color: var(--kta-texte); }
+.kta-onglet[aria-selected="true"] {
+  color: var(--kta-accent-texte);
+  background: var(--kta-surface);
+  box-shadow: inset 3px 0 0 var(--kta-accent);
+}
+.kta-onglet:focus-visible { outline: 2px solid var(--kta-interaction); outline-offset: -2px; }
+/* Panneau d'un onglet : l'espacement vient d'ici, pas de marges en ligne dans les blocs. */
+.kta-onglet-panneau { display: flex; flex-direction: column; gap: 16px; }
+.kta-onglet-panneau[hidden] { display: none; }
+.kta-onglet-panneau .kta-aide-section { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.kta-onglet-panneau .kta-aide-section > * { margin-top: 0; margin-bottom: 0; }
+.kta-onglet-panneau .kta-perf-ultra-row, .kta-onglet-panneau .kta-net-paranoia-toggle { padding-block: 12px; }
+.kta-onglet-panneau :is(.kta-btn, .loader-btn-secondary, .kta-cfg-incognito-btn) { min-height: var(--kta-cible-toucher); }
+#loaderAddonsListe { display: flex; flex-direction: column; gap: 8px; }
+.kta-onglet-panneau .kta-perf-ultra-row:not(.kta-perf-ultra-row-danger, :hover) { border-color: var(--kta-bordure); }
 
-   ⚠️ Contrairement à l'Aide, break-inside: avoid sur les sections : on ne coupe pas un bloc d'inputs, et
-   les sections, de hauteurs voisines, ne créent pas de trou. */
-.kta-cfg-modal-boite {
-  max-width: 440px !important;
-  height: auto !important;
-  max-height: 90vh !important;
-  max-height: 90dvh !important;
+@media (max-width: 600px) {
+  .kta-readme-modal-boite.kta-onglets-boite {
+    grid-template: "tete" auto "corps" minmax(0, 1fr) "onglets" auto / minmax(0, 1fr);
+    width: 96vw;
+    height: min(640px, 92vh);
+    height: min(640px, 92dvh);
+  }
+  .kta-onglets { flex-direction: row; padding: 0; overflow: hidden; border-right: 0; border-top: 1px solid var(--kta-bordure); }
+  .kta-onglet {
+    flex: 1 1 auto; flex-direction: column; justify-content: center; gap: 4px;
+    min-height: 54px; padding: 4px 1px; font-size: 11.5px;
+  }
+  .kta-onglet[aria-selected="true"] { background: none; box-shadow: inset 0 3px 0 var(--kta-accent); }
+}
+@media (min-width: 601px) and (max-height: 500px) {
+  .kta-readme-modal-overlay:has(> .kta-onglets-boite) {
+    padding: 8px max(8px, env(safe-area-inset-right)) 8px max(8px, env(safe-area-inset-left));
+  }
+  .kta-readme-modal-boite.kta-onglets-boite {
+    grid-template-columns: 84px minmax(0, 1fr);
+    height: calc(100vh - 16px);
+    height: calc(100dvh - 16px);
+  }
+  .kta-onglets-boite > .kta-readme-modal-header { padding: 4px 14px; }
+  .kta-onglets { padding: 0; }
+  .kta-onglet { flex: 1 0 auto; flex-direction: column; justify-content: center; gap: 3px; max-height: 64px; padding: 2px; font-size: 11.5px; }
 }
 
+/* Barre d'actions au pied d'une fiche ou d'une fenêtre : deux boutons côte à côte. */
 @media (min-width: 1024px) {
-  /* paliers ≥ 1440 / ≥ 1920 plus bas */
-  .kta-cfg-modal-boite {
-    max-width: 1400px !important;
-    width: min(1400px, 96vw) !important;
-  }
-
-  .kta-cfg-corps {
-    columns: 2;
-    column-gap: 36px;
-    column-rule: 1px solid rgba(255, 255, 255, 0.06);
-  }
-
-  /* sections jamais coupées (cf. tête de bloc) */
-  .kta-cfg-corps .kta-aide-section {
-    break-inside: avoid;
-    page-break-inside: avoid;
-    margin-bottom: 16px;
-  }
-
-  /* 🩸 Un titre de groupe ne reste pas seul en bas de colonne (break-inside ne protège que les sections).
-     `avoid-column` pour le multi-colonnes ; `avoid` et la forme legacy pour les autres moteurs.
-     ⚠️ Les deux corps : le HOME a son propre conteneur avec les MÊMES titres. Toute modale en colonnes qui
-     réutilise `.kta-cfg-group-titre` doit figurer ici. */
-  .kta-cfg-corps .kta-cfg-group-titre,
-  .kta-loader-config-corps .kta-cfg-group-titre {
-    break-after: avoid-column;
-    break-after: avoid;
-    page-break-after: avoid;
-    break-inside: avoid;
-  }
-
-  /* Barre d'actions : traverse les 2 colonnes, boutons visibles sans défiler. */
   .kta-cfg-actions-bar {
     column-span: all;
     -webkit-column-span: all;
     display: grid;
-    /* Valeurs par défaut / Fermer (tout s'enregistre à la modification) */
     grid-template-columns: 1fr 1fr;
     gap: 10px;
     margin-top: 16px;
@@ -3966,7 +4019,7 @@ html.kta-theme-light .kta-popup-photos-arattacher-titre { color: var(--kta-avert
 @media (max-width: 1023px) {
   .kta-cfg-actions-bar {
     display: grid;
-    grid-template-columns: 1fr 1fr;   /* Valeurs par défaut / Fermer */
+    grid-template-columns: 1fr 1fr;
     gap: 8px;
     margin-top: 12px;
     padding-top: 10px;
@@ -3975,53 +4028,16 @@ html.kta-theme-light .kta-popup-photos-arattacher-titre { color: var(--kta-avert
 }
 
 
-/* ── Modale Configuration du loader : 680px sur mobile, 1100px + 2 colonnes sur PC ──
-
-   ⚠️ break-inside: avoid sur les sections, comme les Réglages (contenus structurés, hauteurs voisines) ;
-   même CSS, même apparence que les Réglages in-app. */
-
-.kta-loader-config-boite {
-  max-width: 680px !important;
-  height: auto !important;
-  max-height: 90vh !important;
-  max-height: 90dvh !important;
-}
-
-@media (min-width: 1024px) {
-  /* paliers ≥ 1440 / ≥ 1920 plus bas */
-  .kta-loader-config-boite {
-    max-width: 1400px !important;
-    width: min(1400px, 96vw) !important;
-  }
-
-  .kta-loader-config-corps {
-    columns: 2;
-    column-gap: 36px;
-    column-rule: 1px solid rgba(255, 255, 255, 0.06);
-  }
-
-  /* sections jamais coupées (cf. tête de bloc) */
-  .kta-loader-config-corps .kta-aide-section {
-    break-inside: avoid;
-    page-break-inside: avoid;
-    margin-bottom: 16px;
-  }
-}
-
-/* Paliers PC large / ultra-large des modales à largeur propre (Aide, Réglages, Configuration), mêmes que
+/* Paliers PC large / ultra-large de la fenêtre d'Aide, mêmes que
    .kta-readme-modal-boite. */
 @media (min-width: 1440px) {
-  .kta-aide-modal-boite,
-  .kta-cfg-modal-boite,
-  .kta-loader-config-boite {
+  .kta-aide-modal-boite {
     max-width: 1700px !important;
     width: min(1700px, 96vw) !important;
   }
 }
 @media (min-width: 1920px) {
-  .kta-aide-modal-boite,
-  .kta-cfg-modal-boite,
-  .kta-loader-config-boite {
+  .kta-aide-modal-boite {
     max-width: 2000px !important;
     width: min(2000px, 95vw) !important;
   }
@@ -13979,8 +13995,8 @@ html.kta-theme-light .kta-modal-actions button {
   border-radius: 8px !important;
 }
 
-/* Configuration de la HOME */
-html.kta-theme-light .kta-aide-section {
+/* Sauf dans une fenêtre à onglets : ce cadre, sans marge intérieure, y toucherait les lignes, qui ont le leur. */
+html.kta-theme-light .kta-aide-section:not(.kta-onglet-panneau > *) {
   background: rgba(0,0,0,0.02) !important;
   border: 1px solid var(--kta-light-border) !important;
 }
@@ -18230,7 +18246,7 @@ mark.kta-doc-mark { background: #f4c542; color: var(--kta-sur-accent); padding: 
 mark.kta-doc-mark.kta-doc-mark-current { outline: 2px solid #ff9933; outline-offset: 1px; }
 .kta-readme-toc-link.kta-readme-toc-dim { opacity: 0.35; }
 
-/* Réglages en un écran : badges de portée, groupes repliables, hors bornes, globaux en lecture seule, géoref. */
+/* Réglages : badges de portée, hors bornes, globaux en lecture seule, géoref. */
 .kta-cfg-scope {
   font-size: 10px;
   font-weight: 700;
@@ -18244,12 +18260,8 @@ mark.kta-doc-mark.kta-doc-mark-current { outline: 2px solid #ff9933; outline-off
 .kta-cfg-scope-plan   { color: var(--kta-accent-texte); border-color: rgba(244, 197, 66, 0.5);  background: rgba(244, 197, 66, 0.10); }
 .kta-cfg-scope-global { color: var(--kta-interaction); border-color: rgba(140, 180, 255, 0.5); background: rgba(140, 180, 255, 0.10); }
 .kta-cfg-scope-mixte  { color: var(--kta-texte-2); border-color: rgba(200, 208, 224, 0.4); background: rgba(200, 208, 224, 0.08); }
-.kta-cfg-group-libelle { flex: 1 1 auto; }
-.kta-cfg-group-chevron { font-size: 12px; opacity: .8; transition: transform .18s ease; }
-.kta-cfg-group-titre:hover { opacity: 1 !important; }
-.kta-cfg-group-titre:focus-visible { outline: 2px solid #8cb4ff; outline-offset: 2px; border-radius: 4px; }
-.kta-cfg-group.kta-cfg-group-replie .kta-cfg-group-chevron { transform: rotate(-90deg); }
-.kta-cfg-group.kta-cfg-group-replie .kta-cfg-group-corps { display: none; }
+/* Titre d'un bloc et sa portée à droite (interfaceConfig.js > _cfgTitre). */
+.kta-cfg-titre-portee { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; }
 @keyframes kta-cfg-ok-flash {
   0%   { box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.6); border-color: #4ade80; }
   100% { box-shadow: none; }
@@ -19026,23 +19038,6 @@ html.kta-theme-light .kta-phg-floater { border-left-color: #3a6fd8; }
    Jetons seulement, aucune couleur en dur. Source des constats : docs/audits/2026-10-20_audit-ui-impeccable-v1.md
    (M2, M4, M6, M7, F3, F5). ⚠️ Bloc en fin de fichier : un @media n'ajoute aucune spécificité, l'ordre tranche. */
 
-/* Titre de groupe des Réglages (plan et accueil) : texte principal, 14 px gras, casse normale. La pastille de
-   portée reste la seule couleur de la ligne. Plus aucun style inline : ce bloc est la seule source. */
-.kta-cfg-group-titre {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 18px 0 6px;
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--kta-texte);
-  cursor: pointer;
-}
-.kta-cfg-group-titre.kta-cfg-group-titre-premier { margin-top: 2px; }
-.kta-cfg-group-titre:focus-visible { outline: 2px solid var(--kta-focus); }
-
 /* Ligne d'action (mode présentation) : même boîte que les lignes à cocher (.kta-perf-ultra-row), sur un <button>. */
 button.kta-cfg-ligne-action {
   width: 100%;
@@ -19516,7 +19511,7 @@ html.kta-theme-light .kta-verif-pastille { color: var(--kta-fond); }
 .kta-plans-head-btn > .kta-ico { width: 14px; height: 14px; }
 /* Icône posée devant un libellé (span data-kta-ico) dans une rangée flex : elle garde sa taille (la règle
    `.kta-net-paranoia-toggle span` étire tous les span) ; le gap de la rangée tient lieu d'espace. */
-.kta-net-paranoia-toggle > span[data-kta-ico], .kta-cfg-group-titre > span[data-kta-ico] {
+.kta-net-paranoia-toggle > span[data-kta-ico] {
   flex: 0 0 auto; line-height: 0; margin-top: 2px;
 }
 .loader-secondary-actions .loader-btn-secondary { gap: 6px; }

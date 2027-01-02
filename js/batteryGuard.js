@@ -287,11 +287,11 @@
     document.getElementById("kta-bat-ok").addEventListener("click", _close);
     document.getElementById("kta-bat-perf").addEventListener("click", function() {
       _close();
-      // Ouvre la modale Réglages (ou Configuration de l'accueil).
+      // Mode ULTRA et allègements : onglet Système des Réglages du plan (ou Configuration de l'accueil).
       if (typeof window.afficherConfig === "function") {
-        try { window.afficherConfig(); } catch (e) {}
+        try { window.afficherConfig("systeme"); } catch (e) {}
       } else if (typeof window._ouvrirLoaderConfig === "function") {
-        try { window._ouvrirLoaderConfig(); } catch (e) {}
+        try { window._ouvrirLoaderConfig("systeme"); } catch (e) {}
       }
     });
     modal.addEventListener("click", function(e) { if (e.target === modal) _close(); });

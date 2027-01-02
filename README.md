@@ -237,7 +237,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ---
 
-## 🟢 L'application : modules JS (210 modules)
+## 🟢 L'application : modules JS (211 modules)
 
 > Chargés par `index.html`, ou à la demande pour quelques-uns. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
@@ -264,6 +264,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `memInspector.js` | Inspecteur de ce que l'app garde en local (localStorage, IDB, cache PWA, runtime, orphelins) |
 | `modalLifecycle.js` | Helper opt-in du cycle de vie d'une modale (timers, écouteurs, blob URLs, async) |
 | `ktaFenetre.js` | Constructeur unique des fenêtres (`window.ktaFenetre` : fond, en-tête, croix, Échap, z-index, cycle de vie) |
+| `ktaOnglets.js` | Onglets des deux fenêtres de réglages, ⚙️ Configuration de l'accueil et ⚙️ Réglages du plan (`window.ktaOnglets` : barre en bas au téléphone, colonne ailleurs, clavier, dernier onglet gardé) |
 | `ktaFichier.js` | Enregistrer un fichier fabriqué par l'app (`ktaEnregistrerFichier`, `ktaEnregistrerFichiers`) : feuille de partage sur iPhone / iPad (fenêtre « Fichier prêt » quand l'export a attendu), sinon téléchargement ; `ktaEstIos` ; aussi chargé par `confadmin.html` |
 | `swInspector.js` | Inspecteur du cache PWA (attendu ↔ présent), récupération des manquants, auto-réparation au boot |
 | `statsGlobales.js` | Modale de statistiques du plan entier, export PDF et CSV |
@@ -887,6 +888,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-remplir-exclusif.js` | Un seul mode de clic entre la fenêtre Détecter (Remplir, cadre, pipette ; structures et galeries) et les outils de la carte : un outil armé met la visée en pause sans rien perdre, la reprise le désarme ; Chromium et WebKit |
 | `smoke/checkup-repositionner.js` | « Repositionner » un POI de session à la souris |
 | `smoke/checkup-retour-accueil.js` | Fermer un plan le vide, « Reprendre » le retrouve |
+| `smoke/checkup-reglages-onglets.js` | ⚙️ Configuration et ⚙️ Réglages à onglets, Chromium et WebKit : chaque réglage une fois et sous son onglet, clavier, dernier onglet gardé sans stockage, liens et sous-fenêtres qui rendent le bon onglet, bloc d'extension visible partout ; 360 à 1366 px, deux thèmes, trois langues : rien de coupé, fenêtre fixe |
 | `smoke/checkup-rotation-bloquee.js` | Option « Bloquer la rotation de la carte » : deux doigts et Maj + molette coupés sur la carte du plan et les deux cartes OSM, plan orienté et vue 3D intacts, coût mesuré option active |
 | `smoke/checkup-rotation-manuelle.js` | Rotation manuelle de la carte 2D : seuil des deux doigts, bouton nord, outils armés, fiches et exports sous rotation, butée de la vue tournée, barre 2D en paysage bas |
 | `smoke/checkup-rotation-memoire.js` | Carte tournée sur un plan lourd : canvas sous son budget, leviers ULTRA forcés puis rendus au nord, POI touchables, choix de l'utilisateur et case « Alléger la carte tournée » respectés |

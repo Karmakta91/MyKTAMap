@@ -67,7 +67,7 @@ const PLAN = [
 ];
 
 // Plomberie partagée ou outils internes : ni case, ni ligne dans les fonctionnalités.
-const SOCLE = ("ktaSplash ktaSplashWorker copyright cssLazy modalLifecycle ktaFenetre ktaFichier ktaPictos ktaIcones ktaInstance " +
+const SOCLE = ("ktaSplash ktaSplashWorker copyright cssLazy modalLifecycle ktaFenetre ktaOnglets ktaFichier ktaPictos ktaIcones ktaInstance " +
   "ktaUid styleResolver utils config fichePleinEcran mdParser devMode debug interfaceMaintenance homeDemarrage confadmin").split(" ");
 
 // ── Rendu ──────────

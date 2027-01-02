@@ -136,12 +136,12 @@ t("valeurs d'usine lisibles dans DEFAULT_CONFIG (" + JSON.stringify(USINE) + ")"
     /function _demanderDefaut\(\)[\s\S]{0,400}window\.ktaConfirm\(/.test(TRK) &&
     !/setGlobalPodometre|setGlobalPodoOption|appris\.raz/.test(UI));
   // Le badge de portée ne doit pas dire « ce plan » au-dessus d'une section globale
-  // Les pas ont quitté ⚙️ Réglages : son groupe ne garde que le départ, propre au plan.
+  // Les pas ont quitté ⚙️ Réglages : son onglet Tracker ne garde que le départ, propre au plan.
   t("Réglages du tracker : Pas, Calibrer et À l'essai portent le badge 🌍 tous les plans, Navigation « ce plan »",
     ["pas", "calibrer", "essai"].every(function (c) { return new RegExp('cle: "' + c + '",[^}]*portee: "global"').test(TRK); }) &&
     /cle: "navigation",[^}]*portee: "plan"/.test(TRK) &&
     /kta-cfg-scope-global[\s\S]{0,80}config\.scope\.badgeGlobal/.test(TRK) &&
-    /_cfgGroupeDebut\("config\.group\.navTracker", "plan"\)/.test(UI) && !/id="cfg_step|cfg_podo/.test(UI));
+    /_cfgTitre\([^\n]*config\.tracker\.titre"\), "plan"\)/.test(UI) && !/id="cfg_step|cfg_podo/.test(UI));
   t("le chargeur ne lit plus tracking.stepLength / stepThreshold / stepCooldown", !/tracking\.step(Length|Threshold|Cooldown)\s*\?\?|_reglagePodometre\(/.test(CFG));
   // 🩸 Si la carte recopie ces trois clés du plan (ou d'un littéral) sur APP_CONFIG après config.js, le réglage
   // global est perdu à chaque ouverture de plan, et le seuil d'un vieux plan-config revient.

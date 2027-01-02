@@ -281,6 +281,8 @@
   <!-- ⚠️ ktaFenetre.js : window.ktaFenetre, constructeur de toute fenêtre (fond, en-tête, croix, Échap, cycle de vie).
        Après modalLifecycle.js, avant utils.js : son Échap en capture passe avant celui de ktaConfirm. -->
   <script src="js/ktaFenetre.js"></script>
+  <!-- ktaOnglets.js : onglets des deux fenêtres de réglages (accueil et plan). -->
+  <script src="js/ktaOnglets.js"></script>
   <!-- ktaFichier.js : enregistrer un fichier fabriqué (partage sur iPhone, sinon téléchargement) ; seul lien
        `download` sur un Blob de l'app (scripts/check-telechargement.js). -->
   <script src="js/ktaFichier.js"></script>
@@ -585,287 +587,252 @@
         <button class="kta-panneau-close" id="loaderConfigClose">✕</button>
       </div>
       <div class="kta-readme-modal-corps kta-loader-config-corps">
-
-        <!-- Sections regroupées par thèmes (.kta-cfg-group), dans l'ordre de la modale du mode plan ;
-             clés config.group.* partagées avec elle. -->
-
-        <div class="kta-cfg-group" data-cfg-group="config.group.application">
-        <div class="kta-cfg-group-titre kta-cfg-group-titre-premier"><span data-kta-ico="layout-grid"></span><span class="kta-cfg-group-libelle" data-i18n="config.group.application">Application</span><span class="kta-cfg-group-chevron" aria-hidden="true">▾</span></div>
-        <div class="kta-cfg-group-corps">
-
-        <!-- Langue globale (myktamap_app_lang) : options peuplées par main.js > _initHomeLangSelect() depuis
-             I18n.available() ; au changement, I18n.setLang() + ré-application en place, sans rechargement
-             (compatible incognito). -->
-        <div class="kta-aide-section" id="loaderLangSection">
-          <div class="kta-cfg-lang-row">
-            <label class="kta-cfg-lang-label" for="loaderAppLang"><span data-i18n="home.lang.label">Langue</span></label>
-            <select class="kta-cfg-lang-select" id="loaderAppLang" data-i18n-title="home.lang.label"></select>
+        <!-- Un panneau par onglet, liés par homeConfig.js > _ouvrirLoaderConfig (js/ktaOnglets.js pose la barre d'onglets).
+             Tout ici est GLOBAL, valable pour tous les plans : ce qui ne touche qu'un plan vit dans ⚙️ Réglages du plan. -->
+        <div class="kta-onglet-panneau" data-onglet-panneau="affichage">
+          <!-- Langue globale (myktamap_app_lang) : options peuplées par main.js > _initHomeLangSelect() depuis
+               I18n.available() ; au changement, I18n.setLang() + ré-application en place, sans rechargement
+               (compatible incognito). -->
+          <div class="kta-aide-section" id="loaderLangSection">
+            <div class="kta-cfg-lang-row">
+              <label class="kta-cfg-lang-label" for="loaderAppLang"><span data-i18n="home.lang.label">Langue</span></label>
+              <select class="kta-cfg-lang-select" id="loaderAppLang" data-i18n-title="home.lang.label"></select>
+            </div>
+          </div>
+          <div class="kta-aide-section">
+            <!-- Thème clair : même ThemeManager que le réglage du mode carte → un seul réglage persisté. -->
+            <label class="kta-net-paranoia-toggle" style="background: rgba(244, 197, 66, 0.08); border-color: rgba(244, 197, 66, 0.30);">
+              <input type="checkbox" id="loaderThemeLightCb">
+              <span><span data-kta-ico="sun-moon"></span> <span data-i18n-html="home.cfg.themeLight"><strong>Thème clair</strong></span></span>
+            </label>
+            <!-- Wake Lock : visible seulement si WakeLock.isSupported() (pas Firefox) ; même module que le réglage
+                 du mode carte. -->
+            <label class="kta-net-paranoia-toggle" id="loaderWakeLockRow" style="background: rgba(140, 180, 255, 0.06); border-color: rgba(140, 180, 255, 0.22); display:none;">
+              <input type="checkbox" id="loaderWakeLockCb">
+              <span><span data-kta-ico="smartphone"></span> <span data-i18n-html="home.cfg.wakeLock"><strong>Garder l'écran allumé</strong></span></span>
+            </label>
+            <!-- Aide contextuelle : activée par défaut (une aide ne sert que si elle se voit) ;
+                 la couper vaut pour tous les plans. -->
+            <label class="kta-perf-ultra-row">
+              <input type="checkbox" id="loaderAideCtxCb">
+              <span class="kta-perf-ultra-text">
+                <span class="kta-perf-ultra-label"><span data-kta-ico="circle-help"></span> <span data-i18n="config.aidectx.label">Bouton d'aide dans les fenêtres</span></span>
+              </span>
+            </label>
+            <!-- Niveau des notifications, un seul goulot (OOMGuard.showToast). Les alertes serveur et les fenêtres
+                 de décision ne sont jamais coupées. -->
+            <div class="kta-perf-ultra-row kta-notifs-row">
+              <span class="kta-perf-ultra-text">
+                <span class="kta-perf-ultra-label" id="loaderNotifsLabel"><span data-kta-ico="bell"></span> <span data-i18n="config.notifs.label">Notifications</span></span>
+              </span>
+              <select class="kta-cfg-input kta-notifs-select" id="loaderNotifsSel" aria-labelledby="loaderNotifsLabel">
+                <option value="all" data-i18n="config.notifs.all"></option>
+                <option value="essential" data-i18n="config.notifs.essential"></option>
+                <option value="silent" data-i18n="config.notifs.silent"></option>
+              </select>
+            </div>
+            <label class="kta-perf-ultra-row">
+              <input type="checkbox" id="loaderPanneauxAncres">
+              <span class="kta-perf-ultra-text">
+                <span class="kta-perf-ultra-label"><span data-kta-ico="panels-top-left"></span> <span data-i18n="config.panneaux.label">Ancrer les panneaux d'outils au bouton</span></span>
+              </span>
+            </label>
+            <!-- Fiches en fenêtre : réglage d'appareil, source de vérité KtaFichePleinEcran (fichePleinEcran.js) ;
+                 tant qu'elle n'est pas touchée, la case suit l'appareil (cochée au téléphone). -->
+            <label class="kta-perf-ultra-row">
+              <input type="checkbox" id="loaderFichePeCb">
+              <span class="kta-perf-ultra-text">
+                <span class="kta-perf-ultra-label"><span data-kta-ico="maximize"></span> <span data-i18n="config.fichePe.label">Ouvrir les fiches dans une fenêtre</span></span>
+                <span class="kta-perf-ultra-hint" data-i18n="config.fichePe.hint">Les fiches des points, tracés, zones et structures s'ouvrent dans une fenêtre au milieu de l'écran, l'app floutée derrière, au lieu d'une bulle sur la carte. Au départ : cochée sur un téléphone, décochée sur un ordinateur ou une tablette en paysage.</span>
+              </span>
+            </label>
           </div>
         </div>
 
-        </div></div><!-- /kta-cfg-group -->
-
-        <div class="kta-cfg-group" data-cfg-group="config.group.affichage">
-        <div class="kta-cfg-group-titre"><span data-kta-ico="palette"></span><span class="kta-cfg-group-libelle" data-i18n="config.group.affichage">Affichage</span><span class="kta-cfg-group-chevron" aria-hidden="true">▾</span></div>
-        <div class="kta-cfg-group-corps">
-
-        <!-- Réglages GLOBAUX, valables pour tous les plans : ils vivent ici, pas dans la config du mode plan,
-             qui laissait croire le contraire. -->
-        <div class="kta-aide-section">
-          <label class="kta-perf-ultra-row">
-            <input type="checkbox" id="loaderScaledMarkers">
-            <span class="kta-perf-ultra-text">
-              <span class="kta-perf-ultra-label"><span data-kta-ico="scaling"></span> <span data-i18n="config.display.scaledMarkers.label">Adapter la taille des icônes au zoom</span></span>
-            </span>
-          </label>
-          <!-- Aide contextuelle : activée par défaut (une aide ne sert que si elle se voit) ;
-               la couper vaut pour tous les plans. -->
-          <label class="kta-perf-ultra-row" style="margin-top:10px;">
-            <input type="checkbox" id="loaderAideCtxCb">
-            <span class="kta-perf-ultra-text">
-              <span class="kta-perf-ultra-label"><span data-kta-ico="circle-help"></span> <span data-i18n="config.aidectx.label">Bouton d'aide dans les fenêtres</span></span>
-            </span>
-          </label>
-          <!-- Niveau des notifications, un seul goulot (OOMGuard.showToast). Les alertes serveur et les fenêtres
-               de décision ne sont jamais coupées. -->
-          <div class="kta-perf-ultra-row kta-notifs-row" style="margin-top:10px;">
-            <span class="kta-perf-ultra-text">
-              <span class="kta-perf-ultra-label" id="loaderNotifsLabel"><span data-kta-ico="bell"></span> <span data-i18n="config.notifs.label">Notifications</span></span>
-            </span>
-            <select class="kta-cfg-input kta-notifs-select" id="loaderNotifsSel" aria-labelledby="loaderNotifsLabel">
-              <option value="all" data-i18n="config.notifs.all"></option>
-              <option value="essential" data-i18n="config.notifs.essential"></option>
-              <option value="silent" data-i18n="config.notifs.silent"></option>
-            </select>
-          </div>
-          <label class="kta-perf-ultra-row" style="margin-top:10px;">
-            <input type="checkbox" id="loaderPanneauxAncres">
-            <span class="kta-perf-ultra-text">
-              <span class="kta-perf-ultra-label"><span data-kta-ico="panels-top-left"></span> <span data-i18n="config.panneaux.label">Ancrer les panneaux d'outils au bouton</span></span>
-            </span>
-          </label>
-          <label class="kta-perf-ultra-row" style="margin-top:10px;">
-            <input type="checkbox" id="loaderZoomBoutons">
-            <span class="kta-perf-ultra-text">
-              <span class="kta-perf-ultra-label"><span data-kta-ico="zoom-in"></span> <span data-i18n="config.zoomBoutons.label">Boutons de zoom +/− sur les cartes et en 3D</span></span>
-              <span class="kta-perf-ultra-hint" data-i18n="config.zoomBoutons.hint">Plan, cartes OSM et vue d'édition 3D (+ / − et inclinaison ▲ ▼). Sans eux, doigts, molette et clavier zooment toujours ; le ⌖ de la 3D reste.</span>
-            </span>
-          </label>
-          <!-- Rotation manuelle bloquée : réglage d'appareil, source de vérité MapBearing.rotationBloquee() (mapBearing.js),
-               pour la carte du plan et les deux cartes OSM ; le plan orienté et la vue 3D ne sont pas concernés. -->
-          <label class="kta-perf-ultra-row" style="margin-top:10px;">
-            <input type="checkbox" id="loaderRotationBloqueeCb">
-            <span class="kta-perf-ultra-text">
-              <span class="kta-perf-ultra-label"><span data-kta-ico="lock"></span> <span data-i18n="config.rotationBloquee.label">Bloquer la rotation de la carte</span></span>
-              <span class="kta-perf-ultra-hint" data-i18n="config.rotationBloquee.hint">Deux doigts et Maj + molette ne font plus tourner la carte du plan ni les cartes OSM. Utile sur les appareils lents.</span>
-            </span>
-          </label>
-          <!-- Fiches en fenêtre : réglage d'appareil, source de vérité KtaFichePleinEcran (fichePleinEcran.js) ;
-               tant qu'elle n'est pas touchée, la case suit l'appareil (cochée au téléphone). -->
-          <label class="kta-perf-ultra-row" style="margin-top:10px;">
-            <input type="checkbox" id="loaderFichePeCb">
-            <span class="kta-perf-ultra-text">
-              <span class="kta-perf-ultra-label"><span data-kta-ico="maximize"></span> <span data-i18n="config.fichePe.label">Ouvrir les fiches dans une fenêtre</span></span>
-              <span class="kta-perf-ultra-hint" data-i18n="config.fichePe.hint">Les fiches des points, tracés, zones et structures s'ouvrent dans une fenêtre au milieu de l'écran, l'app floutée derrière, au lieu d'une bulle sur la carte. Au départ : cochée sur un téléphone, décochée sur un ordinateur ou une tablette en paysage.</span>
-            </span>
-          </label>
-          <!-- Épaisseur des traits : réglage d'appareil, source de vérité KtaEpaisseurTraits (structures.js), jamais
-               exporté ; homeConfig.js > _initEpaisseurTraitsHome. -->
-          <div class="kta-perf-ultra-row kta-epaisseur-row">
-            <span class="kta-perf-ultra-text">
-              <label class="kta-perf-ultra-label" for="loaderEpaisseurTraits"><span data-kta-ico="pencil-line"></span> <span data-i18n="config.epaisseurTraits.label">Épaisseur des traits</span></label>
-              <span class="kta-perf-ultra-hint" data-i18n="config.epaisseurTraits.hint">Tracés, fronts, murs en ligne, arcs et itinéraire, sur le plan et les cartes OSM. Les contours des piliers et les exports ne changent pas.</span>
-            </span>
-            <span class="kta-epaisseur-curseur">
-              <input type="range" id="loaderEpaisseurTraits" min="0.75" max="2" step="0.25" value="1">
-              <span class="kta-epaisseur-valeur" id="loaderEpaisseurTraitsVal" aria-hidden="true"></span>
-            </span>
-          </div>
-          <label class="kta-perf-ultra-row" style="margin-top:10px;">
-            <input type="checkbox" id="loaderSnapDraw">
-            <span class="kta-perf-ultra-text">
-              <span class="kta-perf-ultra-label"><span data-kta-ico="magnet"></span> <span data-i18n="config.snapdraw.label">Magnétisme au dessin</span></span>
-            </span>
-          </label>
-          <div class="kta-cfg-row" style="margin-top:8px;">
-            <label class="kta-cfg-label" for="loaderSnapDrawPx" data-i18n="config.snapdraw.radiusLabel"></label>
-            <input class="kta-cfg-input" id="loaderSnapDrawPx" type="number" step="1" min="4" max="40">
+        <div class="kta-onglet-panneau" data-onglet-panneau="carte">
+          <div class="kta-aide-section">
+            <label class="kta-perf-ultra-row">
+              <input type="checkbox" id="loaderScaledMarkers">
+              <span class="kta-perf-ultra-text">
+                <span class="kta-perf-ultra-label"><span data-kta-ico="scaling"></span> <span data-i18n="config.display.scaledMarkers.label">Adapter la taille des icônes au zoom</span></span>
+              </span>
+            </label>
+            <!-- Épaisseur des traits : réglage d'appareil, source de vérité KtaEpaisseurTraits (structures.js), jamais
+                 exporté ; homeConfig.js > _initEpaisseurTraitsHome. -->
+            <div class="kta-perf-ultra-row kta-epaisseur-row">
+              <span class="kta-perf-ultra-text">
+                <label class="kta-perf-ultra-label" for="loaderEpaisseurTraits"><span data-kta-ico="pencil-line"></span> <span data-i18n="config.epaisseurTraits.label">Épaisseur des traits</span></label>
+                <span class="kta-perf-ultra-hint" data-i18n="config.epaisseurTraits.hint">Tracés, fronts, murs en ligne, arcs et itinéraire, sur le plan et les cartes OSM. Les contours des piliers et les exports ne changent pas.</span>
+              </span>
+              <span class="kta-epaisseur-curseur">
+                <input type="range" id="loaderEpaisseurTraits" min="0.75" max="2" step="0.25" value="1">
+                <span class="kta-epaisseur-valeur" id="loaderEpaisseurTraitsVal" aria-hidden="true"></span>
+              </span>
+            </div>
+            <label class="kta-perf-ultra-row">
+              <input type="checkbox" id="loaderZoomBoutons">
+              <span class="kta-perf-ultra-text">
+                <span class="kta-perf-ultra-label"><span data-kta-ico="zoom-in"></span> <span data-i18n="config.zoomBoutons.label">Boutons de zoom +/− sur les cartes et en 3D</span></span>
+                <span class="kta-perf-ultra-hint" data-i18n="config.zoomBoutons.hint">Plan, cartes OSM et vue d'édition 3D (+ / − et inclinaison ▲ ▼). Sans eux, doigts, molette et clavier zooment toujours ; le ⌖ de la 3D reste.</span>
+              </span>
+            </label>
+            <!-- Rotation manuelle bloquée : réglage d'appareil, source de vérité MapBearing.rotationBloquee() (mapBearing.js),
+                 pour la carte du plan et les deux cartes OSM ; le plan orienté et la vue 3D ne sont pas concernés. -->
+            <label class="kta-perf-ultra-row">
+              <input type="checkbox" id="loaderRotationBloqueeCb">
+              <span class="kta-perf-ultra-text">
+                <span class="kta-perf-ultra-label"><span data-kta-ico="lock"></span> <span data-i18n="config.rotationBloquee.label">Bloquer la rotation de la carte</span></span>
+                <span class="kta-perf-ultra-hint" data-i18n="config.rotationBloquee.hint">Deux doigts et Maj + molette ne font plus tourner la carte du plan ni les cartes OSM. Utile sur les appareils lents.</span>
+              </span>
+            </label>
+            <label class="kta-perf-ultra-row">
+              <input type="checkbox" id="loaderSnapDraw">
+              <span class="kta-perf-ultra-text">
+                <span class="kta-perf-ultra-label"><span data-kta-ico="magnet"></span> <span data-i18n="config.snapdraw.label">Magnétisme au dessin</span></span>
+              </span>
+            </label>
+            <div class="kta-cfg-row">
+              <label class="kta-cfg-label" for="loaderSnapDrawPx" data-i18n="config.snapdraw.radiusLabel"></label>
+              <input class="kta-cfg-input" id="loaderSnapDrawPx" type="number" step="1" min="4" max="40">
+            </div>
           </div>
         </div>
 
-        <div class="kta-aide-section">
-
-          <!-- Thème clair : même ThemeManager que le réglage du mode carte → un seul réglage persisté. -->
-          <label class="kta-net-paranoia-toggle" style="margin-top:10px; background: rgba(244, 197, 66, 0.08); border-color: rgba(244, 197, 66, 0.30);">
-            <input type="checkbox" id="loaderThemeLightCb">
-            <span><span data-kta-ico="sun-moon"></span> <span data-i18n-html="home.cfg.themeLight"><strong>Thème clair</strong></span></span>
-          </label>
-          <!-- Wake Lock : visible seulement si WakeLock.isSupported() (pas Firefox) ; même module que le réglage
-               du mode carte. -->
-          <label class="kta-net-paranoia-toggle" id="loaderWakeLockRow" style="margin-top:10px; background: rgba(140, 180, 255, 0.06); border-color: rgba(140, 180, 255, 0.22); display:none;">
-            <input type="checkbox" id="loaderWakeLockCb">
-            <span><span data-kta-ico="smartphone"></span> <span data-i18n-html="home.cfg.wakeLock"><strong>Garder l'écran allumé</strong></span></span>
-          </label>
-        </div>
-
-        </div></div><!-- /kta-cfg-group -->
-
-        <!-- ⚠️ Fonctionnalités optionnelles : OFF par défaut, réglages d'APPAREIL (pas de plan), même état que la
-             modale du mode plan (APP_CONFIG + app_user_prefs). Une option dont le capteur manque n'est PAS masquée :
-             elle s'affiche désactivée avec sa raison (window.ktaCapteurRefuse). -->
-        <div class="kta-cfg-group" data-cfg-group="config.group.optionnels">
-        <div class="kta-cfg-group-titre"><span data-kta-ico="puzzle"></span><span class="kta-cfg-group-libelle" data-i18n="config.group.optionnels">Fonctionnalités optionnelles</span><span class="kta-cfg-group-chevron" aria-hidden="true">▾</span></div>
-        <div class="kta-cfg-group-corps">
-        <div class="kta-aide-section">
-          <label class="kta-net-paranoia-toggle" id="loaderReplayRow">
-            <input type="checkbox" id="loaderReplayCb">
-            <span><span data-kta-ico="clapperboard"></span> <strong data-i18n="config.replay.label">Replay du tracker</strong></span>
-          </label>
-          <label class="kta-net-paranoia-toggle" id="loaderHeatmapRow" style="margin-top:10px;">
-            <input type="checkbox" id="loaderHeatmapCb">
-            <span><span data-kta-ico="flame"></span> <strong data-i18n="config.heatmap.label">Heatmap</strong></span>
-          </label>
-          <label class="kta-net-paranoia-toggle" id="loaderBatterieRow" style="margin-top:10px;">
-            <input type="checkbox" id="loaderBatterieCb">
-            <span><span data-kta-ico="battery"></span> <strong data-i18n="config.batterie.label">Niveau de batterie</strong>
-              <span id="loaderBatterieHint" class="kta-cfg-raison"></span></span>
-          </label>
-          <label class="kta-net-paranoia-toggle" id="loaderVibrationRow" style="margin-top:10px;">
-            <input type="checkbox" id="loaderVibrationCb">
-            <span><span data-kta-ico="vibrate"></span> <strong data-i18n="config.display.vibration.label">Vibration haptique</strong>
-              <span id="loaderVibrationHint" class="kta-cfg-raison"></span></span>
-          </label>
-        </div>
-        <!-- Mode incognito : grisé sur une installation reliée (IncognitoMode.indisponible). -->
-        <div class="kta-aide-section" id="loaderIncognitoSection">
-          <button class="kta-cfg-incognito-btn" type="button" id="loaderIncognitoBtn">
-            <span style="font-size:18px;" id="loaderIncognitoIcon" data-kta-ico="venetian-mask"></span>
-            <span><strong id="loaderIncognitoLabel">Démarrer en mode incognito</strong></span>
-          </button>
-          <div id="loaderIncognitoHint" class="kta-cfg-raison" style="margin-top:8px; padding:0 4px;">
-            <!-- Rempli par js/homeConfig.js. -->
+        <div class="kta-onglet-panneau" data-onglet-panneau="options">
+          <!-- ⚠️ Fonctionnalités optionnelles : OFF par défaut, réglages d'APPAREIL (pas de plan), même état que la
+               modale du mode plan (APP_CONFIG + app_user_prefs). Une option dont le capteur manque n'est PAS masquée :
+               elle s'affiche désactivée avec sa raison (window.ktaCapteurRefuse). -->
+          <div class="kta-aide-section">
+            <label class="kta-net-paranoia-toggle" id="loaderReplayRow">
+              <input type="checkbox" id="loaderReplayCb">
+              <span><span data-kta-ico="clapperboard"></span> <strong data-i18n="config.replay.label">Replay du tracker</strong></span>
+            </label>
+            <label class="kta-net-paranoia-toggle" id="loaderHeatmapRow">
+              <input type="checkbox" id="loaderHeatmapCb">
+              <span><span data-kta-ico="flame"></span> <strong data-i18n="config.heatmap.label">Heatmap</strong></span>
+            </label>
+            <label class="kta-net-paranoia-toggle" id="loaderBatterieRow">
+              <input type="checkbox" id="loaderBatterieCb">
+              <span><span data-kta-ico="battery"></span> <strong data-i18n="config.batterie.label">Niveau de batterie</strong>
+                <span id="loaderBatterieHint" class="kta-cfg-raison"></span></span>
+            </label>
+            <label class="kta-net-paranoia-toggle" id="loaderVibrationRow">
+              <input type="checkbox" id="loaderVibrationCb">
+              <span><span data-kta-ico="vibrate"></span> <strong data-i18n="config.display.vibration.label">Vibration haptique</strong>
+                <span id="loaderVibrationHint" class="kta-cfg-raison"></span></span>
+            </label>
           </div>
-
-        <!-- 🩸 Ni PERF ULTRA ni tuilage ici. PERF ULTRA est PAR PLAN : `perfUltra.js > _persist()` n'écrit rien sans
-             plan chargé (toujours le cas à l'accueil) — on cochait, le réglage mourait au plan suivant, qui relit
-             SA clé `myktamap_perf_toggles_v2_…`. Un « défaut pour les prochains plans » appliquerait ULTRA en
-             silence à TOUS. Le sélecteur de tuilage vit près de « Charger ce plan » : il ne vaut que pour ce
-             chargement, ce n'est pas une préférence. -->
-        </div></div><!-- /kta-cfg-group -->
-
-        <!-- Add-ons livrés VISIBLES (manifeste sans `secret`) : un interrupteur d'appareil chacun, peint à l'ouverture
-             par homeConfig.js > _peindreAddons ; rubrique masquée tant qu'il n'y en a aucun. -->
-        <div class="kta-cfg-group" data-cfg-group="config.group.addons" id="loaderAddonsGroup" style="display:none;">
-        <div class="kta-cfg-group-titre"><span data-kta-ico="gamepad-2"></span><span class="kta-cfg-group-libelle" data-i18n="config.group.addons">Add-ons</span><span class="kta-cfg-group-chevron" aria-hidden="true">▾</span></div>
-        <div class="kta-cfg-group-corps">
-        <div class="kta-aide-section">
-          <p class="kta-cfg-raison" data-i18n="config.addons.aide"></p>
-          <div id="loaderAddonsListe"></div>
-        </div>
-        </div></div><!-- /kta-cfg-group -->
-
-        <div class="kta-cfg-group" data-cfg-group="config.group.privacy">
-        <div class="kta-cfg-group-titre"><span data-kta-ico="shield"></span><span class="kta-cfg-group-libelle" data-i18n="config.group.privacy">Confidentialité &amp; sécurité</span><span class="kta-cfg-group-chevron" aria-hidden="true">▾</span></div>
-        <div class="kta-cfg-group-corps">
-
-        <!-- Carnet : réglage GLOBAL (myktamap_journal_enabled), ouvert depuis l'accueil — le régler depuis un plan
-             laissait croire qu'il ne valait que pour ce plan. -->
-        <div class="kta-aide-section">
-          <label class="kta-perf-ultra-row" id="loaderJournalRow">
-            <input type="checkbox" id="loaderJournalCb">
-            <span class="kta-perf-ultra-text">
-              <span class="kta-perf-ultra-label"><span data-kta-ico="notebook-pen"></span> <span data-i18n="config.journal.label">Tenir un carnet de mes sorties</span></span>
-            </span>
-          </label>
-          <!-- Mémoriser le plan : activé par défaut. Source de vérité : window.ktaMemoriserPlanActif() (homeLoader.js),
-               lue au chargement d'un plan et par l'import multiple. -->
-          <label class="kta-perf-ultra-row" style="margin-top:10px;">
-            <input type="checkbox" id="loaderMemoriserCb">
-            <span class="kta-perf-ultra-text">
-              <span class="kta-perf-ultra-label"><span data-kta-ico="hard-drive"></span> <span data-i18n="config.memoriser.label">Mémoriser le plan dans l'app au premier chargement</span></span>
-            </span>
-          </label>
-        </div>
-
-        </div>
-
-        <!-- 🔒 Code d'accès local : couche optionnelle au-dessus d'UnlockGate. Moteur js/pinLock.js (SHA-256,
-             WebAuthn, temporisation après 5 échecs, jamais de verrou définitif) ;
-             actions peintes par js/homeConfig.js. -->
-        <div class="kta-aide-section">
-          <div class="kta-perf-titre"><span data-kta-ico="key-round"></span> <span data-i18n="home.cfg.pinTitle">Code d'accès local</span></div>
-          <p class="kta-loader-perf-hint" style="margin-bottom:10px;" data-i18n-html="home.cfg.pinHint">⚠️ <strong>Aucune récupération en cas d'oubli</strong> (il faut tout effacer). Barrière d'usage, pas un chiffrement.</p>
-          <div id="loaderPinStatus" class="kta-loader-pin-status">
-            <span class="kta-loader-pin-status-icon" id="loaderPinStatusIcon">○</span>
-            <span class="kta-loader-pin-status-text" id="loaderPinStatusText" data-i18n="home.cfg.pinLoading">Chargement…</span>
+          <!-- 🩸 Ni PERF ULTRA ni tuilage ici. PERF ULTRA est PAR PLAN : `perfUltra.js > _persist()` n'écrit rien sans
+               plan chargé (toujours le cas à l'accueil) — on cochait, le réglage mourait au plan suivant, qui relit
+               SA clé `myktamap_perf_toggles_v2_…`. Un « défaut pour les prochains plans » appliquerait ULTRA en
+               silence à TOUS. Le sélecteur de tuilage vit près de « Charger ce plan » : il ne vaut que pour ce
+               chargement, ce n'est pas une préférence. -->
+          <!-- Carnet : réglage GLOBAL (myktamap_journal_enabled), ouvert depuis l'accueil — le régler depuis un plan
+               laissait croire qu'il ne valait que pour ce plan. -->
+          <div class="kta-aide-section">
+            <label class="kta-perf-ultra-row" id="loaderJournalRow">
+              <input type="checkbox" id="loaderJournalCb">
+              <span class="kta-perf-ultra-text">
+                <span class="kta-perf-ultra-label"><span data-kta-ico="notebook-pen"></span> <span data-i18n="config.journal.label">Tenir un carnet de mes sorties</span></span>
+              </span>
+            </label>
+            <!-- Mémoriser le plan : activé par défaut. Source de vérité : window.ktaMemoriserPlanActif() (homeLoader.js),
+                 lue au chargement d'un plan et par l'import multiple. -->
+            <label class="kta-perf-ultra-row">
+              <input type="checkbox" id="loaderMemoriserCb">
+              <span class="kta-perf-ultra-text">
+                <span class="kta-perf-ultra-label"><span data-kta-ico="hard-drive"></span> <span data-i18n="config.memoriser.label">Mémoriser le plan dans l'app au premier chargement</span></span>
+              </span>
+            </label>
           </div>
-          <div class="kta-loader-pin-actions" id="loaderPinActions">
-            <!-- Boutons remplis dynamiquement selon l'état (activé / désactivé) -->
+          <!-- Ne pas charger les plans du site : main.js > initApp saute decouvrirPlansServeur() (data/index.json),
+               le filtre « Afficher les plans du site » est masqué, les plans `type === "server"` sortent des stats
+               du profil. Effet au rechargement. -->
+          <div class="kta-aide-section" id="loaderSitePlansSection">
+            <div class="kta-perf-titre"><span data-kta-ico="cloud"></span> <span data-i18n="home.cfg.serverPlansTitle">Plans du site</span>
+              <span class="kta-hors-base" hidden data-i18n="home.plans.horsBase">(hors base de données)</span></div>
+            <label class="kta-net-paranoia-toggle" style="background: rgba(180, 140, 255, 0.06); border-color: rgba(180, 140, 255, 0.30);">
+              <input type="checkbox" id="loaderSkipServerPlansCb">
+              <span data-kta-ico="ban"></span><span data-i18n-html="home.cfg.skipServerPlans"><strong>Ne pas charger les plans du site au démarrage</strong> <em>(effet au rechargement)</em></span>
+            </label>
+          </div>
+          <!-- Add-ons livrés VISIBLES (manifeste sans `secret`) : un interrupteur d'appareil chacun, peint à l'ouverture
+               par homeConfig.js > _peindreAddons ; masqué tant qu'il n'y en a aucun. -->
+          <div class="kta-aide-section" id="loaderAddonsGroup" style="display:none;">
+            <div class="kta-perf-titre"><span data-kta-ico="gamepad-2"></span> <span data-i18n="config.addons.titre">Add-ons</span></div>
+            <p class="kta-cfg-raison" data-i18n="config.addons.aide"></p>
+            <div id="loaderAddonsListe"></div>
           </div>
         </div>
 
-        <!-- 🔒 Confidentialité : journal réseau, explication réseau, cases Fonds de carte et Outil Sous-sol (seuls tiers).
-             Doc complète : docs/NETWORK_AUDIT.md. -->
-        <div class="kta-aide-section">
-          <div class="kta-perf-titre"><span data-kta-ico="shield"></span> <span data-i18n="home.privacy.title">Confidentialité &amp; Audit</span></div>
-          <button class="loader-btn-secondary" type="button" id="loaderNetLogBtn" style="width:100%; margin-bottom:6px;" ><span data-kta-ico="scroll-text"></span> <span data-i18n="home.privacy.netLogBtn">Voir le journal réseau</span></button>
-          <button class="loader-btn-secondary" type="button" id="loaderNetDocBtn" style="width:100%; margin-bottom:10px;" ><span data-kta-ico="book-open"></span> <span data-i18n="home.privacy.netDocBtn">Que fait l'app sur le réseau ?</span></button>
-          <!-- Fonds de carte (tile.openstreetmap.org, et data.geopf.fr pour un fond IGN) : cochée par défaut ; décochée, ni le
-               widget de l'accueil, ni la modale, ni le fond sous le plan ne chargent de tuile (js/osmView.js > isOptedIn). -->
-          <label class="kta-net-paranoia-toggle">
-            <input type="checkbox" id="loaderOsmOptInCb">
-            <span data-kta-ico="map"></span><span data-i18n-html="home.privacy.osmToggle"><strong>Fonds de carte</strong> — contacte OpenStreetMap (<code>tile.openstreetmap.org</code>), ou l'IGN (<code>data.geopf.fr</code>) si tu choisis un de ses fonds, dès que l'accueil affiche une carte. Activée par défaut.</span>
-          </label>
-          <!-- Outil Sous-sol : js/sousSolDonnees.js > _porte. Décochée = aucune requête vers le BRGM ni, pour cet outil,
-               vers l'IGN ; cochée par défaut. Cachée avec l'outil (data-kta-sous-sol). -->
-          <label class="kta-net-paranoia-toggle" style="margin-top:8px;" data-kta-sous-sol="1" hidden>
-            <input type="checkbox" id="loaderSousSolCb">
-            <span data-kta-ico="m-sous-sol"></span><span data-i18n-html="home.privacy.sousSolToggle"><strong>Outil Sous-sol</strong> — contacte le BRGM (<code>geoservices.brgm.fr</code> pour les points, <code>data.geoscience.fr</code> pour les couches traversées par les forages), l'IGN (<code>data.geopf.fr</code>) pour trouver une ville, une altitude ou le relief d'une coupe du terrain (et sa photo aérienne en 3D), seulement quand tu le demandes. Activée par défaut. Décochée : plus aucun envoi, seules les zones gardées s'ouvrent.</span>
-          </label>
+        <div class="kta-onglet-panneau" data-onglet-panneau="privee">
+          <!-- Mode incognito : grisé sur une installation reliée (IncognitoMode.indisponible). -->
+          <div class="kta-aide-section" id="loaderIncognitoSection">
+            <button class="kta-cfg-incognito-btn" type="button" id="loaderIncognitoBtn">
+              <span style="font-size:18px;" id="loaderIncognitoIcon" data-kta-ico="venetian-mask"></span>
+              <span><strong id="loaderIncognitoLabel">Démarrer en mode incognito</strong></span>
+            </button>
+            <div id="loaderIncognitoHint" class="kta-cfg-raison" style="margin-top:8px; padding:0 4px;">
+              <!-- Rempli par js/homeConfig.js. -->
+            </div>
+          </div>
+          <!-- 🔒 Code d'accès local : couche optionnelle au-dessus d'UnlockGate. Moteur js/pinLock.js (SHA-256,
+               WebAuthn, temporisation après 5 échecs, jamais de verrou définitif) ;
+               actions peintes par js/homeConfig.js. -->
+          <div class="kta-aide-section">
+            <div class="kta-perf-titre"><span data-kta-ico="key-round"></span> <span data-i18n="home.cfg.pinTitle">Code d'accès local</span></div>
+            <p class="kta-loader-perf-hint" data-i18n-html="home.cfg.pinHint">⚠️ <strong>Aucune récupération en cas d'oubli</strong> (il faut tout effacer). Barrière d'usage, pas un chiffrement.</p>
+            <div id="loaderPinStatus" class="kta-loader-pin-status">
+              <span class="kta-loader-pin-status-icon" id="loaderPinStatusIcon">○</span>
+              <span class="kta-loader-pin-status-text" id="loaderPinStatusText" data-i18n="home.cfg.pinLoading">Chargement…</span>
+            </div>
+            <div class="kta-loader-pin-actions" id="loaderPinActions">
+              <!-- Boutons remplis dynamiquement selon l'état (activé / désactivé) -->
+            </div>
+          </div>
+          <!-- 🔒 Confidentialité : journal réseau, explication réseau, cases Fonds de carte et Outil Sous-sol (seuls tiers).
+               Doc complète : docs/NETWORK_AUDIT.md. -->
+          <div class="kta-aide-section">
+            <div class="kta-perf-titre"><span data-kta-ico="shield"></span> <span data-i18n="home.privacy.title">Confidentialité &amp; Audit</span></div>
+            <button class="loader-btn-secondary" type="button" id="loaderNetLogBtn" style="width:100%;"><span data-kta-ico="scroll-text"></span> <span data-i18n="home.privacy.netLogBtn">Voir le journal réseau</span></button>
+            <button class="loader-btn-secondary" type="button" id="loaderNetDocBtn" style="width:100%;"><span data-kta-ico="book-open"></span> <span data-i18n="home.privacy.netDocBtn">Que fait l'app sur le réseau ?</span></button>
+            <!-- Fonds de carte (tile.openstreetmap.org, et data.geopf.fr pour un fond IGN) : cochée par défaut ; décochée, ni le
+                 widget de l'accueil, ni la modale, ni le fond sous le plan ne chargent de tuile (js/osmView.js > isOptedIn). -->
+            <label class="kta-net-paranoia-toggle">
+              <input type="checkbox" id="loaderOsmOptInCb">
+              <span data-kta-ico="map"></span><span data-i18n-html="home.privacy.osmToggle"><strong>Fonds de carte</strong> — contacte OpenStreetMap (<code>tile.openstreetmap.org</code>), ou l'IGN (<code>data.geopf.fr</code>) si tu choisis un de ses fonds, dès que l'accueil affiche une carte. Activée par défaut.</span>
+            </label>
+            <!-- Outil Sous-sol : js/sousSolDonnees.js > _porte. Décochée = aucune requête vers le BRGM ni, pour cet outil,
+                 vers l'IGN ; cochée par défaut. Cachée avec l'outil (data-kta-sous-sol). -->
+            <label class="kta-net-paranoia-toggle" data-kta-sous-sol="1" hidden>
+              <input type="checkbox" id="loaderSousSolCb">
+              <span data-kta-ico="m-sous-sol"></span><span data-i18n-html="home.privacy.sousSolToggle"><strong>Outil Sous-sol</strong> — contacte le BRGM (<code>geoservices.brgm.fr</code> pour les points, <code>data.geoscience.fr</code> pour les couches traversées par les forages), l'IGN (<code>data.geopf.fr</code>) pour trouver une ville, une altitude ou le relief d'une coupe du terrain (et sa photo aérienne en 3D), seulement quand tu le demandes. Activée par défaut. Décochée : plus aucun envoi, seules les zones gardées s'ouvrent.</span>
+            </label>
+          </div>
         </div>
 
-        <!-- Ne pas charger les plans du site : main.js > initApp saute decouvrirPlansServeur() (data/index.json),
-             le filtre « Afficher les plans du site » est masqué, les plans `type === "server"` sortent des stats
-             du profil. Effet au rechargement. -->
-        <div class="kta-aide-section" id="loaderSitePlansSection">
-          <div class="kta-perf-titre"><span data-kta-ico="cloud"></span> <span data-i18n="home.cfg.serverPlansTitle">Plans du site</span>
-            <span class="kta-hors-base" hidden data-i18n="home.plans.horsBase">(hors base de données)</span></div>
-          <label class="kta-net-paranoia-toggle" style="margin-top:10px; background: rgba(180, 140, 255, 0.06); border-color: rgba(180, 140, 255, 0.30);">
-            <input type="checkbox" id="loaderSkipServerPlansCb">
-            <span data-kta-ico="ban"></span><span data-i18n-html="home.cfg.skipServerPlans"><strong>Ne pas charger les plans du site au démarrage</strong> <em>(effet au rechargement)</em></span>
-          </label>
+        <div class="kta-onglet-panneau" data-onglet-panneau="systeme">
+          <!-- Mode Développeur, activé sans mot de passe (confirmation) : logs détaillés et leur affichage, ConfAdmin,
+               inspecteur Service Worker. Peuplé par js/devMode.js > initSection(). -->
+          <div class="kta-aide-section">
+            <div class="kta-perf-titre"><span data-kta-ico="code-xml"></span> <span data-i18n="devmode.title">Mode Développeur</span></div>
+            <div id="kta-devmode-wrap"></div>
+          </div>
+          <!-- Inspecteur mémoire : localStorage, IndexedDB, cache PWA, quota, runtime ; rapport copiable. -->
+          <div class="kta-aide-section">
+            <div class="kta-perf-titre"><span data-kta-ico="gauge"></span> <span data-i18n="home.inspector.title">Inspecteur</span></div>
+            <button class="loader-btn-secondary" type="button" id="loaderMemInspectorBtn" style="width:100%;" ><span data-kta-ico="gauge"></span> <span data-i18n="home.inspector.memBtn">Voir l'état mémoire</span></button>
+            <!-- L'inspecteur Service Worker (#loaderSwInspectorBtn) vit dans le Mode Développeur (js/devMode.js).
+                 L'état du cache hors-ligne est montré à tous par la pastille du pied de page. -->
+          </div>
+          <!-- Dépannage : un seul bouton. La fenêtre #kta-depannage-modal (js/homeConfig.js > _ouvrirDepannage)
+               range du plus doux au plus radical : Forcer la mise à jour, Kill SW, Tout réinitialiser — boutons
+               #loaderForceUpdateBtn, #loaderKillSwBtn, #loaderResetBtn. -->
+          <div class="kta-aide-section">
+            <button class="loader-btn-secondary" type="button" id="loaderDepannageBtn" style="width:100%;"
+                    data-i18n-title="home.cfg.depannage.hint" title="L'app ne se met pas à jour, reste bloquée ou plante"><span data-kta-ico="wrench"></span> <span data-i18n="home.cfg.depannage.btn">Dépannage</span></button>
+          </div>
         </div>
-
-        </div></div><!-- /kta-cfg-group -->
-
-        <div class="kta-cfg-group" data-cfg-group="config.group.system">
-        <div class="kta-cfg-group-titre"><span data-kta-ico="monitor-cog"></span><span class="kta-cfg-group-libelle" data-i18n="config.group.system">Système &amp; maintenance</span><span class="kta-cfg-group-chevron" aria-hidden="true">▾</span></div>
-        <div class="kta-cfg-group-corps">
-
-        <!-- Mode Développeur, activé sans mot de passe (confirmation) : logs détaillés et leur affichage, ConfAdmin,
-             inspecteur Service Worker. Peuplé par js/devMode.js > initSection(). -->
-        <div class="kta-aide-section">
-          <div class="kta-perf-titre"><span data-kta-ico="code-xml"></span> <span data-i18n="devmode.title">Mode Développeur</span></div>
-          <div id="kta-devmode-wrap"></div>
-        </div>
-
-        <!-- Inspecteur mémoire : localStorage, IndexedDB, cache PWA, quota, runtime ; rapport copiable. -->
-        <div class="kta-aide-section">
-          <div class="kta-perf-titre"><span data-kta-ico="gauge"></span> <span data-i18n="home.inspector.title">Inspecteur</span></div>
-          <button class="loader-btn-secondary" type="button" id="loaderMemInspectorBtn" style="width:100%;" ><span data-kta-ico="gauge"></span> <span data-i18n="home.inspector.memBtn">Voir l'état mémoire</span></button>
-          <!-- L'inspecteur Service Worker (#loaderSwInspectorBtn) vit dans le Mode Développeur (js/devMode.js).
-               L'état du cache hors-ligne est montré à tous par la pastille du pied de page. -->
-        </div>
-
-        <!-- Dépannage : un seul bouton. La fenêtre #kta-depannage-modal (js/homeConfig.js > _ouvrirDepannage)
-             range du plus doux au plus radical : Forcer la mise à jour, Kill SW, Tout réinitialiser — boutons
-             #loaderForceUpdateBtn, #loaderKillSwBtn, #loaderResetBtn. -->
-        <div class="kta-aide-section">
-          <button class="loader-btn-secondary" type="button" id="loaderDepannageBtn" style="width:100%;"
-                  data-i18n-title="home.cfg.depannage.hint" title="L'app ne se met pas à jour, reste bloquée ou plante"><span data-kta-ico="wrench"></span> <span data-i18n="home.cfg.depannage.btn">Dépannage</span></button>
-        </div>
-
-        </div></div><!-- /kta-cfg-group -->
       </div>
     </div>
   </div>

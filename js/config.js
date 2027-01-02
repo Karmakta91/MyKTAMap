@@ -167,7 +167,7 @@ let DEFAULT_CONFIG = {
   // 🩸 Un défaut à false ne suffit pas : un test `!== false` rend vrai sur `undefined`. Lecteurs : `=== true`.
   vibrationEnabled: false,
   // Fonctionnalités optionnelles OFF par défaut (batterie, vibration, replay, heatmap), activables dans
-  // Configuration › Fonctionnalités optionnelles. Lecteurs : `=== true`. Batterie : voir _migrerOptionnels.
+  // Configuration › Options. Lecteurs : `=== true`. Batterie : voir _migrerOptionnels.
   batterieEnabled: false,
   // Tuiles Replay et Heatmap du menu Tracker. ⚠️ Le module heatmap reste CHARGÉ option OFF : le Mode Secours s'en
   // sert indépendamment.

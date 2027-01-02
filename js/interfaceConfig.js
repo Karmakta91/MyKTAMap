@@ -35,17 +35,18 @@ function _renderPerfUltraSection() {
   }
   // « Afficher tous les niveaux au lancement » (lu par main.js) : hors ULTRA, plan multi-niveau seulement.
   const rowNiveaux = (window.APP_CONFIG && window.APP_CONFIG.multiLevel === true)
-    ? '<div style="border-top:1px solid var(--kta-bordure); margin:10px 0; padding-top:8px;"></div>' +
+    ? '<div style="border-top:1px solid var(--kta-bordure); margin:4px 0;"></div>' +
       row("cfg_perf_tousNiveaux", window.ktaIcone("m-niveaux") + " " + window.I18n.t("config.perfultra.tousNiveaux.label"), s.tousNiveaux, "")
     : "";
   // « Ne rendre que les éléments visibles » (viewportCull) n'a pas de case (décision produit) : piloté par le
   // preset ULTRA ; une valeur déjà enregistrée pour le plan est toujours relue.
   return `
     <div class="kta-aide-section">
-      <p class="kta-perf-ultra-hint" style="margin:0 0 10px 0;">${window.I18n.t("config.perfultra.intro")}</p>
+      ${_cfgTitre(window.ktaIcone("rocket") + " " + window.I18n.t("config.perfultra.titre"), "plan")}
+      <p class="kta-perf-ultra-hint" style="margin:0;">${window.I18n.t("config.perfultra.intro")}</p>
       ${row("cfg_perf_ultra", window.ktaIcone("rocket") + " " + window.I18n.t("config.perfultra.ultra.label"), s.ultra,
             window.I18n.t("config.perfultra.ultra.hint"))}
-      <div style="border-top:1px solid var(--kta-bordure); margin:10px 0; padding-top:8px;"></div>
+      <div style="border-top:1px solid var(--kta-bordure); margin:4px 0;"></div>
       ${row("cfg_perf_decim", window.I18n.t("config.perfultra.decim.label"), s.decim,
             "")}
       ${row("cfg_perf_animOff", window.I18n.t("config.perfultra.animOff.label"), s.animOff,
@@ -717,80 +718,28 @@ function _bindCfgTrackerStartHandlers() {
   if (btnClick)  btnClick.addEventListener("click",  _cfgActiverModeClicStart);
 }
 
-// ── Un seul écran, portée explicite, application immédiate ──────────
+// ── Onglets, portée explicite, application immédiate ──────────
 // 🩸 Chaque champ s'enregistre à la modification, bornes vérifiées champ par champ (rouge + toast hors bornes,
-// rien n'est écrit) : pas de bouton Appliquer, croix / clic hors modale / Échap ne perdent rien. Chaque groupe
-// porte sa portée et se replie ; les globaux de l'accueil se LISENT ici avec le chemin pour les changer ; le
-// géoréf a sa sous-modale ; le reset ne touche que CE plan (jamais app_user_prefs). Wake lock et vocal
-// non supportés restent affichés avec la raison.
+// rien n'est écrit) : pas de bouton Appliquer, croix / clic hors modale / Échap ne perdent rien. Chaque bloc dit sa
+// portée ; les globaux de l'accueil se LISENT ici avec le chemin pour les changer ; le géoréf a sa sous-modale ; le
+// reset ne touche que CE plan (jamais app_user_prefs). Wake lock et vocal non supportés restent affichés avec la raison.
 
-// Titre de groupe : style dans css/style.css (.kta-cfg-group-titre), partagé avec la Configuration de l'accueil.
-const _CFG_LS_GROUPES  = "myktamap_cfg_groupes_v1";
+// ⚠️ contrat (décision produit) : découpage et ordre des onglets ; « Valeurs par défaut » en bas de Système.
+const _CFG_ONGLETS = [["plan", "map", "config.onglet.plan"], ["tracker", "navigation", "config.onglet.tracker"],
+  ["affichage", "palette", "config.onglet.affichage"], ["options", "puzzle", "config.onglet.options"],
+  ["systeme", "monitor-cog", "config.onglet.systeme"]];
+let _cfgOnglets = null;   // onglets de la fenêtre ouverte (ktaOnglets.js)
 
-// Icône SVG de chaque rubrique ; celles partagées avec la Configuration de l'accueil ont la même des deux côtés
-// (index.html, data-kta-ico). 🩸 Clés sans le préfixe « config.group. » : check-wakelock.js lit l'ordre des
-// rubriques à la première occurrence de leur clé complète dans ce fichier.
-const _CFG_ICONES_GROUPE = { application: "layout-grid", planCalib: "map", navTracker: "navigation",
-  affichage: "palette", perf: "rocket", optionnels: "puzzle", system: "monitor-cog" };
-
-function _cfgGroupeDebut(cle, portee, premier) {
-  const t = window.I18n.t;
-  const nomIco = _CFG_ICONES_GROUPE[String(cle).replace(/^config\.group\./, "")];
-  const ico = nomIco ? window.ktaIcone(nomIco) : "";
-  // « mixte » : la portée change d'une ligne à l'autre, chaque ligne la dit.
-  const badge = portee === "plan"
-                ? '<span class="kta-cfg-scope kta-cfg-scope-plan">' + window.ktaIcone("map") + " " + t("config.scope.badgePlan") + '</span>'
-              : portee === "global"
-                ? '<span class="kta-cfg-scope kta-cfg-scope-global">' + window.ktaIcone("globe") + " " +
-                  t("config.scope.badgeGlobal") + '</span>'
-              : portee === "mixte"  ? '<span class="kta-cfg-scope kta-cfg-scope-mixte">'  + t("config.scope.badgeMixte")  + '</span>'
-              : "";
-  return '<div class="kta-cfg-group" data-cfg-group="' + cle + '">' +
-         '<div class="kta-cfg-group-titre' + (premier ? " kta-cfg-group-titre-premier" : "") +
-           '" role="button" tabindex="0" aria-expanded="true">' +
-           ico + '<span class="kta-cfg-group-libelle">' + t(cle) + '</span>' + badge +
-           '<span class="kta-cfg-group-chevron" aria-hidden="true">▾</span>' +
-         '</div>' +
-         '<div class="kta-cfg-group-corps">';
+function _cfgPortee(portee) {
+  return portee === "plan"
+    ? '<span class="kta-cfg-scope kta-cfg-scope-plan">' + window.ktaIcone("map") + " " + window.I18n.t("config.scope.badgePlan") + '</span>'
+    : '<span class="kta-cfg-scope kta-cfg-scope-global">' + window.ktaIcone("globe") + " " + window.I18n.t("config.scope.badgeGlobal") + '</span>';
 }
-function _cfgGroupeFin() { return '</div></div>'; }
-
-// Partagé avec les Réglages de l'ACCUEIL (homeConfig.js, même balisage dans index.html) : `cleLs` sépare la
-// mémoire des deux fenêtres, qui ont des rubriques de même nom.
-function _bindCfgGroupes(modal, cleLs) {
-  const LS     = cleLs || _CFG_LS_GROUPES;
-  const lire   = function () {
-    try { return JSON.parse(window.ktaStockageLocal.lire(LS) || "{}") || {}; } catch (e) { return {}; }
-  };
-  const etat   = lire();
-  const etroit = !!(window.matchMedia && window.matchMedia("(max-width: 1023px)").matches);
-  modal.querySelectorAll(".kta-cfg-group").forEach(function (g, i) {
-    const cle   = g.getAttribute("data-cfg-group");
-    const titre = g.querySelector(".kta-cfg-group-titre");
-    if (!titre) return;
-    // Rôle, focus et clavier posés ICI (le balisage statique de l'accueil n'en porte pas).
-    titre.setAttribute("role", "button");
-    titre.tabIndex = 0;
-    // Défaut : tout ouvert (PC) ; écran étroit : tout replié sauf le premier groupe. Choix mémorisé.
-    let replie = (typeof etat[cle] === "boolean") ? etat[cle] : (etroit && i > 0);
-    const poser = function () {
-      g.classList.toggle("kta-cfg-group-replie", replie);
-      titre.setAttribute("aria-expanded", replie ? "false" : "true");
-      titre.title = window.I18n.t(replie ? "config.groupes.deplier" : "config.groupes.replier");
-    };
-    poser();
-    const basculer = function () {
-      replie = !replie; poser();
-      const e = lire(); e[cle] = replie;
-      window.ktaStockageLocal.ecrire(LS, JSON.stringify(e));
-    };
-    titre.addEventListener("click", basculer);
-    titre.addEventListener("keydown", function (e) {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); basculer(); }
-    });
-  });
+// Titre d'un bloc et sa portée (« plan » ou « global »). Un bloc dont la portée change d'une ligne à l'autre n'a pas de
+// titre : chaque ligne dit la sienne.
+function _cfgTitre(titre, portee) {
+  return '<div class="kta-aide-section-titre kta-cfg-titre-portee"><span>' + titre + '</span>' + _cfgPortee(portee) + '</div>';
 }
-window.ktaGroupesRepliables = _bindCfgGroupes;
 
 // Réglages de l'ACCUEIL en lecture seule : leur valeur et le chemin pour les changer, jamais modifiables d'un plan.
 function _renderCfgGlobauxLectureSeule() {
@@ -814,7 +763,7 @@ function _renderCfgGlobauxLectureSeule() {
     [t("config.snapdraw.label"), c.snapDraw === true ? (on + " · " + (Number.isFinite(c.snapDrawPx) ? c.snapDrawPx : 12) + " px") : off]
   ];
   return '<div class="kta-aide-section kta-cfg-globaux">' +
-    '<div class="kta-aide-section-titre">' + window.ktaIcone("house") + " " + t("config.globaux.titre") + '</div>' +
+    _cfgTitre(window.ktaIcone("house") + " " + t("config.globaux.titre"), "global") +
     '<dl class="kta-cfg-globaux-liste">' +
       lignes.map(function (l) { return '<dt>' + l[0] + '</dt><dd>' + l[1] + '</dd>'; }).join("") +
     '</dl>' +
@@ -822,11 +771,11 @@ function _renderCfgGlobauxLectureSeule() {
   '</div>';
 }
 
-// Géoréférencement : un lanceur dans le groupe, le formulaire dans SA sous-modale.
+// Géoréférencement : un lanceur dans l'onglet, le formulaire dans SA sous-modale.
 function _renderCfgGeorefLanceur() {
   const t = window.I18n.t;
   return '<div class="kta-aide-section" id="cfg_georef_lanceur">' +
-    '<div class="kta-aide-section-titre">' + window.ktaIcone("globe") + " " + t("config.georef.titre") + '</div>' +
+    _cfgTitre(window.ktaIcone("globe") + " " + t("config.georef.titre"), "plan") +
     '<div class="kta-cfg-georef-etat" id="cfg_georef_etat"></div>' +
     '<button type="button" class="kta-btn" id="cfg_georef_open" style="width:100%; margin-top:8px;">' + window.ktaIcone("globe") + " " + t("config.georef.openBtn") + '</button>' +
     // Repères relevés (reperesReleves.js) : leur fenêtre (nombre, liste, export, import, vider).
@@ -866,7 +815,20 @@ function _ouvrirSousModaleGeoref() {
   // ENFANT de la modale Réglages : masquée avec elle pendant un clic carte, retirée avec elle au retour accueil.
   parent.appendChild(sub);
   _bindCfgGeorefHandlers();
-  const fermer = function () { _cfgDesactiverModeClicGeoref(); sub.remove(); _cfgRafraichirEtatGeoref(); };
+  // 🩸 Échap en capture : logée dans la fenêtre des Réglages, la sous-fenêtre n'est pas un overlay à part pour l'Échap
+  // général (utils.js), qui fermerait les deux. Masquée (clic carte en cours) ou couverte par une autre : pas pour elle.
+  const echap = function (e) {
+    if (!sub.isConnected) { document.removeEventListener("keydown", echap, true); return; }   // partie avec les Réglages
+    if (e.key !== "Escape" || !sub.getClientRects().length || window.ktaFenetre.overlayDessus() !== parent) return;
+    e.preventDefault();
+    e.stopPropagation();
+    fermer();
+  };
+  document.addEventListener("keydown", echap, true);
+  const fermer = function () {
+    document.removeEventListener("keydown", echap, true);
+    _cfgDesactiverModeClicGeoref(); sub.remove(); _cfgRafraichirEtatGeoref();
+  };
   sub._ktaFermer = fermer;
   document.getElementById("kta-cfg-georef-close").addEventListener("click", fermer);
   sub.addEventListener("click", function (e) { if (e.target === sub) fermer(); });
@@ -888,8 +850,7 @@ function _renderCfgNiveauxLanceur() {
   const t = window.I18n.t;
   const mono = !(window.APP_CONFIG && window.APP_CONFIG.multiLevel === true);
   return '<div class="kta-aide-section" id="cfg_niveaux_lanceur">' +
-    '<div class="kta-aide-section-titre">' + window.ktaIcone(mono ? "pickaxe" : "m-niveaux") + ' ' +
-      t(mono ? "prof.titreMono" : "prof.titre") + '</div>' +
+    _cfgTitre(window.ktaIcone(mono ? "pickaxe" : "m-niveaux") + " " + t(mono ? "prof.titreMono" : "prof.titre"), "plan") +
     '<div class="kta-cfg-georef-etat" id="cfg_niveaux_etat"></div>' +
     '<button type="button" class="kta-btn" id="cfg_niveaux_open" style="width:100%; margin-top:8px;">' +
       t(mono ? "prof.btn.saisirMono" : "prof.btn.saisir") + '</button>' +
@@ -1023,7 +984,7 @@ function _bindReglagesImmediats() {
 }
 
 // 🏷️ ancre:fin-reglages-immediats
-// ── Fermeture : croix, bouton Fermer, clic hors modale, Échap ──
+// ── Fermeture : croix, clic hors modale, Échap ──
 let _cfgKeyHandler = null;
 function _cfgFermer() {
   _cfgFlushDepart();
@@ -1038,8 +999,6 @@ function _cfgInstallerFermeture(modal) {
     const m = document.getElementById("kta-cfg-modal");
     if (!m) { document.removeEventListener("keydown", _cfgKeyHandler); _cfgKeyHandler = null; return; }
     if (m.style.display === "none") return;                      // picker carte / Nord en cours
-    const sub = document.getElementById("kta-cfg-georef-modal");
-    if (sub) { e.preventDefault(); if (sub._ktaFermer) sub._ktaFermer(); else sub.remove(); return; }
     const dessus = document.querySelector(".kta-readme-modal-overlay:not(#kta-cfg-modal)");
     if (dessus && !m.contains(dessus)) return;
     e.preventDefault();
@@ -1048,8 +1007,6 @@ function _cfgInstallerFermeture(modal) {
   document.addEventListener("keydown", _cfgKeyHandler);
   const croix = document.getElementById("kta-cfg-close");
   if (croix) croix.addEventListener("click", _cfgFermer);
-  const btn = document.getElementById("kta-cfg-fermer");
-  if (btn) btn.addEventListener("click", _cfgFermer);
   // Écouteurs, pas de onclick inline (CSP sans 'unsafe-inline').
   const calib = document.getElementById("kta-cfg-calib-echelle");
   if (calib) calib.addEventListener("click", function () { if (typeof window.ouvrirCalibrageEchelle === "function") window.ouvrirCalibrageEchelle(); });
@@ -1058,15 +1015,18 @@ function _cfgInstallerFermeture(modal) {
   modal.addEventListener("click", function (e) { if (e.target === modal) _cfgFermer(); });
 }
 
-// ── Modale Réglages (plein écran) ──────────
-function afficherConfig() {
+// ── Modale Réglages ──────────
+// `onglet` (id de _CFG_ONGLETS) : où arriver, sinon le dernier onglet ouvert. Fenêtre déjà là : un lien vers un onglet y
+// mène, un appel sans onglet la ferme (bouton ⚙️).
+function afficherConfig(onglet) {
   const existing = document.getElementById("kta-cfg-modal");
+  if (existing && onglet && existing.style.display !== "none") { _cfgOnglets.ouvrir(onglet); return; }
   if (existing) { _cfgFermer(); return; }
 
   const c = APP_CONFIG;
 
   // Métadonnées du preset perf actif (affichage en lecture seule).
-  // `ico` : icône SVG (ktaIcones.js) ; Performance = rocket, comme la rubrique Performance.
+  // `ico` : icône SVG (ktaIcones.js) ; Performance = rocket, comme le bloc Performance.
   const _PRESET_LABELS = {
     "off":         { ico: "power-off", label: window.I18n.t("config.preset.off") },
     "auto":        { ico: "wand-sparkles", label: window.I18n.t("config.preset.auto") },
@@ -1088,274 +1048,165 @@ function afficherConfig() {
         <button class="kta-panneau-close" id="kta-cfg-close">✕</button>
       </div>
       <div class="kta-readme-modal-corps kta-cfg-corps">
-
-        <!-- ═══════════════════════════════════════════════════════════════
-             🆕 Réorganisation ergonomique (groupes thématiques) — KARMA.
-             Les blocs ci-dessous sont DÉPLACÉS, pas réécrits : tous les id,
-             class, data-i18n et listeners (attachés par id plus bas dans la
-             fonction) restent strictement identiques. Chaque groupe est
-             précédé d'un en-tête .kta-cfg-group-titre.
-             ═══════════════════════════════════════════════════════════════ -->
-
-        <!-- ════════ 1. 🌍 APPLICATION ════════ -->
-        ${_cfgGroupeDebut("config.group.application", "global", true)}
-
-        <!-- Mode présentation : une ligne comme les autres, en tête du premier groupe (le seul ouvert d'office sur
-             téléphone, où c'est le seul chemin vers ce mode). Sortie : F / Échap, ou le ✕ flottant de
-             presentationMode.js. -->
-        <div class="kta-aide-section">
-          <button type="button" class="kta-perf-ultra-row kta-cfg-ligne-action" id="cfg_presentation_btn">
-            <span class="kta-cfg-ligne-action-icone" aria-hidden="true">${window.ktaIcone("presentation")}</span>
-            <span class="kta-perf-ultra-text">
-              <span class="kta-perf-ultra-label">${window.I18n.t("config.presentation.btn")}</span>
-              <span class="kta-perf-ultra-hint">${window.I18n.t("config.presentation.hint")}</span>
-            </span>
-            <span class="kta-cfg-ligne-action-chevron" aria-hidden="true">›</span>
-          </button>
-        </div>
-
-        ${_renderCfgGlobauxLectureSeule()}
-
-        <!-- 🌍 v1.85.4 (audit KARMA) — LE SÉLECTEUR DE LANGUE A QUITTÉ CET ÉCRAN.
-             I18n.setLang() persiste dans la clé myktamap_app_lang : c'est un
-             réglage GLOBAL, il n'a rien à faire dans la config d'UN plan. Pire,
-             il ouvre une modale « redémarrer l'app » — le plus mauvais moment
-             possible quand on est en cavité. Il reste atteignable à deux
-             endroits, tous deux hors plan : la Configuration de l'accueil
-             (#loaderAppLang) et l'écran de déverrouillage (unlockGate.js).
-             ⚠️ Zéro backtick ici : ce commentaire vit dans un template literal. -->
-
-        <!-- ════════ 2. 📐 PLAN : ÉCHELLE & GÉOLOCALISATION ════════ -->
-        ${_cfgGroupeFin()}
-        ${_cfgGroupeDebut("config.group.planCalib", "plan")}
-
-        <!-- Bandeau cohérence échelle GPS — reste en tête de CE groupe -->
-        ${(typeof window.renderBannerCoherenceEchelle === "function")
-            ? window.renderBannerCoherenceEchelle(window._currentLoadedPlanId, { context: "settings" })
-            : ""}
-
-        <!-- 📐 Échelle (m/px) + 🎯 calibrage — EXTRAIT de l'ancienne section
-             "Détection des pas". Le bouton 🎯 ouvre ouvrirCalibrageEchelle().
-             L'input cfg_scale s'enregistre à la modification (v1.92.0). -->
-        <div class="kta-aide-section">
-          <div class="kta-aide-section-titre">${window.I18n.t("config.steps.scale")}</div>
-          <div style="display:flex; gap:6px; align-items:center;">
-            <input class="kta-cfg-input" id="cfg_scale" type="number" step="0.1" value="${c.scale}" style="flex:1;">
-            <button type="button" class="kta-btn kta-btn-ghost" id="kta-cfg-calib-echelle"
-              style="padding:6px 10px; font-size:13px; white-space:nowrap;"
-              title="${window.I18n.t("config.steps.scaleTitle")}">${window.ktaIcone("ruler")}</button>
+        <!-- Un panneau par onglet (_CFG_ONGLETS) : js/ktaOnglets.js pose la barre et ouvre le bon.
+             ⚠️ Zéro backtick dans ces commentaires : ils vivent dans un template literal. -->
+        <div class="kta-onglet-panneau" data-onglet-panneau="plan">
+          ${(typeof window.renderBannerCoherenceEchelle === "function")
+              ? window.renderBannerCoherenceEchelle(window._currentLoadedPlanId, { context: "settings" })
+              : ""}
+          <div class="kta-aide-section">
+            ${_cfgTitre(window.I18n.t("config.steps.scale"), "plan")}
+            <!-- Bouton : ouvrirCalibrageEchelle(). Le champ s'enregistre à la modification. -->
+            <div style="display:flex; gap:6px; align-items:center;">
+              <input class="kta-cfg-input" id="cfg_scale" type="number" step="0.1" value="${c.scale}" style="flex:1;">
+              <button type="button" class="kta-btn kta-btn-ghost" id="kta-cfg-calib-echelle"
+                style="padding:6px 10px; font-size:13px; white-space:nowrap;"
+                title="${window.I18n.t("config.steps.scaleTitle")}">${window.ktaIcone("ruler")}</button>
+            </div>
           </div>
+          <!-- Nord par plan, utile quand le HAUT du plan n'est PAS le Nord vrai. Cascade : préférence du plan, puis
+               APP_CONFIG.northOffsetDeg (plan-config.json), puis 0 ; 0° = haut du plan, sens HORAIRE. Saisie directe, ou
+               deux clics Sud puis Nord sur la carte ; kta:northOffsetChange remet le tracker à jour à chaud. -->
+          <div class="kta-aide-section">
+            <div id="cfg_north_block" class="kta-perf-ultra-row" style="margin-top:0; display:block; padding:8px; border:1px solid rgba(255,255,255,0.06); border-radius:8px; background:rgba(255,255,255,0.02);">
+              <div class="kta-perf-ultra-text" style="margin-bottom:6px;">
+                <span class="kta-perf-ultra-label">${window.ktaIcone("compass")} ${window.I18n.t("config.display.north.label")}</span>
+                <span class="kta-perf-ultra-hint" style="display:block;">
+                  ${window.I18n.t("config.display.north.hint")}
+                </span>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                <input type="number" id="cfg_north_offset_input" min="0" max="359" step="1" value="0"
+                       style="flex:0 0 90px; padding:6px 8px; border-radius:6px;
+                              background:rgba(255,255,255,0.06); color:var(--kta-texte);
+                              border:1px solid rgba(255,255,255,0.12); font-weight:600;">
+                <span style="color:var(--kta-texte-3); font-size:12px;">°</span>
+                <button type="button" id="cfg_north_picker_btn" class="kta-btn"
+                        style="flex:1 1 auto; min-width:140px;">${window.ktaIcone("mouse-pointer-click")} ${window.I18n.t("config.display.north.calibrate")}</button>
+                <button type="button" id="cfg_north_reset_btn" class="kta-btn"
+                        style="flex:0 0 auto;" title="${window.I18n.t("config.display.north.resetTitle")}">${window.I18n.t("config.display.north.reset")}</button>
+              </div>
+              <div id="cfg_north_status" style="margin-top:4px; font-size:11.5px; color:var(--kta-texte-3); min-height:14px;"></div>
+            </div>
+          </div>
+          ${_renderCfgGeorefLanceur()}
+          ${_renderCfgNiveauxLanceur()}
         </div>
 
-        <!-- 🧭 v1.37.0 — Calibration Nord per-plan. EXTRAITE de l'ancienne
-             section "Affichage". Utile quand le HAUT du plan n'est PAS le Nord
-             vrai (photo aérienne avec cadrage arbitraire, plan cataphile sans
-             rosace alignée). Cascade lecture : LS prefs-plan >
-             APP_CONFIG.northOffsetDeg (mappé depuis plan-config.json) > 0.
-             Setter notifie via event kta:northOffsetChange → re-render tracker
-             à chaud. Convention : 0° = Nord = haut du plan, sens HORAIRE.
-             UI : champ angle toujours visible (saisie directe) + bouton
-             picker 2 clics Sud→Nord (WYSIWYG sur la map courante) + reset. -->
-        <div class="kta-aide-section">
-          <div id="cfg_north_block" class="kta-perf-ultra-row" style="margin-top:0; display:block; padding:8px; border:1px solid rgba(255,255,255,0.06); border-radius:8px; background:rgba(255,255,255,0.02);">
-            <div class="kta-perf-ultra-text" style="margin-bottom:6px;">
-              <span class="kta-perf-ultra-label">${window.ktaIcone("compass")} ${window.I18n.t("config.display.north.label")}</span>
-              <span class="kta-perf-ultra-hint" style="display:block;">
-                ${window.I18n.t("config.display.north.hint")}
+        <div class="kta-onglet-panneau" data-onglet-panneau="tracker">
+          <div class="kta-aide-section">
+            ${_cfgTitre(window.ktaIcone("locate-fixed") + " " + window.I18n.t("config.tracker.titre"), "plan")}
+            <div class="kta-cfg-grille">
+              <label class="kta-cfg-label">${window.I18n.t("config.tracker.posX")}</label>
+              <input class="kta-cfg-input" id="cfg_startX" type="number" value="${c.startX}">
+              <label class="kta-cfg-label">${window.I18n.t("config.tracker.posY")}</label>
+              <input class="kta-cfg-input" id="cfg_startY" type="number" value="${c.startY}">
+            </div>
+            <div class="kta-kmz-pt-actions">
+              <button class="kta-btn kta-btn-ghost kta-btn-small" id="cfg_start_search" type="button">${window.ktaIcone("search")} ${window.I18n.t("config.tracker.searchBtn")}</button>
+              <button class="kta-btn kta-btn-ghost kta-btn-small" id="cfg_start_click" type="button">${window.ktaIcone("mouse-pointer-click")} ${window.I18n.t("config.tracker.clickBtn")}</button>
+            </div>
+            <div id="cfg_start_search_results" class="kta-kmz-search-results" style="display:none;"></div>
+          </div>
+          <!-- Pas, calibrage, navigation intelligente et réglages à l'essai vivent dans la fenêtre « Réglages du
+               tracker » (trackerReglages.js), ouverte aussi par la tuile « Réglages » du menu Tracker. -->
+          <div class="kta-aide-section">
+            <button type="button" class="kta-perf-ultra-row kta-cfg-ligne-action" id="cfg_tracker_reglages">
+              <span class="kta-cfg-ligne-action-icone" aria-hidden="true">${window.ktaIcone("settings")}</span>
+              <span class="kta-perf-ultra-text">
+                <span class="kta-perf-ultra-label">${window.I18n.t("trkregl.titre")}</span>
+                <span class="kta-perf-ultra-hint">${window.I18n.t("trkregl.lienAide")}</span>
               </span>
-            </div>
-            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-              <input type="number" id="cfg_north_offset_input" min="0" max="359" step="1" value="0"
-                     style="flex:0 0 90px; padding:6px 8px; border-radius:6px;
-                            background:rgba(255,255,255,0.06); color:var(--kta-texte);
-                            border:1px solid rgba(255,255,255,0.12); font-weight:600;">
-              <span style="color:var(--kta-texte-3); font-size:12px;">°</span>
-              <button type="button" id="cfg_north_picker_btn" class="kta-btn"
-                      style="flex:1 1 auto; min-width:140px;">${window.ktaIcone("mouse-pointer-click")} ${window.I18n.t("config.display.north.calibrate")}</button>
-              <button type="button" id="cfg_north_reset_btn" class="kta-btn"
-                      style="flex:0 0 auto;" title="${window.I18n.t("config.display.north.resetTitle")}">${window.I18n.t("config.display.north.reset")}</button>
-            </div>
-            <div id="cfg_north_status" style="margin-top:4px; font-size:11.5px; color:var(--kta-texte-3); min-height:14px;"></div>
+              <span class="kta-cfg-ligne-action-chevron" aria-hidden="true">›</span>
+            </button>
           </div>
         </div>
 
-        <!-- 🌐 Géoréférencement GPS — DÉPLACÉ ici depuis la fin de la modale
-             (rendu par _renderCfgGeorefSection, ids cfg_kmz_* inchangés). -->
-        ${_renderCfgGeorefLanceur()}
-        ${_renderCfgNiveauxLanceur()}
-
-        <!-- ════════ 3. 📍 NAVIGATION & TRACKER ════════ -->
-        ${_cfgGroupeFin()}
-        ${_cfgGroupeDebut("config.group.navTracker", "plan")}
-
-        <div class="kta-aide-section">
-          <div class="kta-aide-section-titre">${window.ktaIcone("locate-fixed")} ${window.I18n.t("config.tracker.titre")}</div>
-          <div class="kta-cfg-grille">
-            <label class="kta-cfg-label">${window.I18n.t("config.tracker.posX")}</label>
-            <input class="kta-cfg-input" id="cfg_startX" type="number" value="${c.startX}">
-            <label class="kta-cfg-label">${window.I18n.t("config.tracker.posY")}</label>
-            <input class="kta-cfg-input" id="cfg_startY" type="number" value="${c.startY}">
+        <div class="kta-onglet-panneau" data-onglet-panneau="affichage">
+          <!-- Taille des icônes, panneaux ancrés, magnétisme et langue sont GLOBAUX : ils se règlent dans ⚙️ Configuration
+               de l'accueil. Le calage d'un calque image et le PDF d'histoire se posent dans le Générateur. -->
+          <div class="kta-aide-section">
+            <!-- Fond sous le plan, PAR PLAN (se voit sous un plan transparent). -->
+            <div class="kta-cfg-label kta-cfg-titre-portee"><span>${window.ktaIcone("palette")} ${window.I18n.t("config.fond.label")}</span>${_cfgPortee("plan")}</div>
+            <select class="kta-cfg-input" id="cfg_fond_plan">
+              <option value="">${(typeof window.getPlanFondConseille === "function" && window.getPlanFondConseille())
+                ? window.I18n.t("config.fond.defautConseil", { fond: window.I18n.t("config.fond." + window.getPlanFondConseille()) })
+                : window.I18n.t("config.fond.defautTheme")}</option>
+              <option value="noir">${window.I18n.t("config.fond.noir")}</option>
+              <option value="blanc">${window.I18n.t("config.fond.blanc")}</option>
+              <option value="gris">${window.I18n.t("config.fond.gris")}</option>
+            </select>
           </div>
-          <!-- 🆕 Saisie assistée de la position de départ (parité UX géoréf) :
-               🔍 via un point existant, 📍 au clic sur la carte. Évite la saisie
-               manuelle des coordonnées (gros gain de temps). -->
-          <div class="kta-kmz-pt-actions" style="margin-top:8px;">
-            <button class="kta-btn kta-btn-ghost kta-btn-small" id="cfg_start_search" type="button">${window.ktaIcone("search")} ${window.I18n.t("config.tracker.searchBtn")}</button>
-            <button class="kta-btn kta-btn-ghost kta-btn-small" id="cfg_start_click" type="button">${window.ktaIcone("mouse-pointer-click")} ${window.I18n.t("config.tracker.clickBtn")}</button>
+          <div class="kta-aide-section">
+            <!-- Ronds aux intersections : PAR PLAN (setPlanShowsIntersections), repli sur la préférence globale historique. -->
+            <label class="kta-perf-ultra-row" id="cfg_show_intersections_row">
+              <input type="checkbox" id="cfg_show_intersections">
+              <span class="kta-perf-ultra-text">
+                <span class="kta-perf-ultra-label">${window.ktaIcone("circle-dot")} ${window.I18n.t("config.display.intersections.label")}</span>
+              </span>
+            </label>
+            <label class="kta-perf-ultra-row" id="cfg_wake_lock_row" style="display:none;">
+              <input type="checkbox" id="cfg_wake_lock">
+              <span class="kta-perf-ultra-text">
+                <span class="kta-perf-ultra-label">${window.ktaIcone("smartphone")} ${window.I18n.t("config.display.wakelock.label")} <em>${window.I18n.t("config.scope.tousPlans")}</em></span>
+                <span class="kta-perf-ultra-hint" id="cfg_wake_lock_hint"></span>
+              </span>
+            </label>
+            <!-- Commandes vocales : permission du micro demandée par le navigateur à la première utilisation. -->
+            <label class="kta-perf-ultra-row" id="cfg_voice_row" style="display:none;">
+              <input type="checkbox" id="cfg_voice">
+              <span class="kta-perf-ultra-text">
+                <span class="kta-perf-ultra-label">${window.ktaIcone("mic")} ${window.I18n.t("config.display.voice.label")} <em>${window.I18n.t("config.scope.tousPlans")}</em></span>
+                <span class="kta-perf-ultra-hint" id="cfg_voice_hint"></span>
+              </span>
+            </label>
+            <!-- Vue 3D : pavé ▲ ▼ ◀ ▶ ↶ ↷ au lieu du joystick au téléphone (config.js > getVue3DPave, cet appareil). -->
+            <label class="kta-perf-ultra-row" id="cfg_v3d_pave_row">
+              <input type="checkbox" id="cfg_v3d_pave">
+              <span class="kta-perf-ultra-text">
+                <span class="kta-perf-ultra-label">${window.ktaIcone("joystick")} ${window.I18n.t("config.display.v3dPave.label")} <em>${window.I18n.t("config.scope.cetAppareil")}</em></span>
+                <span class="kta-perf-ultra-hint">${window.I18n.t("config.display.v3dPave.hint")}</span>
+              </span>
+            </label>
           </div>
-          <div id="cfg_start_search_results" class="kta-kmz-search-results" style="display:none;"></div>
+          <!-- Au téléphone, seul chemin vers ce mode. Sortie : F / Échap, ou le ✕ flottant de presentationMode.js. -->
+          <div class="kta-aide-section">
+            <button type="button" class="kta-perf-ultra-row kta-cfg-ligne-action" id="cfg_presentation_btn">
+              <span class="kta-cfg-ligne-action-icone" aria-hidden="true">${window.ktaIcone("presentation")}</span>
+              <span class="kta-perf-ultra-text">
+                <span class="kta-perf-ultra-label">${window.I18n.t("config.presentation.btn")}</span>
+                <span class="kta-perf-ultra-hint">${window.I18n.t("config.presentation.hint")}</span>
+              </span>
+              <span class="kta-cfg-ligne-action-chevron" aria-hidden="true">›</span>
+            </button>
+          </div>
         </div>
 
-        <!-- Pas, calibrage, navigation intelligente et réglages à l'essai vivent dans la fenêtre « Réglages du
-             tracker » (trackerReglages.js), ouverte aussi par la tuile « Réglages » du menu Tracker. -->
-        <div class="kta-aide-section">
-          <button type="button" class="kta-perf-ultra-row kta-cfg-ligne-action" id="cfg_tracker_reglages">
-            <span class="kta-cfg-ligne-action-icone" aria-hidden="true">${window.ktaIcone("settings")}</span>
-            <span class="kta-perf-ultra-text">
-              <span class="kta-perf-ultra-label">${window.I18n.t("trkregl.titre")}</span>
-              <span class="kta-perf-ultra-hint">${window.I18n.t("trkregl.lienAide")}</span>
-            </span>
-            <span class="kta-cfg-ligne-action-chevron" aria-hidden="true">›</span>
-          </button>
-        </div>
-
-        <!-- ════════ 4. 🎨 AFFICHAGE ════════ -->
-        ${_cfgGroupeFin()}
-        ${_cfgGroupeDebut("config.group.affichage", "mixte")}
-
-          <!-- ⚠️ v1.85.3 (audit KARMA) — QUATRE RÉGLAGES ONT QUITTÉ CET ÉCRAN :
-               taille des icônes au zoom, ancrage des panneaux, magnétisme au
-               dessin et son rayon. Ils sont GLOBAUX — une seule valeur pour
-               toute l'application — donc les modifier depuis un plan changeait
-               le comportement de TOUS les autres, sans que rien ne le dise.
-               Ils vivent désormais dans ⚙️ Configuration de l'ACCUEIL, où on
-               les décide une fois. Ce qui reste ici ne concerne que CE plan. -->
-
-
-        <div class="kta-aide-section">
-          <!-- v1.9.2 to v1.36.2 : le toggle "Afficher les ronds aux
-               intersections de tracés" REVIENT ici, mais cette fois en
-               PER-PLAN (KARMA : enleve du home, met le dans la config du plan).
-               La pref est stockée par plan dans myktamap_plan_prefs_PLANID,
-               avec fallback sur la pref globale historique. Le handler appelle
-               window.setPlanShowsIntersections() qui persiste + re-render. -->
-          <!-- 🎨 07/10/2026 — Fond sous le plan, PAR PLAN (se voit sous un plan transparent). -->
-          <div class="kta-cfg-label" style="margin-top:4px;">${window.ktaIcone("palette")} ${window.I18n.t("config.fond.label")}</div>
-          <select class="kta-cfg-input" id="cfg_fond_plan" style="margin-top:4px;">
-            <option value="">${(typeof window.getPlanFondConseille === "function" && window.getPlanFondConseille())
-              ? window.I18n.t("config.fond.defautConseil", { fond: window.I18n.t("config.fond." + window.getPlanFondConseille()) })
-              : window.I18n.t("config.fond.defautTheme")}</option>
-            <option value="noir">${window.I18n.t("config.fond.noir")}</option>
-            <option value="blanc">${window.I18n.t("config.fond.blanc")}</option>
-            <option value="gris">${window.I18n.t("config.fond.gris")}</option>
-          </select>
-
-          <label class="kta-perf-ultra-row" id="cfg_show_intersections_row" style="margin-top:8px;">
-            <input type="checkbox" id="cfg_show_intersections">
-            <span class="kta-perf-ultra-text">
-              <span class="kta-perf-ultra-label">${window.ktaIcone("circle-dot")} ${window.I18n.t("config.display.intersections.label")}</span>
-            </span>
-          </label>
-
-          <!-- 🖼️ v1.38.2 — Section "Calibration calques image" RETIRÉE des Réglages
-               map mode (feedback KARMA : "on le fait que depuis générateur").
-               L'embarquement durable cross-utilisateurs se fait via le générateur avancé
-               (plan-config.json > imageLayers[i].calibration). Pas de doublon UX.
-               Les helpers ImageLayerCalibration restent en place côté runtime :
-               la cascade LS (clés legacy v1.38.0) est encore lue pour rétrocompat
-               douce des users qui auraient déjà calibré en session, mais aucune
-               nouvelle saisie session n'est possible depuis l'app. -->
-
-
-          <!-- 📖 v1.37.0 — Note : l'import PDF Histoire côté session reste
-               accessible depuis la modale Mode Histoire (📖 du status bar,
-               feature v1.34.20). Pas de doublon dans Réglages — l'embarquement
-               durable cross-utilisateurs se fait depuis le générateur avancé
-               (plan-config.json > plan.histoirePdf). -->
-
-          <!-- 🆕 v1.21.1+ (KARMA) : toggle Wake Lock API — empêche l'écran de
-               s'éteindre tant que l'app est ouverte. Utile cataphile pour ne
-               pas avoir à débloquer son téléphone toutes les 30s en cavité.
-               Compatibilité : Chrome 84+, Edge 84+, Safari iOS 16.4+ (PWA),
-               PAS Firefox (Bug 1589554). Toggle masqué automatiquement si
-               l'API n'est pas supportée. -->
-          <label class="kta-perf-ultra-row" id="cfg_wake_lock_row" style="margin-top:8px; display:none;">
-            <input type="checkbox" id="cfg_wake_lock">
-            <span class="kta-perf-ultra-text">
-              <span class="kta-perf-ultra-label">${window.ktaIcone("smartphone")} ${window.I18n.t("config.display.wakelock.label")} <em>${window.I18n.t("config.scope.tousPlans")}</em></span>
-              <span class="kta-perf-ultra-hint" id="cfg_wake_lock_hint"></span>
-            </span>
-          </label>
-
-
-          <!-- 🆕 v1.34.0 E1 : toggle commandes vocales. Visible UNIQUEMENT si
-               Web Speech API supportée (SpeechRecognition / webkitSpeechRecognition).
-               Permission micro demandée à la 1ère utilisation par le navigateur.
-               Init en post-render via setTimeout dans bindHandlers (cf script
-               plus bas). Pas de prérequis matériel exotique côté serveur. -->
-          <label class="kta-perf-ultra-row" id="cfg_voice_row" style="margin-top:8px; display:none;">
-            <input type="checkbox" id="cfg_voice">
-            <span class="kta-perf-ultra-text">
-              <span class="kta-perf-ultra-label">${window.ktaIcone("mic")} ${window.I18n.t("config.display.voice.label")} <em>${window.I18n.t("config.scope.tousPlans")}</em></span>
-              <span class="kta-perf-ultra-hint" id="cfg_voice_hint"></span>
-            </span>
-          </label>
-
-          <!-- Vue 3D : pavé ▲ ▼ ◀ ▶ ↶ ↷ au lieu du joystick au téléphone (config.js > getVue3DPave, cet appareil). -->
-          <label class="kta-perf-ultra-row" id="cfg_v3d_pave_row" style="margin-top:8px;">
-            <input type="checkbox" id="cfg_v3d_pave">
-            <span class="kta-perf-ultra-text">
-              <span class="kta-perf-ultra-label">${window.ktaIcone("joystick")} ${window.I18n.t("config.display.v3dPave.label")} <em>${window.I18n.t("config.scope.cetAppareil")}</em></span>
-              <span class="kta-perf-ultra-hint">${window.I18n.t("config.display.v3dPave.hint")}</span>
-            </span>
-          </label>
-        </div>
-
-        <!-- ════════ 5. 🚀 PERFORMANCE ════════ -->
-        ${_cfgGroupeFin()}
-        ${_cfgGroupeDebut("config.group.perf", "plan")}
-
-        ${_renderPerfUltraSection()}
-
-        <!-- ════════ 6. 🧩 FONCTIONNALITÉS OPTIONNELLES ════════ -->
-        ${_cfgGroupeFin()}
-        ${_cfgGroupeDebut("config.group.optionnels", "global")}
-          <!-- 🧩 01/10/2026 (KARMA) — ex-« Options via capteur », élargi au
-               Replay et à la Heatmap : tout est OFF par défaut, pour
-               désencombrer l'app. Même état que l'accueil (app_user_prefs).
-               🛰️ v1.85.2 (KARMA) — RUBRIQUE « Options via capteur ».
-               La vibration vivait dans « Affichage », ce qu'elle n'est pas :
-               elle dépend d'un CAPTEUR, comme la batterie. Les deux sont
-               regroupées ici, et surtout : un capteur indisponible n'est plus
-               MASQUÉ mais AFFICHÉ, désactivé, avec la raison. Cacher la ligne
-               laissait croire que l'option n'existait pas — l'utilisateur ne
-               pouvait pas savoir que c'est son système qui refuse. -->
-          <div class="kta-aide-section" style="margin-top:16px;">
-            <div class="kta-aide-section-titre">${window.ktaIcone("puzzle")} ${window.I18n.t("config.optionnels.titre")}</div>
-
+        <div class="kta-onglet-panneau" data-onglet-panneau="options">
+          <!-- Tout est OFF par défaut, même état que l'accueil (app_user_prefs). Un capteur indisponible est AFFICHÉ, désactivé,
+               avec la raison : masqué, l'utilisateur croit que l'option n'existe pas. -->
+          <div class="kta-aide-section">
+            ${_cfgTitre(window.ktaIcone("puzzle") + " " + window.I18n.t("config.optionnels.titre"), "global")}
             <label class="kta-perf-ultra-row" id="cfg_replay_row">
               <input type="checkbox" id="cfg_replay" ${c.replayEnabled === true ? "checked" : ""}>
               <span class="kta-perf-ultra-text">
                 <span class="kta-perf-ultra-label">${window.ktaIcone("clapperboard")} ${window.I18n.t("config.replay.label")} <em>${window.I18n.t("config.scope.tousPlans")}</em></span>
               </span>
             </label>
-
-            <label class="kta-perf-ultra-row" id="cfg_heatmap_row" style="margin-top:8px;">
+            <label class="kta-perf-ultra-row" id="cfg_heatmap_row">
               <input type="checkbox" id="cfg_heatmap" ${c.heatmapEnabled === true ? "checked" : ""}>
               <span class="kta-perf-ultra-text">
                 <span class="kta-perf-ultra-label">${window.ktaIcone("flame")} ${window.I18n.t("config.heatmap.label")} <em>${window.I18n.t("config.scope.tousPlans")}</em></span>
               </span>
             </label>
-
-            <label class="kta-perf-ultra-row" id="cfg_batterie_row" style="margin-top:8px;">
+            <label class="kta-perf-ultra-row" id="cfg_batterie_row">
               <input type="checkbox" id="cfg_batterie" ${c.batterieEnabled === true ? "checked" : ""}>
               <span class="kta-perf-ultra-text">
                 <span class="kta-perf-ultra-label">${window.ktaIcone("battery")} ${window.I18n.t("config.batterie.label")} <em>${window.I18n.t("config.scope.tousPlans")}</em></span>
                 <span class="kta-perf-ultra-hint" id="cfg_batterie_hint"></span>
               </span>
             </label>
-
-            <label class="kta-perf-ultra-row" id="cfg_vibration_row" style="margin-top:8px;">
+            <label class="kta-perf-ultra-row" id="cfg_vibration_row">
               <input type="checkbox" id="cfg_vibration" ${c.vibrationEnabled === true ? "checked" : ""}>
               <span class="kta-perf-ultra-text">
                 <span class="kta-perf-ultra-label">${window.ktaIcone("vibrate")} ${window.I18n.t("config.display.vibration.label")} <em>${window.I18n.t("config.scope.tousPlans")}</em></span>
@@ -1363,76 +1214,52 @@ function afficherConfig() {
               </span>
             </label>
           </div>
-        <!-- 🕵️ Dans les fonctionnalités optionnelles depuis le 07/10/2026 ; grisé sur une installation reliée. -->
-        <!-- 🕵️ v1.31.8 F2 + 🆕 v1.31.9 : Mode incognito — bouton qui
-             ouvre une NOUVELLE fenêtre dans le même origin avec ?incognito=1
-             (activate) OU close la fenêtre courante si déjà incognito (quit).
-             Pas un toggle sur la fenêtre courante : l'incognito doit démarrer
-             DÈS le boot (sinon les modules ont déjà écrit). Ouvrir un nouvel
-             onglet est sémantiquement clair (= comme un onglet privé navigateur). -->
-        ${(window.IncognitoMode && !window.IncognitoMode.active && window.IncognitoMode.indisponible && window.IncognitoMode.indisponible()) ? `
-        <div class="kta-aide-section">
-          <button class="kta-cfg-incognito-btn kta-cfg-incognito-btn-indispo" type="button" id="cfg_incognito_btn" disabled>
-            <span style="font-size:18px;">${window.ktaIcone("venetian-mask")}</span>
-            <span><strong>${window.I18n.t("home.privacy.incognitoRelieLabel")}</strong></span>
-          </button>
-          <div class="kta-cfg-raison" style="margin-top:8px; padding:0 4px;">${window.I18n.t("home.privacy.incognitoRelieHint")}</div>
-        </div>` : (window.IncognitoMode && window.IncognitoMode.active) ? `
-        <div class="kta-aide-section">
-          <button class="kta-cfg-incognito-btn kta-cfg-incognito-btn-quit" type="button" id="cfg_incognito_btn">
-            <span style="font-size:18px;">${window.ktaIcone("x")}</span>
-            <span><strong>${window.I18n.t("config.incognito.quit.btn")}</strong></span>
-          </button>
-          <div class="kta-cfg-raison" style="margin-top:8px; padding:0 4px;">${window.I18n.t("home.privacy.incognitoQuitHint")}</div>
-        </div>` : `
-        <div class="kta-aide-section">
-          <button class="kta-cfg-incognito-btn" type="button" id="cfg_incognito_btn">
-            <span style="font-size:18px;">${window.ktaIcone("venetian-mask")}</span>
-            <span><strong>${window.I18n.t("config.incognito.start.btn")}</strong></span>
-          </button>
-        </div>`}
-        <!-- 🔒 CONFIDENTIALITÉ & SÉCURITÉ : groupe RETIRÉ des Réglages du plan le 12/10/2026 (capture KARMA : titre
-             qui ne déroulait rien). Son seul contenu, l'interrupteur du carnet (📔 Q49, v1.92.0 L4), VIT DANS
-             ⚙️ CONFIGURATION DE L'ACCUEIL ; il reste lisible ici dans « 🏠 Réglés depuis l'accueil ». -->
+          <!-- Mode incognito : un bouton, pas un interrupteur — il doit démarrer DÈS le boot, donc dans une nouvelle fenêtre
+               (?incognito=1) ; grisé sur une installation reliée. -->
+          ${(window.IncognitoMode && !window.IncognitoMode.active && window.IncognitoMode.indisponible && window.IncognitoMode.indisponible()) ? `
+          <div class="kta-aide-section">
+            <button class="kta-cfg-incognito-btn kta-cfg-incognito-btn-indispo" type="button" id="cfg_incognito_btn" disabled>
+              <span style="font-size:18px;">${window.ktaIcone("venetian-mask")}</span>
+              <span><strong>${window.I18n.t("home.privacy.incognitoRelieLabel")}</strong></span>
+            </button>
+            <div class="kta-cfg-raison" style="margin-top:8px; padding:0 4px;">${window.I18n.t("home.privacy.incognitoRelieHint")}</div>
+          </div>` : (window.IncognitoMode && window.IncognitoMode.active) ? `
+          <div class="kta-aide-section">
+            <button class="kta-cfg-incognito-btn kta-cfg-incognito-btn-quit" type="button" id="cfg_incognito_btn">
+              <span style="font-size:18px;">${window.ktaIcone("x")}</span>
+              <span><strong>${window.I18n.t("config.incognito.quit.btn")}</strong></span>
+            </button>
+            <div class="kta-cfg-raison" style="margin-top:8px; padding:0 4px;">${window.I18n.t("home.privacy.incognitoQuitHint")}</div>
+          </div>` : `
+          <div class="kta-aide-section">
+            <button class="kta-cfg-incognito-btn" type="button" id="cfg_incognito_btn">
+              <span style="font-size:18px;">${window.ktaIcone("venetian-mask")}</span>
+              <span><strong>${window.I18n.t("config.incognito.start.btn")}</strong></span>
+            </button>
+          </div>`}
+          ${_renderCfgGlobauxLectureSeule()}
+        </div>
 
-        <!-- ════════ 8. 🛠️ SYSTÈME & MAINTENANCE ════════ -->
-        ${_cfgGroupeFin()}
-        ${_cfgGroupeDebut("config.group.system", "plan")}
-
-        <div class="kta-aide-section">
-          <div class="kta-aide-section-titre">${window.ktaIcone("bug")} ${window.I18n.t("config.debug.titre")}</div>
-          <!-- 🛠️ v1.76.3 (décision KARMA 2:b) : le select debugMode et le
-               bouton 📋 Afficher les logs ont été RETIRÉS d'ici — les logs
-               se pilotent depuis le Mode Développeur du ⚙️ Configuration
-               HOME (gate mdp). Le perfMode, lui, reste. -->
-
-          <div style="display:flex; align-items:center; gap:12px; margin-top:12px;">
-            <div style="flex:1;">
-              <div style="font-size:13px; font-weight:600; color:var(--kta-texte);">${window.I18n.t("config.debug.perfMode")}</div>
-              <div style="font-size:11px; color:var(--kta-texte-3); margin-top:2px;">${window.I18n.t("config.debug.perfModeHint")}</div>
-            </div>
-            <div style="display:flex; align-items:center; gap:10px; padding:10px 14px; background:rgba(255,255,255,0.04); border-radius:6px; border:1px solid var(--kta-bordure);">
-              <span style="font-size:22px; line-height:0;">${window.ktaIcone(presetMeta.ico)}</span>
-              <span style="font-size:15px; font-weight:600; color:var(--kta-texte);">${presetMeta.label}</span>
+        <div class="kta-onglet-panneau" data-onglet-panneau="systeme">
+          ${_renderPerfUltraSection()}
+          <div class="kta-aide-section">
+            ${_cfgTitre(window.ktaIcone("bug") + " " + window.I18n.t("config.debug.titre"), "plan")}
+            <div style="display:flex; align-items:center; gap:12px;">
+              <div style="flex:1;">
+                <div style="font-size:13px; font-weight:600; color:var(--kta-texte);">${window.I18n.t("config.debug.perfMode")}</div>
+                <div style="font-size:11px; color:var(--kta-texte-3); margin-top:2px;">${window.I18n.t("config.debug.perfModeHint")}</div>
+              </div>
+              <div style="display:flex; align-items:center; gap:10px; padding:10px 14px; background:rgba(255,255,255,0.04); border-radius:6px; border:1px solid var(--kta-bordure);">
+                <span style="font-size:22px; line-height:0;">${window.ktaIcone(presetMeta.ico)}</span>
+                <span style="font-size:15px; font-weight:600; color:var(--kta-texte);">${presetMeta.label}</span>
+              </div>
             </div>
           </div>
+          <!-- Seulement les réglages de CE plan. « Tout réinitialiser » vit à l'accueil (Dépannage), loin d'un plan ouvert. -->
+          <div class="kta-aide-section">
+            <button class="kta-btn kta-btn-ghost" type="button" id="kta-cfg-reset" style="width:100%;">${window.I18n.t("config.actions.reset")}</button>
+          </div>
         </div>
-
-        <!--
-          🆕 v1.7.3 (suite KARMA) : bouton 🗑️ Réinitialiser RETIRÉ de la modale ⚙️
-          Réglages en mode carte. Le reset complet reste accessible UNIQUEMENT
-          depuis la modale ⚙️ Configuration du loader (home). Raison : limiter
-          les déclenchements accidentels une fois un plan chargé (l'user perd
-          potentiellement sa session active + tous ses plans mémorisés en 2 clics).
-          Pour reset depuis la map : passer par 🗂️ titre cliquable → home → ⚙️
-          Configuration → 🔧 Dépannage → 💥 Tout réinitialiser.
-        -->
-        ${_cfgGroupeFin()}
-        <div class="kta-cfg-actions-bar">
-          <button class="kta-btn kta-btn-ghost" type="button" id="kta-cfg-reset">${window.I18n.t("config.actions.reset")}</button>
-          <button class="kta-btn kta-btn-primary" type="button" id="kta-cfg-fermer">${window.I18n.t("config.actions.close")}</button>
-        </div>
-
       </div>
     </div>
   `;
@@ -1440,7 +1267,8 @@ function afficherConfig() {
   document.documentElement.appendChild(modal);
   const _capteurRefuse = window.ktaCapteurRefuse || function () {};
   _cfgInstallerFermeture(modal);
-  _bindCfgGroupes(modal);
+  _cfgOnglets = window.ktaOnglets(modal.querySelector(".kta-cfg-modal-boite"),
+    { memoire: "reglages-plan", onglets: _CFG_ONGLETS, ouvrir: onglet });
   _bindReglagesImmediats();
   _bindCfgGeorefLanceur();
   _bindCfgNiveauxLanceur();

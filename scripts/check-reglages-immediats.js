@@ -6,7 +6,7 @@
 // La modale ⚙️ Réglages du mode carte (js/interfaceConfig.js) et la fenêtre
 // « Réglages du tracker » (js/trackerReglages.js : pas, navigation intelligente)
 // n'ont pas de bouton « Appliquer » (décision produit) : chaque champ s'enregistre à la
-// modification, la portée de chaque groupe est affichée, le reset ne touche
+// modification, la portée de chaque bloc est affichée, le reset ne touche
 // que le plan, wake lock et vocal non supportés disent pourquoi.
 // 🩸 Régressions silencieuses visées :
 //   1. champ redevenu « lu au bouton » : on tape, on ferme, rien n'est gardé ;
@@ -116,16 +116,21 @@ const TRK = lire("js/trackerReglages.js");
 
 // ── 3. Fermeture ─────────────────────────────────────────────────────
 {
-  t("Échap ferme la modale (et d'abord la sous-modale géoref)", /e\.key !== "Escape"\) return;/.test(UIC) && /kta-cfg-georef-modal"\);\n\s*if \(sub\)/.test(UIC));
-  t("croix, bouton Fermer et clic hors modale passent par _cfgFermer", /id="kta-cfg-fermer"/.test(UIC) && /croix\.addEventListener\("click", _cfgFermer\)/.test(UIC) && /if \(e\.target === modal\) _cfgFermer\(\)/.test(UIC));
+  t("Échap ferme la modale (et d'abord la sous-modale géoref)", /e\.key !== "Escape"\) return;/.test(UIC) && /document\.addEventListener\("keydown", echap, true\)[\s\S]{0,300}sub\.remove\(\)/.test(UIC));
+  t("croix et clic hors modale passent par _cfgFermer", /croix\.addEventListener\("click", _cfgFermer\)/.test(UIC) && /if \(e\.target === modal\) _cfgFermer\(\)/.test(UIC));
 }
 
-// ── 4. Portée, groupes, globaux, géoref ──────────────────────────────
+// ── 4. Portée, onglets, globaux, géoref ──────────────────────────────
 {
-  t("🩸 7 groupes ouverts par _cfgGroupeDebut, badges de portée présents", (UIC.match(/\$\{_cfgGroupeDebut\("config\.group\./g) || []).length === 7 && /config\.scope\.badgePlan/.test(UIC) && /config\.scope\.badgeGlobal/.test(UIC) && /config\.scope\.badgeMixte/.test(UIC));
-  t("🩸 les 7 groupes portent une pastille (aucun `null`) — KARMA : « Affichage n'a pas la pastille »", !/_cfgGroupeDebut\("config\.group\.[a-zA-Z]+", null/.test(UIC));
-  t("🩸 …et 7 fermés par _cfgGroupeFin (un de moins : un groupe avale le suivant)", (UIC.match(/\$\{_cfgGroupeFin\(\)\}/g) || []).length === 7);
-  t("groupes repliables, choix mémorisé", /_bindCfgGroupes\(modal\)/.test(UIC) && /myktamap_cfg_groupes_v1/.test(UIC));
+  const ids = (UIC.match(/const _CFG_ONGLETS = \[[\s\S]*?\]\];/) || [""])[0].match(/\["(\w+)"/g) || [];
+  const panneaux = UIC.match(/data-onglet-panneau="\w+"/g) || [];
+  t("🩸 cinq onglets, un panneau chacun, dans le même ordre",
+    ids.length === 5 && ids.map(function (x) { return x.slice(2, -1); }).join() === panneaux.map(function (x) { return x.slice(21, -1); }).join());
+  t("🩸 tout titre de bloc dit sa portée (badge « ce plan » ou « tous les plans »)",
+    /config\.scope\.badgePlan/.test(UIC) && /config\.scope\.badgeGlobal/.test(UIC) &&
+    (UIC.match(/\b_cfgTitre\(/g) || []).length >= 8 && !/_cfgTitre\([^\n]*, null\)/.test(UIC));
+  t("« Valeurs par défaut » n'existe qu'une fois, sous Système",
+    (UIC.match(/id="kta-cfg-reset"/g) || []).length === 1 && UIC.indexOf('id="kta-cfg-reset"') > UIC.indexOf('data-onglet-panneau="systeme"'));
   t("les globaux de l'accueil sont LUS ici (lecture seule) avec le chemin pour les changer", /_renderCfgGlobauxLectureSeule\(\)/.test(UIC) && /_retourLoaderAvecConfirm/.test(UIC));
   t("🩸 géoref : sous-modale ENFANT de la modale, handlers posés à l'ouverture", /parent\.appendChild\(sub\);\n\s*_bindCfgGeorefHandlers\(\);/.test(UIC) && /\$\{_renderCfgGeorefLanceur\(\)\}/.test(UIC) && !/\$\{_renderCfgGeorefSection\(\)\}/.test(UIC));
 }

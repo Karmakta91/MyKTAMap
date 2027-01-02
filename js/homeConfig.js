@@ -9,7 +9,7 @@
 // =========================
 // Accueil : modale ⚙️ Configuration (réglages GLOBAUX : thème, capteurs, notifications, Carnet, aide…), code
 // d'accès local (PIN), badge d'alerte, version du pied de page, pastille hors-ligne, 🔧 Dépannage, audit réseau.
-// Expose : window._ouvrirLoaderConfig / _fermerLoaderConfig, ktaOuvrirDepannage.
+// Expose : window._ouvrirLoaderConfig(onglet?) / _fermerLoaderConfig, ktaOuvrirDepannage.
 // ⚠️ Chargé SANS defer et enveloppé dans window.addEventListener("load") : l'ordre d'enregistrement des
 // listeners (homeLoader → homeProfile → homeConfig) est voulu. Ne pas réordonner.
 // 🩸 Textes rendus au chargement : attendre I18n.init() avant de peindre, sinon la clé est « humanisée ».
@@ -19,21 +19,28 @@
       const configBtn   = document.getElementById("loaderConfigBtn");
       const configModal = document.getElementById("loaderConfigModal");
       const configClose = document.getElementById("loaderConfigClose");
-      function _ouvrirLoaderConfig() {
-        if (configModal) configModal.style.display = "flex";
+      // ⚠️ contrat (décision produit) : découpage et ordre des onglets. Panneaux : index.html > #loaderConfigModal.
+      const ONGLETS = [["affichage", "palette", "config.onglet.affichage"], ["carte", "map", "config.onglet.carte"],
+        ["options", "puzzle", "config.onglet.options"], ["privee", "shield", "config.onglet.privee"],
+        ["systeme", "monitor-cog", "config.onglet.systeme"]];
+      let _onglets = null;
+      // `onglet` (id d'ONGLETS) : où arriver, sinon le dernier onglet ouvert.
+      function _ouvrirLoaderConfig(onglet) {
+        if (!configModal) return;
+        configModal.style.display = "flex";
+        // Montés une fois, à la première ouverture : la fenêtre n'est jamais reconstruite.
+        if (_onglets) _onglets.ouvrir(onglet);
+        else {
+          _onglets = window.ktaOnglets(configModal.querySelector(".kta-loader-config-boite"),
+            { memoire: "config-accueil", onglets: ONGLETS, ouvrir: onglet });
+        }
         // Fiches en fenêtre : une case jamais touchée suit l'appareil (largeur relue à l'ouverture).
         const fichePeCb = document.getElementById("loaderFichePeCb");
         if (fichePeCb && window.KtaFichePleinEcran) fichePeCb.checked = window.KtaFichePleinEcran.actif();
-        // Rubriques repliables comme les Réglages du plan (même balisage, mémoire à part), liées une fois
-        // (la fenêtre n'est jamais reconstruite).
         _peindreAddons();
-        if (configModal && !configModal.dataset.groupesLies && typeof window.ktaGroupesRepliables === "function") {
-          configModal.dataset.groupesLies = "1";
-          window.ktaGroupesRepliables(configModal, "myktamap_home_cfg_groupes_v1");
-        }
-        // Bloc « Installation » en tête (ex. gestion des comptes pour un admin) : actions fournies par l'extension,
-        // recalculées à chaque ouverture.
-        if (configModal && window.KtaExtensions && typeof window.KtaExtensions.blocActionsCompte === "function") {
+        // Bloc « Installation » (ex. gestion des comptes pour un admin) : actions fournies par l'extension, recalculées à
+        // chaque ouverture. En tête du corps, hors des panneaux : il se voit sous tous les onglets.
+        if (window.KtaExtensions && typeof window.KtaExtensions.blocActionsCompte === "function") {
           const ancien = configModal.querySelector(".kta-ext-compte");
           if (ancien) ancien.remove();
           const corpsCfg = configModal.querySelector(".kta-loader-config-corps");
@@ -52,7 +59,7 @@
         if (configModal) configModal.style.display = "none";
       }
       // Add-ons livrés VISIBLES : un interrupteur d'appareil chacun (KtaRegistreAddons.actif / regler), relus à
-      // chaque ouverture ; la rubrique reste masquée tant qu'aucun add-on visible n'est livré.
+      // chaque ouverture ; le bloc reste masqué tant qu'aucun add-on visible n'est livré.
       function _peindreAddons() {
         const g = document.getElementById("loaderAddonsGroup"), liste = document.getElementById("loaderAddonsListe");
         const R = window.KtaRegistreAddons;
@@ -61,10 +68,9 @@
           const vis = ms.filter(function (m) { return !m.secret; });
           g.style.display = vis.length ? "" : "none";
           liste.textContent = "";
-          vis.forEach(function (m, i) {
+          vis.forEach(function (m) {
             const l = document.createElement("label");
             l.className = "kta-net-paranoia-toggle";
-            if (i) l.style.marginTop = "10px";
             l.dataset.addon = m.nom;
             const cb = document.createElement("input");
             cb.type = "checkbox";
@@ -83,7 +89,7 @@
       window._ouvrirLoaderConfig = _ouvrirLoaderConfig;
       window._fermerLoaderConfig = _fermerLoaderConfig;
       if (configBtn && configModal) {
-        configBtn.addEventListener("click", _ouvrirLoaderConfig);
+        configBtn.addEventListener("click", function () { _ouvrirLoaderConfig(); });
       }
       if (configClose) {
         configClose.addEventListener("click", _fermerLoaderConfig);
@@ -672,6 +678,8 @@
         const textEl    = document.getElementById("loaderPinStatusText");
         const actionsEl = document.getElementById("loaderPinActions");
         if (!iconEl || !textEl || !actionsEl) return;
+        // Texte d'attente seulement : gardé, _applyI18nDom le reposerait sur l'état réel (« Chargement… » pour toujours).
+        textEl.removeAttribute("data-i18n");
 
         if (!window.MyKTAMapPinLock) {
           iconEl.textContent = "⚠️";

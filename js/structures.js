@@ -281,7 +281,7 @@ window.ktaLargeurLigneStructurePourRatio = function (style, ratio) {
   return style && style.rayures ? window.ktaLargeurRayePourRatio(r) : _largeurFrontPourRatio(r);
 };
 
-// ── Épaisseur des traits : réglage d'APPAREIL (Configuration de l'accueil › Affichage) ──────────────
+// ── Épaisseur des traits : réglage d'APPAREIL (Configuration de l'accueil › Carte) ──────────────
 // Facteur ×0,75 à ×2 appliqué par-dessus la loi, À L'ÉCRAN seulement (carte du plan, Vue OSM, carte OSM de
 // l'accueil) : tracés, fronts, murs en ligne, arcs. Les contours des piliers et murs gardent la loi seule.
 // ⚠️ contrat : les lois ci-dessus (ktaLargeur*PourRatio / PourPxParMetre) restent SANS facteur, les exports PNG/PDF

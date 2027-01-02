@@ -3535,7 +3535,7 @@
   // lancement). L'add-on s'inscrit dans window.KtaAddons[<nom>] = { lancer() } ; c'est lui qui décide s'il démarre
   // (refus, confirmation) puis se greffe (greffer). Un code répété pendant la lecture du manifeste ou le chargement
   // ne lance qu'une fois.
-  // Un add-on visible éteint dans Configuration › Add-ons ne se lance ni par code ni par 🎮 (KtaRegistreAddons.actif).
+  // Un add-on visible éteint dans Configuration › Options ne se lance ni par code ni par 🎮 (KtaRegistreAddons.actif).
   const _addonsEnCours = {};
   function _lancerManifeste(cle, trouver) {
     const R = window.KtaRegistreAddons;

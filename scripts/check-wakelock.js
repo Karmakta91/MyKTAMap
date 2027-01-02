@@ -164,34 +164,21 @@ function geste(ctx) {
     t("🩸 vibration : plus aucun test en `!== false` (il rendrait vrai sur undefined)",
       !/vibrationEnabled\s*!==\s*false/.test(CFG + UIC + UTL));
     t("vibration : la case coche sur `=== true`", /c\.vibrationEnabled === true/.test(UIC));
+    // Onglet de ⚙️ Réglages où vit un contrôle : le gabarit ouvre chaque panneau par data-onglet-panneau.
+    const ONGLET = function (src, repere) {
+      const i = src.indexOf(repere), m = i < 0 ? null : src.slice(0, i).match(/data-onglet-panneau="(\w+)"/g);
+      return m ? m.pop().match(/"(\w+)"/)[1] : "";
+    };
     // Rubrique « Fonctionnalités optionnelles » (batterie, vibration, replay, heatmap).
     // 🩸 Une option dont le capteur manque est AFFICHÉE désactivée avec la raison, jamais masquée :
     // sinon « ça n'existe pas » et « ton système refuse » se confondent.
     t("🧩 la rubrique Fonctionnalités optionnelles existe", /config\.optionnels\.titre/.test(UIC));
-    // Groupe de premier niveau, pas une sous-section d'« Affichage » (décision produit).
-    t("🩸 optionnels : c'est un GROUPE de 1er niveau, pas une sous-section d'Affichage",
-      /config\.group\.optionnels/.test(UIC) &&
-      UIC.indexOf("config.group.optionnels") > UIC.indexOf("config.group.perf") &&
-      UIC.indexOf("config.group.optionnels") < UIC.indexOf("config.group.system"));
+    t("🩸 optionnels : sous l'onglet Options, pas dans Affichage",
+      ONGLET(UIC, "config.optionnels.titre") === "options" && ONGLET(UIC, 'id="cfg_batterie"') === "options");
     ["fr", "en", "es"].forEach(function (l) {
       const D = JSON.parse(fs.readFileSync("lang/" + l + ".json", "utf8"));
-      t("i18n " + l + " : config.group.optionnels", typeof D["config.group.optionnels"] === "string");
+      t("i18n " + l + " : config.onglet.options", typeof D["config.onglet.options"] === "string");
     });
-
-    // Modale en 2 colonnes : un titre de groupe ne reste jamais seul en bas de colonne.
-    {
-      const CSS = fs.readFileSync("css/style.css", "utf8");
-      const i = CSS.indexOf(".kta-cfg-corps .kta-cfg-group-titre");
-      const b = i < 0 ? "" : CSS.slice(i, CSS.indexOf("}", i));
-      t("🐛 colonnes : la règle sur les titres de groupe existe", i >= 0);
-      t("🐛 colonnes : aucune coupure juste APRÈS un titre de groupe",
-        /break-after:\s*avoid/.test(b));
-      // 🩸 Deux corps (plan et accueil) coulent en colonnes avec les mêmes titres : la règle couvre les deux.
-      t("🩸 colonnes : la règle couvre AUSSI le corps de l'accueil",
-        /\.kta-loader-config-corps \.kta-cfg-group-titre/.test(CSS));
-      t("colonnes : les sections restent protégées d'une coupure interne",
-        /\.kta-cfg-corps \.kta-aide-section \{[\s\S]{0,160}break-inside:\s*avoid/.test(CSS));
-    }
     // ⚠️ Le rendu vit dans `utils.js` (partagé avec l'accueil), pas dans interfaceConfig.
     const UTL2 = fs.readFileSync("js/utils.js", "utf8");
     t("🩸 un capteur refusé est AFFICHÉ, pas masqué",
@@ -216,7 +203,8 @@ function geste(ctx) {
     {
       const IDX2 = fs.readFileSync("index.html", "utf8");
       const HC   = fs.readFileSync("js/homeConfig.js", "utf8");
-      t("🧩 accueil : la rubrique Fonctionnalités optionnelles y est aussi", /config\.group\.optionnels/.test(IDX2));
+      t("🧩 accueil : les fonctionnalités optionnelles y sont aussi, sous l'onglet Options",
+        ONGLET(IDX2, 'id="loaderBatterieCb"') === "options" && ONGLET(IDX2, 'id="loaderReplayCb"') === "options");
       t("accueil : les deux cases existent",
         /id="loaderBatterieCb"/.test(IDX2) && /id="loaderVibrationCb"/.test(IDX2));
       t("accueil : elles sont câblées", /loaderBatterieCb/.test(HC) && /loaderVibrationCb/.test(HC));
@@ -229,18 +217,11 @@ function geste(ctx) {
       t("🩸 le rendu « capteur refusé » est partagé (utils.js), pas dupliqué",
         /window\.ktaCapteurRefuse\s*=/.test(fs.readFileSync("js/utils.js", "utf8")) &&
         /window\.ktaCapteurRefuse/.test(HC) && /window\.ktaCapteurRefuse/.test(UIC));
-      // L'ancrage des panneaux est un réglage GLOBAL : il vit dans la configuration de l'accueil (groupe
+      // L'ancrage des panneaux est un réglage GLOBAL : il vit dans la configuration de l'accueil (onglet
       // Affichage) et ne doit pas reparaître côté plan.
       t("🪟 l'ancrage des panneaux a quitté la config du mode plan",
         UIC.indexOf("cfg_panneauxAncres") < 0);
-      t("🪟 et il est dans le groupe Affichage de l'accueil",
-        (function () {
-          const a = IDX2.indexOf('data-i18n="config.group.affichage"');
-          const p = IDX2.indexOf('id="loaderPanneauxAncres"');
-          // Borne haute : le groupe suivant à l'accueil.
-          const q = IDX2.indexOf('data-i18n="config.group.optionnels"');
-          return a > 0 && p > a && p < q;
-        })());
+      t("🪟 et il est sous l'onglet Affichage de l'accueil", ONGLET(IDX2, 'id="loaderPanneauxAncres"') === "affichage");
     }
     t("batterie : sauvegardée par le chemin canonique",
       /existing\.batterieEnabled/.test(CFG));

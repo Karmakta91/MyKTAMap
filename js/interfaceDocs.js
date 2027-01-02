@@ -692,7 +692,7 @@ function _ouvrirReadmeModal(html, opts) {
 // ── Aide contextuelle ──────────
 // Toute modale qui a une section d'aide porte un ❓ dans sa ligne de titre, qui ouvre CETTE section. Le
 // lien vit dans UNE table (AIDE_PAR_MODALE), confrontée au code par scripts/check-aide-contextuelle.js.
-// Désactivable (⚙️ Configuration de l'accueil → 🎨 Affichage), activée par défaut (décision produit).
+// Désactivable (⚙️ Configuration de l'accueil › Affichage), activée par défaut (décision produit).
 // Un MutationObserver pose le bouton à l'ajout de chaque `.kta-readme-modal-header` : la règle reste en UN
 // endroit plutôt que dans une vingtaine de modales.
 
