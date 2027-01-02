@@ -1780,6 +1780,7 @@ Pas de bouton Appliquer : chaque champ s'enregistre aussitôt (un éclair vert l
 - **Affichage** :
   - **🎨 Fond sous le plan** *(ce plan)* : noir, blanc ou gris neutre sous les parties transparentes du plan (par défaut : celui que conseille le plan, sinon selon le thème) ; l'export image le reprend ;
   - **⚪ Afficher les ronds aux intersections** *(ce plan)* ;
+  - **🏗️ Afficher tous les niveaux au lancement** *(ce plan, à plusieurs niveaux seulement)* ;
   - **📱 Garder l'écran allumé** *(tous les plans)* ;
   - **🕹️ Pavé classique dans la vue 3D** *(cet appareil seulement)* : au téléphone, les boutons ▲ ▼ ◀ ▶ ↶ ↷ à la place du joystick ;
   - **🎤 Commandes vocales (BETA)** *(tous les plans)* : un bouton 🎤 pour piloter l'app à la voix, dis « aide » pour la liste des commandes ; disponible en français uniquement : le bouton n'apparaît que si l'app est en français. Ta voix est reconnue par le service de ton navigateur (Google, Apple), Internet requis ; éteint, rien ne part. Une option que ton navigateur ne gère pas reste visible, grisée, avec la raison ;
@@ -1789,7 +1790,7 @@ Pas de bouton Appliquer : chaque champ s'enregistre aussitôt (un éclair vert l
   - **🕵️ Mode incognito**. Le reste de la vie privée se règle dans ⚙️ Configuration de l'accueil ;
   - **🏠 Réglés depuis l'accueil** montre en lecture les réglages de ⚙️ Configuration, avec un bouton pour y aller (ta session est gardée).
 - **Système** :
-  - **🚀 Mode ULTRA** pour les gros plans qui font planter le téléphone (voir « 🔭 Pour aller plus loin ») ; sur un plan multi-niveau, **🏗️ Afficher tous les niveaux au lancement** ;
+  - **🚀 Mode ULTRA** pour les gros plans qui font planter le téléphone (voir « 🔭 Pour aller plus loin ») ;
   - le **mode performance** du plan, en lecture seule ;
   - **↺ Valeurs par défaut**, tout en bas (après confirmation) : remet ce plan à ses valeurs d'origine (échelle, départ, ronds, Nord) et replace le suivi au départ. Les réglages du tracker (pas, navigation intelligente) ne sont pas touchés : ils ont leur propre bouton dans la fenêtre Réglages du tracker. Les réglages de l'accueil ne bougent pas.
 
@@ -2318,7 +2319,7 @@ Si un gros plan plante ou rame encore, ouvre **⚙️ Réglages** → **Système
 - **Tes points de session restent toujours affichés**, quelles que soient les options.
 - Quand des optimisations sont actives, un message te le rappelle à l'ouverture du plan : un affichage allégé n'est pas un bug.
 - **Alléger la carte tournée (gros plans)** (même groupe, hors ULTRA, cochée par défaut) : sur un gros plan, tant que tu tournes la carte à deux doigts, seuls les points et tracés de l'écran sont dessinés, ce qui évite au téléphone de manquer de mémoire ; tout revient carte remise au nord. Les points restent touchables. Décoche-la si tu préfères tout voir en tournant.
-- Sur un plan multi-niveau, **🏗️ Afficher tous les niveaux au lancement** (même groupe, hors ULTRA, coché par défaut) peut être décoché pour n'ouvrir que les niveaux -1, 0 et +1.
+- Sur un plan multi-niveau, **🏗️ Afficher tous les niveaux au lancement** (⚙️ Réglages → **Affichage**, hors ULTRA, coché par défaut) peut être décoché pour n'ouvrir que les niveaux -1, 0 et +1.
 
 #### 📱 Sur mobile
 

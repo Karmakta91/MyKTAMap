@@ -33,11 +33,6 @@ function _renderPerfUltraSection() {
         </span>
       </label>`;
   }
-  // « Afficher tous les niveaux au lancement » (lu par main.js) : hors ULTRA, plan multi-niveau seulement.
-  const rowNiveaux = (window.APP_CONFIG && window.APP_CONFIG.multiLevel === true)
-    ? '<div style="border-top:1px solid var(--kta-bordure); margin:4px 0;"></div>' +
-      row("cfg_perf_tousNiveaux", window.ktaIcone("m-niveaux") + " " + window.I18n.t("config.perfultra.tousNiveaux.label"), s.tousNiveaux, "")
-    : "";
   // « Ne rendre que les éléments visibles » (viewportCull) n'a pas de case (décision produit) : piloté par le
   // preset ULTRA ; une valeur déjà enregistrée pour le plan est toujours relue.
   return `
@@ -61,8 +56,20 @@ function _renderPerfUltraSection() {
             window.I18n.t("config.perfultra.mobileZoomLimit.hint"), true)}
       ${row("cfg_perf_allegerRotation", window.I18n.t("config.perfultra.allegerRotation.label"), s.allegerRotation,
             window.I18n.t("config.perfultra.allegerRotation.hint"))}
-      ${rowNiveaux}
     </div>`;
+}
+
+// « Afficher tous les niveaux au lancement » (lu par main.js) : plan multi-niveau seulement. Rangée par PerfUltra
+// (par plan, hors ULTRA) mais montrée dans l'onglet Affichage (décision produit) ; câblée par _bindPerfUltraToggles.
+function _renderCfgTousNiveaux() {
+  if (!window.PerfUltra || !window.APP_CONFIG || window.APP_CONFIG.multiLevel !== true) return "";
+  return `
+            <label class="kta-perf-ultra-row">
+              <input type="checkbox" id="cfg_perf_tousNiveaux" ${window.PerfUltra.getAll().tousNiveaux ? "checked" : ""}>
+              <span class="kta-perf-ultra-text">
+                <span class="kta-perf-ultra-label">${window.ktaIcone("m-niveaux")} ${window.I18n.t("config.perfultra.tousNiveaux.label")}</span>
+              </span>
+            </label>`;
 }
 
 function _bindPerfUltraToggles() {
@@ -1145,6 +1152,7 @@ function afficherConfig(onglet) {
                 <span class="kta-perf-ultra-label">${window.ktaIcone("circle-dot")} ${window.I18n.t("config.display.intersections.label")}</span>
               </span>
             </label>
+            ${_renderCfgTousNiveaux()}
             <label class="kta-perf-ultra-row" id="cfg_wake_lock_row" style="display:none;">
               <input type="checkbox" id="cfg_wake_lock">
               <span class="kta-perf-ultra-text">

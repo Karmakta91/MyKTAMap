@@ -49,11 +49,11 @@ const PLAN = {
   plan: ["cfg_scale", "kta-cfg-calib-echelle", "cfg_north_offset_input", "cfg_north_picker_btn", "cfg_north_reset_btn",
     "cfg_georef_open", "cfg_reperes_open", "cfg_niveaux_open"],
   tracker: ["cfg_startX", "cfg_startY", "cfg_start_search", "cfg_start_click", "cfg_tracker_reglages"],
-  affichage: ["cfg_fond_plan", "cfg_show_intersections", "cfg_wake_lock", "cfg_voice", "cfg_v3d_pave",
+  affichage: ["cfg_fond_plan", "cfg_show_intersections", "cfg_perf_tousNiveaux", "cfg_wake_lock", "cfg_voice", "cfg_v3d_pave",
     "cfg_presentation_btn"],
   options: ["cfg_replay", "cfg_heatmap", "cfg_batterie", "cfg_vibration", "cfg_incognito_btn", "cfg_globaux_home"],
   systeme: ["cfg_perf_ultra", "cfg_perf_decim", "cfg_perf_animOff", "cfg_perf_noIntersect", "cfg_perf_noTooltips",
-    "cfg_perf_slowSave", "cfg_perf_mobileZoomLimit", "cfg_perf_allegerRotation", "cfg_perf_tousNiveaux",
+    "cfg_perf_slowSave", "cfg_perf_mobileZoomLimit", "cfg_perf_allegerRotation",
     "kta-cfg-reset"]
 };
 const FENETRES = [["accueil", "#loaderConfigModal", ACCUEIL], ["plan", "#kta-cfg-modal", PLAN]];

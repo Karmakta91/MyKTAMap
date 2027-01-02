@@ -285,7 +285,7 @@
   "config.perfultra.slowSave.label": "Autoguardado lento (30s)",
   "config.perfultra.ultra.label": "Modo ULTRA (activa todo)",
   "config.perfultra.ultra.hint": "También bloquea la rotación del mapa (dos dedos, Mayús + rueda) mientras este plano esté abierto.",
-  "config.perfultra.tousNiveaux.label": "Mostrar todos los niveles al iniciar",
+  "config.perfultra.tousNiveaux.label": "Mostrar todos los niveles al iniciar (este mapa)",
   "config.presentation.btn": "Activar el modo presentación",
   "config.presentation.hint": "Pantalla completa, solo el mapa. Para salir: tecla F o Esc; en el teléfono, ✕ arriba a la derecha.",
   "config.presentation.unavailable": "Módulo de presentación no disponible.",

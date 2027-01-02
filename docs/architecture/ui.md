@@ -547,9 +547,9 @@ Accessibilité de la vue 3D : `tablist` / `tab` / `tabpanel`, un seul onglet au 
 |---|---|
 | `plan` | bandeau de cohérence · échelle (`setPlanScale`) · Nord (`setPlanNorthOffset`) · lanceur du géoréférencement (`#cfg_georef_open` → `#kta-cfg-georef-modal`, enfant de la fenêtre, rendue par `_renderCfgGeorefSection`, écouteurs posés à l'ouverture) · repères relevés · niveaux |
 | `tracker` | départ X / Y et ses deux façons de le choisir · lien Réglages du tracker |
-| `affichage` | fond sous le plan · ronds aux intersections · écran allumé · commandes vocales · pavé 3D · mode présentation |
+| `affichage` | fond sous le plan · ronds aux intersections · tous les niveaux au lancement (plan multi-niveau ; rangé par `PerfUltra`) · écran allumé · commandes vocales · pavé 3D · mode présentation |
 | `options` | fonctionnalités optionnelles (même état qu'à l'accueil, clés `APP_CONFIG.*Enabled`, lues en `=== true`) · incognito · Réglés depuis l'accueil (lecture seule ; bouton → `_retourLoaderAvecConfirm`) |
-| `systeme` | Mode ULTRA et ses cases · tous les niveaux au lancement · mode de performance (lecture seule) · Valeurs par défaut |
+| `systeme` | Mode ULTRA et ses cases · mode de performance (lecture seule) · Valeurs par défaut |
 
 **Portée** : chaque titre de bloc porte son badge (`_cfgTitre(titre, "plan" | "global")`, `.kta-cfg-scope-plan` / `-global`) ;
 une case dont la portée n'est pas celle d'un bloc la dit dans son libellé.

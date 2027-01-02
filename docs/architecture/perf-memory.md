@@ -234,8 +234,8 @@ Module de toggles d'optimisation activables pour gérer les crash mémoire sur t
 > 🩸 **Jusqu’au 29/09/2026, `decim` et `viewportCull` ne touchaient PAS les tracés d’un plan** : ils ne parcouraient que `roadsData` (annotations), alors que les tracés des calques de données sont créés par `utils.js` et vivent dans `window._ktaDataPolylines`. Mesuré sur un relevé de 893 tracés à z=0 : 893 sur la carte, 6 dans l’écran. Désormais `_refreshDataPolylinesUltra` (crochet `moveend/zoomend` de `_refreshDataMarkersViewport` + `PerfUltra.onChange` + fin de chargement du calque) : bbox mise en cache par entrée, retrait/réintégration dans **son calque** (`entry.groupe`, jamais la carte : un calque décoché reste décoché), décimation via `window.ktaDecimerPointsTrace` exposé par `road.js` (même epsilon, même RDP), `entry.points` jamais modifié (exports, pathfinder, heatmap le lisent). Mesuré : 8/893 tracés sur la carte cull ON ; 5 313 sommets dessinés pour 8 968 à z=−3. Tenu par `scripts/smoke/checkup-ultra-traces-plan.js`. Zones et structures du plan restent hors de ces deux réglages.
 
 **UI dans `js/interfaceConfig.js > afficherConfig`** :
-- `_renderPerfUltraSection()` génère le HTML — section dédiée après "Debug", avant les boutons d'action
-- 1 toggle master ULTRA (accent jaune `#f4c542`) + 6 cases individuelles (tous les `TOGGLES` sauf `viewportCull`) + `allegerRotation` + `tousNiveaux` sur un plan multi-niveau
+- `_renderPerfUltraSection()` génère le bloc « Performance » de l'onglet Système
+- 1 toggle master ULTRA (accent jaune `#f4c542`) + 6 cases individuelles (tous les `TOGGLES` sauf `viewportCull`) + `allegerRotation` ; `tousNiveaux` (plan multi-niveau) est dans l'onglet Affichage (`_renderCfgTousNiveaux`)
 - Hint italique sous chaque toggle explicitant le trade-off perf/visuel
 - `_bindPerfUltraToggles()` appelé après `documentElement.appendChild(modal)`
 - Master ULTRA → `setUltra(value)` qui applique aux 7 `TOGGLES` d'un coup (dont `viewportCull`) + re-render la modale pour refléter
@@ -1500,11 +1500,11 @@ Deux problèmes de même cause : un canvas 10 000 × 11 680 = **117 Mpx ≈ 467 
 
 ---
 
-## 🏗️ « Afficher tous les niveaux au lancement » (v1.82.1)
+## 🏗️ « Afficher tous les niveaux au lancement »
 
-Le défaut de la v1.10.0 ouvrait un plan sur les **trois niveaux centraux** — tenable à trois ou quatre étages, absurde sur un relevé importé qui en porte **six ou sept** : la carte s'ouvrait sur une fraction du travail sans que rien n'indique que le reste existait.
+Décochée, un plan s'ouvre sur les **trois niveaux centraux** (`-1, 0, +1`) : plus léger, mais sur un relevé de six ou sept niveaux la carte ne montre qu'une fraction du travail.
 
-Case dans les réglages de performance du HOME, **cochée par défaut**. 🩸 Elle est rangée là parce que c'est un arbitrage de charge, mais **volontairement HORS du méta-bouton ULTRA** : afficher plus n'est pas optimiser, et « activer toutes les optimisations » ne doit jamais alourdir l'app.
+Case **par plan**, **cochée par défaut**, dans ⚙️ Réglages → Affichage (plan multi-niveau seulement). 🩸 Sa valeur vit dans `PerfUltra` parce que c'est un arbitrage de charge, mais **volontairement HORS du méta-bouton ULTRA** : afficher plus n'est pas optimiser, et « activer toutes les optimisations » ne doit jamais alourdir l'app.
 
 ⚠️ Les niveaux **découverts** dans un calque de données (après le calcul initial) deviennent visibles eux aussi — sans quoi l'option n'aurait rien changé là où elle sert le plus.
 

@@ -1779,6 +1779,7 @@ Sin botón Aplicar: cada campo se guarda al momento (un destello verde lo confir
 - **Pantalla**:
   - **🎨 Fondo bajo el mapa** *(este mapa)*: negro, blanco o gris neutro bajo las partes transparentes del mapa (por defecto: el que recomienda el mapa, si no según el tema); la exportación de imagen lo usa;
   - **⚪ Mostrar círculos en las intersecciones** *(este mapa)*;
+  - **🏗️ Mostrar todos los niveles al iniciar** *(este mapa, solo multinivel)*;
   - **📱 Mantener la pantalla encendida** *(todos los mapas)*;
   - **🕹️ Pad clásico en la vista 3D** *(solo este dispositivo)*: en el teléfono, los botones ▲ ▼ ◀ ▶ ↶ ↷ en lugar del joystick;
   - **🎤 Comandos de voz (BETA)** *(todos los mapas)*: un botón 🎤 para manejar la app con la voz, di «ayuda» para la lista de comandos; disponible solo en francés: el botón solo aparece si la app está en francés. Tu voz la reconoce el servicio de tu navegador (Google, Apple), requiere Internet; apagado, no se envía nada. Una opción que tu navegador no admite sigue visible, en gris, con el motivo;
@@ -1788,7 +1789,7 @@ Sin botón Aplicar: cada campo se guarda al momento (un destello verde lo confir
   - **🕵️ Modo incógnito**. El resto de la privacidad se ajusta en ⚙️ Configuración de la pantalla de inicio;
   - **🏠 Ajustados desde el inicio** muestra en modo lectura los ajustes de ⚙️ Configuración, con un botón para ir allí (tu sesión se conserva).
 - **Sistema**:
-  - **🚀 Modo ULTRA** para los mapas grandes que hacen fallar el teléfono (ver «🔭 Para ir más lejos»); en un mapa multinivel, **🏗️ Mostrar todos los niveles al iniciar**;
+  - **🚀 Modo ULTRA** para los mapas grandes que hacen fallar el teléfono (ver «🔭 Para ir más lejos»);
   - el **modo rendimiento** del mapa, en modo lectura;
   - **↺ Valores por defecto**, abajo del todo (tras confirmación): devuelve este mapa a sus valores de origen (escala, inicio, círculos, Norte) y vuelve a colocar el seguimiento en el inicio. Los ajustes del tracker (pasos, navegación inteligente) no se tocan: tienen su propio botón en la ventana Ajustes del tracker. Los ajustes de la pantalla de inicio no cambian.
 
@@ -2317,7 +2318,7 @@ Si un mapa grande sigue fallando o va lento, abre **⚙️ Ajustes** → **Siste
 - **Tus puntos de sesión se muestran siempre**, sean cuales sean las opciones.
 - Cuando hay optimizaciones activas, un mensaje te lo recuerda al abrir el mapa: una visualización aligerada no es un error.
 - **Aligerar el mapa girado (mapas grandes)** (mismo grupo, fuera de ULTRA, marcada por defecto): en un mapa grande, mientras giras el mapa con dos dedos, solo se dibujan los puntos y trazados de la pantalla, lo que evita que el teléfono se quede sin memoria; todo vuelve cuando el mapa apunta de nuevo al norte. Los puntos siguen siendo táctiles. Desmárcala si prefieres verlo todo al girar.
-- En un mapa multinivel, **🏗️ Mostrar todos los niveles al iniciar** (mismo grupo, fuera de ULTRA, marcada por defecto) puede desmarcarse para abrir solo los niveles -1, 0 y +1.
+- En un mapa multinivel, **🏗️ Mostrar todos los niveles al iniciar** (⚙️ Ajustes → **Pantalla**, fuera de ULTRA, marcada por defecto) puede desmarcarse para abrir solo los niveles -1, 0 y +1.
 
 #### 📱 En el móvil
 

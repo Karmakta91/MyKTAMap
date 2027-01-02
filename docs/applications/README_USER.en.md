@@ -1779,6 +1779,7 @@ No Apply button: every field is saved at once (a green flash confirms it). An ou
 - **Display**:
   - **🎨 Background under the map** *(this map)*: black, white or neutral grey under the transparent parts of the map (default: the one the map suggests, otherwise per theme); the image export uses it;
   - **⚪ Show circles at intersections** *(this map)*;
+  - **🏗️ Show every level at launch** *(this map, multi-level only)*;
   - **📱 Keep screen on** *(all maps)*;
   - **🕹️ Classic pad in the 3D view** *(this device only)*: on a phone, the ▲ ▼ ◀ ▶ ↶ ↷ buttons instead of the joystick;
   - **🎤 Voice commands (BETA)** *(all maps)*: a 🎤 button to drive the app by voice, say “help” for the list of commands; available in French only: the button only appears when the app is in French. Your voice is recognised by your browser's service (Google, Apple), Internet required; switched off, nothing is sent. An option your browser does not support stays visible, greyed out, with the reason;
@@ -1788,7 +1789,7 @@ No Apply button: every field is saved at once (a green flash confirms it). An ou
   - **🕵️ Incognito mode**. The rest of your privacy is set in ⚙️ Configuration on the home screen;
   - **🏠 Set from the home screen** shows the ⚙️ Configuration settings read-only, with a button to go there (your session is kept).
 - **System**:
-  - **🚀 ULTRA mode** for large maps that crash the phone (see “🔭 Going further”); on a multi-level map, **🏗️ Show every level at launch**;
+  - **🚀 ULTRA mode** for large maps that crash the phone (see “🔭 Going further”);
   - the map's **performance mode**, read-only;
   - **↺ Default values**, at the very bottom (after confirmation): puts this map back to its original values (scale, start, circles, North) and moves tracking back to the start. The tracker settings (steps, smart navigation) are not touched: they have their own button in the Tracker settings window. The home screen settings do not change.
 
@@ -2317,7 +2318,7 @@ If a large map still crashes or lags, open **⚙️ Settings** → **System**. *
 - **Your session points are always shown**, whatever the options.
 - When optimizations are active, a message reminds you when the map opens: a lightened display is not a bug.
 - **Lighten the rotated map (large maps)** (same group, outside ULTRA, ticked by default): on a large map, while you rotate the map with two fingers, only the points and paths on screen are drawn, which keeps the phone from running out of memory; everything comes back once the map points north again. Points stay tappable. Untick it if you prefer to see everything while rotating.
-- On a multi-level map, **🏗️ Show every level at launch** (same group, outside ULTRA, ticked by default) can be unticked to open only levels -1, 0 and +1.
+- On a multi-level map, **🏗️ Show every level at launch** (⚙️ Settings → **Display**, outside ULTRA, ticked by default) can be unticked to open only levels -1, 0 and +1.
 
 #### 📱 On mobile
 
