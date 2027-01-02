@@ -287,7 +287,7 @@ function saisir(page, sel, valeur) {
     // Plan à un seul niveau : le lanceur dit « Hauteur des galeries » (seule la hauteur s'y règle)
     const lireLanceur = function () {
       const s = document.getElementById("cfg_niveaux_lanceur"), b = document.getElementById("cfg_niveaux_open");
-      return s && b ? { titre: s.querySelector(".kta-aide-section-titre").textContent.trim(), bouton: b.textContent.trim() } : null;
+      return s && b ? { titre: s.querySelector(".kta-aide-section-titre > span").textContent.trim(), bouton: b.textContent.trim() } : null;
     };
     const reouvrirConfig = async function (multi) {
       // afficherConfig bascule : un appel ferme la fenêtre ouverte, le suivant la reconstruit
@@ -311,8 +311,7 @@ function saisir(page, sel, valeur) {
       libelles.mono.bouton === libelles.bMono,
       "lanceur : « " + libelles.tMulti + " » sur plusieurs niveaux, « " + libelles.tMono + " » sur un seul", libelles);
     await page.evaluate(function () {
-      const g = document.getElementById("cfg_niveaux_open").closest(".kta-cfg-group");
-      if (g && !g.classList.contains("kta-cfg-group-ouvert")) { const t = g.querySelector(".kta-cfg-group-titre"); if (t) t.click(); }
+      window.afficherConfig("plan");   // fenêtre déjà ouverte : mène à l'onglet du lanceur
       document.getElementById("cfg_niveaux_open").click();
     });
     await attendre(page, function () { return !!document.getElementById("kta-prof-modal"); }, 5000);

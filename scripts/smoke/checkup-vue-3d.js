@@ -8942,7 +8942,7 @@ async function sectionAddonsVisibles(nav) {
     await page.waitForTimeout(1500);
     const cfg = await page.evaluate(async function () {
       const b = document.getElementById("kta-alert-ok"); if (b) b.click();
-      window._ouvrirLoaderConfig();
+      window._ouvrirLoaderConfig("options");
       for (let i = 0; i < 40 && !document.querySelector("#loaderAddonsListe [data-addon]"); i++) {
         await new Promise(function (ok) { setTimeout(ok, 50); });
       }
@@ -8956,7 +8956,7 @@ async function sectionAddonsVisibles(nav) {
       return r;
     });
     verifier(cfg.visible && cfg.noms === "essai,essai2" && cfg.titres === "Essai fictif,Second essai" &&
-      cfg.coches.every(Boolean), "add-ons : Configuration › Add-ons liste les add-ons visibles, allumés par défaut, " +
+      cfg.coches.every(Boolean), "add-ons : Configuration › Options liste les add-ons visibles, allumés par défaut, " +
       "sans l'add-on secret", cfg);
     await page.evaluate(function () {
       const tous = window.PlanRegistry.getAll();

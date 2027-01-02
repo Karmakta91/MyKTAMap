@@ -458,20 +458,19 @@ async function sectionOrdinateur(nav) {
       "cfg_podoCadence", "cfg_podoApprendre", "cfg_podo_calib_pas", "cfg_podo_calib_longueur", "cfg_podo_diag",
       "cfg_smartNav", "cfg_smartNavRadius", "cfg_smartNavHeading"].filter(function (id) { return !!document.getElementById(id); });
     const lien = document.getElementById("cfg_tracker_reglages");
-    // Rubrique dépliée, quel que soit le choix mémorisé.
-    const g = lien && lien.closest(".kta-cfg-group");
-    if (g && g.classList.contains("kta-cfg-group-replie")) g.querySelector(".kta-cfg-group-titre").click();
+    const g = lien && lien.closest("[data-onglet-panneau]");
+    window.afficherConfig("tracker");
     if (lien) lien.scrollIntoView({ block: "center" });
     await S.pause(150);
     return { modale: !!m, restes: restes, lien: !!lien, lienVu: S.visible(lien),
       libelle: lien ? lien.querySelector(".kta-perf-ultra-label").textContent : null, attendu: window.I18n.t("trkregl.titre"),
-      svg: !!lien && !!lien.querySelector("svg"), groupe: g ? g.getAttribute("data-cfg-group") : null,
+      svg: !!lien && !!lien.querySelector("svg"), onglet: g ? g.dataset.ongletPanneau : null,
       depart: !!document.getElementById("cfg_startX") && !!document.getElementById("cfg_startY"),
       echelle: !!document.getElementById("cfg_scale"), nord: !!document.getElementById("cfg_north_offset_input") };
   });
   verifier(CFG.modale && CFG.restes.length === 0, "⚙️ Réglages : plus aucun champ de pas ni de navigation intelligente", CFG.restes);
-  verifier(CFG.lien && CFG.lienVu && CFG.libelle === CFG.attendu && CFG.svg && CFG.groupe === "config.group.navTracker",
-    "ligne « " + CFG.attendu + " » dans Navigation & tracker, avec son icône", CFG);
+  verifier(CFG.lien && CFG.lienVu && CFG.libelle === CFG.attendu && CFG.svg && CFG.onglet === "tracker",
+    "ligne « " + CFG.attendu + " » sous l'onglet Tracker, avec son icône", CFG);
   verifier(CFG.depart && CFG.echelle && CFG.nord, "départ du tracker, échelle et Nord restent dans ⚙️ Réglages", CFG);
   await capture(page, "pc-4-reglages-lien");
   const L = await page.evaluate(async function () {

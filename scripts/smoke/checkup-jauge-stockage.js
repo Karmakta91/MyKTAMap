@@ -80,13 +80,7 @@ async function ouvrirInspecteur(page) {
   await page.evaluate(function () { const m = document.getElementById("kta-mem-inspector-modal"); if (m) window.MemInspector.fermer(); });
   await page.locator("#loaderConfigBtn").click();
   await page.waitForTimeout(500);
-  // Groupe « Système & maintenance » replié par défaut : ouvert par son titre s'il l'est.
-  const groupe = page.locator('[data-cfg-group="config.group.system"] .kta-cfg-group-titre');
-  if (!(await page.locator("#loaderMemInspectorBtn").isVisible())) {
-    await groupe.scrollIntoViewIfNeeded();
-    await groupe.click();
-    await page.waitForTimeout(300);
-  }
+  await page.locator('#loaderConfigModal .kta-onglet[data-onglet="systeme"]').click();
   const btn = page.locator("#loaderMemInspectorBtn");
   await btn.scrollIntoViewIfNeeded();
   await btn.click();

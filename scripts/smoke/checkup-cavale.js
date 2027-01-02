@@ -94,10 +94,10 @@ async function page(nav, opts) {
   return { ctx: ctx, page: pg, erreurs: erreurs };
 }
 
-// Configuration › Add-ons (accueil) : noms et cases des add-ons visibles ; group : rubrique montrée.
+// Configuration › Options › Add-ons (accueil) : noms et cases des add-ons visibles ; group : rubrique montrée.
 function lireConfiguration(pg) {
   return pg.evaluate(async function () {
-    window._ouvrirLoaderConfig();
+    window._ouvrirLoaderConfig("options");
     for (let i = 0; i < 40 && !document.querySelector("#loaderAddonsListe [data-addon]"); i++) {
       await new Promise(function (ok) { setTimeout(ok, 50); });
     }

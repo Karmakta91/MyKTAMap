@@ -103,7 +103,7 @@ async function jouer(page, theme) {
   verifier(accueil.siteCase.svg && !accueil.siteCase.emoji && accueil.zip.svg, "accueil : case des plans du site et " +
     "zone Ajouter un plan en SVG", [accueil.siteCase, accueil.zip]);
 
-  // 1 ter. Configuration de l'accueil : titres, groupes, libellés de réglage, boutons des fenêtres.
+  // 1 ter. Configuration de l'accueil : titres, onglets, libellés de réglage, boutons des fenêtres.
   await page.evaluate(function () { document.getElementById("loaderConfigBtn").click(); });
   await attendre(page, function () {
     const m = document.getElementById("loaderConfigModal");
@@ -123,7 +123,7 @@ async function jouer(page, theme) {
       return { nom: el.getAttribute("data-kta-ico"), svg: !!el.querySelector("svg.kta-ico"),
         emoji: !!suite && /[\p{Extended_Pictographic}☑ℹ]/u.test(suite.textContent || "") };
     });
-    return { titres: sondes(".kta-readme-modal-titre, .kta-cfg-group-titre, .kta-perf-titre"),
+    return { titres: sondes(".kta-readme-modal-titre, .kta-onglet, .kta-perf-titre"),
       boutons: sondes("#loaderNetLogBtn, #loaderNetDocBtn, #loaderMemInspectorBtn, #loaderDepannageBtn, " +
         "#kta-devmode-toggle, #loaderIncognitoIcon"), icones: icones };
   });
@@ -321,7 +321,7 @@ async function jouer(page, theme) {
   //    Chaque fenêtre est ouverte par son point d'entrée public, sondée, puis fermée par son ✕ (ou Échap).
   const OUTILS = [
     { nom: "Réglages du plan", ouvrir: ["afficherConfig"], fen: "#kta-cfg-modal", min: 8,
-      sel: ".kta-readme-modal-titre, .kta-cfg-group-titre, #cfg_georef_open, #cfg_globaux_home, #kta-cfg-calib-echelle",
+      sel: ".kta-readme-modal-titre, .kta-onglet, #cfg_georef_open, #cfg_globaux_home, #kta-cfg-calib-echelle",
       fermer: "#kta-cfg-close" },
     { nom: "Filtres", ouvrir: ["FilterPanel.ouvrir"], fen: "#kta-fp-modal", min: 4,
       sel: ".kta-fp-section-titre, #kta-fp-reset-all", fermer: "#kta-fp-close" },

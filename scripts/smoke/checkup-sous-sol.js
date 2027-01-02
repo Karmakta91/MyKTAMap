@@ -854,7 +854,7 @@ async function ecrans(navig, fermer) {
   for (const theme of ["dark", "light"]) {
     const s = await ouvrir(navig, { taille: { width: 390, height: 844 }, tactile: true, ls: { "myktamap_theme_v1": theme } }), p = s.page;
     await p.evaluate(function () {
-      document.getElementById("loaderConfigBtn").click();
+      window._ouvrirLoaderConfig("privee");
       document.getElementById("loaderSousSolCb").closest(".kta-aide-section").scrollIntoView({ block: "center" });
     });
     await p.waitForTimeout(500);

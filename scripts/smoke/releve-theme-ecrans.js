@@ -296,6 +296,10 @@ const a = function (obj, fn, args) { return async function (p) { await appel(p, 
 const ACCUEIL = [
   ["accueil", async function () {}],
   ["accueil-config", c("#loaderConfigBtn")],
+  ["accueil-config-carte", a(null, "_ouvrirLoaderConfig", ["carte"])],
+  ["accueil-config-options", a(null, "_ouvrirLoaderConfig", ["options"])],
+  ["accueil-config-privee", a(null, "_ouvrirLoaderConfig", ["privee"])],
+  ["accueil-config-systeme", a(null, "_ouvrirLoaderConfig", ["systeme"])],
   ["accueil-theme-confirm", async function (p) {
     await clic(p, "#loaderConfigBtn"); await p.waitForTimeout(500);
     await p.evaluate(function () {

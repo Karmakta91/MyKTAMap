@@ -120,7 +120,7 @@ function controler(r, f, etiquette, pilierRef) {
     await page.evaluate(function () { const b = document.getElementById("kta-alert-ok"); if (b) b.click(); });
 
     // ── Interface : curseur de Configuration de l'accueil ──
-    await page.evaluate(function () { window._ouvrirLoaderConfig(); });
+    await page.evaluate(function () { window._ouvrirLoaderConfig("carte"); });
     await page.waitForTimeout(500);
     const ui0 = await page.evaluate(function () {
       const c = document.getElementById("loaderEpaisseurTraits");

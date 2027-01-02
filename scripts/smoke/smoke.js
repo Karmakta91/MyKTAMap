@@ -141,6 +141,7 @@ async function jouer(navigateur) {
     // ── 2. Configuration (HOME) ──────
     console.log("— 2. ⚙️ Configuration HOME —");
     await page.locator("#loaderConfigBtn").click();
+    await page.locator('#loaderConfigModal .kta-onglet[data-onglet="systeme"]').click();
     await page.waitForTimeout(600);
     const modeDev = await page.locator("#kta-devmode-wrap").isVisible().catch(function () { return false; });
     if (modeDev) ok("section Mode Développeur présente"); else pb("config", "section Mode Développeur absente/invisible");
@@ -215,7 +216,7 @@ async function jouer(navigateur) {
       if (await page.locator("#cfg_georef_open").count() > 0) {
         await page.locator("#cfg_georef_open").click();
         await page.waitForTimeout(300);
-      } else pb("reglages", "bouton 🌐 Géoréférencement absent du groupe Plan");
+      } else pb("reglages", "bouton 🌐 Géoréférencement absent de l'onglet Plan");
       // bouton présent = la section géoref s'est construite sans erreur
       const estimer = await page.locator("#cfg_kmz_B_estimer").count();
       if (estimer > 0) ok("section géoref construite (bouton Estimer B présent)");

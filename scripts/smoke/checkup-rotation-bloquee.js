@@ -536,7 +536,7 @@ async function suiteAccueil(nav, nomMoteur) {
       rot.setManuel(30);
       const avant = rot.getBearing();
       // La vraie case de la Configuration de l'accueil.
-      window._ouvrirLoaderConfig();
+      window._ouvrirLoaderConfig("carte");
       await R.attente(500);
       const cb = document.getElementById("loaderRotationBloqueeCb");
       const etaitCochee = cb ? cb.checked : null;
@@ -566,7 +566,7 @@ async function suiteAccueil(nav, nomMoteur) {
     await page.waitForTimeout(800);
     await page.evaluate(function () { const b = document.getElementById("kta-alert-ok"); if (b) b.click(); });
     const a2 = await page.evaluate(async function () {
-      window._ouvrirLoaderConfig();
+      window._ouvrirLoaderConfig("carte");
       await new Promise(function (r) { setTimeout(r, 500); });
       const cb = document.getElementById("loaderRotationBloqueeCb");
       return { bloquee: window.MapBearing.rotationBloquee(), coche: cb ? cb.checked : null };
@@ -585,7 +585,7 @@ async function suiteAccueil(nav, nomMoteur) {
       await c.page.waitForTimeout(800);
       await c.page.evaluate(function () {
         const b = document.getElementById("kta-alert-ok"); if (b) b.click();
-        window._ouvrirLoaderConfig();
+        window._ouvrirLoaderConfig("carte");
       });
       await c.page.waitForTimeout(600);
       await capturer(c.page, "option-clair.png");
