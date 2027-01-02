@@ -839,9 +839,23 @@ async function sectionsConduite(t) {
   verifier(erreursJeu.length === 0, "sections voiture : aucune erreur de page", erreursJeu.slice(0, 3));
 }
 
-// Couleurs (r, g, b) de la page aux points donnés (px CSS), lues sur une capture d'écran.
+// Couleurs (r, g, b) de la page aux points donnés (px CSS), lues sur une capture d'écran. 🩸 WebKit : après une première
+// capture, les suivantes perdent le canvas de la vue (noir) alors qu'il est dessiné ; la scène y est lue directement.
 async function couleurs(pg, points) {
-  const buf = await pg.screenshot();
+  const webkit = pg.context().browser().browserType().name() === "webkit";
+  const buf = webkit ? null : await pg.screenshot();
+  if (webkit) return pg.evaluate(async function (pts) {
+    await new Promise(requestAnimationFrame);
+    const c = document.querySelector("#kta-vue3d .kta-v3d-canvas"), b = c.getBoundingClientRect(), k = c.width / b.width;
+    const cv = document.createElement("canvas");
+    cv.width = c.width; cv.height = c.height;
+    const g = cv.getContext("2d");
+    g.drawImage(c, 0, 0);
+    return pts.map(function (q) {
+      const d = g.getImageData(Math.round((q[0] - b.left) * k), Math.round((q[1] - b.top) * k), 1, 1).data;
+      return [d[0], d[1], d[2]];
+    });
+  }, points);
   return pg.evaluate(async function (o) {
     const img = new Image();
     img.src = "data:image/png;base64," + o.b64;

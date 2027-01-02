@@ -21006,10 +21006,15 @@ async function sectionMesure(nav) {
     return page.evaluate(function () {
       const K = window.KtaVue3D, e = K.etat({ scene: true });
       return { cran: K.textures().qualite, pref: localStorage.getItem("myktamap_v3d_qualite_v1"), cap: e.cap,
-        densite: e.densite, effets: JSON.stringify(e.enrichi.effets), scene: JSON.stringify(e.scene) };
+        densite: e.densite, auto: e.densiteCran, effets: JSON.stringify(e.enrichi.effets), scene: JSON.stringify(e.scene) };
     });
   };
-  const memes = function (a, b) { return Object.keys(a).filter(function (k) { return a[k] !== b[k]; }); };
+  // La finesse ne se compare qu'au cran plein : sur un poste chargé, la vue la baisse d'elle-même (vue3d.js > _mesurerImage).
+  const memes = function (a, b) {
+    return Object.keys(a).filter(function (k) {
+      return k !== "auto" && a[k] !== b[k] && !(k === "densite" && (a.auto || b.auto));
+    });
+  };
   const ouvrir = function (rendu, cran) {
     return page.evaluate(async function (a) {
       window.setVue3DQualite(a.cran);
