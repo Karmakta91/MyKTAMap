@@ -397,6 +397,8 @@ async function auDoigt(navX, moteur, nomProfil) {
   await page.waitForTimeout(600);
   await taper(page, '#kta-vue3d [data-v3d="reglages"]');
   await page.waitForTimeout(500);
+  // Téléphone : 🪧 est dans l'onglet Repères (au grand écran, tous les volets sont montrés).
+  await page.evaluate(function () { document.querySelector('#kta-vue3d [data-onglet="reperes"]').click(); });
   await taper(page, '#kta-vue3d [data-v3d="guidage"]');
   await taper(page, '#kta-vue3d [data-v3d="reglages"]');
   await page.waitForTimeout(3200);

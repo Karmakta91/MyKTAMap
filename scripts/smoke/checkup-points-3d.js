@@ -227,14 +227,21 @@ async function verifierMoteur(nom) {
         await new Promise(function (r) { setTimeout(r, 400); });
         const c = document.getElementById("kta-v3d-points"), li = c.closest(".kta-v3d-curseur");
         window.KtaVue3D.reglerPoints("tout");
-        const t = li.parentElement.getBoundingClientRect(), R = function (e) { return e.getBoundingClientRect(); };
-        const x = ["kta-v3d-portee", "kta-v3d-points", "kta-v3d-lampe"].map(function (id) {
+        const R = function (e) { return e.getBoundingClientRect(); };
+        const onglet = function (n) { document.querySelector('#kta-v3d-reglages [data-onglet="' + n + '"]').click(); };
+        // Portée et lampe sont dans un autre onglet : mesurées là, puis retour aux Repères.
+        onglet("graphismes");
+        const lp = Math.round(R(document.getElementById("kta-v3d-portee")).width);
+        const x = ["kta-v3d-portee", "kta-v3d-lampe"].map(function (id) {
           return Math.round(R(document.getElementById(id)).left);
         });
+        onglet("reperes");
+        x.push(Math.round(R(c).left));
+        const t = li.parentElement.getBoundingClientRect();
         const val = li.querySelector(".kta-v3d-curseur-valeur");
         return { nom: li.querySelector("label").textContent, val: val.textContent, l: Math.round(R(c).width),
           debord: li.scrollWidth - li.clientWidth, droite: R(val).right <= t.right + 0.5 && t.right <= 390, x: x,
-          lp: Math.round(R(document.getElementById("kta-v3d-portee")).width), ico: !!li.querySelector("svg"), h: Math.round(R(val).height) };
+          lp: lp, ico: !!li.querySelector("svg"), h: Math.round(R(val).height) };
       });
       verifier(m.debord <= 0 && m.droite && m.l === m.lp && m.h <= 24 && m.ico && Math.max.apply(null, m.x) - Math.min.apply(null, m.x) <= 1,
         "téléphone, " + l + " : « " + m.nom + " … " + m.val + " » tient, curseurs alignés", m);

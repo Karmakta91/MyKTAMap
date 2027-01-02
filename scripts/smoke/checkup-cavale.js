@@ -207,15 +207,15 @@ function toucherManette(pg) {
   });
 }
 
-// 🎮 en première ligne de la tuile ⚙️ (premier enfant montré) ; la tuile est refermée.
-function manettePremiere(pg) {
+// 🎮 en bas du volet Vue de la tuile ⚙️, à côté de Capturer ; la tuile est refermée.
+function manettePres(pg) {
   return pg.evaluate(async function () {
     const q = function (s) { return document.querySelector("#kta-vue3d " + s); };
     q('[data-v3d="reglages"]').click();
     await new Promise(function (ok) { setTimeout(ok, 200); });
-    const t = q("#kta-v3d-reglages"), b = q('[data-v3d="addons"]');
-    const montres = Array.prototype.filter.call(t.children, function (c) { return c.getClientRects().length > 0; });
-    const r = { premier: !!b && montres[0] === b, montre: !!b && b.getClientRects().length > 0 };
+    const c = q('[data-v3d="capturer"]'), b = q('[data-v3d="addons"]');
+    const r = { pres: !!b && b.parentNode === c.parentNode && !!b.closest('[data-volet="vue"]'),
+      montre: !!b && b.getClientRects().length > 0 };
     q('[data-v3d="reglages"]').click();
     return r;
   });
@@ -2324,8 +2324,8 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
     console.log("Cavale — 3. porte de contrôle et lancement par 🎮");
     await planFictif(pg, 5);
     await ouvrir3D(pg);
-    const prem = await manettePremiere(pg);
-    verifier(prem.montre && prem.premier, "🎮 en première ligne de la tuile ⚙️ (Cavale allumé)", prem);
+    const pres = await manettePres(pg);
+    verifier(pres.montre && pres.pres, "🎮 à côté de Capturer dans la tuile ⚙️ (Cavale allumé)", pres);
     const man1 = await toucherManette(pg);
     const refusPoi = await texteAlerte(pg);
     verifier(man1 && /trop peu de points d'intérêt/.test(refusPoi) && /5 sur 10/.test(refusPoi) &&

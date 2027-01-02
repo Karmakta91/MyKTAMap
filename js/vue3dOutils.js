@@ -14,6 +14,8 @@
 
   const V = window.KtaVue3DInterne;
   const { _arreterEau } = V;   // vue3dEau.js
+  const { _basculerExplications, _choisirOnglet, _clavierOnglets, _majExplications, _majForme,
+    _placerReglages } = V;   // vue3dReglages.js
   const { BRUIT_CAP, INCLINAISON, LARGEUR_TRACE, Lot, MASSE, PANNEAU_REDUIT, PORTEE, RAFALE, RECUL, SOL_PAR_RECUL,
     TOUCHES, TOUCHES_INCLINAISON, TOUCHES_ZOOM, TOUCHE_VUE, _allerFavori, _annoncerNiveau, _appliquerVue, _armerReveil,
     _auDessus,
@@ -2717,6 +2719,7 @@
     if (c.value !== cran) c.value = cran;
     e.aideQualite.textContent = _t("vue3d.qualite.aide." + cran);
     _majLampePlace();
+    _majExplications();
   }
 
   // Lignes au sol montrées (config.js > getVue3DLignesSol, montrées par défaut). ⚠️ contrat : 3D seulement ; les
@@ -2776,9 +2779,11 @@
       document.documentElement.style.setProperty("--kta-v3d-sous-rangee", r);
     }
     const v = Math.round(bas + 8) + "px";
-    if (v === e.sousHaut) return;
-    e.sousHaut = v;
-    document.documentElement.style.setProperty("--kta-v3d-sous-haut", v);
+    if (v !== e.sousHaut) {
+      e.sousHaut = v;
+      document.documentElement.style.setProperty("--kta-v3d-sous-haut", v);
+    }
+    _placerReglages();   // la feuille des réglages du téléphone s'arrête sous le bandeau et la mini-carte
   }
 
   // ── Capture de la vue en PNG ──────────────────────────────────────────────────────────────────────
@@ -2817,10 +2822,14 @@
   // inclinaison, passages. Rend false pour un bouton de déplacement (maintenu) ou inconnu. `ev` absent : clavier.
   function _agirBouton(a, b, ev) {
     const e = _e;
-    if (a === "vue") {
-      basculerVue();
+    if (e.reglagesAide && e.tuileReglages.contains(b)) Promise.resolve().then(_majExplications);
+    if (a === "onglet") { _choisirOnglet(b.dataset.onglet); return true; }
+    if (a === "reglagesAide") { _basculerExplications(); return true; }
+    if (a === "yeux" || a === "vue") {
+      const haut = a === "vue";
+      if ((e.vue === "plongee") !== haut) basculerVue();
       // Au téléphone, la tuile cache la vue d'en haut que l'on vient de demander.
-      if (e.vue === "plongee" && _telephone()) _basculerReglages(false);
+      if (haut && e.vue === "plongee" && _telephone()) _basculerReglages(false);
       return true;
     }
     if (a === "boussole") { _basculerBoussole(); return true; }
@@ -2828,7 +2837,7 @@
     if (a === "guidage") { _basculerGuidage(); return true; }
     if (a === "fichesObjets") { _basculerFichesObjets(); return true; }
     if (a === "lignesSol") { _basculerLignesSol(); return true; }
-    if (a === "rendu") { basculerRendu(); return true; }
+    if (a === "rendu") { basculerRendu(b.dataset.rendu); return true; }
     if (a === "hauteur") {
       if (_hauteurFigee()) _ouvrirHauteursNiveaux(); else _basculerReglageHauteur();
       return true;
@@ -2850,7 +2859,10 @@
       if (c) changerNiveau(c.niveau);
       return true;
     }
-    if (a === "suivre") { basculerSuivi(); return true; }
+    if (a === "suivre" || a === "libre") {
+      if ((e.mode === "suivi") !== (a === "suivre")) basculerSuivi();
+      return true;
+    }
     if (a === "inclPlus" || a === "inclMoins") {
       if (ev) ev.preventDefault();
       incliner(a === "inclPlus" ? INCLINAISON.pas * 2 : -INCLINAISON.pas * 2);
@@ -2905,6 +2917,7 @@
       if (a === "fermer") fermer();
       else if (a === "filtres") _ouvrirFiltres();
       else if (a === "reglages") _basculerReglages();
+      else if (a === "reglagesFermer") _basculerReglages(false);
       else if (a === "capturer") { ev.preventDefault(); capturer(); }
       else if (a === "urgence") _urgence();
       else if (a === "ficheFermer") _fermerFiche();
@@ -2944,6 +2957,7 @@
       const a = b.dataset.v3d;
       e.appui = { b: b, t: performance.now() };
       if (a === "fermer" || a === "filtres" || a === "urgence" || a === "ficheFermer" || a === "reglages" ||
+        a === "reglagesFermer" ||
         a === "ficheVoir" || a === "outil" || a === "planSol" || a === "recherche" || a === "place" ||
         a === "ajusterSuppr" || a === "ajusterInserer" || a === "ajusterCouper" ||
         a === "addons" || a === "favoris" || a === "historique" || a === "annuler" || a === "retablir" ||
@@ -2956,7 +2970,8 @@
       // tuile (décision produit : un défilement commencé sur une ligne ne la bascule pas) ; souris et autres : au
       // pointerdown.
       if ((ev.pointerType === "touch" || ev.pointerType === "pen") && e.tuileReglages && e.tuileReglages.contains(b)) {
-        e.appuiTuile = { b: b, a: a, id: ev.pointerId, x: ev.clientX, y: ev.clientY, haut: e.tuileReglages.scrollTop };
+        e.appuiTuile = { b: b, a: a, id: ev.pointerId, x: ev.clientX, y: ev.clientY, 
+          haut: e.corpsReglages.scrollTop };
         return;
       }
       if (_agirBouton(a, b, ev)) return;
@@ -2972,13 +2987,13 @@
     // la tuile) ou annulation (pointercancel : le navigateur a pris le geste pour défiler). 🩸 Le click qui suit (pas
     // toujours envoyé) n'agit pas une 2e fois : appui posé au lâcher (APPUI_CLIC).
     const lacherTuile = function (ev) {
-      const p = e.appuiTuile, t = e.tuileReglages;
+      const p = e.appuiTuile, t = e.tuileReglages, c = e.corpsReglages;
       if (!p || p.id !== ev.pointerId) return;
       e.appuiTuile = null;
       e.appui = { b: p.b, t: performance.now() };
       if (ev.type !== "pointerup" || !t || t.hidden || !p.b.isConnected || p.b.disabled) return;
       if (Math.hypot(ev.clientX - p.x, ev.clientY - p.y) > TUILE_GLISSE) return;
-      if (Math.abs(t.scrollTop - p.haut) > TUILE_GLISSE) return;
+      if (Math.abs(c.scrollTop - p.haut) > TUILE_GLISSE) return;
       _agirBouton(p.a, p.b, null);
     };
     on(window, "pointerup", lacherTuile, true);
@@ -3338,6 +3353,7 @@
         return;
       }
       if (ev.key === "Tab") { _tabulation(ev); return; }
+      if (_clavierOnglets(ev)) return;
       // Ctrl / Cmd + Z, Y : l'annulation de la carte (historyManager.js, écouteur de document), pas le pas avant de Z.
       if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && /^[zy]$/i.test(ev.key || "")) return;
       // Menu « Textures » : ses touches l'ouvrent et choisissent ; les lettres (ZQSD) restent à la marche.
@@ -3374,7 +3390,7 @@
       if (a) { e.touches[a] = false; ev.stopPropagation(); }
     }, true);
     on(window, "blur", function () { relacher(); _lacherStick(); });
-    on(window, "resize", function () { _majSousHaut(); });
+    on(window, "resize", function () { _majForme(); _majSousHaut(); });
     // Rangée du haut et bandeau suivis en taille (rotation, consigne plus longue, rangée sur deux lignes) : voir
     // l'en-tête de la mini-carte ; le canevas aussi (sa taille change sans redimensionner la fenêtre : la boucle
     // endormie se réveille, _redimensionner). Débranché par _demonter.
@@ -3577,7 +3593,7 @@
     _etatMiniCarte, _etatSurvol, _fichesObjets, _guidageMontre, _hebergerBandeau, _horsTrace, _insererAuSol,
     _itiMiniCarte, _itiSession, _itineraire, _lacherStick, _lecteurs, _libererChevrons, _libererMiniCarte, _lignesSol,
     _majApercu, _majBarreDessin, _majBarreSurvol, _majBoutonAddons, _majGuidage, _majMiniCarte, _majPlanSol,
-    _majQualite, _majRechercheHaut, _majRepere, _majSousHaut, _majSurvol, _monterMiniCarte, _monterOutils,
+    _majQualite, _majRechercheHaut, _majRepere, _majSousHaut, _majSurvol, _monterMiniCarte, _monterOutils, _agrandirMiniCarte,
     _montreDansScene, _noterFin, _objetAuPoint, _objetEnCours, _objetVu, _outilArme, _panneauVise, _placerMenuAjuster,
     _plaqueVisee, _pointVise, _qualite, _quitterDessin, _rayonEcran, _refusDessin, _rendreBandeau, _reprendreTuiles, _retirerMarqueurSurvol,
     _suivrePermisDessin, _survolMontre, _survolRaison, _traceEnCours, _urgenceEnCours, lancerSurvol, pauseSurvol, reglerQualite,

@@ -6,32 +6,32 @@
 
 // vue3dInterface.js — interface de la vue 3D : menus de la rangée du haut (⭐, ↶), fiches des POI et des objets
 // (celles de la carte, utils.js), résultat de la recherche, place libre montrée à l'équipe, DOM et écouteurs de la
-// vue (aucun script en ligne), tuile des réglages ⚙️, hauteur des galeries, fenêtres de l'app au-dessus de la vue et
+// vue (aucun script en ligne), hauteur des galeries, fenêtres de l'app au-dessus de la vue et
 // clavier. Partie de la vue 3D : espace partagé et contrats en tête de vue3d.js.
 
 (function () {
   "use strict";
 
   const V = window.KtaVue3DInterne;
-  const { BRUIT_CAP, GESTE, PASSAGE, POINTS, PORTEE, RAFALE, REGLAGE_LAMPE, _allerNiveau, _annoncerNiveau, _auDessus,
-    _coince, _estLigne, _fmtNiveau, _gererVolumes, _lampeEnVigueur, _lancerGeste, _libererVolume, _majItiPentes,
-    _majCielEau, _majLampe, _majLimiter, _majMarqueursIti, _majNiveauEdition, _majNiveauxVus, _majPassage, _majPortee,
+  const { BRUIT_CAP, GESTE, PASSAGE, RAFALE, _allerNiveau, _annoncerNiveau, _auDessus,
+    _coince, _estLigne, _fmtNiveau, _gererVolumes, _lancerGeste, _libererVolume, _majItiPentes,
+    _majMarqueursIti, _majPassage,
     _memeObjet, _passerEnLibre, _pentesDuNiveau, _pointLibre, _premierTag, _rattacher, _refaireTuiles, _reindexer,
     _retrouver, _t, _tab, _toast, _volumesPentes, basculerRendu, surPlace } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let DESSIN, DESSIN_AVALER, GROUPES_DESSIN, _ajusterAnnuler, _ajusterFermerMenu, _ajusteur, _appliquerFichesObjets,
     _appliquerGuidage, _majQualite, _arreterSurvol, _demonter, _dessinActif, _dessinPermis, _lecteurs,
-    _lignesSol, _majApercu, _majBarreDessin, _majBarreSurvol, _majBoutonAddons, _majPlanSol, _majRechercheHaut,
+    _majApercu, _majBarreDessin, _majBarreSurvol, _majPlanSol, _majRechercheHaut,
     _majRepere, _majSousHaut, _monterMiniCarte, _monterOutils, _noterFin, _objetEnCours, _objetVu, _outilArme,
     _permisGreffe, _placerMenuAjuster, _rayonEcran, _refusDessin, _retenirEdition, _suivrePermisDessin, fermer,
-    suivre, _hebergerBandeau, _monterMesure;
+    suivre, _hebergerBandeau, _monterMesure, _basculerReglages, _majExplications, _monterReglages;
   V.aLier.push(function () { ({ DESSIN, DESSIN_AVALER, GROUPES_DESSIN, _ajusterAnnuler, _ajusterFermerMenu,
     _ajusteur, _appliquerFichesObjets, _appliquerGuidage, _majQualite, _arreterSurvol, _demonter,
-    _dessinActif, _dessinPermis, _lecteurs, _lignesSol, _majApercu, _majBarreDessin, _majBarreSurvol,
-    _majBoutonAddons, _majPlanSol, _majRechercheHaut, _majRepere, _majSousHaut, _monterMiniCarte, _monterOutils,
+    _dessinActif, _dessinPermis, _lecteurs, _majApercu, _majBarreDessin, _majBarreSurvol,
+    _majPlanSol, _majRechercheHaut, _majRepere, _majSousHaut, _monterMiniCarte, _monterOutils,
     _noterFin, _objetEnCours, _objetVu, _outilArme, _permisGreffe, _placerMenuAjuster, _rayonEcran, _refusDessin,
     _retenirEdition, _suivrePermisDessin, fermer, suivre, _hebergerBandeau,
-    _monterMesure } = V); });
+    _monterMesure, _basculerReglages, _majExplications, _monterReglages } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _derniereMontre = V._derniereMontre;
@@ -983,19 +983,19 @@
     return typeof window.getTrackingActif === "function" && window.getTrackingActif() === true;
   }
 
-  // Bouton 🧭 = interrupteur « Suivi » (décoché : libre). Grisé (mais touchable : il explique) tracker éteint.
+  // « Se déplacer » : Libre ou Suivi, l'un des deux pressé. Suivi grisé (mais touchable : il explique) tracker éteint.
   function _majBoutonSuivre() {
     const e = _e, b = e.boutonSuivre;
     if (!b) return;
-    const dispo = _trackerActif();
+    const dispo = _trackerActif(), suivi = e.mode === "suivi";
     e.suiviDispo = dispo;
-    b.setAttribute("aria-pressed", e.mode === "suivi" ? "true" : "false");
+    b.setAttribute("aria-pressed", suivi ? "true" : "false");
+    e.boutonLibre.setAttribute("aria-pressed", suivi ? "false" : "true");
     b.classList.toggle("kta-v3d-inactif", !dispo);
-    const t = !dispo ? _t("vue3d.suiviIndispo") : _t(e.mode === "suivi" ? "vue3d.passerLibre" : "vue3d.suivre");
+    const t = _t(dispo ? "vue3d.suivre" : "vue3d.suiviIndispo");
     b.title = t;
     b.setAttribute("aria-label", t);
-    // ⚠️ contrat : le nom ne change pas, la case dit l'état (« Libre » sur une case décochée se lisait à l'envers).
-    _poserIcone(b, "navigation", _t("vue3d.etatSuivi"));
+    _majExplications();
     _majRepere();
   }
 
@@ -1195,7 +1195,7 @@
   // toujours au coin haut droit, même quand la rangée passe sur deux lignes au téléphone, ≡ collé à sa gauche
   // (décision produit), puis 🚨, ❓ (posé par interfaceDocs.js > _aidePoserBouton dans l'en-tête marqué
   // kta-aide-ctx-entete) et ⚙️ : une seule ligne, même au téléphone (décision produit). Suivi / libre, vue, hauteur
-  // (et son − / +), rendu et boussole sont dans la tuile ⚙️ (_basculerReglages) ; le mode reste montré par une
+  // (et son − / +), rendu et boussole sont dans la tuile ⚙️ (vue3dReglages.js) ; le mode reste montré par une
   // pastille hors de la tuile. Ordre de tabulation = ordre du DOM. Joystick (zone gauche) posé juste après la scène,
   // tuile en dernier : tout le reste passe au-dessus du joystick, la tuile au-dessus de tout.
   function _monterDom(stats) {
@@ -1240,7 +1240,7 @@
     const urgence = _bouton(haut, "kta-v3d-urgence", "", _t("ui.refonte.counter_sortie_title"), "urgence",
       "siren");
     urgence.setAttribute("aria-label", _t("ui.refonte.counter_sortie_title"));
-    // ⚙️ ouvre la tuile des réglages de la vue (_basculerReglages) ; point doré si l'un n'est pas celui par défaut.
+    // ⚙️ ouvre la tuile des réglages de la vue (vue3dReglages.js > _basculerReglages).
     // ⚠️ contrat : même icône que Réglages de la carte (ktaIcones.js), sinon les deux barres divergent.
     e.boutonReglages = _bouton(haut, "kta-v3d-btn-reglages", "", _t("vue3d.reglages"), "reglages", "settings");
     e.boutonReglages.setAttribute("aria-expanded", "false");
@@ -1266,258 +1266,9 @@
     e.boutonHistorique.setAttribute("aria-haspopup", "menu");
     e.boutonHistorique.setAttribute("aria-expanded", "false");
     e.boutonHistorique.hidden = true;
-    // Tuile des réglages (décision produit : la rangée du haut tient sur une ligne au téléphone) : suivi / libre, vue,
-    // hauteur et son − / +, rendu, chacun écrit en clair avec son état. Petit panneau ancré sous ⚙️.
-    const tuile = document.createElement("div");
-    tuile.id = "kta-v3d-reglages";
-    tuile.className = "kta-v3d-reglages";
-    tuile.setAttribute("role", "group");
-    tuile.setAttribute("aria-label", _t("vue3d.reglages"));
-    tuile.hidden = true;
-    e.tuileReglages = tuile;
-    e.boutonSuivre = _bouton(tuile, "kta-v3d-btn-mode kta-v3d-btn-suivre", "", _t("vue3d.suivre"), "suivre",
-      "navigation");
-    e.boutonVue = _bouton(tuile, "kta-v3d-btn-mode kta-v3d-vue", _t("vue3d.plongee"), _t("vue3d.plongee"), "vue",
-      "pencil");
-    e.boutonHauteur = _bouton(tuile, "kta-v3d-btn-mode kta-v3d-btn-hauteur", "", _t("vue3d.hauteur"), "hauteur");
-    e.boutonHauteur.setAttribute("aria-expanded", "false");
-    // Réglage de la hauteur : − valeur +, dans la tuile sous ⛏️, ouvert par lui.
-    const regl = document.createElement("div");
-    regl.className = "kta-v3d-hauteur";
-    regl.setAttribute("role", "group");
-    regl.setAttribute("aria-label", _t("vue3d.hauteurReglage"));
-    regl.hidden = true;
-    e.hauteurMoins = _bouton(regl, "", "−", _t("vue3d.hauteurMoins"), "hauteurMoins");
-    e.hauteurValeur = document.createElement("span");
-    e.hauteurValeur.className = "kta-v3d-hauteur-valeur";
-    e.hauteurValeur.setAttribute("aria-live", "polite");
-    regl.appendChild(e.hauteurValeur);
-    e.hauteurPlus = _bouton(regl, "", "+", _t("vue3d.hauteurPlus"), "hauteurPlus");
-    tuile.appendChild(regl);
-    e.reglageHauteur = regl;
-    // Rendu, puis « Textures » (réglage de cet appareil) : un <select> natif, son menu est celui du système
-    // (il ne sort pas de l'écran, ne ferme pas la tuile) ; dessous, ce que fait le cran choisi (_majQualite).
-    const ligneRendu = document.createElement("div");
-    ligneRendu.className = "kta-v3d-reglages-ligne";
-    tuile.appendChild(ligneRendu);
-    e.boutonRendu = _bouton(ligneRendu, "kta-v3d-btn-mode kta-v3d-btn-rendu", "", "", "rendu");
-    const ligneQ = document.createElement("div");
-    ligneQ.className = "kta-v3d-qualite";
-    tuile.appendChild(ligneQ);
-    const nomQ = document.createElement("label");
-    nomQ.className = "kta-v3d-qualite-nom";
-    nomQ.htmlFor = "kta-v3d-qualite";
-    _poserIcone(nomQ, "sparkles", _t("vue3d.qualiteNom"));
-    ligneQ.appendChild(nomQ);
-    e.champQualite = document.createElement("select");
-    e.champQualite.id = "kta-v3d-qualite";
-    e.champQualite.className = "kta-v3d-qualite-champ";
-    e.champQualite.setAttribute("aria-describedby", "kta-v3d-qualite-aide");
-    (window.V3D_QUALITES || []).forEach(function (q) {
-      const o = document.createElement("option");
-      o.value = q;
-      o.textContent = _t("vue3d.qualite." + q);
-      e.champQualite.appendChild(o);
-    });
-    ligneQ.appendChild(e.champQualite);
-    e.aideQualite = document.createElement("span");
-    e.aideQualite.id = "kta-v3d-qualite-aide";
-    e.aideQualite.className = "kta-v3d-qualite-aide";
-    ligneQ.appendChild(e.aideQualite);
-    // Place de la lampe (reglerLampePlace) : deux choix côte à côte, au cran Ultra seulement (_majLampePlace).
-    const ligneP = document.createElement("div");
-    ligneP.className = "kta-v3d-reglages-ligne kta-v3d-niveaux-vus";
-    ligneP.setAttribute("role", "group");
-    ligneP.setAttribute("aria-label", _t("vue3d.lampePlaceNom"));
-    ligneP.hidden = true;
-    tuile.appendChild(ligneP);
-    const nomP = document.createElement("span");
-    nomP.className = "kta-v3d-niveaux-vus-nom";
-    nomP.setAttribute("aria-hidden", "true");
-    _poserIcone(nomP, "flashlight", _t("vue3d.lampePlaceNom"));
-    ligneP.appendChild(nomP);
-    e.ligneLampePlace = ligneP;
-    e.boutonsLampePlace = ["main", "frontale"].map(function (k) {
-      const b = _bouton(ligneP, "kta-v3d-btn-mode kta-v3d-btn-niveaux", _t("vue3d.lampePlace." + k),
-        _t("vue3d.lampePlace." + k + "Aide"), "lampePlace");
-      b.dataset.lampePlace = k;
-      return b;
-    });
-    // Lignes au sol (rubans des tracés, liseré des galeries, ronds) : 3D seulement, l'itinéraire reste.
-    const ligneSol = document.createElement("div");
-    ligneSol.className = "kta-v3d-reglages-ligne";
-    tuile.appendChild(ligneSol);
-    e.boutonLignesSol = _bouton(ligneSol, "kta-v3d-btn-mode kta-v3d-btn-lignessol", "", _t("vue3d.lignesSolMontrer"),
-      "lignesSol");
-    const icLs = document.createElement("span");
-    icLs.className = "kta-v3d-btn-icone";
-    icLs.setAttribute("aria-hidden", "true");
-    icLs.innerHTML = _ico("route");
-    e.boutonLignesSol.appendChild(icLs);
-    e.boutonLignesSol.appendChild(document.createTextNode(_t("vue3d.lignesSolNom")));
-    e.boutonLignesSol.setAttribute("aria-pressed", _lignesSol() ? "true" : "false");
-    // Boussole et mini-carte montrées ou non (réglages de cet appareil, montrées par défaut), côte à côte, même
-    // raison ; guidage et fiches sur la ligne suivante.
-    const ligne = document.createElement("div");
-    ligne.className = "kta-v3d-reglages-ligne";
-    tuile.appendChild(ligne);
-    // Boussole : la rose de la boussole 2D en icône.
-    e.boutonBoussole = _bouton(ligne, "kta-v3d-btn-mode kta-v3d-btn-boussole", "", _t("vue3d.boussoleMontrer"),
-      "boussole");
-    const ic = document.createElement("img");
-    ic.src = "icon/compass.svg"; ic.alt = ""; ic.className = "kta-v3d-btn-icone"; ic.draggable = false;
-    e.boutonBoussole.appendChild(ic);
-    e.boutonBoussole.appendChild(document.createTextNode(_t("vue3d.boussoleNom")));
-    // Mini-carte : le médaillon en haut à droite (_appliquerMiniCarte).
-    e.boutonMiniCarte = _bouton(ligne, "kta-v3d-btn-mode kta-v3d-btn-minicarte", "", _t("vue3d.miniCarteMontrer"),
-      "miniCarte");
-    const icM = document.createElement("span");
-    icM.className = "kta-v3d-btn-icone";
-    icM.setAttribute("aria-hidden", "true");
-    icM.innerHTML = _ico("map");
-    e.boutonMiniCarte.appendChild(icM);
-    e.boutonMiniCarte.appendChild(document.createTextNode(_t("vue3d.miniCarteNom")));
-    // Fiches des objets au toucher (structure, zone, tracé ; jamais les POI) : réglage de cet appareil, coupé par
-    // défaut au doigt (config.js > getVue3DFichesObjets). Guidage (bandeau et chevrons, pas l'itinéraire) à sa gauche.
-    const ligneF = document.createElement("div");
-    ligneF.className = "kta-v3d-reglages-ligne";
-    tuile.appendChild(ligneF);
-    e.boutonGuidage = _bouton(ligneF, "kta-v3d-btn-mode kta-v3d-btn-guidage", "", _t("vue3d.guidageMontrer"),
-      "guidage");
-    const icG = document.createElement("span");
-    icG.className = "kta-v3d-btn-icone";
-    icG.setAttribute("aria-hidden", "true");
-    icG.innerHTML = _ico("signpost");
-    e.boutonGuidage.appendChild(icG);
-    e.boutonGuidage.appendChild(document.createTextNode(_t("vue3d.guidageNom")));
-    e.boutonFiches = _bouton(ligneF, "kta-v3d-btn-mode kta-v3d-btn-fiches", "", _t("vue3d.fichesMontrer"),
-      "fichesObjets");
-    const icF = document.createElement("span");
-    icF.className = "kta-v3d-btn-icone";
-    icF.setAttribute("aria-hidden", "true");
-    icF.innerHTML = _ico("info");
-    e.boutonFiches.appendChild(icF);
-    e.boutonFiches.appendChild(document.createTextNode(_t("vue3d.fichesNom")));
-    // Portée, distance des points, intensité et faisceau de la lampe : curseurs libres (réglages de cet appareil :
-    // reglerPortee, reglerPoints, reglerLampe, reglerFaisceau), valeur écrite à côté ; flèches, Origine et Fin au clavier (le clavier de la vue
-    // leur laisse leurs touches, _brancher). Grisés pendant une greffe qui fige les réglages (_majCurseur).
-    const curseur = function (id, icone, nom, aide, b, pas, valeur) {
-      const ligne = document.createElement("div");
-      ligne.className = "kta-v3d-curseur";
-      const lab = document.createElement("label");
-      lab.className = "kta-v3d-curseur-nom";
-      lab.htmlFor = id;
-      _poserIcone(lab, icone, _t(nom));
-      const c = document.createElement("input");
-      c.type = "range";
-      c.id = id;
-      c.className = "kta-v3d-curseur-champ";
-      c.min = String(b.min); c.max = String(b.max); c.step = String(pas);
-      c.value = String(valeur);
-      c.title = _t(aide);
-      const val = document.createElement("span");
-      val.className = "kta-v3d-curseur-valeur";
-      val.setAttribute("aria-hidden", "true");   // dite par aria-valuetext du curseur
-      ligne.appendChild(lab); ligne.appendChild(c); ligne.appendChild(val);
-      tuile.appendChild(ligne);
-      return [c, val, ligne];
-    };
-    const lv = _lampeEnVigueur();
-    let cc = curseur("kta-v3d-portee", "telescope", "vue3d.portee", "vue3d.porteeAide", PORTEE, 1, e.distance);
-    e.curseurPortee = cc[0]; e.porteeValeur = cc[1];
-    cc = curseur("kta-v3d-points", "map-pin", "vue3d.points", "vue3d.pointsAide",
-      { min: POINTS.min, max: POINTS.max + POINTS.pas }, POINTS.pas, POINTS.defaut);
-    e.curseurPoints = cc[0]; e.pointsValeur = cc[1]; e.lignePoints = cc[2];
-    cc = curseur("kta-v3d-lampe", "lightbulb", "vue3d.lampe", "vue3d.lampeAide", REGLAGE_LAMPE.intensite, 5, lv.intensite);
-    e.curseurLampe = cc[0]; e.lampeValeur = cc[1];
-    cc = curseur("kta-v3d-faisceau", "flashlight", "vue3d.faisceau", "vue3d.faisceauAide", REGLAGE_LAMPE.faisceau, 1,
-      lv.faisceau);
-    e.curseurFaisceau = cc[0]; e.faisceauValeur = cc[1];
-    _majPortee();
-    // Plein jour et Limiter la portée : interrupteurs (aria-pressed : reglerPleinJour, limiterPortee), comme le suivi
-    // ou le guidage, côte à côte (la tuile tient au téléphone en hauteur).
-    const ligneJ = document.createElement("div");
-    ligneJ.className = "kta-v3d-reglages-ligne";
-    tuile.appendChild(ligneJ);
-    e.boutonJour = _bouton(ligneJ, "kta-v3d-btn-mode kta-v3d-btn-jour", "", _t("vue3d.lampeJour"), "pleinJour");
-    const icJ = document.createElement("span");
-    icJ.className = "kta-v3d-btn-icone";
-    icJ.setAttribute("aria-hidden", "true");
-    icJ.innerHTML = _ico("sun");
-    e.boutonJour.appendChild(icJ);
-    e.boutonJour.appendChild(document.createTextNode(_t("vue3d.lampeJour")));
-    e.boutonLimiter = _bouton(ligneJ, "kta-v3d-btn-mode kta-v3d-btn-limiter", "", _t("vue3d.limiter"), "limiter");
-    const icL = document.createElement("span");
-    icL.className = "kta-v3d-btn-icone";
-    icL.setAttribute("aria-hidden", "true");
-    icL.innerHTML = _ico("shield");
-    e.boutonLimiter.appendChild(icL);
-    e.boutonLimiter.appendChild(document.createTextNode(_t("vue3d.limiterNom")));
-    _majLampe();
-    _majLimiter();
-    // 🏗️ Niveaux montrés (reglerNiveauxVus) : trois choix côte à côte, plan multi-niveau seulement (_majNiveauxVus).
-    const ligneN = document.createElement("div");
-    ligneN.className = "kta-v3d-reglages-ligne kta-v3d-niveaux-vus";
-    ligneN.setAttribute("role", "group");
-    ligneN.setAttribute("aria-label", _t("vue3d.niveauxVusTitre"));
-    tuile.appendChild(ligneN);
-    const nomN = document.createElement("span");
-    nomN.className = "kta-v3d-niveaux-vus-nom";
-    nomN.setAttribute("aria-hidden", "true");
-    _poserIcone(nomN, "m-niveaux", _t("vue3d.niveauxVusNom"));
-    ligneN.appendChild(nomN);
-    e.ligneNiveauxVus = ligneN;
-    e.boutonsNiveauxVus = ["voisins", "tous", "mien"].map(function (k) {
-      const b = _bouton(ligneN, "kta-v3d-btn-mode kta-v3d-btn-niveaux", _t("vue3d.niveauxVus." + k),
-        _t("vue3d.niveauxVus." + k + "Aide"), "niveauxVus");
-      b.dataset.niveauxVus = k;
-      return b;
-    });
-    const ligneE = document.createElement("div");
-    ligneE.className = "kta-v3d-reglages-ligne";
-    tuile.appendChild(ligneE);
-    e.ligneEstomper = ligneE;
-    e.boutonEstomper = _bouton(ligneE, "kta-v3d-btn-mode kta-v3d-btn-estomper", "", _t("vue3d.estomperAide"),
-      "estomper");
-    const icE = document.createElement("span");
-    icE.className = "kta-v3d-btn-icone";
-    icE.setAttribute("aria-hidden", "true");
-    icE.innerHTML = _ico("cloud-fog");
-    e.boutonEstomper.appendChild(icE);
-    e.boutonEstomper.appendChild(document.createTextNode(_t("vue3d.estomperNom")));
-    // Ciel qui descend sur l'eau (vue3dEau.js > reglerCielEau, retenu par plan) : nom sur sa ligne, trois crans
-    // exclusifs dessous, en pastilles comme les niveaux montrés ; plan avec de l'eau seulement (_majSansObjet).
-    const ligneCiel = document.createElement("div");
-    ligneCiel.className = "kta-v3d-reglages-ligne kta-v3d-niveaux-vus";
-    ligneCiel.setAttribute("role", "group");
-    ligneCiel.setAttribute("aria-label", _t("vue3d.cielEauTitre"));
-    tuile.appendChild(ligneCiel);
-    const nomCiel = document.createElement("span");
-    nomCiel.className = "kta-v3d-niveaux-vus-nom";
-    nomCiel.setAttribute("aria-hidden", "true");
-    _poserIcone(nomCiel, "waves", _t("vue3d.cielEauNom"));
-    ligneCiel.appendChild(nomCiel);
-    e.ligneCielEau = ligneCiel;
-    e.boutonsCielEau = ["toujours", "noyee", "jamais"].map(function (k) {
-      const b = _bouton(ligneCiel, "kta-v3d-btn-mode kta-v3d-btn-niveaux", _t("vue3d.cielEau." + k),
-        _t("vue3d.cielEau." + k + "Aide"), "cielEau");
-      b.dataset.cielEau = k;
-      return b;
-    });
-    _majCielEau();
-    // Capture de la vue : une ligne seule en bas de la tuile (la rangée du haut tient déjà 9 boutons au téléphone).
-    const ligneC = document.createElement("div");
-    ligneC.className = "kta-v3d-reglages-ligne";
-    tuile.appendChild(ligneC);
-    e.boutonCapturer = _bouton(ligneC, "kta-v3d-btn-mode kta-v3d-btn-capturer", "", _t("vue3d.capturerAide"),
-      "capturer");
-    const icC = document.createElement("span");
-    icC.className = "kta-v3d-btn-icone";
-    icC.setAttribute("aria-hidden", "true");
-    icC.innerHTML = _ico("camera");
-    e.boutonCapturer.appendChild(icC);
-    e.boutonCapturer.appendChild(document.createTextNode(_t("vue3d.capturerNom")));
-    _majNiveauxVus();
+    // Tuile des réglages (vue3dReglages.js) : montée ici (les mises à jour ci-dessous lisent ses boutons), posée en
+    // dernier dans la vue.
+    _monterReglages();
     ov.appendChild(haut);
     e.haut = haut;
     // Mode suivi / libre toujours visible hors de la tuile (c'est ce qui compte en marchant) : pastille discrète en
@@ -1617,15 +1368,6 @@
     ov.appendChild(survol);
     e.barreSurvol = survol;
     _monterOutils(ov);
-    // 🎮 Add-ons visibles (manifeste sans `secret`, allumés dans Configuration › Add-ons) : PREMIÈRE ligne de la tuile
-    // (décision produit : en bas, la tuile qui défile le cachait), masquée tant qu'il n'y en a aucun (la rangée du
-    // haut tient sur une ligne au téléphone, décision produit).
-    e.boutonAddons = _bouton(e.tuileReglages, "kta-v3d-btn-mode kta-v3d-btn-addons", _t("vue3d.addons"),
-      _t("vue3d.addons"), "addons", "gamepad-2");
-    e.boutonAddons.hidden = true;
-    e.tuileReglages.insertBefore(e.boutonAddons, e.tuileReglages.firstChild);
-    _majBoutonAddons();
-    _monterSuiteReglages(e.tuileReglages);
     ov.appendChild(e.tuileReglages);
     document.body.appendChild(ov);
     e.ov = ov; e.cv = cv;
@@ -1635,92 +1377,6 @@
     if (window.FilterPanel && typeof window.FilterPanel.majBadge === "function") window.FilterPanel.majBadge();
     _majSousHaut();
     _majBarreSurvol();
-  }
-
-  // ── Tuile des réglages (⚙️) ─────────────────────────────────────────────────────────────────────────
-  // Téléphone, debout ou couché : même seuil que le bloc de terrain (style.css > .kta-bloc-voir-reglages).
-  const TELEPHONE = "(max-width: 700px), (max-height: 500px)";
-  function _telephone() { return !!(window.matchMedia && window.matchMedia(TELEPHONE).matches); }
-
-  // Le plan a-t-il une zone d'eau (tous niveaux, session et calques) ? Un niveau coché noyé ne compte pas : le
-  // réglage du plafond ne le touche pas (vue3dEau.js > _cielEauMode).
-  function _planAvecEau() {
-    return _tab(window.getZones).concat(_tab(window.getAllEmbeddedZones)).some(function (z) {
-      return !!z && z.type === "eau";
-    });
-  }
-
-  // Réglages sans objet ici, cachés : mini-carte et distance des points vus d'en haut, plafond sur l'eau d'un plan
-  // sans eau. Relu à l'ouverture de la tuile et au changement de vue (_appliquerVue).
-  function _majSansObjet() {
-    const e = _e, haut = e.vue === "plongee";
-    if (e.boutonMiniCarte) e.boutonMiniCarte.hidden = haut;
-    if (e.lignePoints) e.lignePoints.hidden = haut;
-    if (e.ligneCielEau) e.ligneCielEau.hidden = !_planAvecEau();
-  }
-
-  // Ouverte sous ⚙️, alignée à droite ; fermée par ⚙️, Échap ou un toucher ailleurs dans la vue (_brancher).
-  function _basculerReglages(ouvrir) {
-    const e = _e, t = e && e.tuileReglages;
-    if (!t) return false;
-    const voulu = typeof ouvrir === "boolean" ? ouvrir : t.hidden;
-    if (voulu) _fermerMenuHaut();
-    if (voulu === !t.hidden) return voulu;
-    if (voulu) {
-      const b = e.boutonReglages.getBoundingClientRect(), o = e.ov.getBoundingClientRect();
-      t.style.top = Math.round(b.bottom - o.top + 6) + "px";
-    } else if (e.reglageHauteur && !e.reglageHauteur.hidden) {
-      _basculerReglageHauteur();
-    }
-    // 🩸 Commande cachée avec le focus (Échap, ou un toucher ailleurs) : il revient à ⚙️, sinon il tombe sur la page,
-    // et les flèches du menu « Textures » changeraient encore de cran (WebKit le lui laisse).
-    if (!voulu && t.contains(document.activeElement)) e.boutonReglages.focus({ preventScroll: true });
-    if (voulu) _majSansObjet();
-    t.hidden = !voulu;
-    if (voulu) _majSuiteReglages();
-    e.boutonReglages.setAttribute("aria-expanded", voulu ? "true" : "false");
-    _majNiveauEdition();
-    return voulu;
-  }
-
-  // Indice de suite de la tuile ⚙️ (décision produit) : dégradé et chevron collés au bas visible (`sticky`), montrés
-  // tant que la tuile déborde et n'est pas défilée jusqu'au bout ; un toucher sur le chevron défile d'une page.
-  // Relu au défilement et par un ResizeObserver de la tuile et de ses lignes (une ligne montrée ou cachée, 🎮 compris,
-  // rotation) ; débranché par _demonter. 🩸 Sa marge haute négative (css/vue3d.css) le pose sur les dernières lignes
-  // sans changer la hauteur défilable : sinon le montrer au bas du défilement le ferait cacher, puis revenir.
-  function _monterSuiteReglages(t) {
-    const e = _e;
-    const s = document.createElement("div");
-    s.className = "kta-v3d-reglages-suite";
-    s.hidden = true;
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "kta-v3d-reglages-suite-btn";
-    b.title = _t("vue3d.reglagesSuite");
-    b.setAttribute("aria-label", b.title);
-    b.innerHTML = _ico("chevron-down");
-    s.appendChild(b);
-    t.appendChild(s);
-    e.suiteReglages = s;
-    // 🩸 Au doigt, le click synthétisé n'arrive pas toujours (gestes de la vue posés sur le toucher) : on défile au
-    // pointerdown ; le click ne sert qu'au clavier (Entrée, Espace), ignoré juste après un pointerdown.
-    let appui = 0;
-    const defiler = function () { t.scrollBy({ top: Math.max(40, t.clientHeight - 60), behavior: "smooth" }); };
-    b.addEventListener("pointerdown", function (ev) { ev.preventDefault(); appui = performance.now(); defiler(); });
-    b.addEventListener("click", function () { if (performance.now() - appui > 700) defiler(); });
-    t.addEventListener("scroll", _majSuiteReglages, { passive: true });
-    if (typeof ResizeObserver === "function") {
-      e.observateurSuite = new ResizeObserver(_majSuiteReglages);
-      e.observateurSuite.observe(t);
-      Array.prototype.forEach.call(t.children, function (c) { if (c !== s) e.observateurSuite.observe(c); });
-    }
-  }
-
-  function _majSuiteReglages() {
-    const e = _e, t = e && e.tuileReglages, s = e && e.suiteReglages;
-    if (!t || !s || t.hidden) return;
-    const suite = t.scrollHeight - t.scrollTop - t.clientHeight > 2;
-    if (s.hidden === suite) s.hidden = !suite;
   }
 
   // Boussole montrée ou masquée (config.js > getVue3DBoussole) ; masquée, rien ne bouge autour (joystick, 🪜).
@@ -1910,10 +1566,10 @@
 
   Object.assign(V, { TOUCHES, TOUCHES_INCLINAISON, TOUCHES_ZOOM, TOUCHE_VUE, _allerFavori, _basculerBoussole,
     _trackerAttend,
-    _basculerReglageHauteur, _basculerReglages, _bouton, _champFiche, _choixRecherche, _commandesVoulues, _compter,
+    _basculerReglageHauteur, _bouton, _champFiche, _choixRecherche, _commandesVoulues, _compter,
     _dansPlan, _fermerFiche, _fermerMenuHaut, _fermerPourPlan, _hauteurDuNiveau, _hauteurFigee, _historique,
     _htmlFiche, _ico, _liaisonsPortail, _lireTracker, _majBoutonSuivre, _majDessin, _majPortails,
-    _majSansObjet, _telephone, _monterDom, _oeil,
+    _monterDom, _oeil,
     _ouvrirFiche, _ouvrirFicheObjet, _ouvrirFiltres, _ouvrirHauteursNiveaux, _ouvrirMenuHaut, _ouvrirOutil,
     _ouvrirRecherche, _pointSol, _poserAuSol, _poserIcone, _poserSommet, _prendreHauteurDuNiveau, _prisePresence,
     _publierPosition, _raccourciCarte, _rechercheDispo, _recouverte, _tabulation, _texteIco, _tolerancePlan,

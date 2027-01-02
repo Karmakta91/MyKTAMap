@@ -25,6 +25,7 @@
   const { _demonterEnrichi, _etatEnrichi, _lampeEnrichie, _reglerEnrichi } = V;   // vue3dEnrichi.js
   const { _etatAvance } = V;   // vue3dAvance.js
   const { _arreterMesure } = V;   // vue3dMesure.js
+  const { _etatReglages } = V;   // vue3dReglages.js
   const { _finirMacon } = V;   // vue3dMacon.js
   const { APPUI_LONG, EBOULIS, INCLINAISON, ITI, LAMPE, LARGEUR_ITI, MOELLON, MOELLONS_MOTIF, MUR_PIERRE, PARPAING,
     PIERRE, RAYON_CORPS, RECUL, REMBLAIS, ROCHE, SOL, SURLIGNE, DRAPEAUX_REVEIL, VEILLE_MS, _alerte, _appareils,
@@ -933,7 +934,7 @@
         bas: e.passageCibles && e.passageCibles.bas ? e.passageCibles.bas.niveau : null,
         bord: !!(e.passageCibles && e.passageCibles.haut && e.passageCibles.haut.bord),
         liste: e.passageCibles ? e.passageCibles.liste.map(function (c) { return c.niveau; }) : [] },
-      boutonRendu: _texteIco(e.boutonRendu),
+      boutonRendu: _texteIco((e.boutonsRendu || []).find(function (b) { return b.dataset.rendu === e.rendu; })),
       bandeau: Object.assign({ affiche: !!e.bandeau && e.bandeau.style.display !== "none" && e.ov.contains(e.bandeau) },
         e.bandeauEtat),
       // Itinéraire d'avant la vue : copie prise (premier changement), et s'il y en avait un.
@@ -1103,7 +1104,7 @@
       reglages: { ouvert: !!e.tuileReglages && !e.tuileReglages.hidden,
         repere: !!e.boutonReglages && e.boutonReglages.classList.contains("kta-v3d-modifie"),
         indic: _texteIco(e.indicMode), boussole: !!e.boussole && !e.boussole.hidden,
-        guidage: _guidageMontre() },
+        guidage: _guidageMontre(), tuile: _etatReglages() },
       miniCarte: _etatMiniCarte(),
       itineraire: Object.assign({ largeurVoulue: LARGEUR_ITI, lisereVoulu: ITI.lisere, couleur: _couleursIti().hexRuban,
         couleurLisere: _couleursIti().hexLisere, couleurChevrons: _couleursIti().hexLisere, chevrons: e.itiChevrons },

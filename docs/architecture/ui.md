@@ -2685,83 +2685,86 @@ icônes.
   (liseré doré, point doré de 10 px). Bandeau de guidage et boîte 🪜 : même boîte.
 - **Rangée du haut** (row-reverse, place de chaque bouton par `order`, de droite à gauche) : ✕, ≡, 🚨, ❓, ⚙️, et
   🔍 Rechercher dans les deux vues (`vue3dOutils.js > _majRechercheHaut`, décision produit), sur **une seule ligne** au téléphone (décision produit ; 390 px et paysage 852 × 393 vérifiés, § 43).
-  ⚙️ ouvre la **tuile Réglages** (`#kta-v3d-reglages`,
-  `vue3dInterface.js > _basculerReglages`) : petit panneau ancré sous ⚙️, aligné à droite, au-dessus de tout dans la vue
-  (posé en dernier dans le DOM), à la boîte de la fenêtre ⚙️ Réglages (rayon 14 px), chaque réglage sur une **ligne
-  de la fenêtre Réglages** (`.kta-perf-ultra-row` : 13 px gras, rayon 6, liseré `--kta-bordure`, survol
-  `--kta-info-fond`, 44 px de haut au moins) ; un interrupteur (`aria-pressed`) montre sa **case à cocher** (16 px,
-  cochée en `--kta-interaction`), le rendu et ⛏️ un chevron ; tous s'activent aussi à **Entrée et Espace**
-  (`vue3dOutils.js > _agirBouton`, rejoué au `click` du clavier). Une ligne agit au `pointerdown` à la souris, **au
-  lâcher** au doigt et au stylet (`_brancher > lacherTuile`), et seulement si ni le doigt (8 px, `TUILE_GLISSE`) ni la
-  tuile n'ont défilé : un défilement commencé sur une ligne ne la bascule pas (décision produit) ; le `click` qui suit
-  est ignoré (`APPUI_CLIC`). Le chevron de suite garde son défilement au `pointerdown`. Dedans, écrits en clair avec leur état : 🧭 Suivi / 🕹️ Libre, ✏️ Édition
-  (`aria-pressed`), ⛏️ hauteur et son − / +, rendu (🏛️🛣️ Mixte / 🏛️ Structures / 🛣️ Galerie, un toucher passe au
-  suivant), Boussole (montrée / masquée, `config.js > getVue3DBoussole`, `myktamap_v3d_boussole_v1`, cet appareil,
-  montrée par défaut ; masquée, joystick et 🪜 restent à leur place), 🗺️ Mini-carte à côté d'elle (montrée / masquée,
-  `getVue3DMiniCarte`, `myktamap_v3d_minicarte_v1`, cet appareil, montrée par défaut ; § Mini-carte ci-dessous),
-  🪧 Guidage (le réglage de l'app, `ItiGuidage.getPref / setPref`, le même que la tuile Guidage du menu Tracker et la
-  croix du bandeau : un seul interrupteur, pas de clé propre à la 3D ; coupé : ni bandeau ni chevrons en 3D, ruban,
-  étapes et 🏁 gardés (posés par-dessus un remblais ou un effondrement, `vue3d.md` § Itinéraire), urgence et survol
-  toujours affichés, `vue3dOutils.js > _lireGuidage`), 🗂️ Fiches
-  (`getVue3DFichesObjets`, `myktamap_v3d_fiches_objets_v1`, cet appareil ; absent : coupé au pointeur grossier,
-  `ktaAppareilTactile`, ouvert au pointeur fin ; coupé, `_toucher` n'ouvre la fiche d'aucune structure, zone ni tracé,
-  un panneau de POI ouvre toujours la sienne, l'ajustement par appui long reste permis ; une greffe `fiches: false`
-  l'emporte), **Textures** (menu déroulant natif `#kta-v3d-qualite`, sous Rendu, cinq crans — Couleurs de la légende, Bas,
-  Moyen, Élevé, Ultra —, `getVue3DQualite`, `myktamap_v3d_qualite_v1`, cet appareil ; ce que fait chaque cran :
-  `vue3d.md` § Qualité graphique). `<label for>`, ≥ 44 px ; dessous, une ligne dit ce que fait le cran choisi
-  (`aria-describedby`, `vue3d.qualite.aide.*`, `width: 0; min-width: 100%` : elle n'élargit pas la tuile). Le menu ouvert
-  est celui du système : il ne sort pas de l'écran et ne ferme pas la tuile. 🩸 Sous WebKit, apparence native retirée et
-  flèche redessinée par la règle commune `@supports (-webkit-hyphens: none)` de `style.css` (sélecteur de l'accueil) :
-  le fond du menu s'écrit en `background-color`, le raccourci effacerait la flèche. Choisi au pointeur, le focus revient
-  à la vue (les flèches marchent) ; choisi au clavier, le menu le garde et ses lettres restent à la marche (`_brancher`).
-  Au cran Ultra seulement, 🔦 **Place de la lampe** dessous : À la main ou Frontale, deux pastilles exclusives
-  (`getVue3DLampePlace`, `myktamap_v3d_lampe_place_v1`, cet appareil ; `vue3d.md` § Lampe écartée).
-  Lignes au sol dessous, Boussole et Mini-carte ensuite, puis Guidage et Fiches ; **Lignes au sol** (`getVue3DLignesSol`, `myktamap_v3d_lignessol_v1`, cet appareil,
-  montrées par défaut ; coupées, dans les trois rendus : ni rubans des tracés, ni liseré au sol des galeries, ni ronds
-  d'intersection en 3D — l'itinéraire, ses chevrons, les tubes, les filtres ≡, la carte 2D et la mini-carte ne
-  changent pas ; `_basculerLignesSol` > `_refaireTuiles` + `_majRonds`, voisins refaits par `_sigVoisins`), 🔭 **Portée** (curseur natif `input type=range` `#kta-v3d-portee`, 15 à 100 m,
-  30 m par défaut, `getVue3DPortee`, `myktamap_v3d_portee_v1`, cet appareil ; libellé `<label for>`, valeur écrite à
-  droite et dite par `aria-valuetext`, couleur `accent-color: var(--kta-interaction)` (celle des cases de la fenêtre Réglages), contour de focus
-  `--kta-interaction` ; flèches, Origine, Fin au clavier), 📍 **Points jusqu'à** (curseur `#kta-v3d-points`, 5 à 100 m
-  par pas de 5 puis un cran « Portée », 15 m par défaut, `getVue3DPoints`, `myktamap_v3d_points_v1`, cet appareil), 💡 **Lampe** (curseur `#kta-v3d-lampe`, 25 à 300 % par
-  pas de 5, 100 % par défaut, valeur en pourcentage de la langue, `myktamap_v3d_lampe_intensite_v1`), 🔦
-  **Faisceau** (curseur `#kta-v3d-faisceau`, 40 à 160°, 71° par défaut, `myktamap_v3d_faisceau_v1`) — même ligne
-  que la portée (`.kta-v3d-curseur`, nom, curseur, valeur ; noms d'une même largeur, curseurs alignés, mêmes
-  libellé, valeur dite, couleurs et clavier) — puis, sur une même ligne, ☀️ **Plein jour** (interrupteur
-  `aria-pressed`, `myktamap_v3d_jour_v1`) et 🛡️ **Limiter la portée** (interrupteur `aria-pressed`, coché par défaut,
-  `myktamap_v3d_limiter_portee_v1`, libellé complet « … (anti-crash mémoire) » dans le titre ; décoché : question
-  `ktaConfirm`, cran « Tout le plan » au bout du curseur de portée ; recoché à chaque ouverture au doigt), tous de cet
-  appareil ; quatre curseurs, ☀️ et 🛡️ `disabled` quand une greffe fige les réglages (`reglagesFiges`), titre suffixé
-  « indisponible pendant une partie » ; effets : `vue3d.md` § Contrats › Lampe et › 🛡️ Limiter la portée), puis
-  🏗️ **Niveaux** (plan multi-niveau seulement, `.kta-v3d-niveaux-vus`) : le nom sur sa ligne, dessous trois choix
-  exclusifs côte à côte, Voisins / Tous / Le mien (`aria-pressed`, pastille ronde au lieu de la case,
-  `myktamap_v3d_niveaux_vus_v1`, cet appareil ; au doigt, Voisins à chaque ouverture ; effets : `vue3d.md`
-  › Niveaux voisins) ; dessous, 🌫️ **Niveaux en transparence** (interrupteur `aria-pressed`, `myktamap_v3d_estomper_v1`, cet
-  appareil, activé par défaut ; en vue d'édition, dessous assombri et dessus en fantôme ; à hauteur d'yeux, voisins immédiats vus à travers le plafond et le sol voilés ; ligne cachée sur un plan à
-  un niveau) ; puis **Plafond sur l'eau** (tous les plans, même gabarit que 🏗️ Niveaux, icône `waves` : Toujours /
-  Noyée seule / Jamais, `aria-pressed`, retenu **par plan** sur cet appareil, pref `vue3dCielEau` du plan, cascade
-  `config.js > getCielEauVue3D` ; effets : `vue3d.md` § Eau, plafond au-dessus de l'eau) ; en dernier, **Capturer la
-  vue** (icône caméra, PNG de la scène ; `vue3d.md`).
-  La tuile tient au téléphone (393 px) ; les boutons de la vue d'édition (+ − ▲ ▼, montrés si
-  la case « Boutons de zoom » de l'accueil est cochée, `vue3d.md`) sont en bas à droite, sous elle : ouverte, elle ne les recouvre pas. Fermée par ⚙️, Échap (avant tout le reste) ou un
-  toucher ailleurs dans la vue (écouteur `pointerdown` en capture : le toucher garde son effet). Raccourcis clavier
-  inchangés (V, PageUp / PageDown…), plus = / - pour le zoom en vue d'édition. **Aucun repère sur ⚙️** (décision
+  ⚙️ ouvre les réglages (puce suivante). Raccourcis clavier : V, PageUp / PageDown…, = / - pour le zoom en vue
+  d'édition. **Aucun repère sur ⚙️** (décision
   produit), même quand un réglage n'est pas celui par défaut ; le ≡ garde le sien (filtre actif). **Mode toujours visible** : pastille ronde à la taille des boutons
   en haut à gauche, à la hauteur de la rangée (`.kta-v3d-mode-indic`, 🧭 / 🕹️, liseré doré en libre, non touchable). ✕ reste au coin haut droit quand la rangée passe sur
   deux lignes (téléphone), **≡ collé à sa gauche** au téléphone comme au PC (décision produit) ; l'ordre du DOM suit
   (Tab : ✕, ≡, 🚨…). ❓ est posé par l'aide contextuelle (`interfaceDocs.js > AIDE_PAR_MODALE`,
   `kta-vue3d` → section `vue-3d`) dans la rangée marquée `kta-aide-ctx-entete`, avant la croix `data-aide-croix`.
-- **🎮 Add-ons** : **première** ligne de la tuile ⚙️ (décision produit : en dernière, la tuile qui défile le
-  cachait), montrée seulement s'il y a un add-on visible allumé (Cavale, livré et allumé par défaut ; mkmg est
+- **Réglages ⚙️** (`#kta-v3d-reglages`, `js/vue3dReglages.js`, `css/vue3d.css`) : quatre volets, ⚠️ contrat (décision
+  produit) noms et ordre : **Vue · Graphismes · Repères · Niveaux**. Un seul DOM pour trois formes (`_forme`, relue à
+  l'ouverture et au redimensionnement, `_majForme`) :
+  - **panneau** (tablette, ordinateur) : ancré sous ⚙️, aligné à droite, boîte de la fenêtre ⚙️ Réglages (rayon 14 px),
+    les quatre volets à la suite sous leur titre ;
+  - **feuille** (téléphone debout : `max-width: 700px` ou `max-height: 500px`) : toute la largeur, collée en bas,
+    onglets sous le pouce, un volet à la fois ; au plus haut sous la rangée, le bandeau de guidage et la mini-carte
+    (`_placerReglages`, `--kta-v3d-feuille-haut`), 45 % de l'écran au moins : la galerie reste visible pendant qu'on
+    règle ;
+  - **rail** (téléphone couché, `max-height: 500px` en paysage) : à droite sous la rangée, onglets en colonne, hauteur
+    fixe (les onglets ne bougent pas sous le doigt) ; bandeau et mini-carte se rangent à sa gauche
+    (`.kta-v3d-rail-ouvert` sur la vue).
+  Onglets : `tablist` / `tab` / `tabpanel`, un seul dans l'ordre de Tab, flèches, Origine et Fin (`_clavierOnglets`) ;
+  le dernier ouvert est gardé le temps de la vue (`e.onglet`), sans clé de stockage. Panneau : `group` nommés par leur
+  titre. Fermés par ⚙️, la croix (téléphone), Échap (avant tout le reste) ou un toucher ailleurs dans la vue (écouteur
+  `pointerdown` en capture : le toucher garde son effet) ; une autre liste de la rangée du haut les ferme aussi.
+- **Lignes des réglages** : ligne de la fenêtre Réglages (`.kta-perf-ultra-row` : 13 px gras, rayon 6, liseré
+  `--kta-bordure`, survol `--kta-info-fond`, 44 px de haut au moins). Interrupteur (`_interrupteur`, `aria-pressed`) :
+  case à cocher de 16 px, cochée en `--kta-interaction`. Choix exclusif (`_choix`, `.kta-v3d-niveaux-vus`) : nom, puis
+  les choix côte à côte en pastilles rondes, un seul pressé. Curseur (`_curseur`, `.kta-v3d-curseur`) : `input
+  type=range` natif, `<label for>`, valeur écrite à droite et dite par `aria-valuetext`, flèches, Origine et Fin. Une
+  ligne agit au `pointerdown` à la souris, **au lâcher** au doigt et au stylet (`vue3dOutils.js > _brancher`,
+  `lacherTuile`), et seulement si ni le doigt (8 px, `TUILE_GLISSE`) ni le corps n'ont défilé : un défilement commencé
+  sur une ligne ne la bascule pas (décision produit) ; le `click` qui suit est ignoré (`APPUI_CLIC`) ; Entrée et Espace
+  passent par ce `click`.
+- **Explications ⓘ** (`_expliquer`, `_basculerExplications`) : le bouton ⓘ (barre d'onglets, ou titre du premier volet)
+  écrit sous chaque réglage ce que sa bulle dit au survol (pour un choix exclusif, celle du choix pressé) ; rien
+  d'affiché en permanence au téléphone, fermer les retire. Seule l'aide du cran des textures reste écrite dans le
+  panneau ; au téléphone elle paraît avec ⓘ ou quand le cran vient de changer.
+- **Volet Vue** : **Se déplacer** (Libre / Suivi ; suivi grisé sans tracker), **Regarder** (Dans la galerie / D'en haut,
+  éditer = vue d'édition), **Rendu** (Mixte / Structures / Galerie, retenu par plan), ⛏️ **Hauteur** des galeries et son
+  − / +, puis les actions : **Capturer** (`vue3d.md` › Capture de la vue) et, à côté, **🎮 Add-ons** (décision produit :
+  en bas de Vue), montré seulement s'il y a un add-on visible allumé (Cavale, livré et allumé par défaut ; mkmg est
   secret) ; contrat dans `addons.md` § Comment il se lance.
-- **Indice de suite de la tuile ⚙️** (`vue3dInterface.js > _monterSuiteReglages`, `.kta-v3d-reglages-suite`) : quand
-  la tuile déborde (téléphone en paysage, et en portrait avec 🎮 et 🏗️ Niveaux), un dégradé vers `--kta-surface` et
-  un chevron `chevron-down` en `--kta-interaction` restent collés au bas visible (`position: sticky`) tant qu'elle
-  n'est pas défilée jusqu'au bout ; ils disparaissent au bout et reviennent en remontant ; un toucher sur le chevron
-  défile d'une page (le dégradé laisse passer les touchers). Relu au défilement et par un `ResizeObserver` de la
-  tuile et de ses lignes, débranché à la fermeture. 🩸 Sa marge haute négative (hauteur + écart) ne change pas la
-  hauteur défilable : sinon, le montrer au bas du défilement le ferait cacher puis revenir en boucle.
-  Vérifié : `checkup-vue-3d.js` (`KTA_V3D_SEUL=tuile`, et `addons` pour 🎮 en tête), `checkup-cavale.js`.
+- **Volet Graphismes** : **Textures** en tête (menu déroulant natif `#kta-v3d-qualite`, cinq crans — Couleurs de la
+  légende, Bas, Moyen, Élevé, Ultra —, `myktamap_v3d_qualite_v1` ; `vue3d.md` § Qualité graphique), **Place de la lampe**
+  dessous au cran Ultra seulement (`myktamap_v3d_lampe_place_v1` ; `vue3d.md` § Lampe écartée), 💡 **Lampe**
+  (`#kta-v3d-lampe`), 🔦 **Faisceau** (`#kta-v3d-faisceau`), 🔭 **Portée** (`#kta-v3d-portee`) — bornes, pas et défauts :
+  `config.js > V3D_LAMPE`, `V3D_PORTEE` —, ☀️ **Plein jour** (`myktamap_v3d_jour_v1`) et 🛡️ **Limiter la portée**
+  (`myktamap_v3d_limiter_portee_v1`, « anti-crash mémoire » dans l'explication ; décoché : question `ktaConfirm`, cran
+  « Tout le plan » au bout du curseur de portée ; recoché à chaque ouverture au doigt). Effets : `vue3d.md` § Contrats ›
+  Lampe et › 🛡️ Limiter la portée. Le menu Textures ouvert est celui du système : il ne sort pas de l'écran et ne ferme
+  rien. 🩸 Sous WebKit, apparence native retirée et flèche redessinée par la règle commune `@supports
+  (-webkit-hyphens: none)` de `style.css` (sélecteur de l'accueil) : le fond du menu s'écrit en `background-color`, le
+  raccourci effacerait la flèche. Choisi au pointeur, le focus revient à la vue (les flèches marchent) ; choisi au
+  clavier, le menu le garde et ses lettres restent à la marche (`_brancher`).
+- **Volet Repères** : Boussole (`myktamap_v3d_boussole_v1` ; masquée, joystick et 🪜 restent à leur place), 🗺️ Mini-carte
+  (`myktamap_v3d_minicarte_v1` ; § Mini-carte), 🪧 Guidage (le réglage de l'app, `ItiGuidage.getPref / setPref`, le même
+  que la tuile Guidage du menu Tracker et la croix du bandeau, pas de clé propre à la 3D ; coupé : ni bandeau ni
+  chevrons en 3D, ruban, étapes et 🏁 gardés (`vue3d.md` § Itinéraire), urgence et survol toujours affichés,
+  `vue3dOutils.js > _lireGuidage`), Lignes au sol (`myktamap_v3d_lignessol_v1` ; coupées, dans les trois rendus : ni
+  rubans des tracés, ni liseré des galeries, ni ronds d'intersection ; itinéraire, tubes, filtres ≡, carte 2D et
+  mini-carte inchangés ; `_basculerLignesSol` > `_refaireTuiles` + `_majRonds`, voisins refaits par `_sigVoisins`),
+  🗂️ Fiches (`myktamap_v3d_fiches_objets_v1` ; absent : coupé au pointeur grossier, `ktaAppareilTactile`, ouvert au
+  pointeur fin ; coupé, `_toucher` n'ouvre la fiche d'aucune structure, zone ni tracé, un panneau de POI ouvre toujours
+  la sienne, l'ajustement par appui long reste permis ; une greffe `fiches: false` l'emporte), 📍 **Points jusqu'à**
+  (`#kta-v3d-points`, `config.js > V3D_POINTS`, dernier cran = « Portée »). Montrés par défaut sauf Fiches au doigt.
+- **Volet Niveaux** : 🏗️ **Niveaux montrés** (Voisins / Tous / Le mien, `myktamap_v3d_niveaux_vus_v1` ; au doigt, Voisins
+  à chaque ouverture ; `vue3d.md` › Niveaux voisins) et 🌫️ **Niveaux en transparence** (`myktamap_v3d_estomper_v1`, activé
+  par défaut), plan multi-niveau seulement ; **Plafond sur l'eau** (Toujours / Noyée seule / Jamais, retenu **par plan**,
+  pref `vue3dCielEau`, cascade `config.js > getCielEauVue3D` ; `vue3d.md` § Eau), plan avec une zone d'eau seulement
+  (`_planAvecEau`). Volet et onglet absents quand ils n'ont rien à montrer (`_majVolets`).
+- **Réglages sans objet, cachés** (`_majSansObjet`) : mini-carte et distance des points vus d'en haut, plafond sur l'eau
+  d'un plan sans eau. **Figés par un jeu** (greffe `reglagesFiges`) : curseurs, ☀️ et 🛡️ `disabled`, bulle suffixée
+  « indisponible pendant une partie ». Tous sont des réglages de cet appareil, sauf ceux dits « par plan ».
+- **Indice de suite** (`vue3dReglages.js > _monterSuiteReglages`, `.kta-v3d-reglages-suite`) : quand le corps déborde
+  (petits écrans, explications ouvertes, panneau chargé sur un écran bas), un dégradé vers `--kta-surface` et un chevron
+  `chevron-down` en `--kta-interaction` restent collés au bas visible (`position: sticky`) tant qu'il n'est pas défilé
+  jusqu'au bout ; un toucher sur le chevron défile d'une page, au `pointerdown` (le dégradé laisse passer les touchers).
+  Relu au défilement et par un `ResizeObserver` du corps et de ses volets, débranché à la fermeture de la vue. 🩸 Sa marge
+  haute négative (hauteur + écart) ne change pas la hauteur défilable : sinon, le montrer au bas du défilement le ferait
+  cacher puis revenir en boucle.
+  Vérifié : `checkup-vue-3d.js` (`KTA_V3D_SEUL=onglets`, Chromium et WebKit ; `tuile`, `addons`), `checkup-cavale.js`.
 - **Filtres partagés** (décision produit) : ≡ ouvre **le** ≡ Filtres de la carte (`FilterPanel.ouvrir`), un seul
   état ; `FilterPanel.onChange` est appelé à tout changement (types, tags, calque coché, niveaux, plan de base) et la
   vue se redessine ; pastille sur tout bouton `data-kta-pastille-filtres` (`FilterPanel.majBadge`). Les calques

@@ -90,6 +90,7 @@
 // Miroir d'eau calme (§ 75, KTA_V3D_SEUL=miroir) : Ultra seul, à sa place, discret, aucune passe au repos ni dos à l'eau.
 // Rendu Galeries enrichi (§ 76, KTA_V3D_SEUL=galerie-enrichie) : le même tube qu'en Mixte en Élevé et en Ultra, ombres
 // gardées dans le tube vu d'en haut, Désactivé, Bas et Moyen inchangés, même butée.
+// Tuile ⚙️ (KTA_V3D_SEUL=onglets) : feuille à onglets, rail couché, panneau titré ; clavier, place laissée au bandeau.
 // Mixte par côté (pilier ou front d'un seul côté, deux côtés, structure dans l'axe : parois, pans de retour, fentes
 // cherchées par rayons, collisions) ; itinéraire en ruban plein (largeur, liseré, chevrons de sens, niveau, étape,
 // 🏁) ; ronds d'intersection de
@@ -274,11 +275,14 @@ function ok(msg) { console.log("  ✅ " + msg); }
 function verifier(c, msg, detail) { if (c) ok(msg); else pb(msg + (detail !== undefined ? " " + JSON.stringify(detail) : "")); }
 // Suivi, vue, hauteur, rendu et boussole sont dans la tuile ⚙️ : l'ouvrir avant de toucher l'un d'eux (sans la
 // refermer si elle l'est déjà ; un toucher ailleurs la ferme).
-async function reglages(page) {
-  await page.evaluate(function () {
+// `sel` : un réglage ; au téléphone, son onglet est ouvert (un seul volet à la fois).
+async function reglages(page, sel) {
+  await page.evaluate(function (s) {
     const t = document.getElementById("kta-v3d-reglages");
     if (t && t.hidden) document.querySelector('#kta-vue3d [data-v3d="reglages"]').click();
-  });
+    const c = s && document.querySelector(s), v = c && c.closest("[data-volet]");
+    if (v && v.hidden) t.querySelector('[data-onglet="' + v.dataset.volet + '"]').click();
+  }, sel || "");
 }
 
 // Interface homogène à la 2D (décision produit : la 2D est la référence), à la taille de fenêtre courante, vue
@@ -8978,11 +8982,11 @@ async function sectionAddonsVisibles(nav) {
       // Deux visibles : 🎮 ouvre le choix, « Lancer » sur le second.
       let b = await ouvrir();
       out.bouton = !!b;
-      // 🎮 en première ligne de la tuile (en bas, la tuile qui défile le cachait) : premier enfant montré.
-      const montres = b ? Array.prototype.filter.call(b.parentNode.children, function (c) {
-        return c.getClientRects().length > 0;
-      }) : [];
-      out.premier = montres[0] === b;
+      // 🎮 en bas du volet Vue, à droite de Capturer, atteint sans défiler.
+      const cap = q('[data-v3d="capturer"]'), rb = b && b.getBoundingClientRect(), rc = cap.getBoundingClientRect();
+      const rt = q(".kta-v3d-reglages-corps").getBoundingClientRect();
+      out.place = !!b && b.closest("[data-volet]").dataset.volet === "vue" && Math.abs(rb.top - rc.top) < 1 &&
+        rb.left >= rc.right && rb.bottom <= rt.bottom + 1;
       if (b) b.click();
       for (let i = 0; i < 40 && !document.getElementById("kta-confirm-oui"); i++) await pause(50);
       const radios = Array.prototype.slice.call(document.querySelectorAll('input[name="kta-confirm-choix"]'));
@@ -9008,8 +9012,8 @@ async function sectionAddonsVisibles(nav) {
       out.memoire = localStorage.getItem("myktamap_addons_v1");
       return out;
     });
-    verifier(r.bouton && r.premier && r.choix === "essai,essai2" && r.tuileFermee && r.choisi === "essai2",
-      "add-ons : 🎮 en première ligne de la tuile ⚙️ de la vue 3D, choix entre les add-ons visibles, « Lancer » lance celui choisi", r);
+    verifier(r.bouton && r.place && r.choix === "essai,essai2" && r.tuileFermee && r.choisi === "essai2",
+      "add-ons : 🎮 à côté de Capturer dans la tuile ⚙️ de la vue 3D, choix entre les add-ons visibles, « Lancer » lance celui choisi", r);
     verifier(r.direct === "essai" && !r.fenetre && r.masque &&
       r.memoire === JSON.stringify({ essai2: false, essai: false }),
       "add-ons : un seul allumé → lancé sans choix ; aucun → 🎮 masqué ; interrupteurs retenus sur l'appareil", r);
@@ -9222,7 +9226,12 @@ async function sectionTuileColonne(page) {
     await new Promise(function (ok) { setTimeout(ok, 50); });
     window.ktaNiveauxOccupes = occ;
     window.APP_CONFIG.multiLevel = ml;
-    const valeurs = Array.prototype.map.call(t.querySelectorAll(".kta-v3d-curseur-valeur"), function (v) {
+    const montrees = Array.prototype.filter.call(t.querySelectorAll(".kta-v3d-curseur-valeur"), function (v) {
+      return !v.parentNode.hidden;   // vu d'en haut, la distance des points n'a pas d'effet : sa ligne est cachée
+    });
+    const valeurs = montrees.map(function (v) {
+      const volet = v.closest("[data-volet]");
+      if (volet.hidden) t.querySelector('[data-onglet="' + volet.dataset.volet + '"]').click();
       v.scrollIntoView({ block: "nearest" });
       const rv = v.getBoundingClientRect(), el = document.elementFromPoint(rv.right - 2, rv.top + rv.height / 2);
       return { texte: v.textContent, entier: rv.right <= rt.right - 1 && v.scrollWidth <= v.clientWidth + 1,
@@ -9243,7 +9252,8 @@ async function sectionTuileColonne(page) {
 }
 
 // Tuile ⚙️ en paysage bas, au doigt : un glisser commencé SUR une ligne de réglage fait défiler la tuile (les lignes
-// la remplissent : seul le liseré de 10 px restait au doigt). Téléphone émulé (Chromium : geste tactile par CDP).
+// la remplissent : seul le liseré de 10 px restait au doigt). Explications montrées (ⓘ) : sans elles, rien ne déborde.
+// Téléphone émulé (Chromium : geste tactile par CDP).
 async function sectionTuileDefile(nav) {
   if (nav.browserType().name() !== "chromium") return;
   const ctx = await nav.newContext({ viewport: { width: 852, height: 393 }, hasTouch: true, isMobile: true,
@@ -9296,7 +9306,7 @@ async function sectionTuileDefile(nav) {
     const mesurer = async function () {
       const sigAvant = await sigTuile();
       const p0 = await page.evaluate(function () {
-        const t = document.getElementById("kta-v3d-reglages");
+        const t = document.querySelector("#kta-v3d-reglages .kta-v3d-reglages-corps");
         t.scrollTop = 0;
         const rt = t.getBoundingClientRect();
         // Point de départ dans le bas de la tuile (le doigt remonte de 120 px sans en sortir). Pas sur ⛏️ ni 🎮 :
@@ -9304,7 +9314,7 @@ async function sectionTuileDefile(nav) {
         const lignes = Array.prototype.map.call(t.querySelectorAll(
           '.kta-v3d-btn-mode:not([data-v3d="hauteur"]):not([data-v3d="addons"])'), function (el) {
           return el.getBoundingClientRect();
-        }).filter(function (r) { const c = r.top + r.height / 2; return c > rt.top + 150 && c < rt.bottom - 10; });
+        }).filter(function (r) { const c = r.top + r.height / 2; return r.height && c > rt.top + 150 && c < rt.bottom - 30; });
         const b = lignes[0];
         const x = b.left + b.width / 2, y = b.top + b.height / 2;
         const sous = document.elementFromPoint(x, y);
@@ -9313,7 +9323,7 @@ async function sectionTuileDefile(nav) {
       });
       await glisser(Math.round(p0.x), Math.round(p0.y));
       await page.waitForTimeout(300);
-      p0.defile = await page.evaluate(function () { return document.getElementById("kta-v3d-reglages").scrollTop; });
+      p0.defile = await page.evaluate(function () { return document.querySelector(".kta-v3d-reglages-corps").scrollTop; });
       p0.inchangee = (await sigTuile()) === sigAvant;
       return p0;
     };
@@ -9325,17 +9335,22 @@ async function sectionTuileDefile(nav) {
       await new Promise(function (ok) { setTimeout(ok, 200); });
       document.querySelector('#kta-vue3d [data-v3d="reglages"]').click();
       await new Promise(function (ok) { setTimeout(ok, 100); });
+      const c = document.querySelector("#kta-v3d-reglages .kta-v3d-reglages-corps");
+      window.__sansAide = c.scrollHeight - c.clientHeight;
+      document.querySelector('#kta-v3d-reglages .kta-v3d-onglets [data-v3d="reglagesAide"]').click();
     });
+    verifier(await page.evaluate(function () { return window.__sansAide; }) <= 1,
+      "tuile ⚙️ en paysage bas (852 × 393) : l'onglet Vue tient sans défiler");
     const ligne = await mesurer();
     verifier(ligne.deborde && ligne.surLigne && ligne.defile > 20, "tuile ⚙️ en paysage bas (852 × 393), au doigt : " +
       "un glisser commencé sur une ligne de réglage la fait défiler (" + ligne.defile + " px)", ligne);
     verifier(ligne.inchangee, "tuile ⚙️ au doigt : ce glisser ne déclenche pas la ligne touchée (action au lâcher, " +
       "sans défilement)", ligne);
-    // Indice de suite (vue3dInterface.js > _monterSuiteReglages) : montré en haut d'une tuile qui déborde, absent au
+    // Indice de suite (vue3dReglages.js > _monterSuiteReglages) : montré en haut d'une tuile qui déborde, absent au
     // bout du défilement, de retour en remontant ; un toucher sur le chevron défile ; absent si rien ne déborde.
     const suite = function () {
       return page.evaluate(function () {
-        const t = document.getElementById("kta-v3d-reglages"), s = t.querySelector(".kta-v3d-reglages-suite");
+        const t = document.querySelector(".kta-v3d-reglages-corps"), s = t.querySelector(".kta-v3d-reglages-suite");
         const b = s && s.querySelector("button");
         const vu = !!s && s.getClientRects().length > 0;
         const rt = t.getBoundingClientRect(), rb = vu ? b.getBoundingClientRect() : null;
@@ -9352,7 +9367,7 @@ async function sectionTuileDefile(nav) {
     };
     const fixer = function (haut) {
       return page.evaluate(function (h) {
-        const t = document.getElementById("kta-v3d-reglages");
+        const t = document.querySelector(".kta-v3d-reglages-corps");
         t.scrollTop = h === "bout" ? t.scrollHeight : h;
       }, haut);
     };
@@ -9365,7 +9380,7 @@ async function sectionTuileDefile(nav) {
     if (su2.vu) {
       const rb = await page.locator("#kta-v3d-reglages .kta-v3d-reglages-suite button").boundingBox();
       await page.touchscreen.tap(rb.x + rb.width / 2, rb.y + rb.height / 2);
-      await attendre(page, function () { return document.getElementById("kta-v3d-reglages").scrollTop > 40; },
+      await attendre(page, function () { return document.querySelector(".kta-v3d-reglages-corps").scrollTop > 40; },
         2000).catch(function () {});
     }
     const su3 = await suite();
@@ -9375,7 +9390,7 @@ async function sectionTuileDefile(nav) {
       document.querySelector("#kta-v3d-reglages .kta-v3d-reglages-suite button").focus();
     });
     await page.keyboard.press("Enter");
-    await attendre(page, function () { return document.getElementById("kta-v3d-reglages").scrollTop > 40; },
+    await attendre(page, function () { return document.querySelector(".kta-v3d-reglages-corps").scrollTop > 40; },
       2000).catch(function () {});
     su3.clavier = (await suite()).haut;
     verifier(su0.vu && su0.deborde && su0.icone && su0.touchable && su0.bas >= 0 && su0.bas <= 12 && !su1.vu &&
@@ -9391,6 +9406,7 @@ async function sectionTuileDefile(nav) {
           !document.getElementById("kta-v3d-reglages").hidden;
       }, SEL_B);
     };
+    await reglages(page, SEL_B);
     await page.evaluate(function (sel) { document.querySelector(sel).scrollIntoView({ block: "center" }); }, SEL_B);
     await page.waitForTimeout(300);
     const bb = await page.locator(SEL_B).boundingBox();
@@ -9415,6 +9431,9 @@ async function sectionTuileDefile(nav) {
       pressee(tb.clavier) !== pressee(tb.avant) && pressee(tb.retour) === pressee(tb.avant) &&
       [tb.doigt, tb.souris, tb.clavier, tb.retour].every(ouvert),
     "ligne 🧭 de la tuile ⚙️ : un toucher, un clic de souris et Entrée la basculent chacun une fois, tuile ouverte", tb);
+    await page.evaluate(function () {
+      document.querySelector('#kta-v3d-reglages .kta-v3d-onglets [data-v3d="reglagesAide"]').click();
+    });
     await page.setViewportSize({ width: 852, height: 1400 });
     await page.waitForTimeout(400);
     await fixer(0); await page.waitForTimeout(150);
@@ -9422,6 +9441,242 @@ async function sectionTuileDefile(nav) {
     verifier(!su4.deborde && !su4.vu, "tuile ⚙️ qui tient sans défiler (852 × 1400) : pas de chevron", su4);
   } finally {
     await ctx.close();
+  }
+}
+
+// Tuile ⚙️ (js/vue3dReglages.js ; KTA_V3D_SEUL=onglets, Chromium et WebKit) : feuille basse à onglets au téléphone,
+// rail d'onglets couché, panneau titré ailleurs. Plan FICTIF à deux niveaux avec de l'eau, itinéraire guidé.
+async function sectionOngletsReglages(nav) {
+  const moteur = nav.browserType().name(), nom = "tuile ⚙️ (" + moteur + ") : ";
+  const semer = function () {
+    const P = window.__fxP;
+    window.setRoads([{ uid: "tr_on", type: "principal", level: 0, points: [P(-40, 0), P(40, 0)] },
+      { uid: "tr_on_b", type: "principal", level: -1, points: [P(-40, 5), P(40, 5)] }]);
+    window.setZones([{ uid: "z_on", type: "eau", level: 0, points: [P(-26, -2), P(-18, -2), P(-18, 2), P(-26, 2)] }]);
+  };
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-onglets", [-1, 0], { "-1": -14, "0": -10 },
+    { "-1": 2, "0": 2.2 }, semer, { viewport: { width: 390, height: 844 }, hasTouch: true });
+  const page = t.page;
+  // Tuile à l'écran : place, débordement, cibles, et ce qui doit rester visible à côté d'elle.
+  const lire = function () {
+    return page.evaluate(function () {
+      const t = document.getElementById("kta-v3d-reglages"), c = t.querySelector(".kta-v3d-reglages-corps");
+      const r = t.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight;
+      const vu = function (b) { return b.getClientRects().length > 0; };
+      const libre = function (s) {
+        const x = document.querySelector("#kta-vue3d " + s);
+        if (!x || !vu(x)) return null;
+        const q = x.getBoundingClientRect();
+        const touche = [[0.5, 0.5], [0.2, 0.5], [0.8, 0.5], [0.5, 0.85]].every(function (p) {
+          const el = document.elementFromPoint(q.left + q.width * p[0], q.top + q.height * p[1]);
+          return !!el && !t.contains(el);
+        });
+        return touche && q.left >= 0 && q.right <= W && q.bottom <= H &&
+          !(q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top);
+      };
+      const e = window.KtaVue3D.etat().reglages;
+      return { ouvert: e.ouvert, forme: e.tuile.forme, onglet: e.tuile.onglet, onglets: e.tuile.onglets,
+        aide: e.tuile.aide, part: Math.round(r.width * r.height / W / H * 100), deborde: c.scrollHeight - c.clientHeight,
+        ecran: r.left >= 0 && r.right <= W && r.bottom <= H + 0.5,
+        petits: Array.prototype.filter.call(t.querySelectorAll("button, select, input"), function (b) {
+          const q = b.getBoundingClientRect();
+          return vu(b) && !b.closest(".kta-v3d-reglages-suite") && (q.width < 43.9 || q.height < 43.9);
+        }).map(function (b) { return b.dataset.v3d || b.id; }),
+        coupes: Array.prototype.filter.call(t.querySelectorAll("button"), function (b) {
+          return vu(b) && b.scrollWidth > b.clientWidth + 1;
+        }).map(function (b) { return b.textContent; }),
+        bandeau: libre(".kta-v3d-bandeau"), miniCarte: libre(".kta-v3d-minicarte"), urgence: libre(".kta-v3d-urgence"),
+        volets: Array.prototype.filter.call(t.querySelectorAll("[data-volet]"), vu).map(function (v) {
+          return v.dataset.volet + ":" + v.getAttribute("role");
+        }),
+        explications: Array.prototype.filter.call(t.querySelectorAll(".kta-v3d-explication"), vu).length,
+        focus: document.activeElement ? document.activeElement.id || document.activeElement.dataset.v3d ||
+          document.activeElement.className : "" };
+    });
+  };
+  const libres = function (m) { return m.bandeau === true && m.miniCarte === true && m.urgence === true; };
+  const sain = function (m) { return m.ecran && m.petits.length === 0 && m.coupes.length === 0; };
+  const GEAR = '#kta-vue3d [data-v3d="reglages"]';
+  try {
+    await page.evaluate(async function () {
+      window.ItiGuidage.setPref("auto");
+      const P = window.__fxP;
+      window.itineraireActiverRoad({ type: "itinerary", level: 0, carrefours: [], points: [P(0, 0), P(30, 0)] },
+        { nomDestination: "Salle fictive" });
+      window.setVue3DQualite("ultra");
+      await window.__fxOuvrir(0, 0, 90, 0, "mixte");
+      await new Promise(function (ok) { setTimeout(ok, 800); });
+    });
+    await page.tap(GEAR);
+    await page.waitForTimeout(300);
+    const debout = {};
+    for (const o of ["graphismes", "reperes", "niveaux", "vue"]) {
+      await page.tap('#kta-v3d-reglages [data-onglet="' + o + '"]');
+      await page.waitForTimeout(250);
+      debout[o] = await lire();
+      await capture(page, "onglets-" + moteur + "-debout-" + o);
+    }
+    const ds = Object.keys(debout).map(function (k) { return debout[k]; });
+    verifier(ds.every(function (m) { return m.forme === "feuille" && m.onglets.join() === "vue,graphismes,reperes,niveaux"; }) &&
+      Object.keys(debout).every(function (k) { return debout[k].volets.join() === k + ":tabpanel"; }),
+    nom + "390 × 844 : quatre onglets, un volet à la fois", debout);
+    verifier(ds.every(function (m) { return sain(m) && m.part <= 50 && m.deborde <= 1; }), nom + "390 × 844, Ultra, deux " +
+      "niveaux, eau : moitié basse de l'écran au plus (" + ds.map(function (m) { return m.part; }).join(" / ") +
+      " %), sans défiler, cibles ≥ 44 px, rien de coupé", debout);
+    verifier(ds.every(libres), nom + "390 × 844 : bandeau de guidage, mini-carte et 🚨 visibles à côté", debout);
+
+    // Croix, onglet gardé, ⓘ éteint en fermant.
+    await page.tap('#kta-v3d-reglages [data-onglet="reperes"]');
+    await page.waitForTimeout(200);
+    await page.tap('#kta-v3d-reglages .kta-v3d-onglets [data-v3d="reglagesAide"]');
+    await page.waitForTimeout(200);
+    const aide = await lire();
+    await capture(page, "onglets-" + moteur + "-explications");
+    await page.tap('#kta-v3d-reglages [data-v3d="reglagesFermer"]');
+    await page.waitForTimeout(300);
+    const ferme = await page.evaluate(function () { return window.KtaVue3D.etat().reglages.ouvert; });
+    await page.tap(GEAR);
+    await page.waitForTimeout(300);
+    const rouvert = await lire();
+    verifier(aide.aide && aide.explications >= 3 && libres(aide) && sain(aide), nom + "ⓘ : les explications se montrent " +
+      "au doigt, rien d'autre n'est recouvert", aide);
+    verifier(ferme === false && rouvert.onglet === "reperes" && !rouvert.aide && rouvert.explications === 0,
+      nom + "croix : fermée ; rouverte sur le même onglet, explications rangées", rouvert);
+
+    // D'en haut : la feuille se ferme sur la vue demandée ; mini-carte et distance des points n'y sont plus proposées.
+    await page.tap('#kta-v3d-reglages [data-onglet="vue"]');
+    await page.waitForTimeout(200);
+    await page.tap('#kta-v3d-reglages [data-v3d="vue"]');
+    await page.waitForTimeout(500);
+    const haut = await page.evaluate(function () {
+      const e = window.KtaVue3D.etat(), q = function (s) { return document.querySelector("#kta-v3d-reglages " + s); };
+      return { vue: e.vue, ouvert: e.reglages.ouvert, mc: q('[data-v3d="miniCarte"]').hidden,
+        points: q("#kta-v3d-points").parentNode.hidden, presse: q('[data-v3d="vue"]').getAttribute("aria-pressed") +
+          q('[data-v3d="yeux"]').getAttribute("aria-pressed") };
+    });
+    await page.tap(GEAR);
+    await page.waitForTimeout(200);
+    await page.tap('#kta-v3d-reglages [data-v3d="yeux"]');
+    await page.waitForTimeout(400);
+    const bas = await page.evaluate(function () {
+      const e = window.KtaVue3D.etat();
+      return { vue: e.vue, ouvert: e.reglages.ouvert };
+    });
+    verifier(haut.vue === "plongee" && !haut.ouvert && haut.mc && haut.points && haut.presse === "truefalse" &&
+      bas.vue === "yeux" && bas.ouvert, nom + "« D'en haut, éditer » ferme la feuille ; « Dans la galerie » la laisse",
+    { haut: haut, bas: bas });
+
+    // Couché : rail, mêmes onglets, bandeau et mini-carte rangés à sa gauche.
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.waitForTimeout(500);
+    const couche = {};
+    for (const o of ["vue", "graphismes", "reperes", "niveaux"]) {
+      await page.tap('#kta-v3d-reglages [data-onglet="' + o + '"]');
+      await page.waitForTimeout(250);
+      couche[o] = await lire();
+      await capture(page, "onglets-" + moteur + "-couche-" + o);
+    }
+    const cs = Object.keys(couche).map(function (k) { return couche[k]; });
+    verifier(cs.every(function (m) { return m.ouvert && m.forme === "rail" && sain(m) && m.deborde <= 1; }),
+      nom + "844 × 390 : onglets en colonne, chaque onglet sans défiler, cibles ≥ 44 px", couche);
+    verifier(cs.every(libres), nom + "844 × 390 : bandeau de guidage, mini-carte et 🚨 visibles à gauche du rail", couche);
+    await page.tap('#kta-v3d-reglages [data-v3d="reglagesFermer"]');
+    await page.waitForTimeout(300);
+    const range = await page.evaluate(function () {
+      return document.getElementById("kta-vue3d").classList.contains("kta-v3d-rail-ouvert");
+    });
+    verifier(range === false, nom + "rail fermé : bandeau et mini-carte reprennent leur place");
+
+    // Clavier (téléphone debout) : Entrée sur ⚙️ → onglet ; flèches, Fin, Origine ; Échap ferme et rend le focus.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(400);
+    await page.evaluate(function () { document.getElementById("kta-vue3d").focus(); });
+    const pos = function () { return page.evaluate(function () { return window.__fxRel(window.KtaVue3D.etat().pos).join(); }); };
+    await page.keyboard.press("Tab");   // le clavier sert : le focus posé ensuite par le script est « visible »
+    await page.focus(GEAR);
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(300);
+    const p0 = await pos(), k = [];
+    for (const c of [null, "ArrowRight", "End", "ArrowRight", "ArrowLeft", "Home"]) {
+      if (c) await page.keyboard.press(c);
+      await page.waitForTimeout(150);
+      const m = await lire();
+      k.push(m.focus + "/" + m.onglet);
+    }
+    const roles = await page.evaluate(function () {
+      const l = document.querySelector("#kta-v3d-reglages [role=tablist]");
+      return Array.prototype.map.call(l.children, function (o) {
+        const v = document.getElementById(o.getAttribute("aria-controls"));
+        return o.getAttribute("role") === "tab" && !!v && v.getAttribute("aria-labelledby") === o.id &&
+          (o.getAttribute("aria-selected") === "true") === (o.tabIndex === 0);
+      });
+    });
+    const p1 = await pos();
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+    const ech = await page.evaluate(function () {
+      const e = window.KtaVue3D.etat();
+      return { ouvert: e.reglages.ouvert, vue: e.ouvert, focus: document.activeElement.dataset.v3d };
+    });
+    const o = function (n) { return "kta-v3d-onglet-" + n + "/" + n; };
+    verifier(k.join() === [o("niveaux"), o("vue"), o("niveaux"), o("vue"), o("niveaux"), o("vue")].join() && p0 === p1 &&
+      roles.length === 4 && roles.every(Boolean), nom + "clavier : Entrée sur ⚙️ donne l'onglet ouvert, flèches, Fin et " +
+      "Origine changent d'onglet sans bouger la vue, rôles posés", { k: k, roles: roles, pos: [p0, p1] });
+    verifier(!ech.ouvert && ech.vue && ech.focus === "reglages", nom + "Échap : tuile fermée, focus rendu à ⚙️, vue ouverte",
+      ech);
+
+    // Tablette : panneau sous ⚙️, quatre sections titrées dans le même ordre.
+    await page.setViewportSize({ width: 1024, height: 1366 });
+    await page.waitForTimeout(400);
+    await page.tap(GEAR);
+    await page.waitForTimeout(300);
+    const tab = await lire();
+    tab.titres = await page.evaluate(function () {
+      return Array.prototype.filter.call(document.querySelectorAll("#kta-v3d-reglages .kta-v3d-volet-nom"), function (x) {
+        return x.getClientRects().length > 0;
+      }).map(function (x) { return x.textContent.trim(); });
+    });
+    tab.attendus = await page.evaluate(function () {
+      return ["vue", "graphismes", "reperes", "niveaux"].map(function (n) { return window.I18n.t("vue3d.onglet." + n); });
+    });
+    tab.liste = await page.evaluate(function () {
+      return document.querySelector("#kta-v3d-reglages .kta-v3d-onglets").getClientRects().length;
+    });
+    await capture(page, "onglets-" + moteur + "-tablette");
+    verifier(tab.forme === "panneau" && sain(tab) && tab.deborde <= 1 && tab.liste === 0 &&
+      tab.titres.join() === tab.attendus.join() &&
+      tab.volets.join() === "vue:group,graphismes:group,reperes:group,niveaux:group",
+    nom + "1024 × 1366 : panneau entier, sections Vue, Graphismes, Repères, Niveaux, sans barre d'onglets", tab);
+
+    // Un seul niveau, sans eau : ni onglet ni section Niveaux.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const un = await page.evaluate(async function () {
+      const K = window.KtaVue3D, C = window.APP_CONFIG;
+      await K.fermer();
+      C.multiLevel = false;
+      window.setZones([]);
+      await window.__fxOuvrir(0, 0, 90, 0, "mixte");
+      document.querySelector('#kta-vue3d [data-v3d="reglages"]').click();
+      const r = K.etat().reglages.tuile;
+      r.visible = document.getElementById("kta-v3d-onglet-niveaux").getClientRects().length;
+      // Réglages figés par une greffe (un jeu) : grisés dans la feuille aussi.
+      const g = { nom: "essai-onglets", scene: function (ctx) { ctx.regler({ reglagesFiges: true }); } };
+      K.greffer(g);
+      await window.__fxImages(5);
+      r.figes = ["#kta-v3d-portee", "#kta-v3d-points", "#kta-v3d-lampe", "#kta-v3d-faisceau", ".kta-v3d-btn-jour",
+        ".kta-v3d-btn-limiter"].every(function (s) { return document.querySelector("#kta-v3d-reglages " + s).disabled; });
+      await K.fermer();
+      C.multiLevel = true;
+      return r;
+    });
+    verifier(un.onglets.join() === "vue,graphismes,reperes" && un.visible === 0,
+      nom + "plan à un niveau et sans eau : pas d'onglet Niveaux", un);
+    verifier(un.figes, nom + "réglages figés par une greffe : grisés", un);
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+  } catch (err) {
+    pb(nom + "exception du harnais : " + (err && err.message));
+  } finally {
+    await t.ctx.close();
   }
 }
 
@@ -15890,7 +16145,7 @@ async function sectionCielEauCas(nav, cfg) {
       await window.__fxOuvrir(0, 0, 90, 0, "mixte");
       await window.__fxImages(30);
     });
-    await reglages(page);
+    await reglages(page, '#kta-v3d-reglages [data-v3d="cielEau"]');
     const u0 = await page.evaluate(function () {
       const bs = Array.prototype.slice.call(document.querySelectorAll('#kta-v3d-reglages [data-v3d="cielEau"]'));
       const b = bs[bs.length - 1];
@@ -18382,7 +18637,7 @@ async function sectionQualite(nav) {
     verifier(doublon.join() === "eleve,eleve,eleve", nom + "même cran ou cran inconnu : rien ne change", doublon);
 
     // Clavier.
-    await reglages(page);
+    await reglages(page, "#kta-v3d-qualite");
     const focus = function () { return page.evaluate(function () { return document.activeElement && document.activeElement.id; }); };
     const lire = function () {
       return page.evaluate(function () {
@@ -18409,7 +18664,7 @@ async function sectionQualite(nav) {
     await page.keyboard.press("Escape");
     const k3 = await lire();
     verifier(!k3.ouvert && await focus() !== "kta-v3d-qualite", nom + "Échap ferme la tuile, le menu caché perd le focus", k3);
-    await reglages(page);
+    await reglages(page, "#kta-v3d-qualite");
     await page.evaluate(function () {
       const s = document.getElementById("kta-v3d-qualite");
       s.focus();
@@ -18449,7 +18704,7 @@ async function sectionQualite(nav) {
           window.setVue3DQualite("moyen");
           await window.__fxOuvrir(0, 0, 100, 0, "mixte");
         }, theme);
-        await reglages(u.page);
+        await reglages(u.page, "#kta-v3d-qualite");
         const sel = u.page.locator("#kta-v3d-qualite");
         // Au milieu de la tuile : en bas, le dégradé de l'indice de suite passerait sur le menu.
         await sel.evaluate(function (s) { s.scrollIntoView({ block: "center" }); });
@@ -28162,6 +28417,11 @@ async function sectionEstomperDoigt(nav) {
       });
       const toucher = async function (sel) {
         const loc = page.locator("#kta-vue3d " + sel).first();
+        const onglet = await loc.evaluate(function (b) {
+          const v = b.closest("[data-volet]");
+          return v && v.hidden ? '#kta-vue3d [data-onglet="' + v.dataset.volet + '"]' : null;
+        });
+        if (onglet) { if (pr.doigt) await page.tap(onglet); else await page.click(onglet); await page.waitForTimeout(300); }
         if (pr.doigt) await loc.tap(); else await loc.click();
         await page.waitForTimeout(1200);   // au-delà d'APPUI_CLIC : un click tardif aurait joué
       };
@@ -28179,6 +28439,7 @@ async function sectionEstomperDoigt(nav) {
       // ⚙️ au doigt comme le reste.
       await toucher('[data-v3d="reglages"]');
       const ouverte = await page.evaluate(function () { return !document.getElementById("kta-v3d-reglages").hidden; });
+      if (await page.locator("#kta-v3d-onglet-niveaux").isVisible()) await toucher("#kta-v3d-onglet-niveaux");
       const r0 = await relever();
       const rel = [r0];
       for (let i = 0; i < 3; i++) { await toucher(".kta-v3d-btn-estomper"); rel.push(await relever()); }
@@ -32004,7 +32265,7 @@ async function sectionCapture(nav) {
         haut: !!document.querySelector('#kta-vue3d .kta-v3d-haut [data-v3d="capturer"]') };
     });
     verifier(vis.present && vis.visible && vis.ico && vis.dansTuile && !vis.haut && /\S/.test(vis.texte),
-      nom + "ligne « Capturer la vue » dans le panneau ⚙️ (icône + texte), pas dans la rangée du haut", vis);
+      nom + "bouton « Capturer » dans le panneau ⚙️ (icône + texte), pas dans la rangée du haut", vis);
     // 🩸 Toast relevé à l'appel, pas lu à l'écran : il peut être masqué (réglage des notifications laissé par une
     // section précédente) ou déjà reparti le temps de lire le PNG.
     await page.evaluate(function () {
@@ -32185,7 +32446,7 @@ async function sectionCapture(nav) {
       SEUL === "noyee-entremeles" || SEUL === "echelle-noyee" || SEUL === "siphon-passages" ||
       SEUL === "niveau-noye-3d" || SEUL === "ciel-eau" || SEUL === "eau-sol-abaisse" || SEUL === "eau-pentes" ||
       SEUL === "eau-creux-bord" || SEUL === "eau-decoupe" || SEUL === "rendu-enrichi" || SEUL === "arc-ombre" ||
-      SEUL === "qualite" || SEUL === "eau-enrichie" || SEUL === "roche" || SEUL === "macon-irreguliere" || SEUL === "matieres" || SEUL === "ouvrages" ||
+      SEUL === "qualite" || SEUL === "onglets" || SEUL === "eau-enrichie" || SEUL === "roche" || SEUL === "macon-irreguliere" || SEUL === "matieres" || SEUL === "ouvrages" ||
       SEUL === "gravats" || SEUL === "avance" || SEUL === "mesure" || SEUL === "parois-fines" || SEUL === "ombres" ||
       SEUL === "calcite" || SEUL === "miroir" || SEUL === "galerie-enrichie" ||
       SEUL === "remonter-mixte" || SEUL === "colimacon-trou" || SEUL === "colimacon-saut" || SEUL === "restes-trou" ||
@@ -32619,22 +32880,28 @@ async function sectionCapture(nav) {
       const s1 = await page.evaluate(function () {
         const e = window.KtaVue3D.etat(), b = document.querySelector('#kta-vue3d [data-v3d="suivre"]');
         return { mode: e.mode, cap: e.cap, dispo: e.suiviDispo, presse: b.getAttribute("aria-pressed"), titre: b.title,
-          attendu: window.I18n.t("vue3d.passerLibre") };
+          libre: document.querySelector('#kta-vue3d [data-v3d="libre"]').getAttribute("aria-pressed"),
+          attendu: window.I18n.t("vue3d.suivre") };
       });
       verifier(capVrai && s1.mode === "suivi" && Math.abs(s1.cap - 120) < 2 && s1.dispo && s1.presse === "true" &&
-        s1.titre === s1.attendu, "suivi : la vue prend le cap de l'appareil (120° simulés)", s1);
+        s1.libre === "false" && s1.titre === s1.attendu, "suivi : la vue prend le cap de l'appareil (120° simulés)", s1);
       await reglages(page);
+      // Suivi déjà pressé : le toucher encore ne change rien ; c'est Libre qui le quitte.
       await page.locator('#kta-vue3d [data-v3d="suivre"]').click();
+      verifier(await page.evaluate(function () { return window.KtaVue3D.etat().mode; }) === "suivi",
+        "« Suivi » touché en suivi : on y reste");
+      await page.locator('#kta-vue3d [data-v3d="libre"]').click();
       await page.evaluate(function () { window.getPlanRelHeading = function () { return 200; }; });
       await page.waitForTimeout(500);
       const s2 = await page.evaluate(function () { const e = window.KtaVue3D.etat(); return { mode: e.mode, cap: e.cap }; });
       verifier(s2.mode === "libre" && Math.abs(s2.cap - 120) < 2, "🧭 → libre : le cap de l'appareil n'agit plus", s2);
       const etiq = await page.evaluate(function () {
         const b = document.querySelector('#kta-vue3d [data-v3d="suivre"]');
-        return { texte: b.textContent, presse: b.getAttribute("aria-pressed"), suivi: window.I18n.t("vue3d.etatSuivi") };
+        return { texte: b.textContent, presse: b.getAttribute("aria-pressed"), suivi: window.I18n.t("vue3d.etatSuivi"),
+          libre: document.querySelector('#kta-vue3d [data-v3d="libre"]').getAttribute("aria-pressed") };
       });
-      verifier(etiq.texte.indexOf(etiq.suivi) >= 0 && etiq.presse === "false",
-        "en mode libre : « Suivi », case décochée", etiq);
+      verifier(etiq.texte === etiq.suivi && etiq.presse === "false" && etiq.libre === "true",
+        "en mode libre : « Libre » pressé, « Suivi » non", etiq);
       await reglages(page);
       await page.locator('#kta-vue3d [data-v3d="suivre"]').click();
       await page.waitForTimeout(800);
@@ -32693,17 +32960,17 @@ async function sectionCapture(nav) {
             "ui.group.traces",
             "ui.group.zones",
             "ui.group.structures",
-            "vue3d.addons", "vue3d.suivre", "vue3d.plongee",
+            "", "", "", "", "vue3d.reglagesExpliquer", "vue3d.reglagesFermer", "vue3d.reglagesExpliquer",
+            "vue3d.passerLibre", "vue3d.suivre", "vue3d.regarder.yeuxAide", "vue3d.regarder.hautAide",
+            "vue3d.passerMixte", "vue3d.passerStructures", "vue3d.passerGalerie",
             window.APP_CONFIG.multiLevel === true ? "vue3d.hauteurNiveaux" : "vue3d.hauteur",
             "vue3d.hauteurMoins", "vue3d.hauteurPlus",
-            "vue3d.passerStructures", "vue3d.lampePlace.mainAide", "vue3d.lampePlace.frontaleAide",
-            "vue3d.lignesSolMontrer",
-            "vue3d.boussoleMontrer", "vue3d.miniCarteMontrer",
-            "vue3d.guidageMontrer", "vue3d.fichesMontrer",
-            "vue3d.lampeJourAide", "vue3d.limiterAide", "vue3d.niveauxVus.voisinsAide", "vue3d.niveauxVus.tousAide",
+            "vue3d.capturerAide", "vue3d.addons", "vue3d.lampePlace.mainAide", "vue3d.lampePlace.frontaleAide",
+            "vue3d.lampeJourAide", "vue3d.limiterAide", "vue3d.boussoleMontrer", "vue3d.miniCarteMontrer",
+            "vue3d.guidageMontrer", "vue3d.lignesSolMontrer", "vue3d.fichesMontrer", "vue3d.niveauxVus.voisinsAide", "vue3d.niveauxVus.tousAide",
             "vue3d.niveauxVus.mienAide", "vue3d.estomperAide", "vue3d.cielEau.toujoursAide", "vue3d.cielEau.noyeeAide",
-            "vue3d.cielEau.jamaisAide", "vue3d.capturerAide"].map(function (k) {
-            const t = window.I18n.t(k, { n: window.FilterPanel.nbActifs() });
+            "vue3d.cielEau.jamaisAide"].map(function (k) {
+            const t = k && window.I18n.t(k, { n: window.FilterPanel.nbActifs() });
             return t;
           }) };
       });
@@ -32879,19 +33146,22 @@ async function sectionCapture(nav) {
         const ouverte = !t.hidden;
         if (!ouverte) document.querySelector('#kta-vue3d [data-v3d="reglages"]').click();
         await new Promise(function (r) { setTimeout(r, 100); });
-        // Dernier réglage AFFICHÉ (🎮 Add-ons, masqué sans add-on visible, n'a pas de boîte).
-        const vus = Array.prototype.filter.call(t.children, function (c) { return c.getClientRects().length > 0; });
-        const dernier = vus[vus.length - 1];
-        dernier.scrollIntoView({ block: "nearest" });
-        await new Promise(function (r) { setTimeout(r, 100); });
-        const rt = t.getBoundingClientRect(), rd = dernier.getBoundingClientRect();
-        const r = { bas: Math.round(rt.bottom), haut: window.innerHeight, defile: t.scrollHeight > t.clientHeight,
-          dernierVisible: rd.top >= rt.top - 1 && rd.bottom <= rt.bottom + 1 };
+        const rt = t.getBoundingClientRect(), corps = t.querySelector(".kta-v3d-reglages-corps");
+        const r = { bas: Math.round(rt.bottom), haut: window.innerHeight, volets: {} };
+        for (const o of t.querySelectorAll("[data-onglet]")) {
+          if (o.hidden) continue;
+          o.click();
+          const v = document.getElementById(o.getAttribute("aria-controls"));
+          const vus = Array.prototype.filter.call(v.children, function (c) { return c.getClientRects().length > 0; });
+          const rd = vus[vus.length - 1].getBoundingClientRect();
+          r.volets[o.dataset.onglet] = rd.bottom <= corps.getBoundingClientRect().bottom + 1;
+        }
         if (!ouverte) document.querySelector('#kta-vue3d [data-v3d="reglages"]').click();
         return r;
       });
-      verifier(pay.bas <= pay.haut && pay.dernierVisible,
-        "téléphone en paysage (852 × 393) : tuile ⚙️ dans l'écran, dernier réglage atteint en la faisant défiler", pay);
+      verifier(pay.bas <= pay.haut && Object.keys(pay.volets).length >= 3 &&
+        Object.keys(pay.volets).every(function (k) { return pay.volets[k]; }),
+        "téléphone en paysage (852 × 393) : tuile ⚙️ dans l'écran, le dernier réglage de chaque onglet sans défiler", pay);
       await page.setViewportSize({ width: 1200, height: 800 });
       await page.waitForTimeout(300);
       // Interrupteurs de la tuile au clavier : Entrée puis Espace basculent (une seule fois chacun), focus visible au
@@ -33698,7 +33968,7 @@ async function sectionCapture(nav) {
       verifier(G.modele.dalles >= 2 && G.modele.coudes >= 2 && G.modele.bouts >= 6,
         "galerie : graphe des formes (dalles aux carrefours T et X, coudes, bouts libres)", G.modele);
 
-      // Interrupteur à trois états : mixte par défaut (avec ou sans structure), bouton mixte → structures → galerie,
+      // Trois rendus : mixte par défaut (avec ou sans structure), choix mixte → structures → galerie,
       // retenu par plan. Un pilier posé sur le T : dessiné et bloquant en mixte et en structures, absent en galerie.
       // La suite de la partie 8 se joue en galerie (choix retenu pour le plan de test).
       const inter = await page.evaluate(async function (a) {
@@ -33709,7 +33979,8 @@ async function sectionCapture(nav) {
           return (K.etat().pos.x - a.avant.x) / a.sc;
         };
         const clic = function () {
-          document.querySelector('#kta-vue3d [data-v3d="rendu"]').dispatchEvent(new PointerEvent("pointerdown",
+          const apres = { mixte: "structures", structures: "galerie", galerie: "mixte" }[K.etat().rendu];
+          document.querySelector('#kta-vue3d [data-rendu="' + apres + '"]').dispatchEvent(new PointerEvent("pointerdown",
             { bubbles: true }));
           const e = K.etat();
           return { rendu: e.rendu, bouton: e.boutonRendu, pref: window.getPlanRenduVue3D(), parois: K.parois().length,
@@ -33735,20 +34006,20 @@ async function sectionCapture(nav) {
         r.c3 = clic(); r.c4 = clic(); r.c5 = clic();
         await K.fermer();
         window.setStructures([]);
-        const lib = function (k) { return window.I18n.t("vue3d.renduActuel", { mode: window.I18n.t(k) }); };
+        const lib = function (k) { return window.I18n.t(k); };
         r.libelles = { m: lib("vue3d.modeMixte"), s: lib("vue3d.modeStructures"), g: lib("vue3d.modeGalerie") };
         return r;
       }, { dep: pt(0, -8, 0, 90), avant: pt(0, -8, 0), sc: G.sc,
         pilier: [pt(0, -4.5, -0.5), pt(0, -3.5, -0.5), pt(0, -3.5, 0.5), pt(0, -4.5, 0.5)] });
       verifier(inter.sans === "mixte" && inter.avec === "mixte" && inter.prefAvant === null && inter.paroisSans > 0 &&
-        inter.bouton.indexOf("[m-pilier+m-galerie] " + inter.libelles.m) === 0,
-        "défaut : mixte, avec ou sans structure au niveau (sans structure : tout en tubes), bouton 🏛️🛣️ Mixte", inter);
+        inter.bouton === inter.libelles.m,
+        "défaut : mixte, avec ou sans structure au niveau (sans structure : tout en tubes), « Mixte » pressé", inter);
       verifier(inter.paroisMixte > 0 && Math.abs(inter.yMaxMixte - 2) < 1e-6 && inter.traverseMixte < 3.5,
         "mixte : pilier posé sur le tube dessiné et bloquant, parois des tubes ailleurs", inter);
-      verifier(inter.c1.rendu === "structures" && inter.c1.bouton.indexOf("[m-pilier] " + inter.libelles.s) === 0 &&
+      verifier(inter.c1.rendu === "structures" && inter.c1.bouton === inter.libelles.s &&
         inter.c1.pref === "structures" && inter.c1.parois === 0 && inter.traverseStructures < 3.5,
         "bouton : mixte → 🏛️ Structures (retenu pour le plan) : aucune paroi, le pilier arrête", inter.c1);
-      verifier(inter.c2.rendu === "galerie" && inter.c2.bouton.indexOf("[m-galerie] " + inter.libelles.g) === 0 &&
+      verifier(inter.c2.rendu === "galerie" && inter.c2.bouton === inter.libelles.g &&
         inter.c2.pref === "galerie" && inter.c2.parois > 0 && inter.c2.yMax < 0.1 && inter.traverseGalerie > 5,
         "→ 🛣️ Galerie (retenu) : tubes, ni pilier dessiné ni butée contre lui", { c2: inter.c2, t: inter.traverseGalerie });
       verifier(inter.rouvert === "galerie" && inter.autrePlan === null && inter.c3.rendu === "mixte" &&
@@ -34793,7 +35064,8 @@ async function sectionCapture(nav) {
         const K = window.KtaVue3D, r = [];
         return K.ouvrir({ depart: d }).then(function () {
           for (let i = 0; i < 3; i++) {
-            document.querySelector('#kta-vue3d [data-v3d="rendu"]').dispatchEvent(new PointerEvent("pointerdown",
+            const apres = { mixte: "structures", structures: "galerie", galerie: "mixte" }[K.etat().rendu];
+            document.querySelector('#kta-vue3d [data-rendu="' + apres + '"]').dispatchEvent(new PointerEvent("pointerdown",
               { bubbles: true }));
             r.push([K.etat().rendu, window.getPlanRenduVue3D(), K.parois().length]);
           }
@@ -38811,10 +39083,10 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "rendu-enrichi" || SEUL === "arc-ombre" || SEUL === "qualite" ||
       SEUL === "eau-enrichie" || SEUL === "roche" || SEUL === "macon-irreguliere" || SEUL === "matieres" ||
       SEUL === "ouvrages" || SEUL === "gravats" || SEUL === "avance" || SEUL === "mesure" || SEUL === "parois-fines" ||
-      SEUL === "ombres" || SEUL === "calcite" || SEUL === "miroir" ||
+      SEUL === "ombres" || SEUL === "calcite" || SEUL === "miroir" || SEUL === "onglets" ||
       SEUL === "galerie-enrichie") {
       const sectionsEn = [["rendu-enrichi", sectionRenduEnrichi], ["arc-ombre", sectionArcOmbre],
-        ["qualite", sectionQualite],
+        ["qualite", sectionQualite], ["onglets", sectionOngletsReglages],
         ["eau-enrichie", sectionEauEnrichie], ["roche", sectionRoche],
         ["macon-irreguliere", sectionMaconIrreguliere], ["matieres", sectionMatieres],
         ["ouvrages", sectionOuvrages], ["gravats", sectionGravats], ["avance", sectionAvance],

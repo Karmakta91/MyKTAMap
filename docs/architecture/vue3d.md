@@ -29,7 +29,7 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
 
 ## Fichiers de la vue 3D
 
-Vingt et un fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre de `interface.js > VUE3D_FICHIERS`
+Vingt-deux fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre de `interface.js > VUE3D_FICHIERS`
 (téléchargés en parallèle, exécutés dans l'ordre : `async = false`). Un fichier en échec : rien n'est gardé
 (`KtaVue3D` retiré, scripts ôtés), le toucher suivant recharge le tout. Même liste dans `sw.js` et le `README.md`
 (`scripts/check-vue3d-fichiers.js`). Lignes et Ko : état du découpage (phase 1).
@@ -42,8 +42,9 @@ Vingt et un fichiers, chargés **tous** au premier toucher du bouton cube, dans 
 | `vue3dNiveaux.js` | Niveaux voisins et leurs passages, entremêlés et dalle, estompés, caches par niveau | 2 690 | 145 |
 | `vue3dEau.js` | Eau à sa profondeur : bassin creusé, berge douce et zone courte, eaux voisines (bord commun, recouvrement, joint, couleur fondue), borne du niveau du dessous, ciel qui suit le fond (noyée : siphon mouillé), surface animée et fond à caustiques, vue sous l'eau, cadence de l'animation | 1 098 | 63 |
 | `vue3dDeplacement.js` | Geste d'un passage, rendu mixte / structures / galerie, caméra plongeante, 🛡️ portée, lampe, pas, jamais coincé, changement de niveau | 1 561 | 82 |
-| `vue3dInterface.js` | Menus du haut, fiches, recherche, place montrée à l'équipe, DOM et écouteurs, tuile ⚙️, hauteur, fenêtres de l'app, clavier | 1 774 | 94 |
-| `vue3dOutils.js` | Visée et dessin en vue d'édition, ajuster, plan au sol, guidage, survol, mini-carte, capture PNG, joystick | 3 375 | 184 |
+| `vue3dInterface.js` | Menus du haut, fiches, recherche, place montrée à l'équipe, DOM et écouteurs, hauteur, fenêtres de l'app, clavier | 1 578 | 85 |
+| `vue3dReglages.js` | Tuile ⚙️ des réglages : quatre volets, trois formes (panneau, feuille, rail), onglets, explications ⓘ, indice de suite (`ui.md` § Vue 3D) | 529 | 27 |
+| `vue3dOutils.js` | Visée et dessin en vue d'édition, ajuster, plan au sol, guidage, survol, mini-carte, capture PNG, joystick | 3 602 | 202 |
 | `vue3dEnrichi.js` | Rendu enrichi (crans Élevé et Ultra) : ombres aux raccords, shaders des textures sans répétition, lampe, parois irrégulières (§ Qualité graphique) | 862 | 46 |
 | `vue3dHumide.js` | Eau et roche mouillée du rendu enrichi : carte d'humidité, rive, teinte, pierre assombrie (§ Eau et roche mouillée) | 259 | 16 |
 | `vue3dRoche.js` | Roche redessinée du rendu enrichi : textures des bancs, du grain et des formes (coups, fissures, silex), shader qui les pose, origine d'un contour (§ Roche redessinée) | 365 | 20 |
@@ -338,9 +339,8 @@ Vingt et un fichiers, chargés **tous** au premier toucher du bouton cube, dans 
   sous le sol du niveau passent par `rubansFond` (sans gabarit), sinon le ruban disparaissait au fond. Niveau actif
   seulement (un voisin garde ses rubans au sol de son niveau). L'itinéraire calculé ne change pas. Mesuré (téléphone émulé × 4) : `KTA_V3D_SEUL=massesol KTA_V3D_PERF=masse`. Garde-fou :
   `scripts/smoke/checkup-vue-3d.js > sectionMasseSol` (`KTA_V3D_SEUL=massesol`).
-- **Rendus mixte / structures / galerie** (décision produit, QCM du 02/11/2026 : interrupteur à trois états) : bouton
-  🏛️🛣️ Mixte / 🏛️ Structures / 🛣️ Galerie, mode en cours écrit en clair, un toucher passe au suivant
-  (`basculerRendu([vers])`), retenu par plan (`config.js > getPlanRenduVue3D / setPlanRenduVue3D`, pref `vue3dRendu`) ;
+- **Rendus mixte / structures / galerie** (décision produit) : trois choix exclusifs dans ⚙️ › Vue
+  (🏛️🛣️ Mixte / 🏛️ Structures / 🛣️ Galerie ; `basculerRendu([vers])`, sans argument : au suivant), retenu par plan (`config.js > getPlanRenduVue3D / setPlanRenduVue3D`, pref `vue3dRendu`) ;
   rendu affiché lu par `config.js > getRenduVue3D` (`vue3dDeplacement.js > _renduVoulu`, relu à chaque `_reindexer`) : choix
   retenu, puis rendu par défaut du plan-config (`plan.vue3dRendu`, Générateur), puis **mixte** quel que soit le niveau.
   Basculer refait la scène. Garde-fou : `scripts/smoke/checkup-rendu-3d-defaut.js`.
@@ -1031,7 +1031,7 @@ Vingt et un fichiers, chargés **tous** au premier toucher du bouton cube, dans 
   à zoomer »). Au doigt, + / − et ▲ ▼ agissent donc au `click` (un pincement n'en produit pas), à la souris au
   `pointerdown`. Restent hors du geste : curseurs et champs, fiche, 🗑️ d'un ajustement, joystick qui marche déjà.
   Checkup : `checkup-vue-3d.js` § 38 (`KTA_V3D_SEUL=gestes`, doigts CDP au téléphone). Boutons + − ▲ ▼ en grille en
-  bas à droite, montrés dans cette vue seulement (la tuile ⚙️ ouverte ne les recouvre pas) et seulement si la case
+  bas à droite, montrés dans cette vue seulement (le panneau ⚙️ ne les recouvre pas ; la feuille du téléphone, si, tant qu'elle est ouverte) et seulement si la case
   « Boutons de zoom » de l'accueil est cochée (`APP_CONFIG.zoomBoutons`, défaut OFF ; `vue3dDeplacement.js > _majBoutonsIncl`,
   relue à chaque changement de vue et à `kta:zoomBoutonsChange`, émis par `config.js > ktaBoutonsZoomPartout`) ; ⌖ n'en
   dépend pas. Checkup : `checkup-vue-3d.js` § case des boutons de zoom. Recul et inclinaison
@@ -1881,7 +1881,7 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
 
 ## Qualité graphique (un seul réglage, tuile ⚙️)
 
-Menu déroulant **Textures** sous Rendu (`#kta-v3d-qualite`, UI : `ui.md` § Vue 3D) ; le cran `desactive`, « Désactivé »
+Menu déroulant **Textures**, en tête de ⚙️ › Graphismes (`#kta-v3d-qualite`, UI : `ui.md` § Vue 3D) ; le cran `desactive`, « Désactivé »
 dans ce document, s'y affiche « Couleurs de la légende ». ⚠️ contrat (décision produit) : cinq crans
 (`config.js > V3D_QUALITES`), chacun contient le précédent. **Ultra** porte les effets les plus lourds
 (`vue3dEnrichi.js > ULTRA`), Élevé garde les autres ; il n'est le réglage d'usine d'aucun appareil, personne n'y passe
@@ -2747,7 +2747,7 @@ filtres, pente du sol, bandeau à refaire).
 
 ## Niveaux voisins (QCM du 07/11/2026, lot C du multi-niveau en 3D)
 
-- **Réglage** ⚙️ « 🏗️ Niveaux » (`reglerNiveauxVus`, `config.js > getVue3DNiveauxVus`,
+- **Réglage** ⚙️ › Niveaux « 🏗️ Niveaux montrés » (`reglerNiveauxVus`, `config.js > getVue3DNiveauxVus`,
   `myktamap_v3d_niveaux_vus_v1`, réglage de cet appareil) : **Voisins** (défaut : le niveau juste au-dessus et celui
   juste au-dessous, parmi ceux qui portent quelque chose, dans l'ordre de ▲▼ : `_niveauxEdition`), **Tous**, **Le
   mien**. ⚠️ contrat (décision produit) : au doigt, retour à Voisins à chaque ouverture (`_niveauxVusVoulu`, réécrit sur
@@ -2785,7 +2785,7 @@ filtres, pente du sol, bandeau à refaire).
   couvrirait la scène, comme son plafond qu'elle retire : `_voisinCache`). **À hauteur d'yeux** (même réglage, décision produit) : le voisin **juste** au-dessus et **juste** en dessous (`_transparenceYeux` : deux plus proches de `_niveauxEdition`, jamais un niveau entremêlé, jamais en rendu structures) se voit à travers le plafond et le sol, là seulement où une de ses galeries passe à l'aplomb. Ses tuiles posent un **masque** (`_masqueTransparence` : éventails de leurs pièces à la hauteur du plafond ou du sol actif, bit `GABARIT.transparence`, un seul bit pour les deux côtés : l'œil est entre le sol et le plafond, leurs plans ne se recouvrent jamais à l'écran) ; le sol et le plafond opaques du niveau actif n'y sont pas dessinés, leur copie **voilée** l'est (`_matVoile`, `ESTOMPE.voile` 0,65, `ORDRE_VOILE` : avant l'eau et les zones du niveau actif) : le sol se lit toujours comme un sol. Le voisin passe en matériau **opaque non éclairé** (`_matEstompe` « yeux » : sa couleur propre, brouillard gardé ; ses transparents d'origine restent transparents, `ORDRE_FANTOME` ; 🩸 côté d'origine gardé : en `DoubleSide`, le sol du dessus vu par-dessous et le plafond du dessous vu par-dessus feraient écran sur la galerie). 🩸 Un fantôme transparent coûtait ~10 ms par image au téléphone : opaque, il est caché partout par le niveau actif et ne paraît que sous le voile (coût mesuré dans le bruit, checkup § 46 bis). Portée voulue : à quelques mètres, le regard en biais n'atteint pas la géométrie du voisin (la roche entre les niveaux n'est pas dessinée) ; on voit **où** passe sa galerie (bande voilée), et la galerie elle-même en passant dessous ou dessus. Le pas et la visée lisent les données, jamais le dessin : le sol reste solide. « Actif seul » (≡) retire tous les voisins
   (`_niveauxMontres` lit `visibleLevels`). Checkup § 46
   (`KTA_V3D_SEUL=estomper`), § 46 bis (`=transparence`), § 48 (`=fantome`).
-- **Capture de la vue** (ligne « Capturer la vue » du panneau ⚙️, `capturer`, pas dans la rangée du haut) : PNG du
+- **Capture de la vue** (bouton **Capturer**, en bas de ⚙️ › Vue, `capturer`, pas dans la rangée du haut) : PNG du
   canvas WebGL seul, sans les boutons ; nom `myktamap-vue3d-AAAAMMJJ-HHMMSS.png`. La scène est rendue puis lue aussitôt,
   en SYNCHRONE (`toDataURL` → Blob, pas `toBlob` dont le rappel tardif ferait refuser le partage iOS)
   (le tampon d'un contexte sans `preserveDrawingBuffer` est vidé après l'image montrée :
@@ -3133,8 +3133,8 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   toucher bref sans quitter le suivi, libre en sortant de la zone morte, 1,4 puis 2,8 m/s, course à 7 m/s, pas de
   côté, zone morte, inclinaison à deux doigts le joystick posé. Finitions (§ 19) : plus de « bêta », toast de
   présence en success, nom d'un membre touché, focus rendu au bouton cube après « Je suis ici ? ». Tuile ⚙️ (§ 20) :
-  rangée ✕ ≡ 🚨 ❓ ⚙️ sur une ligne à 393 px, réglages dans la tuile écrits en clair, tuile ancrée sous ⚙️ (pas plein
-  écran), fermée par ⚙️, un toucher ailleurs ou Échap, repère et pastille 🕹️ en libre, boussole masquée retenue. Greffe (§ 21) : rien sans greffon ; scene("greffe"), calque après le canvas, une
+  rangée ✕ ≡ 🚨 ❓ ⚙️ sur une ligne à 393 px, réglages dans la tuile écrits en clair, tuile en feuille au bas de l'écran (pas plein
+  écran ; formes et onglets : `KTA_V3D_SEUL=onglets`), fermée par ⚙️, un toucher ailleurs ou Échap, repère et pastille 🕹️ en libre, boussole masquée retenue. Greffe (§ 21) : rien sans greffon ; scene("greffe"), calque après le canvas, une
   seule greffe ; rendu à la demande, ctx.sale() redessine ; retrait, scène refaite, reprise avec un groupe neuf,
   exception (greffe retirée, vue ouverte), fermeture ; règle du pas contre un pilier fictif ; code « six vers le bas »
   au pavé, au clavier (répétition ignorée) et au joystick, coupé par une autre commande, un coup tenu ou plus de 2 s ;
