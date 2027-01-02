@@ -75,7 +75,9 @@
       return { lat: centre.lat, lon: centre.lon, nom: "", rayonKm: S.RAYONS.find(function (r) { return r * 1000 >= m; }) || S.RAYONS[S.RAYONS.length - 1] };
     },
     chercher: function (zone) { _lancer(zone); },
-    envoi: function (zone) { return _t("coupeterrain.envoiZone", { km: zone.rayonKm, brgm: S.DOMAINES.brgm }); },
+    envoi: function (zone) {
+      return { court: _t("coupeterrain.envoiZoneCourt", { km: zone.rayonKm }), entier: [_t("coupeterrain.envoiZone", { km: zone.rayonKm, brgm: S.DOMAINES.brgm }), _t("soussol.viser.envoiDetail")] };
+    },
     fiche: function (o) { F.ouvrirFiche(_vue, o); },
     surAltitude: _vue.surAltitude
   };
@@ -194,13 +196,16 @@
     _map.setView(_map.getCenter(), _map.getBoundsZoom(_vise.getBounds(), false, L.point(12, 12)), { animate: false });
   }
   function _htmlViser() {
-    if (!_onVise() && !S.raison()) return '<div class="kta-soussol-viser">' + _btn("nouvelle", _ico("crosshair") + " " + esc(_t("soussol.viser.nouvelle"))) + "</div>";
-    return '<div class="kta-soussol-viser"><button type="button" class="kta-btn kta-btn-primary kta-btn-small" data-g="ici">' + _ico("crosshair") + " " +
+    if (_zoneSeule()) return "";
+    return '<div class="kta-soussol-viser"><span class="kta-soussol-rayons" role="radiogroup" aria-label="' + esc(_t("soussol.rech.rayon")) + '">' +
+      _rayons("kta-soussol-rayon-ici") + '</span><span class="kta-coupe-actions"><button type="button" class="kta-btn kta-btn-primary kta-btn-small" data-g="ici">' + _ico("crosshair") + " " +
       esc(_t("soussol.viser.btn")) + '</button><button type="button" class="kta-btn kta-btn-primary kta-btn-small kta-soussol-loin" ' +
-      'data-g="chercher" hidden>' + _ico("search") + " " + esc(_t("soussol.rech.lieu")) + '</button><span class="kta-soussol-rayons" role="radiogroup" aria-label="' + esc(_t("soussol.rech.rayon")) + '">' +
-      _rayons("kta-soussol-rayon-ici") + "</span>" + (_reviser ? _btn("annulerVise", esc(_t("soussol.viser.annuler"))) : "") + '</div><div class="kta-soussol-raison kta-tx-warn" role="status"></div>' +
-      (_res ? "" : '<div class="kta-tx-muted kta-soussol-envoi">' + esc(_t("soussol.viser.envoi", S.DOMAINES)) + "</div>");
+      'data-g="chercher" hidden>' + _ico("search") + " " + esc(_t("soussol.rech.lieu")) + "</button>" + (_reviser ? _btn("annulerVise", esc(_t("soussol.viser.annuler"))) : "") +
+      (_reussie() ? "" : K.bouton()) + '</span></div><div class="kta-soussol-raison kta-tx-warn" role="status"></div>' +
+      (_res ? "" : F.envoi(_t("soussol.viser.envoiCourt"), [_t("soussol.viser.envoi", S.DOMAINES), _t("soussol.viser.envoiDetail")]));
   }
+  // Une zone est affichée : plus rien à viser avant « Nouvelle recherche ».
+  function _zoneSeule() { return !_onVise() && !S.raison(); }
   function _btn(geste, html) { return '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small" data-g="' + geste + '">' + html + "</button>"; }
   function _viser(oui) { _reviser = oui; _majBande(); if (oui) _cadrerVise(); }
   function _rayons(nom) {
@@ -237,7 +242,7 @@
       if (e && e.tronque) dire(_t("soussol.etat.tronque", { couche: _t("soussol.couche." + c.id), n: _nb(e.n) }));
     });
     if (muettes) dire(muettes);
-    if (!_res.objets.length && !pannes.length) dire(_t("soussol.etat.vide"), "kta-tx-muted");
+    if (!_res.objets.length && !pannes.length) l.push(F.vide("soussol.etat.vide"));
     return l.join("");
   }
   function _reussie() { return !_attente && !_erreur && F.reussie(_res); }
@@ -259,23 +264,19 @@
     const zone = _attente ? _attente.zone : _res && _res.zone;
     const reussie = _reussie(), bloque = S.raison();
     const rejouer = !_attente && !bloque && zone && (_erreur ? true : _res && S.COUCHES.some(function (c) { return _res.couches[c.id].erreur; }));
-    return '<div class="kta-soussol-tete"><span class="kta-soussol-titre">' + _ico("m-sous-sol") + " <span>" +
-        esc(zone ? _titreZone(zone) : _t("soussol.nom")) + "</span></span>" +
-        F.bouton("chercher", "search", "soussol.btn.chercher") +
-        (!zone ? "" : F.bouton("garder", _garde ? "circle-check" : "save", _garde ? "soussol.btn.gardee" : "soussol.btn.garder", !reussie || !!_garde)) +
-        F.boutonReplier(_replie) +
-        '<button type="button" class="kta-panneau-close" data-g="fermer" aria-label="' + esc(_t("soussol.btn.fermer")) + '">✕</button></div>' +
+    return F.tete("m-sous-sol", zone ? _titreZone(zone) : _t("soussol.nom"), F.ligneAvertissement(reussie ? _res : null, !!_garde),
+        F.bouton("chercher", "search", "soussol.btn.chercher") + F.boutonReplier(_replie) +
+        '<button type="button" class="kta-panneau-close" data-g="fermer" aria-label="' + esc(_t("soussol.btn.fermer")) + '">✕</button>') +
       (zone ? '<div class="kta-soussol-puces">' + F.puces(_coches, function (id) {
         return _attente ? _attente.faites[id] : _res && _res.couches[id];
       }) + "</div>" : "") +
       (reussie ? R.resumeHtml(_ctx()) : "") +
-      '<div class="kta-soussol-messages" role="status">' + _messages() + "</div>" +
+      F.etatRecherche(reussie ? _res : null, !!_garde, _messages(), (!_attente && _zoneSeule() ? _btn("nouvelle", _ico("crosshair") + " " + esc(_t("soussol.viser.nouvelle"))) : "") + (!reussie ? ""
+        : F.bouton("garder", _garde ? "circle-check" : "save", _garde ? "soussol.btn.gardee" : "soussol.btn.garder", !!_garde))) +
       (_attente ? "" : _htmlViser()) +
-      (_attente || reussie ? "" : K.bouton()) +
       (bloque === "coupe" ? '<button type="button" class="kta-btn kta-btn-primary kta-btn-small" data-g="rallumer">' + esc(_t("soussol.btn.rallumer")) + "</button>" : "") +
       (bloque && !_attente ? '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small" data-g="chercher">' + _ico("save") + " " + esc(_t("soussol.garde.titre")) + "</button>" : "") +
-      (rejouer ? '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small" data-g="rejouer">' + _ico("refresh-cw") + " " + esc(_t("soussol.btn.rejouer")) + "</button>" : "") +
-      F.ligneAvertissement(reussie ? _res : null, !!_garde, reussie && !_res.objets.length);
+      (rejouer ? '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small" data-g="rejouer">' + _ico("refresh-cw") + " " + esc(_t("soussol.btn.rejouer")) + "</button>" : "");
   }
   function _surBande(e) {
     const p = e.target.closest(".kta-soussol-puce");
@@ -369,7 +370,7 @@
         '<div class="kta-soussol-rayons" role="radiogroup" aria-label="' + esc(_t("soussol.rech.rayon")) + '"><span>' + esc(_t("soussol.rech.rayon")) + "</span>" +
           _rayons("kta-soussol-rayon") + "</div>" +
         '<p class="kta-soussol-aide">' + esc(_t("soussol.rech.poids")) + "</p>" +
-        '<p class="kta-soussol-aide kta-soussol-envoi">' + esc(_t("soussol.rech.envoi", S.DOMAINES)) + "</p>" +
+        F.envoi(_t("soussol.rech.envoiCourt"), [_t("soussol.rech.envoi", S.DOMAINES), _t("soussol.viser.envoiDetail")]) +
         '<div class="kta-soussol-actions"><button type="button" class="kta-btn kta-btn-primary" data-r="chercher">' + _ico("search") + " " + esc(_t("soussol.rech.chercher")) + "</button></div></fieldset>" +
       '<div id="kta-soussol-reponse" role="status"></div>' +
       '<div class="kta-soussol-section">' + _ico("save") + " " + esc(_t("soussol.garde.titre")) + "</div>" +

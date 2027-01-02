@@ -333,7 +333,7 @@ Il marche sans plan calé, et même sans plan.
 
 - **L'outil est autorisé d'office, mais rien ne part sans un geste de ta part.** Ouvrir l'outil, déplacer la carte,
   changer le rayon ou ouvrir une fiche n'envoie rien. Seuls une recherche, « Altitude du sol », « Voir la coupe » ou « Demander ses couches au BRGM » envoient ;
-  ce qui part et à qui est écrit à l'écran avant.
+  ce qui part et à qui est écrit à l'écran avant, en deux lignes à côté du bouton ; **Détail** donne le texte entier, avec les domaines et les arrondis.
 - **Pour l'interdire** : décoche **Outil Sous-sol** dans ⚙️ Configuration → 🔒 Confidentialité & Audit. **Aucune
   requête** ensuite, l'outil n'ouvre plus que les zones déjà gardées, et aucune mise à jour ne revient sur ton refus.
   Mode incognito : l'outil est fermé, zones gardées comprises.

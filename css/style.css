@@ -19650,9 +19650,8 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
   line-height: 1.4;
 }
 .kta-soussol-tete { display: flex; align-items: center; gap: 6px; align-self: stretch; }
+.kta-soussol-nom { flex: 1 1 auto; min-width: 0; }
 .kta-soussol-titre {
-  flex: 1 1 auto;
-  min-width: 0;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -19660,7 +19659,14 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
   color: var(--kta-texte);
 }
 .kta-soussol-titre > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kta-soussol-tete .kta-btn { padding: 6px 9px; min-height: 32px; }
+.kta-soussol-tete > .kta-btn,
+.kta-soussol-tete > .kta-panneau-close,
+.kta-soussol-etat > .kta-btn { flex: 0 0 auto; min-width: 44px; min-height: 44px; padding: 6px 9px; }
+.kta-soussol-etat .kta-soussol-date { white-space: normal; }
+/* Date et messages de la recherche à gauche, la relancer ou la garder à droite */
+.kta-soussol-etat { display: flex; align-items: center; gap: 6px; align-self: stretch; }
+.kta-soussol-etat > .kta-soussol-messages { flex: 1 1 auto; min-width: 0; }
+.kta-soussol-date { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .kta-soussol-bande .kta-btn:disabled,
 .kta-soussol-bande .kta-btn.kta-btn-primary:disabled {
   background: var(--kta-surface-2) !important; border-color: var(--kta-bordure) !important;
@@ -19671,10 +19677,10 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 32px;
-  padding: 4px 10px;
+  min-height: 44px;
+  padding: 4px 12px;
   border: 1px solid var(--kta-bordure-forte);
-  border-radius: 16px;
+  border-radius: 22px;
   background: var(--kta-carte);
   color: var(--kta-texte);
   font: inherit;
@@ -19685,9 +19691,9 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
 .kta-soussol-puce[aria-pressed="false"] { background: transparent; border-style: dashed; color: var(--kta-texte-3); }
 .kta-soussol-puce[aria-pressed="false"] span { text-decoration: line-through; }
 .kta-soussol-court { display: none; }
-/* Téléphone : les quatre calques sur une rangée, compte au-dessus, nom court dessous */
-@media (max-width: 600px) {
-  .kta-soussol-puces { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-self: stretch; }
+/* Téléphone, debout ou couché : les quatre calques sur une rangée, compte au-dessus, nom court dessous */
+@media (max-width: 600px), (max-height: 500px) {
+  .kta-soussol-puces { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-self: stretch; max-width: 480px; }
   .kta-soussol-puce {
     display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 1px 5px;
     min-height: 44px; padding: 4px 2px; border-radius: 8px;
@@ -19743,23 +19749,26 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
 .kta-soussol-case b { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
 /* Quatre tuiles sur un très petit écran : deux libellés passent sur deux lignes, la carte garde sa part */
 @media (max-width: 359px) { .kta-soussol-case { padding: 1px 2px; } .kta-soussol-case small { line-height: 1.1; } }
+/* Une ligne sous le titre, que la cible du doigt couvre aussi : 44 px sans prendre de place. */
 .kta-soussol-avert {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  align-self: stretch;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
   min-height: 44px;
-  padding: 4px 8px;
-  border: 1px solid var(--kta-accent-bord);
+  margin-top: -21px;
+  padding: 22px 0 2px;
+  border: none;
   border-radius: 6px;
-  background: var(--kta-accent-fond);
+  background: none;
   color: var(--kta-texte-2);
   font: inherit;
   font-size: 12px;
+  line-height: 1.35;
   text-align: left;
   cursor: pointer;
 }
-.kta-soussol-avert .kta-ico { flex: 0 0 auto; color: var(--kta-accent-texte); }
+.kta-soussol-avert .kta-ico { color: var(--kta-accent-texte); vertical-align: -2px; }
+.kta-soussol-avert:focus-visible { outline: 2px solid var(--kta-interaction); outline-offset: 1px; }
 .kta-soussol-avert-liste { margin: 0; padding-left: 18px; line-height: 1.5; color: var(--kta-texte-2); }
 .kta-soussol-avert-liste li + li { margin-top: 8px; }
 .kta-soussol-source { margin: 14px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--kta-texte-3); }
@@ -19802,10 +19811,30 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
   font-variant-numeric: tabular-nums;
 }
 .kta-soussol-cercle { stroke: var(--kta-primaire); }
-/* Bande de l'accueil : viser puis chercher, sur une ligne */
-.kta-soussol-viser { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
-.kta-soussol-viser .kta-btn { min-height: 36px; }
+/* Bande de l'accueil : viser puis chercher, sur une ligne si elle est assez large */
+.kta-soussol-viser { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; align-self: stretch; }
+.kta-soussol-viser .kta-coupe-actions { flex: 1 1 250px; }
 .kta-soussol-raison:empty { display: none; }
+/* Ce qui part, en court ; toute la ligne ouvre le texte entier */
+button.kta-soussol-envoi {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  width: 100%;
+  min-height: 44px;
+  padding: 2px 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--kta-texte-2);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+button.kta-soussol-envoi u { color: var(--kta-interaction); white-space: nowrap; }
+button.kta-soussol-envoi:focus-visible { outline: 2px solid var(--kta-interaction); outline-offset: 1px; }
 /* Rien ne peut partir : la raison remplace ce que l'envoi dirait. */
 .kta-soussol-raison:not(:empty) + .kta-soussol-envoi { display: none; }
 
@@ -19827,12 +19856,14 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
    reviennent en dépliant (décision produit). */
 .kta-soussol-repliee .kta-soussol-puces,
 .kta-soussol-repliee .kta-soussol-resume,
-.kta-soussol-repliee .kta-soussol-messages:not(.kta-coupe-messages),
+.kta-soussol-repliee .kta-soussol-etat:not(:has(.kta-soussol-attente)),
+.kta-soussol-repliee > .kta-coupe-actions:not(:has([data-coupe])),
+.kta-soussol-repliee .kta-coupe-longueur ~ .kta-soussol-date,
 .kta-soussol-repliee .kta-soussol-viser,
 .kta-soussol-repliee .kta-soussol-raison,
 .kta-soussol-repliee .kta-soussol-envoi,
 .kta-soussol-repliee .kta-soussol-rayons,
-.kta-soussol-repliee > .kta-soussol-avert,
+.kta-soussol-repliee .kta-soussol-avert,
 .kta-soussol-repliee .kta-coupe-galeries,
 .kta-soussol-repliee > .kta-btn:not([data-coupe]) { display: none; }
 .kta-soussol-alti { flex: 1 0 100%; display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
@@ -19843,13 +19874,8 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
   color: var(--kta-texte-3) !important; cursor: not-allowed !important;
 }
 .kta-soussol-bande-plan > .kta-btn { min-height: 40px; }
-.kta-soussol-bande-plan .kta-panneau-close { min-width: 32px; min-height: 32px; }
-/* Bande trop haute pour l'écran : elle défile, l'avertissement reste en vue (fond opaque sous son voile). */
-.kta-soussol-bande > .kta-soussol-avert {
-  position: sticky;
-  bottom: 0;
-  background: linear-gradient(var(--kta-accent-fond), var(--kta-accent-fond)) var(--kta-surface);
-}
+/* Bande trop haute pour l'écran : elle défile sous son en-tête (titre, avertissement, croix). */
+.kta-soussol-bande > .kta-soussol-tete { position: sticky; top: -8px; z-index: 1; background: var(--kta-surface); }
 /* Barre d'outils de droite : elle s'arrête au-dessus de la bande et du crédit, son bas s'atteint en défilant. */
 body.kta-refonte-v1.kta-soussol-ouvert .leaflet-top.leaflet-right {
   max-height: calc(100vh - 72px - var(--kta-statusbar-h, 52px) - var(--kta-soussol-bande-h, 0px) - var(--kta-soussol-credit-h, 0px) - env(safe-area-inset-top, 0px));
@@ -19868,20 +19894,22 @@ body.kta-refonte-v1.kta-soussol-ouvert .leaflet-top.leaflet-right {
     border-radius: 10px 0 0 0;
   }
 }
-/* Téléphone couché : les puces tiennent sur une ligne qui défile, la carte garde la hauteur. */
+/* Écran bas : tout se serre, et ce qui part se lit sans défiler, avant l'écart des forages. */
+@media (max-height: 660px) {
+  .kta-soussol-bande { gap: 3px; padding: 3px 10px; }
+  .kta-soussol-bande-plan > .kta-soussol-rayons { order: 1; }
+}
+/* Téléphone couché : la carte garde la hauteur. */
 @media (max-height: 500px) {
-  .kta-soussol-bande-plan { max-height: 50vh; max-height: 50dvh; padding-bottom: 12px; }
-  .kta-soussol-bande-plan > .kta-soussol-avert { bottom: -4px; }
-  .kta-soussol-bande .kta-soussol-puces { flex-wrap: nowrap; align-self: stretch; flex: 0 0 auto; overflow-x: auto; scrollbar-width: none; }
-  /* Accueil : viser et titre sur la même ligne, résumé et avertissement sur la dernière */
-  .kta-soussol-bande:not(.kta-soussol-bande-plan) { flex-flow: row wrap; gap: 3px 12px; padding: 3px 10px; }
+  .kta-soussol-bande-plan { max-height: 50vh; max-height: 50dvh; }
+  /* Accueil, toute la largeur : calques et résumé sur la même ligne */
+  .kta-soussol-bande:not(.kta-soussol-bande-plan) { flex-flow: row wrap; gap: 2px 12px; }
   .kta-soussol-bande:not(.kta-soussol-bande-plan) > * { flex: 1 1 100%; }
-  .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-soussol-tete { flex: 1 1 200px; order: -1; }
-  .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-soussol-viser { flex: 0 0 auto; order: -2; }
-  .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-btn { flex: 0 0 auto; }
-  .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-soussol-resume,
-  .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-soussol-avert { flex: 1 1 280px; order: 1; }
-  .kta-soussol-bande .kta-soussol-puce { flex: 0 0 auto; white-space: nowrap; }
+  .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-btn,
+  .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-soussol-rayons { flex: 0 0 auto; }
+  .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-soussol-rayons + .kta-coupe-actions { flex: 1 1 300px; }
+  .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-soussol-puces { flex: 1 1 300px; }
+  .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-soussol-resume { flex: 1 1 400px; }
 }
 @media (max-width: 699px) {
   body.kta-refonte-v1 .kta-compass-widget,
@@ -19916,7 +19944,7 @@ body.kta-presentation-mode .kta-soussol-bande-plan { bottom: calc(env(safe-area-
   color: var(--kta-texte-3) !important; cursor: not-allowed;
 }
 .kta-soussol-rayons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; color: var(--kta-texte); }
-.kta-soussol-rayons label { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; }
+.kta-soussol-rayons label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; }
 .kta-soussol-rayons input { width: 18px; height: 18px; margin: 0; accent-color: var(--kta-primaire); }
 .kta-soussol-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .kta-soussol-actions .kta-btn { flex: 1 1 auto; min-height: 40px; }
@@ -20002,7 +20030,7 @@ body.kta-presentation-mode .kta-soussol-bande-plan { bottom: calc(env(safe-area-
 .kta-coupe-bord { stroke: var(--kta-primaire); }
 .leaflet-container.kta-coupe-poser,
 .leaflet-container.kta-coupe-poser .leaflet-interactive { cursor: crosshair; }
-.kta-soussol-bande > .kta-btn[data-g="coupe"] { min-height: 36px; }
+.kta-soussol-bande > .kta-btn[data-g="coupe"] { min-height: 44px; }
 /* Case de 44 px à prendre, pastille de 26 : la ligne reste visible autour du doigt */
 .kta-coupe-poignee {
   display: flex;
@@ -20051,7 +20079,7 @@ body.kta-presentation-mode .kta-soussol-bande-plan { bottom: calc(env(safe-area-
   color: var(--kta-texte-2);
 }
 .kta-coupe-galeries > span { flex: 1 1 200px; }
-.kta-coupe-galeries .kta-btn { min-height: 36px; }
+.kta-coupe-galeries .kta-btn { min-height: 44px; }
 .kta-coupe-actions + .kta-soussol-aide { margin-top: 8px; }
 
 /* Carte et coupe ensemble (sousSolCoupe.js pose la forme) : « deux » à côté de la carte, « plein » la coupe seule, « carte »
@@ -20063,11 +20091,49 @@ body.kta-presentation-mode .kta-soussol-bande-plan { bottom: calc(env(safe-area-
 .kta-coupe-suiveur { box-sizing: border-box; border: 3px solid #0a0d18; border-radius: 50%; background: #ffffff; }
 .kta-coupe-racine { display: flex; flex-direction: column; gap: 6px; box-sizing: border-box; height: 100%; min-height: 0; background: var(--kta-surface); }
 .kta-coupe-racine > * { flex: 0 0 auto; }
-.kta-coupe-racine > .kta-coupe-corps { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.kta-coupe-tete .kta-btn, .kta-coupe-tete .kta-panneau-close { min-width: 44px; min-height: 40px; }
+.kta-coupe-racine > .kta-coupe-corps { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
+.kta-coupe-cote { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+/* Recherche en cours, pannes : toujours en vue, sans pousser les onglets hors de l'écran */
+.kta-coupe-etat { flex: 0 0 auto; max-height: 72px; overflow-y: auto; padding: 2px 0; font-size: 13px; line-height: 1.4; }
+.kta-coupe-etat:empty { display: none; }
+.kta-coupe-etat .kta-soussol-attente ul { margin-top: 4px; }
+
+/* Onglets de la coupe et du bloc (sousSolFiches.js > onglets) : chaque panneau défile chez lui */
+.kta-soussol-onglets { flex: 0 0 auto; display: flex; border-bottom: 1px solid var(--kta-bordure-forte); }
+.kta-soussol-onglet {
+  flex: 1 1 auto;
+  min-width: 44px;
+  min-height: 44px;
+  margin-bottom: -1px;
+  padding: 4px 6px;
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--kta-texte-2);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.kta-soussol-onglet[aria-selected="true"] { border-bottom-color: var(--kta-accent); color: var(--kta-accent-texte); }
+.kta-soussol-onglet:focus-visible, .kta-soussol-panneau:focus-visible { outline: 2px solid var(--kta-interaction); outline-offset: -2px; }
+.kta-soussol-onglet b {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  background: var(--kta-surface-2);
+  color: var(--kta-texte);
+  font-size: 11.5px;
+  line-height: 18px;
+}
+.kta-soussol-panneaux { flex: 1 1 0; min-height: 0; display: flex; }
+.kta-soussol-panneau { flex: 1 1 auto; min-width: 0; box-sizing: border-box; padding: 6px 0 4px; overflow-y: auto; overscroll-behavior: contain; }
+.kta-soussol-panneau[hidden] { display: none; }
 .kta-coupe-perimee { margin: 0; font-size: 13px; }
 .kta-coupe-perime .kta-coupe-vue canvas { opacity: 0.35; }
-.kta-coupe-retour, .kta-coupe-tete [data-coupe="reduire"] { display: none; }
+.kta-coupe-retour, .kta-coupe-racine [data-coupe="reduire"] { display: none; }
 .kta-coupe-retour { align-items: center; gap: 10px; }
 .kta-coupe-retour .kta-btn { flex: 0 0 auto; min-height: 44px; }
 .kta-coupe-nom { flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 600; color: var(--kta-texte); overflow-wrap: anywhere; }
@@ -20084,7 +20150,7 @@ body.kta-presentation-mode .kta-soussol-bande-plan { bottom: calc(env(safe-area-
 .kta-coupe-en-deux .kta-soussol-bande-plan,
 .kta-coupe-en-plein .kta-soussol-bande-plan { left: 0; width: auto; height: 51vh; height: 51dvh; border-left: none; border-radius: 0; }
 .kta-coupe-en-carte .kta-soussol-bande { display: block; max-height: none; padding: 6px 10px; overflow: visible; }
-.kta-coupe-en-carte .kta-coupe-tete,
+.kta-coupe-en-carte .kta-soussol-tete,
 .kta-coupe-en-carte .kta-coupe-corps { display: none; }
 .kta-coupe-en-carte .kta-coupe-retour { display: flex; }
 .kta-coupe-en-plein .kta-coupe-racine {
@@ -20094,14 +20160,14 @@ body.kta-presentation-mode .kta-soussol-bande-plan { bottom: calc(env(safe-area-
   height: auto;
   padding: calc(6px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px));
 }
-.kta-ipad-fenetre .kta-coupe-en-plein .kta-coupe-tete { padding-left: 78px; }
+.kta-ipad-fenetre .kta-coupe-en-plein .kta-soussol-tete { padding-left: 78px; }
 /* Sur un plan, la barre du haut (urgence), le guidage et la barre d'état restent. */
 body.kta-coupe-en-plein .kta-coupe-racine {
   inset: var(--kta-guid-sous, calc(44px + env(safe-area-inset-top, 0px))) 0 var(--kta-statusbar-h, 52px) 0;
   padding: 6px 10px;
 }
-.kta-coupe-en-plein .kta-coupe-tete [data-coupe="reduire"] { display: inline-block; }
-.kta-coupe-en-plein .kta-coupe-tete [data-coupe="agrandir"] { display: none; }
+.kta-coupe-en-plein .kta-coupe-racine [data-coupe="reduire"] { display: inline-block; }
+.kta-coupe-en-plein .kta-coupe-racine [data-coupe="agrandir"] { display: none; }
 @media (orientation: landscape) {
   .kta-osm-home-box.kta-osm-home-fullscreen-active .kta-osm-home-content.kta-coupe-en-deux,
   .kta-osm-home-box.kta-osm-home-fullscreen-active .kta-osm-home-content.kta-coupe-en-plein {
@@ -20129,7 +20195,7 @@ body.kta-coupe-en-plein .kta-coupe-racine {
 }
 
 /* La coupe */
-.kta-coupe-vue { position: relative; height: clamp(180px, 26vh, 380px); overflow: hidden; border-radius: 6px; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.kta-coupe-vue { position: relative; flex: 0 0 auto; height: clamp(180px, 26vh, 380px); overflow: hidden; border-radius: 6px; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; }
 .kta-coupe-vue:focus-visible { outline: 2px solid var(--kta-interaction); outline-offset: 2px; }
 .kta-coupe-vue canvas { display: block; width: 100%; height: 100%; }
 .kta-coupe-curseur { position: absolute; left: -1px; top: 0; width: 0; border-left: 2px solid var(--kta-texte); pointer-events: none; }
@@ -20154,7 +20220,15 @@ body.kta-coupe-en-plein .kta-coupe-racine {
 .kta-coupe-marque.kta-coupe-marque-rond { border-radius: 50%; }
 .kta-coupe-marque[hidden] { display: none; }
 /* Deux lignes réservées : le texte change sous le doigt, le reste ne bouge pas */
-.kta-coupe-lecture { margin: 6px 0 0; min-height: 2.8em; font-size: 13px; line-height: 1.4; color: var(--kta-texte); }
+.kta-coupe-lecture { margin: 0; min-height: 2.8em; font-size: 13px; line-height: 1.4; color: var(--kta-texte); }
+.kta-coupe-solidite { margin: 0; font-size: 13px; line-height: 1.45; color: var(--kta-texte); }
+.kta-coupe-solidite button {
+  position: relative; padding: 0; border: none; background: none; color: var(--kta-interaction);
+  font: inherit; text-decoration: underline; white-space: nowrap; cursor: pointer;
+}
+.kta-coupe-solidite button::after { content: ""; position: absolute; inset: -13px -6px; }
+.kta-coupe-solidite button:focus-visible { outline: 2px solid var(--kta-interaction); outline-offset: 2px; }
+.kta-coupe-formations .kta-coupe-touchee span { font-weight: 700; text-decoration: underline; text-decoration-color: var(--kta-accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .kta-coupe-legende { list-style: none; margin: 8px 0; padding: 0; font-size: 13px; line-height: 1.45; color: var(--kta-texte); }
 .kta-coupe-legende li { display: flex; align-items: baseline; gap: 8px; }
 .kta-coupe-legende li + li { margin-top: 5px; }
@@ -20187,16 +20261,11 @@ body.kta-coupe-en-plein .kta-coupe-racine {
 .kta-coupe-objet + .kta-coupe-passe-tete { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--kta-bordure); }
 .kta-coupe-manques { margin-top: 8px; }
 .kta-coupe-racine .kta-soussol-rayons { margin-top: 8px; }
-.kta-coupe-racine .kta-soussol-puces { flex-wrap: wrap; }
 @media (max-width: 600px) {
   .kta-coupe-vue { height: clamp(170px, 22vh, 220px); }
-  .kta-coupe-racine > .kta-soussol-avert { min-height: 36px; }
 }
 .kta-coupe-passe {
-  margin: 8px 0;
-  padding: 8px 10px;
-  border: 1px solid var(--kta-bordure-forte);
-  border-radius: 6px;
+  margin: 4px 0 8px;
   font-size: 13px;
   line-height: 1.45;
   color: var(--kta-texte);
@@ -20209,7 +20278,7 @@ body.kta-coupe-en-plein .kta-coupe-racine {
 .kta-coupe-fond-choix { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; color: var(--kta-texte); cursor: pointer; }
 .kta-coupe-fond-choix input { flex: 0 0 auto; width: 20px; height: 20px; }
 .kta-coupe-fond-choix small { display: block; font-size: 12px; line-height: 1.4; }
-.kta-coupe-legendes ~ .kta-tx-warn { margin: 6px 0; font-size: 13px; line-height: 1.4; }
+.kta-soussol-panneau > .kta-tx-warn { margin: 6px 0; font-size: 13px; line-height: 1.4; }
 .kta-coupe-reserve {
   margin: 10px 0;
   padding: 8px 10px;
@@ -20228,27 +20297,46 @@ body.kta-coupe-en-plein .kta-coupe-racine {
 .kta-coupe-liste .kta-soussol-ligne > span:not(.kta-soussol-mesures) { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .kta-coupe-en-plein .kta-coupe-vue { height: clamp(300px, 56vh, 700px); }
 /* À côté de la carte sur un écran haut : la place ne manque pas en hauteur. */
-@media (orientation: landscape) and (min-height: 700px) { .kta-coupe-en-deux .kta-coupe-vue { height: 36vh; } }
-/* Petit téléphone debout : assez de carte pour y voir les deux bouts de la ligne. */
-@media (orientation: portrait) and (max-height: 600px) {
-  .kta-coupe-en-deux .kta-soussol-bande { height: 49vh; height: 49dvh; }
-  .kta-coupe-en-deux .kta-coupe-vue { height: 145px; }
+@media (orientation: landscape) and (min-height: 700px) { .kta-coupe-en-deux .kta-coupe-vue { height: 40vh; } }
+/* Téléphone debout, sur un plan : la barre d'état est sous la bande, la lecture et ses boutons tiennent quand même sans défiler. */
+@media (orientation: portrait) and (max-width: 600px) and (min-height: 701px) {
+  .kta-coupe-en-deux .kta-soussol-bande-plan, .kta-coupe-en-plein .kta-soussol-bande-plan { height: 55vh; height: 55dvh; }
+}
+/* Petit téléphone debout : assez de carte pour y voir les deux bouts de la ligne, assez de place pour lire sous le dessin. */
+@media (orientation: portrait) and (max-height: 700px) {
+  .kta-coupe-en-deux .kta-soussol-bande { height: 54vh; height: 54dvh; }
+  .kta-coupe-en-deux .kta-coupe-vue { height: 120px; }
+  .kta-coupe-en-plein .kta-coupe-vue { height: 42vh; }
 }
 @media (max-height: 500px) {
-  .kta-coupe-vue { height: 128px; }
-  .kta-coupe-en-plein .kta-coupe-vue { height: 186px; }
-  .kta-coupe-lecture { min-height: 1.4em; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kta-coupe-vue { height: 104px; }
+  .kta-osm-home-content.kta-coupe-en-deux .kta-coupe-vue { height: 136px; }
+  .kta-coupe-etat { max-height: 40px; }
+  .kta-coupe-en-deux .kta-soussol-bande { padding: 2px 10px; }
+  .kta-coupe-racine .kta-soussol-panneau { padding-top: 3px; }
+  /* Onglets plus bas que le doigt ne les sent : leur cible déborde sur le dessin et sur le panneau */
+  .kta-coupe-racine .kta-soussol-onglet { position: relative; min-height: 34px; padding: 0 6px; }
+  .kta-coupe-racine .kta-soussol-onglet::after { content: ""; position: absolute; inset: -9px 0 -7px; }
+  /* La consigne laisse sa place aux boutons ; ce que « Voir en 3D » envoie se lit avant lui */
+  .kta-coupe-en-deux .kta-coupe-passe:has(> .kta-tx-muted:only-child) { display: none; }
+  .kta-coupe-en-deux .kta-coupe-racine [data-panneau="lecture"]:not([hidden]) { display: flex; flex-direction: column; }
+  .kta-coupe-en-deux .kta-coupe-racine [data-panneau="lecture"] > * { flex: 0 0 auto; }
+  .kta-coupe-en-deux .kta-coupe-racine [data-panneau="lecture"] > .kta-coupe-actions ~ :not(.kta-soussol-envoi) { order: 2; }
+  .kta-coupe-en-deux .kta-coupe-racine [data-panneau="lecture"] > .kta-coupe-actions { order: 1; }
+  .kta-coupe-en-deux .kta-coupe-racine [data-panneau="lecture"] > button.kta-soussol-envoi { position: relative; min-height: 0; }
+  .kta-coupe-en-deux .kta-coupe-racine .kta-coupe-passe:has(> .kta-tx-muted:only-child) ~ button.kta-soussol-envoi::after { content: ""; position: absolute; inset: -20px 0 -4px; }
+  /* En grand : le dessin à gauche sur toute la hauteur, les onglets à droite */
+  .kta-coupe-en-plein .kta-coupe-racine > .kta-coupe-corps { flex-direction: row; gap: 12px; }
+  .kta-coupe-en-plein .kta-coupe-vue { flex: 1 1 0; height: auto; }
+  .kta-coupe-en-plein .kta-coupe-cote { flex: 0 0 42%; }
+  .kta-coupe-en-deux .kta-coupe-lecture { min-height: 1.4em; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .kta-coupe-racine { gap: 3px; }
-  .kta-coupe-racine > .kta-soussol-avert { min-height: 36px; }
   .kta-coupe-en-deux .kta-soussol-bande-plan,
   .kta-coupe-en-plein .kta-soussol-bande-plan,
   body.kta-coupe-en-plein .kta-coupe-racine { top: var(--kta-guid-sous, calc(36px + env(safe-area-inset-top, 0px))); }
 }
 
 /* ── Bloc de terrain en 3D (sousSolBloc.js) : la scène prend la place, la coupe et les réglages dessous ── */
-.kta-bloc-entree { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin: 8px 0; }
-.kta-bloc-entree .kta-btn { flex: 0 0 auto; min-height: 44px; }
-.kta-bloc-entree small { flex: 1 1 220px; min-width: 0; font-size: 12px; line-height: 1.45; }
 .kta-bloc-manque { display: flex; gap: 8px; margin: 8px 0; font-size: 13px; line-height: 1.45; }
 .kta-bloc-manque .kta-ico { flex: 0 0 auto; margin-top: 2px; }
 .kta-readme-modal-boite.kta-bloc-boite { height: 94vh; height: 94dvh; max-height: 94vh; max-height: 94dvh; }
@@ -20357,41 +20445,51 @@ body.kta-coupe-en-plein .kta-coupe-racine {
 .kta-bloc-etat .kta-btn { min-height: 44px; }
 .kta-bloc-etat .kta-soussol-attente { align-self: center; width: min(100%, 420px); text-align: left; font-size: 13.5px; }
 .kta-bloc-bas {
+  /* Hauteur fixe : changer d'onglet ou régler ne change pas la taille de la scène. */
+  position: relative;
   flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
-  max-height: 56%;
-  overflow-y: auto;
-  padding: 8px calc(16px + env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px));
+  height: calc(clamp(262px, 36vh, 360px) + env(safe-area-inset-bottom, 0px));
+  padding: 0 calc(16px + env(safe-area-inset-right, 0px)) calc(2px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px));
   border-top: 1px solid var(--kta-bordure);
 }
-.kta-bloc-barre { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
-.kta-bloc-barre .kta-btn { min-height: 44px; }
-.kta-bloc-compte { flex: 1 1 auto; text-align: right; font-size: 13px; }
-.kta-bloc-coupe { display: block; width: 100%; height: clamp(120px, 19vh, 220px); margin-top: 4px; }
-.kta-bloc-curseurs { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 0 24px; margin-top: 4px; }
+.kta-bloc-bas > .kta-soussol-onglets { padding-right: 50px; }
+.kta-bloc-bas > .kta-bloc-chevron { position: absolute; top: 0; right: calc(8px + env(safe-area-inset-right, 0px)); width: 44px; height: 44px; padding: 0; border-color: transparent; background: none; }
+.kta-bloc-replie > .kta-bloc-bas { height: auto; }
+.kta-bloc-replie > .kta-bloc-bas > .kta-soussol-panneaux { display: none; }
+.kta-bloc-bas [data-panneau="coupe"]:not([hidden]) { display: flex; flex-direction: column; padding: 0; }
+.kta-bloc-credit { flex: 0 0 auto; margin: 0; font-size: 11px; line-height: 16px; text-align: right; color: var(--kta-texte-3); }
+.kta-bloc-credit a { color: var(--kta-interaction); }
+.kta-bloc-barre { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.kta-bloc-compte { flex: 1 1 auto; font-size: 13px; }
+.kta-bloc-ouvrir { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; color: var(--kta-texte); cursor: pointer; }
+.kta-bloc-ouvrir input { flex: 0 0 auto; width: 20px; height: 20px; margin: 0; }
+.kta-bloc-coupe { flex: 1 1 0; display: block; width: 100%; min-height: 0; }
+.kta-bloc-bas [data-panneau="coupe"] > .kta-bloc-curseur { flex: 0 0 auto; }
+.kta-bloc-attente { position: absolute; top: 10px; left: 50%; box-sizing: border-box; width: min(calc(100% - 24px), 360px); padding: 8px 10px; border: 1px solid var(--kta-bordure-forte); border-radius: 8px; background: var(--kta-surface); font-size: 13px; line-height: 1.4; transform: translateX(-50%); }
+.kta-bloc-attente:empty { display: none; }
+.kta-bloc-curseurs { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 0 24px; }
 .kta-bloc-curseur { display: grid; grid-template-columns: 96px 1fr 62px; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; color: var(--kta-texte); }
-.kta-bloc-curseur input { width: 100%; min-width: 0; height: 32px; margin: 0; accent-color: var(--kta-interaction); cursor: pointer; }
+.kta-bloc-curseur input { width: 100%; min-width: 0; height: 44px; margin: 0; accent-color: var(--kta-interaction); cursor: pointer; }
 .kta-bloc-curseur input:disabled { cursor: not-allowed; }
 .kta-bloc-curseur output { text-align: right; font-variant-numeric: tabular-nums; }
 .kta-bloc-boutons { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .kta-bloc-boutons .kta-btn { min-height: 44px; }
 .kta-bloc-photo-envoi { flex: 1 1 240px; min-width: 0; font-size: 12px; line-height: 1.4; }
-.kta-bloc-photo-envoi[hidden], .kta-bloc-bas[hidden], .kta-bloc-coupe[hidden], .kta-bloc-recadrer[hidden] { display: none; }
-.kta-btn.kta-bloc-bascule[aria-pressed="true"] { background: var(--kta-primaire); border-color: var(--kta-primaire); color: var(--kta-sur-primaire); }
-.kta-bloc-notes { margin-top: 8px; font-size: 13px; }
+.kta-bloc-photo-envoi[hidden], .kta-bloc-bas[hidden], .kta-bloc-recadrer[hidden] { display: none; }
+.kta-btn.kta-bloc-bascule[aria-pressed="true"] { border-color: var(--kta-accent); color: var(--kta-accent-texte); }
+.kta-btn.kta-bloc-bascule:disabled { border-color: var(--kta-bordure); background: var(--kta-surface-2); color: var(--kta-texte-3); cursor: not-allowed; opacity: 1; }
+.kta-bloc-notes { font-size: 13px; }
 .kta-bloc-notes .kta-soussol-source { margin-top: 6px; }
-@media (min-width: 701px) and (min-height: 501px) { .kta-bloc-voir-reglages { display: none; } }
 @media (max-width: 700px), (max-height: 500px) {
   .kta-readme-modal-overlay.kta-bloc-overlay { padding: 0; }
   .kta-readme-modal-boite.kta-bloc-boite { width: 100%; height: 100vh; height: 100dvh; max-height: 100vh; max-height: 100dvh; border: 0; border-radius: 0; }
-  .kta-bloc-bas { padding-left: calc(12px + env(safe-area-inset-left, 0px)); padding-right: calc(12px + env(safe-area-inset-right, 0px)); }
-  .kta-bloc-reglages { display: none; }
-  .kta-bloc-regle .kta-bloc-reglages { display: block; }
-  .kta-bloc-coupe { height: clamp(110px, 17vh, 150px); }
+  .kta-bloc-bas { height: calc(clamp(222px, 33vh, 272px) + env(safe-area-inset-bottom, 0px)); padding-left: calc(12px + env(safe-area-inset-left, 0px)); padding-right: calc(12px + env(safe-area-inset-right, 0px)); }
 }
-/* Téléphone couché : la scène à gauche, la coupe et les réglages à droite */
+/* Téléphone couché : la scène à gauche, les onglets à droite ; repliés, ils passent en bas et rendent la largeur. */
 @media (max-height: 500px) and (orientation: landscape) {
-  .kta-readme-modal-corps.kta-bloc-corps { flex-direction: row; }
-  .kta-bloc-bas { width: 42%; max-height: none; border-top: 0; border-left: 1px solid var(--kta-bordure); }
-  .kta-bloc-compte { text-align: left; }
+  .kta-readme-modal-corps.kta-bloc-corps:not(.kta-bloc-replie) { flex-direction: row; }
+  .kta-bloc-corps:not(.kta-bloc-replie) > .kta-bloc-bas { width: 42%; height: auto; border-top: 0; border-left: 1px solid var(--kta-bordure); }
 }

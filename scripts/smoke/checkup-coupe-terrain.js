@@ -229,6 +229,15 @@ const vu = function (page, sel) {
 const texte = function (page, sel) {
   return page.evaluate(function (s) { const e = document.querySelector(s); return e ? e.textContent : ""; }, sel);
 };
+// « Détail » d'une ligne d'envoi : le texte entier, lu dans sa fenêtre, refermée par sa croix.
+async function detail(p, sel) {
+  await p.click(sel + " [data-soussol-envoi]");
+  await p.waitForTimeout(250);
+  const t = await texte(p, "#kta-soussol-envoi");
+  await p.click("#kta-soussol-envoi .kta-panneau-close");
+  await p.waitForTimeout(150);
+  return t;
+}
 const coupe = function (page) { return page.evaluate(function () { return window.KtaSousSolCoupe.etat(); }); };
 const vue = function (page) {
   return page.evaluate(function () { const v = window.KtaCoupeVue.etat(); return v && JSON.parse(JSON.stringify({ D: v.D, grossissement: v.grossissement })); });
@@ -273,6 +282,9 @@ async function poser(p, bande, ka, kb) {
   await toucher(p, kb);
 }
 const geste = function (p, bande, nom) { return p.click(bande + " [data-coupe='" + nom + "']").then(function () { return p.waitForTimeout(350); }); };
+// Onglet de la coupe : par le vrai bouton.
+const onglet = function (p, id) { return p.click(FENETRE + " [data-onglet='" + id + "']").then(function () { return p.waitForTimeout(150); }); };
+const PANNEAU = FENETRE + " [data-panneau]:not([hidden])";
 async function voir(p, bande) {
   await p.click(bande + " [data-coupe='voir']");
   await attendre(p, function () { return !window.KtaSousSolCoupe.etat().attente; }, 10000);
@@ -330,11 +342,13 @@ const MESURE = function (sel) {
   const hors = [], petits = [];
   document.querySelectorAll(sel).forEach(function (racine) {
     racine.querySelectorAll("button, p, li, .kta-soussol-rayons label, .kta-coupe-galeries, .kta-coupe-vue, .kta-soussol-messages > div").forEach(function (e) {
-      const r = e.getBoundingClientRect();
+      const r = e.getBoundingClientRect(), ap = getComputedStyle(e, "::after");
       if (!r.width) return;
+      // Cible : la boîte, ou son prolongement invisible.
+      const haut = Math.max(r.height, ap.position === "absolute" && ap.content !== "none" ? parseFloat(ap.height) : 0);
       const nom = (e.getAttribute("aria-label") || e.textContent).trim().slice(0, 30);
       if (r.left < -0.5 || r.right > window.innerWidth + 0.5) hors.push(nom);
-      if (matchMedia("(any-pointer: coarse)").matches && /^(BUTTON|LABEL)$/.test(e.tagName) && (r.height < 31.5 || r.width < 31.5)) petits.push(nom + " " + Math.round(r.width) + "×" + Math.round(r.height));
+      if (matchMedia("(any-pointer: coarse)").matches && /^(BUTTON|LABEL)$/.test(e.tagName) && (haut < 31.5 || r.width < 31.5)) petits.push(nom + " " + Math.round(r.width) + "×" + Math.round(haut));
     });
   });
   return { hors: hors, petits: petits };
@@ -373,11 +387,62 @@ function bouts(url) {
     arrondis: lon.concat(lat).length === 4 && lon.concat(lat).every(function (v) { return /^-?\d+\.\d{4}$/.test(v); }) };
 }
 
+// Onglets au clavier : un seul arrêt de tabulation, flèches, Début et Fin, panneau relié.
+async function clavierOnglets(p) {
+  const lire = function () {
+    return p.evaluate(function (f) {
+      const l = Array.from(document.querySelectorAll(f + " [role='tablist'] [role='tab']")), a = document.activeElement, s = l.filter(function (x) { return x.getAttribute("aria-selected") === "true"; });
+      const pan = s[0] && document.getElementById(s[0].getAttribute("aria-controls"));
+      return { n: l.length, choisis: s.length, arrets: l.filter(function (x) { return x.tabIndex === 0; }).length, ici: a && a.getAttribute("data-onglet"), ouvert: s[0] && s[0].getAttribute("data-onglet"),
+        panneau: !!pan && pan.getAttribute("role") === "tabpanel" && pan.getClientRects().length > 0 && pan.getAttribute("aria-labelledby") === s[0].id,
+        montres: document.querySelectorAll(f + " [role='tabpanel']:not([hidden])").length, nomme: !!document.querySelector(f + " [role='tablist'][aria-label]") };
+    }, FENETRE);
+  };
+  const suite = [];
+  await p.focus(FENETRE + " [data-onglet='lecture']");
+  for (const t of ["ArrowRight", "ArrowRight", "ArrowLeft", "End", "ArrowRight", "ArrowLeft", "Home"]) {
+    await p.keyboard.press(t);
+    const x = await lire();
+    suite.push(x.ici === x.ouvert && x.panneau && x.choisis === 1 && x.arrets === 1 && x.montres === 1 ? x.ouvert : JSON.stringify(x));
+  }
+  const x = await lire();
+  verif("onglets au clavier : flèches, Début, Fin, un seul arrêt, panneau relié à son onglet", x.n === 4 && x.nomme &&
+    suite.join() === "couches,reglages,couches,infos,lecture,infos,lecture", [suite, x]);
+}
+// Chaque onglet ouvert : le dessin ne change ni de place ni de taille, rien ne déborde, tout se lit et se touche.
+async function ongletsLus(p, nom) {
+  const place = function () { return p.evaluate(function () { const r = document.querySelector(".kta-coupe-vue").getBoundingClientRect(); return [r.left, r.top, r.width, r.height].join(); }); };
+  const avant = await place(), pb = [], haut = {};
+  for (const id of ["couches", "reglages", "infos", "lecture"]) {
+    await onglet(p, id);
+    const m = await p.evaluate(MESURE, FENETRE), c = await p.evaluate(CONTRASTE, FENETRE + " *"), z = await p.evaluate(function (x) {
+      const e = document.querySelector(x), r = e.getBoundingClientRect();
+      return { vu: Math.round(Math.min(r.bottom, window.innerHeight) - r.top), tout: e.scrollHeight, large: e.scrollWidth <= e.clientWidth + 1 };
+    }, PANNEAU);
+    haut[id] = z.tout + "/" + z.vu;
+    if (await place() !== avant) pb.push(id + " : le dessin a bougé");
+    if (m.hors.length || m.petits.length || c.length || !z.large || z.vu < 60) pb.push([id, m, c, z]);
+    await capture(p, nom + "-3" + id);
+  }
+  verif("quatre onglets : le dessin ne bouge pas, chacun entier, touchable, lisible", !pb.length, [pb, haut]);
+  const t = await p.evaluate(function (f) {
+    return Array.from(document.querySelectorAll(f + " [data-onglet]")).map(function (e) {
+      // Hauteur sous un vrai doigt, son prolongement invisible compris.
+      const r = e.getBoundingClientRect(), x = r.left + r.width / 2;
+      let n = 0;
+      for (let y = Math.floor(r.top) - 20; y < r.bottom + 20; y++) { const s = document.elementFromPoint(x, y); if (s && e.contains(s)) n++; }
+      return { h: n, l: Math.round(r.width), coupe: e.scrollWidth > e.clientWidth + 1 };
+    });
+  }, FENETRE);
+  verif("onglets : 44 px sous le doigt, noms entiers", t.every(function (x) { return x.h >= 43 && x.l >= 44 && !x.coupe; }), t);
+}
+
 // ── Scénarios ──────────
 async function accueil(navig, fermer) {
   console.log("— A : carte de l'accueil —");
   const s = await surAccueil(navig), p = s.page;
-  verif("bouton nommé « Coupe du terrain » dans la bande, sans recherche", /Coupe du terrain/.test(await texte(p, ACCUEIL + " [data-g='coupe']")));
+  verif("bouton « Coupe » dans la bande, nommé en entier au lecteur d'écran, sans recherche", /Coupe/.test(await texte(p, ACCUEIL + " [data-g='coupe']")) &&
+    await p.getAttribute(ACCUEIL + " [data-g='coupe']", "aria-label") === "Coupe du terrain");
   await capture(p, "a0-entree");
   await p.click(ACCUEIL + " [data-g='coupe']");
   await p.waitForTimeout(400);
@@ -389,8 +454,11 @@ async function accueil(navig, fermer) {
   await toucher(p, [0.95, 0.25]);
   let e = await coupe(p), t = await texte(p, ACCUEIL);
   verif("ligne posée : longueur, ce qui partira, à qui et combien ; rien à chercher d'abord", e.phase === "pret" && /Ligne de/.test(t) &&
-    /data\.geopf\.fr/.test(t) && /arrondis à une dizaine de mètres/.test(t) && /data\.geoscience\.fr/.test(t) && /couloir autour de la ligne/.test(t) && /Mo en ville/.test(t) &&
+    /à l'IGN les deux bouts arrondis, au BRGM un couloir de 400 m .*30 Mo en ville/.test(t) && await vu(p, ACCUEIL + " .kta-soussol-envoi") &&
     !await vu(p, ACCUEIL + " [data-coupe='chercher']"), t);
+  t = await detail(p, ACCUEIL);
+  verif("« Détail » : domaines, arrondi, largeur du couloir, poids", /data\.geopf\.fr/.test(t) && /arrondis à une dizaine de mètres/.test(t) && /data\.geoscience\.fr/.test(t) &&
+    /couloir autour de la ligne/.test(t) && /Mo en ville/.test(t), t);
   verif("RIEN N'EST PARTI avant « Voir la coupe »", s.n() === 0 && s.etat.autres.length === 0, s.etat);
   await capture(p, "a2-ligne");
   s.etat.reponse.couches = "panne";
@@ -401,13 +469,16 @@ async function accueil(navig, fermer) {
     Math.abs(q.b.lat - e.b.lat) <= 5.1e-5 && Math.abs(q.b.lng - e.b.lng) <= 5.1e-5, { q: q, e: e });
   t = await texte(p, FENETRE);
   verif("couches en panne : la coupe s'ouvre sans elles, le dit, réserve, source et date", /n'ont pas toutes été reçues/.test(t) && /en panne/.test(t) && /on ne les connaît pas/.test(t) && /solidité du terrain/.test(t) &&
-    /Relief : IGN, LiDAR HD au pas de 50 cm, reçu le/.test(t) && !/SUPPOSÉ/.test(t) && !await vu(p, "input[name='kta-coupe-fond']"), t);
+    /Relief : IGN, LiDAR HD au pas de 50 cm, reçu le/.test(t) && !/SUPPOSÉ/.test(t) && !await p.$("input[name='kta-coupe-fond']"), t);
+  verif("couches en panne : lu sans ouvrir un onglet, à l'ouverture comme aux Réglages", /n'ont pas toutes été reçues/.test(await texte(p, FENETRE + " .kta-coupe-etat")) && await vu(p, FENETRE + " .kta-coupe-etat") &&
+    (await p.$$(FENETRE + " [data-onglet]")).length === 4 && (await onglet(p, "reglages"), await vu(p, FENETRE + " .kta-coupe-etat")), await texte(p, FENETRE + " .kta-coupe-etat"));
   await fermerVue(p);
   const essais = s.etat.couches.length;
   await voir(p, ACCUEIL);
   verif("même ligne revue : le relief ne repart pas, les couches sont redemandées", s.etat.ign.length === 1 && s.etat.couches.length > essais && await vu(p, FENETRE));
   await fermerVue(p);
-  verif("bande : recherche proposée à la place des couches", /pas été cherchés/.test(await texte(p, ACCUEIL)) && /geoservices\.brgm\.fr/.test(await texte(p, ACCUEIL)), await texte(p, ACCUEIL));
+  verif("bande : recherche proposée à la place des couches", /pas été cherchés/.test(await texte(p, ACCUEIL)) && /au BRGM un cercle de \d km/.test(await texte(p, ACCUEIL)) &&
+    /geoservices\.brgm\.fr/.test(await detail(p, ACCUEIL + " .kta-coupe-manques")), await texte(p, ACCUEIL));
 
   await p.click(ACCUEIL + " [data-coupe='chercher']");
   await chercheFinie(p, "KtaSousSolCarte");
@@ -464,10 +535,17 @@ async function accueil(navig, fermer) {
   });
   verif("grossissement des hauteurs : la valeur écrite est celle du dessin", Math.abs(gros.mesure / gros.dit - 1) < 0.02 && /hauteurs (grossies|réduites) [\d,]+ fois|même échelle/.test(gros.texte), gros);
   await capture(p, "a4-coupe");
+  await onglet(p, "infos");
   await p.click(FENETRE + " .kta-coupe-liste summary");
   await p.waitForTimeout(200);
   await capture(p, "a5-liste");
-  await p.evaluate(function () { document.querySelector(".kta-coupe-vue").scrollIntoView({ block: "center" }); });
+  verif("liste ouverte : elle défile chez elle, le dessin ne bouge pas", await p.evaluate(function () {
+    const c = document.querySelector(".kta-coupe-racine [data-panneau='infos']"), z = document.querySelector(".kta-coupe-vue"), y = z.getBoundingClientRect().top;
+    c.scrollTop = 200;
+    return c.scrollTop > 100 && z.getBoundingClientRect().top === y;
+  }));
+  await onglet(p, "lecture");
+  await clavierOnglets(p);
   const z = await p.evaluate(function () { const r = document.querySelector(".kta-coupe-vue").getBoundingClientRect(); return { x: r.left, y: r.top, l: r.width, h: r.height }; });
   const lu1 = await texte(p, ".kta-coupe-lecture");
   await p.mouse.move(z.x + z.l * 0.8, z.y + z.h / 2);
@@ -480,7 +558,8 @@ async function accueil(navig, fermer) {
     (await p.getAttribute(".kta-coupe-vue", "aria-valuetext")).indexOf(await texte(p, ".kta-coupe-lecture")) === 0);
   const img = await image(p, "a6-image");
   verif("image : PNG, date dans le nom", img.type === "image/png" && /^MyKTAMap_Coupe_\d{4}-\d\d-\d\d\.png$/.test(img.nom) && img.l === 2000 && img.h > 1000, { nom: img.nom, l: img.l, h: img.h });
-  await p.evaluate(function () { document.querySelector(".kta-coupe-racine .kta-coupe-liste .kta-soussol-ligne").click(); });
+  await onglet(p, "infos");
+  await p.click(FENETRE + " .kta-coupe-liste .kta-soussol-ligne");
   await p.waitForTimeout(500);
   verif("un forage de la liste : lu dans la coupe, entouré sur la carte ; sa fiche s'ouvre d'un bouton", await vu(p, FENETRE + " .kta-coupe-objet") && await vu(p, ".kta-coupe-anneau") && !await vu(p, ".kta-popup-point"));
   await geste(p, FENETRE, "fiche");
@@ -599,8 +678,18 @@ async function geologie(navig, fermer) {
   verif("réserve : SUPPOSÉ, ce qui n'y paraît pas, solidité", /SUPPOSÉ/.test(t) && /faille/.test(t) && /fontis/.test(t) && /solidité/.test(t));
   await capture(p, "c1-couches");
   let q = await passe(p, "ATEW");
+  await onglet(p, "couches");
   await p.mouse.click(q.x, q.y);
   await p.waitForTimeout(200);
+  verif("onglet Couches : la solidité d'abord, le dessin en vue, la formation touchée allumée dans la légende", await p.evaluate(function (x) {
+    const r = x.q.i, v = window.KtaCoupeVue.etat(), c = document.querySelector(x.f + " [data-panneau='couches']"), a = Array.from(c.querySelectorAll(".kta-coupe-touchee"));
+    return v.onglet === "couches" && /jamais/i.test(c.firstElementChild.textContent) && /solidité/.test(c.firstElementChild.textContent) &&
+      document.querySelector(".kta-coupe-vue").getClientRects().length > 0 && a.length === 1 && Number(a[0].getAttribute("data-rang")) === v.choix.f.rangs[r];
+  }, { q: q, f: FENETRE }), await texte(p, FENETRE + " .kta-coupe-touchee"));
+  await capture(p, "c2-legende");
+  await p.click(FENETRE + " [data-onglet-vers='infos']");
+  verif("« Lire la suite » : la réserve entière, dans Infos", await vu(p, FENETRE + " .kta-coupe-reserve") && /fontis/.test(await texte(p, FENETRE + " .kta-coupe-reserve")));
+  await onglet(p, "lecture");
   t = await texte(p, PASSE);
   verif("couche touchée : profondeurs, formation, texte du forage, échappé", /Calcaire de Saint-Ouen/.test(t) && t.indexOf("<b>gras</b>") >= 0 && /De 3 m à/.test(t) && !await p.evaluate(function (x) { return document.querySelector(x).querySelector("p.kta-tx-muted b"); }, PASSE), t);
   await capture(p, "c2-passe");
@@ -610,12 +699,12 @@ async function geologie(navig, fermer) {
   await p.keyboard.press("ArrowUp");
   verif("clavier : haut et bas changent de couche, dite au lecteur d'écran", new RegExp("couche " + (q.i + 1) + " sur " + q.n).test(await texte(p, PASSE)) &&
     /Calcaire de Saint-Ouen, De 3 m/.test(await p.getAttribute(FENETRE + " .kta-coupe-vue", "aria-valuetext")), await p.getAttribute(FENETRE + " .kta-coupe-vue", "aria-valuetext"));
-  // Fond touché loin de toute colonne.
+  // Fond touché hors de portée de toute colonne (12 px).
   const vide = await p.evaluate(function () {
     const v = window.KtaCoupeVue.etat(), g = v.geo, c = document.querySelector(".kta-coupe-vue").getBoundingClientRect(), xs = g.dessines.map(function (f) { return g.x(f.d); });
     for (const u of v.D.fond) {
       const x = g.x(u.d), k = u.c.findIndex(function (e, i) { return i > 1 && e && g.y(e.b) - g.y(e.t) > 8 && g.y(e.b) < g.bas; });
-      if (k > 0 && xs.every(function (y) { return Math.abs(y - x) > 20; })) return { x: c.left + x, y: c.top + (g.y(u.c[k].t) + g.y(u.c[k].b)) / 2, k: k };
+      if (k > 0 && xs.every(function (y) { return Math.abs(y - x) > 15; })) return { x: c.left + x, y: c.top + (g.y(u.c[k].t) + g.y(u.c[k].b)) / 2, k: k };
     }
     return null;
   });
@@ -646,13 +735,16 @@ async function geologie(navig, fermer) {
     });
   };
   const e1 = await encre();
+  await onglet(p, "reglages");
   await p.uncheck(FENETRE + " input[name='kta-coupe-fond']");
   await p.waitForTimeout(150);
   t = await texte(p, FENETRE);
   verif("interrupteur : le fond s'efface, la réserve et la légende suivent, les colonnes restent", await encre() !== e1 && !/SUPPOSÉ|Terrain sans couleur/.test(t) && /on ne les connaît pas/.test(t) && /Calcaire grossier/.test(t), t);
   await capture(p, "c5-sans-fond");
+  await onglet(p, "lecture");
   const sans = await image(p, "c6-image-sans");
   verif("image : la même que l'écran, avec ou sans couches supposées", avec.url !== sans.url && avec.h > sans.h, [avec.h, sans.h]);
+  await onglet(p, "reglages");
   await p.check(FENETRE + " input[name='kta-coupe-fond']");
   await fermerVue(p);
   verif("bande : dit que rien ne repart", /rien ne repart/.test(await texte(p, ACCUEIL)));
@@ -728,19 +820,19 @@ const ensembleVu = function (p, bande) {
     const boite = function (e) { const r = e && e.getClientRects().length ? e.getBoundingClientRect() : null; return r && { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }; };
     const centre = function (e) { const r = boite(e); return r && { x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2 }; };
     const carte = boite(window.__carte.getContainer()), racine = boite(document.querySelector(".kta-coupe-racine")), cadre = boite(document.querySelector(b));
-    const v = window.KtaCoupeVue.etat(), corps = document.querySelector(".kta-coupe-corps"), touchables = [], caches = [];
+    const v = window.KtaCoupeVue.etat(), corps = document.querySelector(".kta-coupe-corps"), bloc = document.querySelector(".kta-coupe-racine [data-panneau]:not([hidden])"), touchables = [], caches = [];
     // Repères des objets de la coupe : ceux qu'un vrai doigt atteint.
     document.querySelectorAll(".kta-soussol-pt").forEach(function (e) {
       const c = centre(e);
       if (!c || c.x < carte.x0 + 55 || c.x > carte.x1 - 55 || c.y < carte.y0 + 55 || c.y > carte.y1) return;
       const s = document.elementFromPoint(c.x, c.y);
-      if (Array.from(document.querySelectorAll(".kta-coupe-poignee")).some(function (q) { const w = centre(q); return Math.hypot(w.x - c.x, w.y - c.y) < 24; })) return;
+      if (Array.from(document.querySelectorAll(".kta-coupe-poignee")).some(function (q) { const w = centre(q); return Math.max(Math.abs(w.x - c.x), Math.abs(w.y - c.y)) < 24; })) return;
       (s && e.contains(s) ? touchables : caches).push({ x: c.x, y: c.y, seul: !e.querySelector(".kta-soussol-groupe"), titre: e.title, dessus: s && String(s.className.baseVal || s.className || s.tagName).slice(0, 60) });
     });
     return { carte: carte, racine: racine, cadre: cadre, forme: window.KtaSousSolCoupe.etat().forme, ouverte: window.KtaSousSolCoupe.etat().ouverte,
       anneau: centre(document.querySelector(".kta-coupe-anneau")), suiveur: centre(document.querySelector(".kta-coupe-suiveur")),
       touchables: touchables, caches: caches, objet: v && v.objet ? { c: v.objet.c, id: v.objet.id } : null, passe: v && v.choix && v.choix.i, corps: !!corps && corps.getClientRects().length > 0,
-      haut: corps ? corps.scrollTop : 0, centre: String(window.__carte.getCenter()) + window.__carte.getZoom(), n: Object.assign({}, window.__n) };
+      haut: bloc ? bloc.scrollTop : 0, onglet: v && v.onglet, centre: String(window.__carte.getCenter()) + window.__carte.getZoom(), n: Object.assign({}, window.__n) };
   }, bande);
 };
 // Où la carte doit montrer cet objet, d'après sa position et rien d'autre.
@@ -817,7 +909,9 @@ async function ensemble(navig, fermer) {
     // Poignée, position suivie, POI du plan passent devant (décision produit) : pas les repères eux-mêmes.
     e.caches = e.caches.filter(function (x) { return /kta-soussol/.test(x.dessus); });
     verif("leurs repères sous un vrai doigt, aucun sous un autre", e.touchables.length > 2 && !e.caches.length, { touchables: e.touchables.length, caches: e.caches });
-    verif("sans recherche : une note le dit, et propose de chercher", /pas encore cherchés ici/.test(await texte(p, FENETRE)) && await vu(p, FENETRE + " [data-coupe='chercher']"));
+    verif("sans recherche : une note le dit, et propose de chercher ; l'onglet Réglages en porte le nombre", /pas encore cherchés ici/.test(await texte(p, FENETRE)) && /\d/.test(await texte(p, FENETRE + " [data-onglet='reglages']")) &&
+      (await onglet(p, "reglages"), await vu(p, FENETRE + " [data-coupe='chercher']")));
+    await onglet(p, "lecture");
     verif("date et crédit du BRGM avec ces forages", /BRGM/.test(await p.evaluate(function (a) {
       return (a ? document.querySelector(".kta-osm-home-footer") : document.querySelector("#map .leaflet-control-attribution")).textContent;
     }, ou === "accueil")));
@@ -894,7 +988,8 @@ async function ensemble(navig, fermer) {
     verif("agrandie : la coupe prend l'écran, même forage, la carte n'est pas remesurée", f.forme === "plein" && f.racine.x1 - f.racine.x0 > cas[1] - 2 && f.racine.y1 - f.racine.y0 > cas[2] * (ou === "accueil" ? 0.98 : 0.6) &&
       memeObjet(f.objet, q.o) && f.passe === e.passe && f.n.mesures === mesures && await vu(p, FENETRE + " [data-coupe='reduire']"), f);
     await capture(p, "e-" + ou + "-" + cas[1] + "-2plein");
-    await p.evaluate(function () { document.querySelector(".kta-coupe-corps").scrollTop = 40; });
+    await onglet(p, "couches");
+    await p.evaluate(function (x) { document.querySelector(x).scrollTop = 40; }, PANNEAU);
     const defile = (await ensembleVu(p, bande)).haut;
     await geste(p, FENETRE, "carte");
     f = await ensembleVu(p, bande);
@@ -911,7 +1006,7 @@ async function ensemble(navig, fermer) {
     await capture(p, "e-" + ou + "-" + cas[1] + "-3carte");
     await geste(p, FENETRE, "retour");
     f = await ensembleVu(p, bande);
-    verif("retour : la coupe telle qu'on l'a laissée (plein écran, forage, couche, défilement)", f.forme === "plein" && f.corps && memeObjet(f.objet, q.o) && f.passe === e.passe && Math.abs(f.haut - defile) < 2, [f.forme, f.objet, f.passe, f.haut, defile]);
+    verif("retour : la coupe telle qu'on l'a laissée (plein écran, forage, couche, onglet, défilement)", f.forme === "plein" && f.corps && f.onglet === "couches" && memeObjet(f.objet, q.o) && f.passe === e.passe && Math.abs(f.haut - defile) < 2, [f.forme, f.objet, f.passe, f.haut, defile]);
     await p.keyboard.press("Escape");
     await p.waitForTimeout(250);
     f = await ensembleVu(p, bande);
@@ -919,8 +1014,10 @@ async function ensemble(navig, fermer) {
     verif("aucune requête depuis l'ouverture : toucher, agrandir, carte, retour", s.n() === n, s.n() - n);
 
     // Recherche autour de la ligne : carrières, cavités, mouvements sur la ligne du sol.
+    await onglet(p, "reglages");
     await p.click(FENETRE + " [data-coupe='chercher']");
     await chercheFinie(p, ou === "accueil" ? "KtaSousSolCarte" : "KtaSousSolPlan");
+    verif("recherche finie : onglet resté ouvert", (await ensembleVu(p, bande)).onglet === "reglages");
     n = s.n();
     f = await ensembleVu(p, bande);
     const voulus = await attendusAuSol(p, 100);
@@ -940,11 +1037,10 @@ async function ensemble(navig, fermer) {
     verif("légende : place au sol seulement, profondeur non connue ; plus de note", /place au sol seulement, profondeur non connue/.test(t) && !/pas encore cherchés/.test(t) && /mouvements de terrain : BRGM, reçus le/.test(t), t);
     g = await groupes(p);
     verif("recherche et coupe : aucun repère en double sur la carte", !g.doubles && g.dessus === (await coupe(p)).forages + tot(c), g.doubles);
-    await p.evaluate(function () { document.querySelector(".kta-coupe-corps").scrollTop = 0; });
     q = await cible(p, "sol", 0);
     await CLIC(p, q);
     f = await ensembleVu(p, bande);
-    verif("point au sol touché : lu, sans profondeur, entouré sur la carte", memeObjet(f.objet, q.o) && /sa profondeur n'est pas connue/.test(await texte(p, FENETRE + " .kta-coupe-passe")) && loin(f.anneau, await surCarte(p, bande, q.o)) < 2, [f.objet, q.o]);
+    verif("point au sol touché : lu, sans profondeur, entouré sur la carte ; l'onglet Lecture s'ouvre", f.onglet === "lecture" && await vu(p, FENETRE + " .kta-coupe-passe") && memeObjet(f.objet, q.o) && /sa profondeur n'est pas connue/.test(await texte(p, FENETRE + " .kta-coupe-passe")) && loin(f.anneau, await surCarte(p, bande, q.o)) < 2, [f.objet, q.o]);
     const dite = await texte(p, ".kta-coupe-lecture");
     verif("point au sol choisi : la phrase du repère ne nomme pas un forage voisin", /sol à/.test(dite) && !/forage/.test(dite), dite);
     await capture(p, "e-" + ou + "-" + cas[1] + "-4sol");
@@ -1007,17 +1103,34 @@ async function ensemble(navig, fermer) {
   await poser(p, ACCUEIL, [0.05, 0.6], [0.95, 0.35]);
   s.etat.reponse.panne = "ms:MVT_LOCALISE";
   await voir(p, ACCUEIL);
+  await onglet(p, "reglages");
+  s.etat.reponse.retard = 900;
   await p.click(FENETRE + " [data-coupe='chercher']");
+  await p.waitForTimeout(350);
+  await onglet(p, "infos");
+  const barre = await etatAttente(p);
+  verif("recherche depuis la coupe : barre d'avancement visible quel que soit l'onglet, dessin en vue", !!barre && /sur 4/.test(barre.texte) && await vu(p, FENETRE + " .kta-coupe-vue"), barre);
+  await capture(p, "e-attente");
   await chercheFinie(p, "KtaSousSolCarte");
-  const t = await texte(p, FENETRE + " .kta-coupe-manques");
-  verif("une couche en panne : nommée, et de quoi redemander", /n'a pas répondu pour : Mouvements de terrain/.test(t) && await vu(p, FENETRE + " [data-coupe='chercher']"), t);
+  s.etat.reponse.retard = 0;
+  await onglet(p, "lecture");
+  const t = await texte(p, FENETRE + " .kta-coupe-etat");
+  verif("une couche en panne : nommée sans ouvrir un onglet, et de quoi redemander", /n'a pas répondu pour : Mouvements de terrain/.test(t) && await vu(p, FENETRE + " .kta-coupe-etat") && await etatAttente(p) === null &&
+    (await onglet(p, "reglages"), await vu(p, FENETRE + " [data-coupe='chercher']")), t);
+  await capture(p, "e-panne");
+  await s.ctx.setOffline(true);
+  await p.waitForTimeout(400);
+  await onglet(p, "lecture");
+  verif("hors ligne, la coupe ouverte : dit sans ouvrir un onglet", /hors ligne/i.test(await texte(p, FENETRE + " .kta-coupe-etat")) && await vu(p, FENETRE + " .kta-coupe-etat"), await texte(p, FENETRE + " .kta-coupe-etat"));
+  await s.ctx.setOffline(false);
+  await p.waitForTimeout(400);
   // Ligne à cheval sur la zone cherchée.
   await geste(p, FENETRE, "refaire");
   await p.evaluate(function () { const c = window.__carte, z = c.getCenter(); c.setView([z.lat, z.lng + 0.022], 15, { animate: false }); });
   await p.waitForTimeout(300);
   await poser(p, ACCUEIL, [0.05, 0.6], [0.95, 0.35]);
   await voir(p, ACCUEIL);
-  verif("ligne hors de la zone cherchée : dit, et propose d'y chercher", /sort de la zone cherchée/.test(await texte(p, FENETRE + " .kta-coupe-manques")) && await vu(p, FENETRE + " [data-coupe='chercher']"), await texte(p, FENETRE + " .kta-coupe-manques"));
+  verif("ligne hors de la zone cherchée : dit, et propose d'y chercher", /sort de la zone cherchée/.test(await texte(p, FENETRE + " .kta-coupe-manques")) && (await onglet(p, "reglages"), true) && await vu(p, FENETRE + " [data-coupe='chercher']"), await texte(p, FENETRE + " .kta-coupe-manques"));
   await fermer(s);
   // Urgence déclenchée la coupe agrandie : l'outil se ferme de lui-même, l'écran lui revient tout entier.
   console.log("— E : urgence pendant la coupe agrandie —");
@@ -1241,9 +1354,10 @@ async function plan(navig, fermer) {
   verif("point choisi montré sur le plan, modifiable", rep && await p.evaluate(function (x) {
     const l = window.KtaSousSolPlan.ouvert() && window.getPlanPointSol(), a = window.APP_CONFIG;
     return Math.hypot(l.fx * a.imageWidth - x.lng, (1 - l.fy) * a.imageHeight - x.lat) < 25;
-  }, pt.ll) && /Changer le point/.test(await texte(p, PLAN)), rep);
+  }, pt.ll) && /Changer le point/.test(await p.getAttribute(PLAN + " [data-coupe='point']", "aria-label")), rep);
   await capture(p, "p2-pret");
-  verif("choisir le point n'envoie rien, la bande dit qu'il partira arrondi", s.etat.ign.length === 1 && /le point choisi, arrondis/.test(await texte(p, PLAN)), await texte(p, PLAN));
+  verif("choisir le point n'envoie rien, la bande dit qu'il partira arrondi", s.etat.ign.length === 1 && /les deux bouts et le point, arrondis/.test(await texte(p, PLAN)) &&
+    /le point choisi, arrondis à une dizaine de mètres/.test(await detail(p, PLAN)), await texte(p, PLAN));
   await voir(p, PLAN);
   const ligne = s.etat.ign.filter(function (u) { return /elevationLine/.test(u); }), sol = s.etat.ign.filter(function (u) { return !/elevationLine/.test(u); });
   verif("« Voir la coupe » : le relief déjà reçu ne repart pas, une requête pour le point, arrondie", ligne.length === 1 && sol.length === 1 &&
@@ -1289,7 +1403,7 @@ async function plan(navig, fermer) {
   verif("rien dans les groupes du plan ; le point est une préférence de l'appareil", await groupes() === avant && pref.p && pref.p.fx > 0 && pref.p.fx < 1 && !pref.cles.length, pref);
   await geste(p, PLAN, "refaire");
   await poser(p, PLAN, [0.1, 0.3], [0.9, 0.7]);
-  verif("nouvelle ligne : le point est retenu, pas redemandé", /placées d'après le point choisi/.test(await texte(p, PLAN)));
+  verif("nouvelle ligne : le point est retenu, pas redemandé", /placées d'après le point choisi/.test(await p.getAttribute(PLAN + " [data-coupe='point']", "aria-label")));
   s.etat.reponse.point = "panne";
   await geste(p, PLAN, "point");
   await toucher(p, [0.2, 0.6]);
@@ -1303,7 +1417,7 @@ async function plan(navig, fermer) {
   verif("calage modifié : la ligne reste sur l'image, son relief est à redemander", (await coupe(p)).phase === "pret" && !/rien ne repart/.test(await texte(p, PLAN)), await texte(p, PLAN));
   verif("couches demandées depuis le plan : la zone arrondie à 2 km, jamais la ligne ; dit avant", s.etat.couches.length > 0 && s.etat.couches.every(function (u) {
     return new URL(u).searchParams.get("bbox").split(",").every(function (x) { return Math.abs(x / 0.02 - Math.round(x / 0.02)) < 1e-6; });
-  }) && /élargie et arrondie à 2 km, jamais la ligne/.test(await texte(p, PLAN)), [s.etat.couches[0], await texte(p, PLAN)]);
+  }) && /la zone arrondie, jamais la ligne/.test(await texte(p, PLAN)) && /élargie et arrondie à 2 km, jamais la ligne/.test(await detail(p, PLAN)), [s.etat.couches[0], await texte(p, PLAN)]);
   s.etat.reponse.couches = "panne";
   await p.evaluate(function () { window.KtaSousSol.oublierCouches(); });
   await voir(p, PLAN);
@@ -1335,7 +1449,7 @@ async function plan(navig, fermer) {
   await p.fill("#kta-prof-modal .kta-prof-val", "-12");
   await p.click("#kta-prof-ok");
   await p.waitForTimeout(400);
-  verif("saisie : la bande la relit, le point déjà choisi sert", /placées d'après le point choisi/.test(await texte(p, PLAN)), await texte(p, PLAN));
+  verif("saisie : la bande la relit, le point déjà choisi sert", /placées d'après le point choisi/.test(await p.getAttribute(PLAN + " [data-coupe='point']", "aria-label")), await texte(p, PLAN));
   await capture(p, "p5-un-niveau");
   await voir(p, PLAN);
   t = await texte(p, FENETRE);
@@ -1400,15 +1514,16 @@ async function ecrans(navig, fermer) {
       verif("bande : entière, touchable, lisible", !m.hors.length && !m.petits.length && !c.length, { m: m, c: c });
       const g = await p.evaluate(function (b) {
         const boite = function (x) { return document.querySelector(x).getBoundingClientRect(); };
-        const r = boite(b), v = boite(b + " [data-coupe='voir']"), av = boite(b + " .kta-soussol-avert"), x = boite(b + " .kta-panneau-close"), k = boite(".kta-coupe-poignee");
-        return { voir: [v.height, v.top - r.top, av.top - v.bottom], croix: [r.right - x.right, x.top - r.top], poignee: [k.width, k.height], part: r.height / window.innerHeight };
+        const r = boite(b), v = boite(b + " [data-coupe='voir']"), en = boite(b + " .kta-soussol-envoi u"), x = boite(b + " .kta-panneau-close"), k = boite(".kta-coupe-poignee");
+        return { voir: [v.height, v.top - r.top, r.bottom - Math.max(v.bottom, en.bottom)], croix: [r.right - x.right, x.top - r.top], poignee: [k.width, k.height], part: r.height / window.innerHeight };
       }, bande);
-      verif("« Voir la coupe » en vue sans défiler, 44 px ; croix en haut à droite ; poignées de 44 px", g.voir[0] >= 43.5 && g.voir[1] >= 0 && g.voir[2] >= -1 &&
+      verif("« Voir la coupe » et ce qui partira en vue sans défiler, 44 px ; croix en haut à droite ; poignées de 44 px", g.voir[0] >= 43.5 && g.voir[1] >= 0 && g.voir[2] >= -1 &&
         g.croix[0] < 24 && g.croix[1] < 24 && Math.min.apply(null, g.poignee) >= 43.5 && g.part < 0.52, g);
       await voir(p, bande);
       await capture(p, nom + "-2coupe");
       const m2 = await p.evaluate(MESURE, FENETRE), c2 = await p.evaluate(CONTRASTE, FENETRE + " *");
       verif("fenêtre : entière, touchable, lisible", !m2.hors.length && !m2.petits.length && !c2.length, { m: m2, c: c2 });
+      await ongletsLus(p, nom);
       const f = await p.evaluate(function (x) {
         const boite = function (q) { return document.querySelector(x + " " + q).getBoundingClientRect(); };
         const v = boite(".kta-coupe-vue"), cr = boite(".kta-panneau-close"), l = boite(".kta-coupe-lecture");

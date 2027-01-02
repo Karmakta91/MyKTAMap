@@ -21,7 +21,8 @@ ou de l'endroit affiché, **sans avoir de plan calé, ni même de plan**.
    son poids affiché et sa suppression.
 4. **Une case par usage** dans Configuration : « Fonds de carte » et « Outil Sous-sol », l'IGN servant aux deux. Celle
    du Sous-sol est **allumée d'office** (décision du 26/12/2026, qui remplace la question avant le premier envoi) :
-   rien ne part sans une recherche ou une altitude demandée, et ce qui part, à qui, se lit avant de toucher le bouton.
+   rien ne part sans une recherche ou une altitude demandée, et ce qui part, à qui, se lit avant de toucher le bouton :
+   deux lignes (qui reçoit, quoi, jamais l'endroit exact, le poids s'il est gros), et « Détail » pour le texte entier (02/01/2027).
    Décochée = aucune requête, l'outil le dit et ne montre que les zones gardées ; le refus n'est jamais réécrasé.
    Incognito = aucune requête.
 5. **Ouvert à tous** (décision du 27/12/2026, CSP posée sur les trois sites). Une constante, `js/sousSolDonnees.js >
@@ -78,6 +79,9 @@ Décisions des 27, 28 et 29/12/2026 :
    forage entouré, puis « Revenir à la coupe » telle qu'on l'a laissée. Aucune requête de plus.
 9. **Carrières, cavités et mouvements de terrain** (29/12/2026) : leur icône sur la ligne du sol, jamais en profondeur puisque le BRGM ne la
    donne pas, et c'est écrit. Ils viennent d'une recherche ; sans elle, ou si elle ne couvre pas la ligne, une note le dit.
+10. **Dessin fixe et quatre onglets** (02/01/2027, remplace la longue page) : Lecture (le curseur et les actions), Couches (légende, précédée de ce
+   qu'il ne faut pas en conclure sur la solidité), Réglages, Infos. Une panne, une coupure ou une attente se lit au-dessus des onglets. Même
+   organisation sur tablette et ordinateur : presque tout y tient sans défiler.
 
 Choix de réalisation : bouts arrondis à 4 décimales partout (~10 m), accueil compris ; ligne de 50 m à 10 km (le diamètre de la plus grande zone), bornée et dite ; un
 forage hors des deux bouts n'est pas montré ; un forage bien plus profond que le reste est coupé par une flèche ; l'épaisseur
@@ -85,7 +89,7 @@ s'arrête au plafond de la galerie (son sol plus la hauteur du niveau).
 
 ### Bloc de terrain
 
-Décisions du 31/12/2026, sur maquette validée. But : comprendre le réseau sous le relief, pas repérer des creux.
+Décisions du 31/12/2026 et du 02/01/2027, sur maquettes validées. But : comprendre le réseau sous le relief, pas repérer des creux.
 
 1. **« Voir en 3D » dans la coupe**, sur un plan calé dont les profondeurs sont saisies et le point choisi ; sinon une phrase dit ce qui manque.
 2. **Relief ombré d'office**, photo aérienne en option. Au départ (01/01/2027, après essai) : bloc entier, 35 % de transparence, hauteurs ×2, et c'est
@@ -95,7 +99,8 @@ Décisions du 31/12/2026, sur maquette validée. But : comprendre le réseau sou
 4. **Niveaux posés à plat, à la profondeur saisie**, et c'est écrit sur la scène.
 5. **Forages en colonnes**, avec leurs vraies couches. Jamais de couche supposée en volume : elle passerait pour vraie.
    Du côté ouvert, seulement ceux à l'écart choisi de la tranche montrée ; tous côté terrain, et tous quand le bloc est fermé.
-6. **La coupe 2D reste sous le bloc**, repliable.
+6. **La scène ne change pas de taille quand on règle** : trois onglets de hauteur fixe dessous, Coupe A → B (ouvert d'office), Apparence, Infos ; un
+   chevron les replie. « Ouvrir à la coupe » est une case, montrée seulement quand la coupe est déplacée : au bloc entier, elle n'avait pas d'effet.
 7. **Un seul relief** pour le bloc et la coupe ; le rectangle envoyé est celui du mode plan, élargi et arrondi.
 
 Écartés : carte d'épaisseur en couleurs, détection automatique de creux, entrées du plan sur le bloc (leur altitude n'est pas connue, un niveau à plat les poserait

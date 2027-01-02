@@ -8,14 +8,16 @@
 //   couche ou point touché, légende, réserves, liste, image à enregistrer.
 // Expose window.KtaCoupeVue : montrer(cadre, D, o), forme(changer, geste), choisir(o), perimer(oui), fermer(), btn(geste, html, classe, off),
 //   textes(D, o) → { T, fond } (de quoi redessiner cette coupe ailleurs : sousSolBloc.js), nomFormation(rang), etat().
+// Le dessin ne défile pas : sous lui, l'état (attente, pannes) puis quatre onglets, Lecture, Couches, Réglages, Infos, qui défilent chacun chez eux.
 //   D = { L, profil, forages, points, niveaux, fond, exclus } (sousSolCoupeCalcul.js, sousSolCouches.js ; un forage décrit : sousSolCoupeDessin.js).
 //   o = { ecart, multi, plan, notes [texte], cherche (les forages ont été reçus et sont montrés), relief ("lidar" | "rge"), dateIgn, dateBrgm, dateSol, HTML déjà
-//   sûr : bloc (la vue en 3D), reglages (calques, écart, ce qu'une recherche apporterait), galeries, avert ; auSol [texte] : les manques de la recherche, pour
-//   l'image ; surRepere(d), surChoix(objet | null, poser) }.
+//   sûr : bloc { bouton, note, infos } (la vue en 3D), etat, puces, ecarts, manques (ce qu'une recherche apporterait), galeries, point, avert ; pannes [texte] :
+//   celles des `notes` que `etat` dit déjà ; nbManques ; recu (date) ; auSol [texte] : les manques de la recherche, pour l'image ; surRepere(d),
+//   surChoix(objet | null, poser) }.
 // UN SEUL nœud pour toutes les formes (à côté de la carte, plein écran, carte entière) : changer de forme pose une classe (sousSolCoupe.js),
 //   rien n'est refait, donc ni le forage lu, ni la couche, ni le défilement ne se perdent. `montrer` rappelé refait le contenu et les garde aussi.
-// ⚠️ contrat (décision produit) : la réserve est toujours là, à l'écran comme sur l'image, et la source du relief se lit à côté du
-//   trait du sol comme au pied ; au LiDAR HD, elle dit qu'il ne voit que la surface. Fond montré, elle dit SUPPOSÉ, et
+// ⚠️ contrat (décision produit) : l'avertissement est sous le titre ; la réserve est courte avec la légende, entière dans Infos et sur l'image ;
+//   la source du relief se lit à côté du trait du sol comme au pied ; au LiDAR HD, elle dit qu'il ne voit que la surface. Fond montré, elle dit SUPPOSÉ, et
 //   qu'une faille, un fontis ou une carrière entre deux forages n'y paraît pas ; le grossissement affiché est celui du dessin fait.
 // 🔒 L'image ne porte ni nom de plan ni coordonnées ; sur un plan, la coupe dit quand même ce qu'elle montre.
 // 🩸 Le repère et le cadre de ce qui est choisi sont posés par-dessus le canvas : les suivre ne redessine rien.
@@ -28,9 +30,10 @@
   if (!F || !C || !D || !G) return;
 
   const LISTE_MAX = 60;         // forages et points listés, les plus proches de la ligne
+  const ONGLETS = ["lecture", "couches", "reglages", "infos"];
   const TOUCHER = 12;           // px : un forage à cette distance du repère est lu
 
-  // Coupe montrée : { racine, D, T, o, liste, geo, d, choix, dabord, taille, haut, fin }. `choix` = { f, i } passe d'un forage décrit, { f }
+  // Coupe montrée : { racine, D, T, o, liste, geo, d, choix, dabord, taille, onglet, hauts (défilement de chaque onglet), fin }. `choix` = { f, i } passe d'un forage décrit, { f }
   // forage sans couches, { p } point au sol, { k, a, b } formation supposée, ou null.
   let _vue = null;
   let _montrerFond = true;      // couches supposées montrées : retenu tant que la page est ouverte
@@ -134,31 +137,53 @@
   function _icone(geste, ico, cle) {
     return '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small" data-coupe="' + geste + '" title="' + esc(_t(cle)) + '" aria-label="' + esc(_t(cle)) + '">' + F.ico(ico) + "</button>";
   }
-  function _html(c, T, o, liste) {
-    return '<div class="kta-soussol-tete kta-coupe-tete"><span class="kta-soussol-titre">' + F.ico("m-sol-relief") + " <span>" + esc(T.titre) + "</span></span>" +
-        _icone("carte", "map", "carteEntiere") + _icone("agrandir", "maximize", "agrandir") + _icone("reduire", "panels-top-left", "reduire") +
-        '<button type="button" class="kta-panneau-close" data-coupe="quitter" aria-label="' + esc(_t("fermer")) + '">✕</button></div>' +
+  function _html(c, T, o, liste, onglet) {
+    return F.tete("m-sol-relief", T.titre, o.avert, _icone("carte", "map", "carteEntiere") + _icone("agrandir", "maximize", "agrandir") + _icone("reduire", "panels-top-left", "reduire") +
+        '<button type="button" class="kta-panneau-close" data-coupe="quitter" aria-label="' + esc(_t("fermer")) + '">✕</button>') +
       '<p class="kta-coupe-perimee kta-tx-warn" role="status" hidden>' + esc(_t("perimee")) + "</p>" +
-      '<div class="kta-coupe-corps">' + _corps(c, T, o, liste) + "</div>" +
-      '<div class="kta-coupe-retour"><span class="kta-coupe-nom"></span>' + btn("retour", F.ico("m-sol-relief") + " " + esc(_t("retour")), "kta-btn-primary") + "</div>" + o.avert;
+      '<div class="kta-coupe-corps">' + _vueHtml(c) + '<div class="kta-coupe-cote"><div class="kta-coupe-etat" role="status">' + o.etat + "</div>" +
+        F.onglets("kta-coupe", _t("titreAB"), [
+          { id: "lecture", html: _lectureHtml(c, o) },
+          { id: "couches", html: _couchesHtml(c, T) },
+          { id: "reglages", html: _reglagesHtml(c, o), nb: o.nbManques },
+          { id: "infos", html: _infosHtml(c, T, o, liste), nb: _notesInfos(T, o).length }
+        ].map(function (x) { return Object.assign(x, { texte: _t("onglet." + x.id) }); }), onglet) + "</div></div>" +
+      '<div class="kta-coupe-retour"><span class="kta-coupe-nom"></span>' + btn("retour", F.ico("m-sol-relief") + " " + esc(_t("retour")), "kta-btn-primary") + "</div>";
   }
-  function _corps(c, T, o, liste) {
+  function _vueHtml(c) {
     return '<div class="kta-coupe-vue" role="slider" tabindex="0" aria-label="' + esc(_t("repere")) + '" aria-valuemin="0" aria-valuemax="' + Math.round(c.L) +
-        '"><canvas aria-hidden="true"></canvas><i class="kta-coupe-curseur"><b hidden></b></i><i class="kta-coupe-marque" hidden></i></div>' +
-      '<p class="kta-coupe-lecture" aria-live="polite"></p>' +
-      (c.forages.length || c.points.length || c.fond ? '<div class="kta-coupe-passe" role="status"></div>' : "") + o.bloc + o.reglages +
-      '<p class="kta-coupe-reserve">' + esc(_reserve(c, o)) + "</p>" +
+        '"><canvas aria-hidden="true"></canvas><i class="kta-coupe-curseur"><b hidden></b></i><i class="kta-coupe-marque" hidden></i></div>';
+  }
+  // Le repère, ce qui est touché, puis ce qu'on fait de la coupe.
+  function _lectureHtml(c, o) {
+    return '<p class="kta-coupe-lecture" aria-live="polite"></p>' +
+      (c.forages.length || c.points.length || c.fond ? '<div class="kta-coupe-passe" role="status"></div>' : "") +
+      '<div class="kta-coupe-actions">' + o.bloc.bouton +
+        '<button type="button" class="kta-btn ' + (o.bloc.bouton ? "kta-btn-ghost" : "kta-btn-primary") + '" data-coupe="image" title="' + esc(_t("image")) + '" aria-label="' + esc(_t("image")) + '">' +
+        F.ico("save") + " " + esc(_t("imageCourt")) + "</button>" + btn("refaire", esc(_t("refaire")), "kta-btn-ghost") + "</div>" + o.bloc.note + o.galeries;
+  }
+  // Ce qu'il ne faut pas faire dire au dessin, avant la légende : en dessous, une longue légende le cacherait.
+  function _solidite(c) { return _t(_fondVu(c) ? "solidite.couches" : "solidite.sans"); }
+  function _couchesHtml(c, T) {
+    return '<p class="kta-coupe-solidite"><span>' + esc(_solidite(c)) + '</span> <button type="button" data-onglet-vers="infos">' + esc(_t("lireSuite")) + "</button></p>" +
+      '<div class="kta-coupe-legendes">' + _legendesHtml(T) + "</div>";
+  }
+  function _reglagesHtml(c, o) {
+    return o.puces + o.ecarts +
       (c.fond ? '<label class="kta-coupe-fond-choix"><input type="checkbox" name="kta-coupe-fond"' + (_montrerFond ? " checked" : "") + "><span>" +
-        esc(_t("fond")) + '<small class="kta-tx-muted">' + esc(_t("fondAide")) + "</small></span></label>" : "") +
-      '<div class="kta-coupe-legendes">' + _legendesHtml(T) + "</div>" + T.notes.map(function (x) { return F.ligneMessage(x); }).join("") + o.galeries +
-      '<div class="kta-coupe-actions">' + btn("image", F.ico("save") + " " + esc(_t("image")), "kta-btn-primary") + btn("refaire", esc(_t("refaire")), "kta-btn-ghost") + "</div>" +
+        esc(_t("fond")) + '<small class="kta-tx-muted">' + esc(_t("fondAide")) + "</small></span></label>" : "") + o.manques + o.point;
+  }
+  function _notesInfos(T, o) { return T.notes.filter(function (x) { return o.pannes.indexOf(x) < 0; }); }
+  function _infosHtml(c, T, o, liste) {
+    return (o.recu ? F.ligneMessage(o.recu, "kta-soussol-date") : "") + _notesInfos(T, o).map(function (x) { return F.ligneMessage(x); }).join("") +
+      '<p class="kta-coupe-reserve">' + esc(_reserve(c, o)) + "</p>" + o.bloc.infos +
       (o.plan ? '<p class="kta-soussol-aide">' + esc(_t("imagePlan")) + "</p>" : "") + _listeHtml(c, liste) +
       '<p class="kta-soussol-source">' + T.sources.map(esc).join("<br>") + " (" + window.KtaFondsCarte.LIEN_LICENCE_OUVERTE + ")</p>";
   }
   function _cleCouche(r) { return '<i class="kta-coupe-cle" data-jeton="couche" style="background:var(--kta-couche-' + (r + 1) + ')"></i>'; }
   function _legendesHtml(T) {
     return (T.formations.length ? '<p class="kta-coupe-sous-titre">' + esc(_t("leg.formations")) + '</p><ul class="kta-coupe-legende kta-coupe-formations">' +
-      T.formations.map(function (x) { return "<li>" + _cleCouche(x.rang) + "<span>" + esc(x.texte) + "</span></li>"; }).join("") + "</ul>" : "") +
+      T.formations.map(function (x) { return '<li data-rang="' + x.rang + '">' + _cleCouche(x.rang) + "<span>" + esc(x.texte) + "</span></li>"; }).join("") + "</ul>" : "") +
       '<ul class="kta-coupe-legende">' + T.legende.map(function (x) {
         const auSol = ["carrieres", "mouvements", "cavites"].indexOf(x.jeton) >= 0;
         return "<li><i class=" + (auSol ? '"kta-soussol-forme" data-c="' : '"kta-coupe-cle" data-jeton="') + x.jeton + '"></i><span>' + esc(x.texte) + "</span></li>";
@@ -197,6 +222,9 @@
   function _direChoix(v) {
     const e = v.racine.querySelector(".kta-coupe-passe"), q = _objet(v.choix);
     if (e) e.innerHTML = _choixHtml(v);
+    // La légende montre la formation touchée.
+    const rang = !v.choix ? null : q ? (q.passes ? q.rangs[v.choix.i] : null) : v.choix.k;
+    v.racine.querySelectorAll(".kta-coupe-formations li").forEach(function (li) { li.classList.toggle("kta-coupe-touchee", rang !== null && Number(li.getAttribute("data-rang")) === rang); });
     v.racine.querySelector(".kta-coupe-nom").innerHTML = q ? '<i class="kta-soussol-forme" data-c="' + q.o.c + '"></i> ' + esc(F.nomDe(q.o))
       : esc(v.T.titre + " · " + _m(v.D.L));
   }
@@ -206,6 +234,7 @@
     const meme = a === choix || (a && choix && _objet(a) === q && a.i === choix.i && a.k === choix.k);
     if (!meme) {
       v.choix = choix;
+      if (choix && v.onglet !== "couches") _ouvrir(v, "lecture");       // ce qu'on touche se lit tout de suite, ou s'allume dans la légende
       _direChoix(v);
       if (q) {
         v.d = q.d;
@@ -247,7 +276,7 @@
   }
   // Le même élément d'un contenu refait : le clavier y reste.
   function _cle(e) {
-    return ["data-coupe", "data-passe", "data-c", "data-i"].map(function (a) { return e.hasAttribute(a) ? "[" + a + '="' + e.getAttribute(a) + '"]' : ""; }).join("") ||
+    return ["data-coupe", "data-passe", "data-c", "data-i", "data-onglet", "data-panneau"].map(function (a) { return e.hasAttribute(a) ? "[" + a + '="' + e.getAttribute(a) + '"]' : ""; }).join("") ||
       (e.name ? '[name="' + e.name + '"]' + (e.type === "radio" ? '[value="' + e.value + '"]' : "") : e.className === "kta-coupe-vue" ? ".kta-coupe-vue" : "");
   }
   // Le choix d'avant, retrouvé dans des forages et des points refaits.
@@ -265,10 +294,10 @@
     v.choix = _retrouver(c, v.choix);
     v.dabord = _objet(v.choix);
     v.liste = c.forages.concat(c.points).sort(function (a, b) { return a.e - b.e; }).slice(0, LISTE_MAX);
-    r.innerHTML = _html(c, v.T, o, v.liste);
+    r.innerHTML = _html(c, v.T, o, v.liste, v.onglet);
     if (r.parentNode !== cadre) { cadre.textContent = ""; cadre.appendChild(r); }
     if (details && details.open && r.querySelector("details")) r.querySelector("details").open = true;
-    r.querySelector(".kta-coupe-corps").scrollTop = v.haut;
+    _rendreHaut(v);
     _direChoix(v);
     _dessiner(v);
     if (v.obs) { v.obs.disconnect(); v.obs.observe(r.querySelector(".kta-coupe-vue")); }
@@ -277,7 +306,7 @@
     if (choisi && !v.choix) o.surChoix(null, false);
   }
   function _creer(d) {
-    const v = _vue = { racine: document.createElement("div"), geo: null, d: d, choix: null, dabord: null, taille: "", haut: 0, tenu: null, obs: null, fin: null };
+    const v = _vue = { racine: document.createElement("div"), geo: null, d: d, choix: null, dabord: null, taille: "", onglet: ONGLETS[0], hauts: {}, tenu: null, obs: null, fin: null };
     v.racine.className = "kta-coupe-racine";
     v.racine.setAttribute("role", "region");
     v.racine.setAttribute("aria-label", _t("titreAB"));
@@ -296,13 +325,20 @@
     _placerRepere(v);
   }
   // 🩸 Un élément caché oublie son défilement : retenu avant de le cacher.
-  function _garderHaut(v) { const c = v.racine.querySelector(".kta-coupe-corps"); if (c.clientHeight) v.haut = c.scrollTop; }
+  function _panneau(v) { return v.racine.querySelector('[data-panneau="' + v.onglet + '"]'); }
+  function _garderHaut(v) { const c = _panneau(v); if (c.clientHeight) v.hauts[v.onglet] = c.scrollTop; }
+  function _rendreHaut(v) { _panneau(v).scrollTop = v.hauts[v.onglet] || 0; }
+  function _ouvrir(v, id) {
+    if (v.onglet === id) return;
+    v.onglet = id;
+    F.ouvrirOnglet(v.racine, id, v.hauts);
+  }
   // Autour d'un changement de forme (la classe est posée par `changer`) : défilement rendu, clavier sur le bouton du retour.
   function forme(changer, geste) {
     const v = _vue, dedans = v.racine.contains(document.activeElement);
     _garderHaut(v);
     changer();
-    v.racine.querySelector(".kta-coupe-corps").scrollTop = v.haut;
+    _rendreHaut(v);
     const b = dedans && v.racine.querySelector('[data-coupe="' + geste + '"]');
     if (b) b.focus({ preventScroll: true });
     _dessiner(v);
@@ -315,7 +351,8 @@
     return true;
   }
   function _montrerObjet(v, q) {
-    v.haut = v.racine.querySelector(".kta-coupe-corps").scrollTop = 0;      // le dessin d'abord
+    _ouvrir(v, "lecture");
+    v.hauts.lecture = _panneau(v).scrollTop = 0;
     _choisir(v, q.o.c !== "forages" ? { p: q } : q.passes ? { f: q, i: v.choix && v.choix.f === q ? v.choix.i : 0 } : { f: q }, true);
   }
   // La ligne bouge : ce qui est montré n'est plus sa coupe, et c'est dit dessus.
@@ -331,6 +368,7 @@
     if (v.choix && v.choix.k !== undefined) v.choix = null;
     v.racine.querySelector(".kta-coupe-legendes").innerHTML = _legendesHtml(v.T);
     v.racine.querySelector(".kta-coupe-reserve").textContent = _reserve(v.D, v.o);
+    v.racine.querySelector(".kta-coupe-solidite span").textContent = _solidite(v.D);
     _direChoix(v);
     _peindre(v);
     _placerRepere(v);
@@ -414,6 +452,7 @@
       const choix = _toucher(v, x, y);
       if (choix || debut) _choisir(v, choix || _fondSous(v, x, y), false);
     };
+    F.brancherOnglets(r, function (id) { _ouvrir(v, id); });
     const zoneDe = function (e) { return e.target.closest(".kta-coupe-vue"); };
     sur("pointerdown", function (e) { const z = zoneDe(e); if (z) { v.tenu = e.pointerId; viser(e, z, true); } });
     sur("pointermove", function (e) { const z = zoneDe(e); if (z && (e.pointerId === v.tenu || (v.tenu === null && e.pointerType === "mouse"))) viser(e, z); });
@@ -467,6 +506,6 @@
     montrer: montrer, forme: forme, choisir: choisir, perimer: perimer, fermer: fermer, btn: btn, nomFormation: nomFormation,
     textes: function (c, o) { return { T: _textes(c, o), fond: _fondVu(c) }; },
     // Lecture pour le harnais : jamais une voie d'écriture.
-    etat: function () { return _vue ? { D: _vue.D, T: _vue.T, d: _vue.d, choix: _vue.choix, objet: _objet(_vue.choix) && _objet(_vue.choix).o, fond: _fondVu(_vue.D), geo: _vue.geo, grossissement: _vue.geo ? _vue.geo.ech.grossissement : null } : null; }
+    etat: function () { return _vue ? { D: _vue.D, T: _vue.T, d: _vue.d, choix: _vue.choix, objet: _objet(_vue.choix) && _objet(_vue.choix).o, fond: _fondVu(_vue.D), geo: _vue.geo, onglet: _vue.onglet, grossissement: _vue.geo ? _vue.geo.ech.grossissement : null } : null; }
   };
 })();

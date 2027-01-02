@@ -358,7 +358,7 @@
 
   // ── Bande ──────────
   function bouton() {
-    return '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small" data-g="coupe">' + F.ico("m-sol-relief") + " " + esc(_t("titre")) + "</button>";
+    return '<button type="button" class="kta-btn kta-btn-ghost" data-g="coupe" title="' + esc(_t("titre")) + '" aria-label="' + esc(_t("titre")) + '">' + F.ico("m-sol-relief") + " " + esc(_t("bouton")) + "</button>";
   }
   // Où en sont les galeries d'un plan → { texte, geste?, bouton?, ok?, manque? } | null (carte de l'accueil).
   function _etatGaleries() {
@@ -374,36 +374,42 @@
     return g ? '<div class="kta-coupe-galeries"><span>' + esc(g.texte) + "</span>" +
       (g.geste ? V.btn(g.geste, esc(g.bouton), "kta-btn-ghost kta-btn-small") : "") + "</div>" : "";
   }
+  // Point déjà choisi : le changer est un geste rare, son bouton dit le reste à qui le lit ou le survole.
+  function _pointHtml(g) {
+    return '<button type="button" class="kta-btn kta-btn-ghost" data-coupe="point" title="' + esc(g.texte) + '" aria-label="' + esc(g.bouton + ". " + g.texte) + '">' + esc(_t("gal.point")) + "</button>";
+  }
   function _cle(g) {
     return [g.a.lat, g.a.lon, g.b.lat, g.b.lon].map(function (v) { return v.toFixed(4); }).join();
   }
   // Ce qui part, ou pourquoi rien ne peut partir.
   function _envoiHtml(bloque, dejaVue, g) {
-    if (!bloque) return '<div class="kta-tx-muted kta-soussol-envoi">' + esc(dejaVue ? _t("envoiFait")
-      : _t(g && g.ok ? "envoiPoint" : "envoi", S.DOMAINES) + " " + _t(_h.plan ? "envoiCouchesPlan" : "envoiCouches", S.DOMAINES)) + "</div>";
+    if (!bloque) return dejaVue ? '<div class="kta-tx-muted kta-soussol-envoi">' + esc(_t("envoiFait")) + "</div>"
+      : F.envoi(_t(!_h.plan ? "envoiCourt" : g && g.ok ? "envoiCourtPoint" : "envoiCourtPlan"),
+        [_t(g && g.ok ? "envoiPoint" : "envoi", S.DOMAINES), _t(_h.plan ? "envoiCouchesPlan" : "envoiCouches", S.DOMAINES)]);
     return F.ligneMessage(F.texteErreur(bloque)) +
       (bloque === "coupe" ? V.btn("rallumer", esc(F.t("soussol.btn.rallumer")), "kta-btn-primary kta-btn-small") : "");
   }
   // Ce que seule une recherche apporte (carrières, cavités, mouvements ; les forages aussi si leurs couches manquent) et ce qui en
-  // manque → { textes, html : le même, avec de quoi chercher }.
+  // manque → { textes, pannes (celles des textes qui disent un échec), nb, html : les manques, avec de quoi chercher }.
   function _recherche() {
     const res = _h.res(), c = _couchesIci(), l = [], erreur = _h.erreur();
-    if (_h.attente()) return { textes: [], html: _h.progression() };
+    if (_h.attente()) return { textes: [], pannes: [], nb: 0, html: "" };
     const forages = !c || !!c.erreur, noms = function (cle) {
       return S.COUCHES.filter(function (x) { return (forages || x.id !== "forages") && (res.couches[x.id] || {})[cle]; }).map(function (x) { return F.t("soussol.couche." + x.id); }).join(", ");
     };
-    const couverte = _couverte(res), pannes = res ? noms("erreur") : "", coupees = res ? noms("tronque") : "";
-    if (erreur) l.push(F.texteErreur(erreur));
+    const couverte = _couverte(res), pannes = res ? noms("erreur") : "", coupees = res ? noms("tronque") : "", echecs = [];
+    if (erreur) echecs.push(F.texteErreur(erreur));
     if (!res) l.push(_t("sol.sansRecherche")); else if (!couverte) l.push(_t("sol.horsZone"));
     if (forages && c && !couverte) l.push(_t(res ? "horsZone" : "sansRecherche"));
-    if (pannes) l.push(_t("sol.panne", { couches: pannes }));
+    if (pannes) echecs.push(_t("sol.panne", { couches: pannes }));
     if (coupees) l.push(_t("sol.tronque", { couches: coupees }));
     if (res && F.cavitesMuettes(res)) l.push(F.cavitesMuettes(res));
     // Déjà cherché, et la même recherche ne couvrirait pas mieux (ligne en marge d'un plan) : la refaire ne sert à rien.
     const z = _zoneLigne(), utile = !S.raison() && (!res || (couverte ? !!pannes : _couverte({ zone: z })));
-    return { textes: l, html: !l.length ? "" : '<div class="kta-coupe-galeries kta-coupe-manques"><span>' + l.map(function (x) { return esc(x); }).join("<br>") +
-      (utile ? '<br><span class="kta-tx-muted">' + esc(_h.envoi(z)) + "</span>" : "") + "</span>" +
-      (utile ? V.btn("chercher", F.ico("search") + " " + esc(_t("chercher")), "kta-btn-ghost kta-btn-small") : "") + "</div>" };
+    const envoi = utile ? _h.envoi(z) : null;
+    const tout = echecs.concat(l);
+    return { textes: tout, pannes: echecs, nb: l.length, html: !tout.length ? "" : '<div class="kta-coupe-galeries kta-coupe-manques"><span>' + tout.map(function (x) { return esc(x); }).join("<br>") + "</span>" +
+      (utile ? V.btn("chercher", F.ico("search") + " " + esc(_t("chercher")), "kta-btn-ghost kta-btn-small") + F.envoi(envoi.court, envoi.entier) : "") + "</div>" };
   }
   function _ecartHtml() {
     return '<div class="kta-soussol-rayons" role="radiogroup" aria-label="' + esc(_t("ecart")) + '"><span>' + esc(_t("ecart")) + "</span>" +
@@ -432,24 +438,25 @@
     const c = _couchesIci(), dejaVue = !!_profil && _profil.cle === _cle(_gps()) && !!c && !c.erreur && (!g || !g.ok || (_solConnu() && !_sol.erreur));
     const bloque = dejaVue ? null : S.raison();
     return '<div><b class="kta-coupe-longueur">' + esc(_t("ligne", { m: _m(long) })) + "</b>" +
-        (!_ctrl && (res || c) ? " · " + esc(_t("compte", { n: F.nb(_proches().forages.length), m: _m(_ecart) })) : "") + "</div>" +
+        (!_ctrl && (res || c) ? " · " + esc(_t("compte", { n: F.nb(_proches().forages.length), m: _m(_ecart) })) +
+          (_resRecu() ? ' <span class="kta-soussol-date">· ' + esc(F.dateRecue(res, !!_h.garde())) + "</span>" : "") : "") + "</div>" +
       (court ? F.ligneMessage(_t("tropCourte", { m: _m(C.LONG_MIN) })) : "") +
-      (_ctrl ? F.progression(_t("attente"), _part(), _etapes()) : "") +
+      (_ctrl ? F.progression(_t("attente"), _part(), _etapes()) : "") + _ecartHtml() +
       '<div class="kta-coupe-actions">' + V.btn("voir", F.ico("m-sol-relief") + " " + esc(_t("voir")), "kta-btn-primary", court || !!bloque || !!_ctrl) +
-        V.btn("refaire", esc(_t("refaire")), "kta-btn-ghost") + "</div>" +
-      _envoiHtml(bloque, dejaVue, g) +
-      _ecartHtml() + _galeriesHtml(g) + (c && c.erreur ? _recherche().html : "");
+        V.btn("refaire", esc(_t("refaire")), "kta-btn-ghost") + (g && g.ok ? _pointHtml(g) : "") + "</div>" +
+      _envoiHtml(bloque, dejaVue, g) + (g && g.ok ? "" : _galeriesHtml(g)) + (c && c.erreur ? _recherche().html : "");
   }
-  function _avertHtml() { const res = _h.res(); return F.ligneAvertissement(F.reussie(res) ? res : null, !!_h.garde(), false); }
+  function _resRecu() { const res = _h.res(); return F.reussie(res) ? res : null; }
+  function _avertHtml() { return F.ligneAvertissement(_resRecu(), !!_h.garde()); }
   // Remplit la bande de la carte : la coupe si elle est ouverte, sinon la ligne à préparer.
   function remplir(bande) {
     _poserForme();
     if (_ouverte) { _montrer(bande); return; }
-    bande.innerHTML = '<div class="kta-soussol-tete"><span class="kta-soussol-titre">' + F.ico("m-sol-relief") + " <span>" + esc(_t("titre")) + "</span></span>" +
-      F.boutonReplier(_h.replie()) + '<button type="button" class="kta-panneau-close" data-coupe="fermer" aria-label="' + esc(_t("fermer")) + '">✕</button></div>' +
+    bande.innerHTML = F.tete("m-sol-relief", _t("titre"), _avertHtml(),
+      F.boutonReplier(_h.replie()) + '<button type="button" class="kta-panneau-close" data-coupe="fermer" aria-label="' + esc(_t("fermer")) + '">✕</button>') +
       '<div class="kta-soussol-messages kta-coupe-messages" role="status">' + (_phase === "pret" ? (_message ? F.ligneMessage(_message) : "")
         : '<div class="kta-coupe-consigne">' + esc(_t("poser" + _phase)) + "</div>") + "</div>" +
-      (_phase === "pret" ? _corpsPret() : _phase === "point" ? V.btn("annulerPoint", esc(_t("annuler")), "kta-btn-ghost kta-btn-small") : "") + _avertHtml();
+      (_phase === "pret" ? _corpsPret() : _phase === "point" ? V.btn("annulerPoint", esc(_t("annuler")), "kta-btn-ghost kta-btn-small") : "");
   }
   function _surBande(e) {
     const b = e.target.closest("[data-coupe]");
@@ -599,17 +606,27 @@
       return e ? { n: x.points.filter(function (p) { return p.o.c === id; }).length, tronque: e.tronque, erreur: e.erreur } : null;
     }, res || attente ? null : ["forages"]) + "</div>";
   }
+  // Entre le dessin et les onglets, sans rien ouvrir : la recherche en cours, sinon ce qui a échoué et pourquoi rien ne peut partir.
+  // `attend` : il reste quelque chose à demander ; sans cela, être hors ligne n'empêche rien.
+  function _etatHtml(pannes, attend) {
+    if (_h.attente()) return _h.progression();
+    const bloque = S.raison(), l = pannes.concat(bloque && (attend || pannes.length) && pannes.indexOf(F.texteErreur(bloque)) < 0 ? F.texteErreur(bloque) : []);
+    return l.map(function (x) { return F.ligneMessage(x); }).join("");
+  }
   // La coupe à l'écran → { D, o } (sousSolCoupeVue.js).
   function _contenu() {
     const x = _calcul(), plan = _h.plan, res = _h.res(), c = _couchesIci(), coches = _h.coches(), gal = _etatGaleries(), r = _recherche();
     const sol = !!gal && !!gal.ok && _solConnu(), notes = _notesCouches(x.K);
     if (sol && _sol.z === null) notes.push(_sol.erreur ? _t("gal.solErreur") + " " + F.texteErreur(_sol.erreur) : _t("gal.solInconnu"));
+    const bloc = B.panneau(_hoteBloc()), pannes = r.pannes.concat(c && c.erreur ? notes[0] : [], sol && _sol.erreur ? notes[notes.length - 1] : []);
     return { D: { L: x.L, profil: x.profil, forages: coches.forages ? x.forages : [], points: x.points.filter(function (p) { return coches[p.o.c]; }),
       niveaux: sol && _sol.z !== null ? _niveaux(x) : [], fond: x.K.fond, exclus: x.K.exclus }, o: {
       ecart: _ecart, multi: !!plan && plan.multi(), plan: !!plan, notes: notes, auSol: r.textes, cherche: coches.forages && (!!res || (!!c && !c.erreur)),
       relief: _profil.source, dateIgn: _profil.date, dateBrgm: c && c.forages.length ? c.date : res ? res.date : "", dateSol: res ? res.date : "",
-      reglages: _pucesHtml(x) + r.html + _ecartHtml(), galeries: gal && !gal.ok ? _galeriesHtml(gal) : "", avert: _avertHtml(),
-      bloc: B.panneauHtml(_hoteBloc()), surRepere: _surRepere, surChoix: _surChoix
+      etat: _etatHtml(pannes, r.nb > 0 || bloc.attend), pannes: pannes, nbManques: r.nb, recu: _resRecu() ? F.dateRecue(res, !!_h.garde()) : "",
+      puces: _pucesHtml(x), ecarts: _ecartHtml(), manques: r.html, galeries: gal && !gal.ok ? _galeriesHtml(gal) : "", point: gal && gal.ok ? _galeriesHtml(gal) : "", avert: _avertHtml(),
+      // Ce qui manque au bloc est déjà demandé par les galeries, ou ne s'applique pas à la carte de l'accueil : dit dans Infos.
+      bloc: { bouton: bloc.bouton, note: gal && !(gal.ok || bloc.bouton) ? "" : plan ? bloc.note : "", infos: bloc.bouton || (gal && gal.ok) ? "" : bloc.note }, surRepere: _surRepere, surChoix: _surChoix
     } };
   }
   function _montrer(bande) { const x = _contenu(); V.montrer(bande, x.D, x.o); }

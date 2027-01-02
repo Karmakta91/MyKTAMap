@@ -183,6 +183,15 @@ async function parTuile(page) {
   await attendre(page, function () { return !!document.querySelector("#ktaSousSolBande .kta-soussol-viser"); }, 5000);
   await page.waitForTimeout(400);
 }
+// « Détail » d'une ligne d'envoi : le texte entier, lu dans sa fenêtre, refermée par sa croix.
+async function detail(p, sel) {
+  await p.click(sel + " [data-soussol-envoi]");
+  await p.waitForTimeout(250);
+  const t = await texte(p, "#kta-soussol-envoi");
+  await p.click("#kta-soussol-envoi .kta-panneau-close");
+  await p.waitForTimeout(150);
+  return t;
+}
 // Loupe de la bande : ville, point GPS, zones gardées.
 async function parLoupe(page) {
   await page.click(BANDE + " .kta-soussol-tete [data-g='chercher']");
@@ -296,11 +305,11 @@ async function envoiEtResultats(navig, fermer) {
   await parTuile(p);
   await parLoupe(p);
   await capture(p, "s2-recherche");
-  const dit = await texte(p, FENETRE);
-  verif("fenêtre ouverte : deux domaines et ce qui part, au-dessus du bouton, zéro requête", s.n() === 0 && await vu(p, FENETRE + " .kta-soussol-envoi") &&
-    [/geoservices\.brgm\.fr/, /data\.geopf\.fr/].every(function (r) { return r.test(dit); }) && await p.evaluate(function () {
+  const dit = await texte(p, FENETRE + " .kta-soussol-envoi"), tout = await detail(p, FENETRE);
+  verif("fenêtre ouverte : ce qui part et à qui, au-dessus du bouton, les deux domaines sous « Détail », zéro requête", s.n() === 0 && await vu(p, FENETRE + " .kta-soussol-envoi") &&
+    /BRGM/.test(dit) && /IGN/.test(dit) && [/geoservices\.brgm\.fr/, /data\.geopf\.fr/, /arrondie/].every(function (r) { return r.test(tout); }) && await p.evaluate(function () {
     return document.querySelector("#kta-sous-sol-recherche .kta-soussol-envoi").getBoundingClientRect().bottom <= document.querySelector("[data-r='chercher']").getBoundingClientRect().top;
-  }), { n: s.n(), dit: dit });
+  }), { n: s.n(), dit: dit, tout: tout });
   await p.evaluate(function () { const c = document.getElementById("loaderSousSolCb"); c.checked = false; c.dispatchEvent(new Event("change", { bubbles: true })); });
   await chercher(p, "Orléans");
   await attendre(p, function () { return !!document.getElementById("kta-soussol-bloque"); }, 5000);
@@ -326,7 +335,8 @@ async function envoiEtResultats(navig, fermer) {
   });
   verif("points regroupés, aucun perdu", total === TOTAL, total);
   const av0 = await texte(p, ".kta-soussol-avert");
-  verif("avertissement visible sur les résultats, avec la date", await vu(p, ".kta-soussol-avert") && /^\s*\d\d\/\d\d \d\d:\d\d · Indicatif, incomplet/.test(av0), av0);
+  verif("avertissement sous le titre, date de réception dans la bande", await vu(p, ".kta-soussol-nom .kta-soussol-avert") && /^\s*Indicatif, incomplet · En savoir plus/.test(av0) &&
+    /^Reçu le \d\d\/\d\d \d\d:\d\d$/.test(await texte(p, BANDE + " .kta-soussol-date")) && await vu(p, BANDE + " .kta-soussol-date"), av0);
   verif("crédit BRGM et IGN avec leur licence au pied de la carte", /BRGM.*IGN.*Licence Ouverte 2\.0/.test(await texte(p, "#ktaOsmHomeAttr")), await texte(p, "#ktaOsmHomeAttr"));
   await capture(p, "s3-resultats");
   await p.click(".kta-soussol-avert");
@@ -404,8 +414,8 @@ async function envoiEtResultats(navig, fermer) {
   const ign6 = s.etat.ign.length;
   await chercher(p, "46.5, 2.5");
   await fini(p);
-  verif("zone vide : dite, avertissement en entier à l'écran, point GPS sans requête IGN", /Aucun point/.test(await texte(p, ".kta-soussol-messages")) &&
-    /aucun point ne veut pas dire aucun danger/.test(await texte(p, ".kta-soussol-avert")) && s.etat.ign.length === ign6, await texte(p, ".kta-soussol-avert"));
+  verif("zone vide : dite, avertissement en entier à l'écran, point GPS sans requête IGN", /Aucun point.*aucun point ne veut pas dire aucun danger/s.test(await texte(p, ".kta-soussol-messages")) &&
+    await vu(p, ".kta-soussol-messages") && s.etat.ign.length === ign6, await texte(p, ".kta-soussol-messages"));
   await capture(p, "s6-vide");
   s.etat.reponse = { retard: 1500 };
   await chercher(p, "46.5, 2.5", 1);
@@ -424,9 +434,9 @@ async function envoiEtResultats(navig, fermer) {
   await fini(p);
   await p.click(BANDE + " [data-g='garder']");
   await attendre(p, function () { return !!window.KtaSousSolCarte.etat().garde; }, 5000);
-  verif("zone gardée : bouton éteint, date du relevé dans l'avertissement", await p.evaluate(function () {
+  verif("zone gardée : bouton éteint, date du relevé dans la bande", await p.evaluate(function () {
     return document.querySelector("[data-g='garder']").disabled;
-  }) && /^\s*Gardée le \d\d\/\d\d · /.test(await texte(p, ".kta-soussol-avert")), await texte(p, ".kta-soussol-avert"));
+  }) && /^Gardée le \d\d\/\d\d$/.test(await texte(p, ".kta-soussol-date")), await texte(p, ".kta-soussol-date"));
   await p.click(BANDE + " [data-g='fermer']");
   verif("fermer : bande retirée, page rendue", !await vu(p, ".kta-soussol-bande") &&
     !await p.evaluate(function () { return document.body.classList.contains("kta-osm-home-fs-lock"); }));
@@ -449,7 +459,7 @@ async function envoiEtResultats(navig, fermer) {
   await p.waitForTimeout(600);
   e = await lireEtat(p);
   verif("zone relue hors ligne : points, avertissement et date, zéro requête", e.res.objets.length === TOTAL && e.marqueurs > 0 &&
-    /^\s*Gardée le/.test(await texte(p, ".kta-soussol-avert")) && s.n() === n8, { n: e.res.objets.length, m: e.marqueurs });
+    /^Gardée le/.test(await texte(p, ".kta-soussol-date")) && s.n() === n8, { n: e.res.objets.length, m: e.marqueurs });
   await capture(p, "s8-relue");
   await p.click(BANDE + " [data-g='chercher']");
   await p.click("[data-suppr]");
@@ -512,8 +522,9 @@ async function coupuresEtTransparence(navig, fermer) {
   verif("message clair, sans parler de panne", /connect-src/.test(await texte(p, ".kta-soussol-messages")), await texte(p, ".kta-soussol-messages"));
   // Rien n'a été reçu : une date de réception ou un crédit BRGM laisserait croire le contraire.
   verif("rien de reçu : ni date, ni crédit BRGM, ni zone à garder", await p.evaluate(function (b) {
-    const bande = document.querySelector(b), garder = bande.querySelector('[data-g="garder"]');
-    return !/\d\d\/\d\d|Reçues/i.test(bande.textContent + bande.querySelector(".kta-soussol-avert").getAttribute("aria-label")) && window.KtaSousSolCarte.creditHtml() === "" && !!garder && garder.disabled;
+    const bande = document.querySelector(b);
+    return !/\d\d\/\d\d|Reçues/i.test(bande.textContent + bande.querySelector(".kta-soussol-avert").getAttribute("aria-label")) && window.KtaSousSolCarte.creditHtml() === "" &&
+      !bande.querySelector('[data-g="garder"], .kta-soussol-date');
   }, BANDE), await texte(p, BANDE));
   await capture(p, "s10-csp");
   await fermer(s);
@@ -607,7 +618,7 @@ async function icone(navig, fermer) {
         return !document.querySelector(".kta-soussol-vise") && c.top >= m.top && c.bottom <= m.bottom && c.left >= m.left && c.right <= m.right;
       }), g.carte);
     verif(nom + " : avertissement court, " + (t[0] === "320" ? "deux lignes au plus" : "une ligne") + ", 44 px, libellé entier", g.lignes <= (t[0] === "320" ? 2 : 1) && g.h >= 44 &&
-      /^\d\d\/\d\d \d\d:\d\d · Indicatif, incomplet · En savoir plus$/.test(g.texte) && /aucun point ne veut pas dire aucun danger/.test(g.nom) && /\d{4}/.test(g.nom), g);
+      /^Indicatif, incomplet · En savoir plus$/.test(g.texte) && /aucun point ne veut pas dire aucun danger/.test(g.nom) && /\d{4}/.test(g.nom), g);
     await capture(p, nom + "-resultats");
     await p.click(BANDE + " [data-g='replier']");
     await p.waitForTimeout(500);
@@ -787,7 +798,7 @@ async function avecPlanCale(navig, fermer) {
   };
   const c0 = await cercle();
   verif("bouton de la carte : bande prête, ni fenêtre ni requête, cercle entier au centre, ce qui part est écrit", s.n() === 0 && !await vu(p, FENETRE) &&
-    c0 && c0.entier && c0.dx < 3 && c0.dy < 3 && c0.v.rayonM === 1000 && /geoservices\.brgm\.fr/.test(await texte(p, BANDE)), c0);
+    c0 && c0.entier && c0.dx < 3 && c0.dy < 3 && c0.v.rayonM === 1000 && /Envoie au BRGM/.test(await texte(p, BANDE)), c0);
   await capture(p, "s12-prete");
   await p.mouse.move(600, 300);
   await p.mouse.down();

@@ -394,16 +394,85 @@
     return d.toLocaleDateString(_locale(), Object.assign({ day: "2-digit", month: "2-digit" }, annee)) +
       (heure ? " " + d.toLocaleTimeString(_locale(), { hour: "2-digit", minute: "2-digit" }) : "");
   }
-  // Toujours là. Une ligne courte ; le texte entier est dans la fenêtre qu'elle ouvre et dans son libellé accessible.
-  // ⚠️ `vide` (la recherche n'a trouvé aucun point) : la phrase entière à l'écran, sinon la carte se lit « rien dessous ».
-  function ligneAvertissement(res, garde, vide) {
+  // « Reçu le 27/12 11:57 », « Gardée le 27/12 » pour une zone gardée : l'âge de ce qui est affiché.
+  function dateRecue(res, garde) {
+    return garde ? _t("soussol.avert.gardee", { date: _jourCourt(res.date) }) : _t("soussol.etat.recu", { date: _jourCourt(res.date, true) });
+  }
+  // Sous le titre, toujours. Une ligne courte ; le texte entier est dans la fenêtre qu'elle ouvre et dans son libellé accessible.
+  // ⚠️ Une recherche sans aucun point dit la phrase entière dans ses messages (vide), sinon la carte se lit « rien dessous ».
+  function ligneAvertissement(res, garde) {
     const entier = (res ? _t(garde ? "soussol.avert.ligneGarde" : "soussol.avert.ligneDate", { date: _jour(res.date, true) }) + " " : "") +
       _t("soussol.avert.ligne");
-    const court = (!res ? "" : (garde ? _t("soussol.avert.gardee", { date: _jourCourt(res.date) }) : _jourCourt(res.date, true)) + " · ") +
-      _t("soussol.avert.court") + " · ";
     return '<button type="button" class="kta-soussol-avert" data-g="avert" aria-label="' + esc(entier + " " + _t("soussol.avert.lire")) + '">' +
-      _ico("triangle-alert") + " <span>" + esc(vide ? entier + " " : court) + "<u>" + esc(_t("soussol.avert.lire")) + "</u></span></button>";
+      _ico("triangle-alert") + " <span>" + esc(_t("soussol.avert.court") + " · ") + "<u>" + esc(_t("soussol.avert.lire")) + "</u></span></button>";
   }
+  // En-tête d'une bande ou de la coupe : titre, avertissement dessous, boutons à droite (HTML déjà sûr).
+  function tete(ico, titre, avert, boutons) {
+    return '<div class="kta-soussol-tete"><div class="kta-soussol-nom"><span class="kta-soussol-titre">' + _ico(ico) + " <span>" + esc(titre) + "</span></span>" +
+      avert + "</div>" + boutons + "</div>";
+  }
+  // Ce que la recherche a donné : date et messages, les boutons qui la relancent ou la gardent à côté.
+  function etatRecherche(res, garde, messages, boutons) {
+    return !res && !messages && !boutons ? "" : '<div class="kta-soussol-etat"><div class="kta-soussol-messages" role="status">' + (res ? ligneMessage(dateRecue(res, garde), "kta-soussol-date") : "") +
+      messages + "</div>" + boutons + "</div>";
+  }
+  function vide(cle) { return ligneMessage(_t(cle) + " " + _t("soussol.avert.ligne"), "kta-tx-muted"); }
+  // ── Onglets ──────────
+  // `l` = [{ id, texte, html, nb? }] ; `nb` : ce que cet onglet a à dire, compté sur son bouton. → HTML (boutons, puis panneaux).
+  function onglets(nom, titre, l, ouvert) {
+    return '<div class="kta-soussol-onglets" role="tablist" aria-label="' + esc(titre) + '">' + l.map(function (x) {
+      return '<button type="button" class="kta-soussol-onglet" role="tab" id="' + nom + "-onglet-" + x.id + '" data-onglet="' + x.id + '" aria-controls="' + nom + "-panneau-" + x.id +
+        '" aria-selected="' + (x.id === ouvert) + '" tabindex="' + (x.id === ouvert ? 0 : -1) + '">' + esc(x.texte) +
+        (x.nb ? ' <b title="' + esc(_t("soussol.onglet.nb", { n: _nb(x.nb) })) + '">' + _nb(x.nb) + "</b>" : "") + "</button>";
+    }).join("") + '</div><div class="kta-soussol-panneaux">' + l.map(function (x) {
+      return '<div class="kta-soussol-panneau" role="tabpanel" tabindex="0" id="' + nom + "-panneau-" + x.id + '" data-panneau="' + x.id + '" aria-labelledby="' + nom + "-onglet-" + x.id + '"' +
+        (x.id === ouvert ? "" : " hidden") + ">" + x.html + "</div>";
+    }).join("") + "</div>";
+  }
+  // 🩸 Caché, un panneau oublie son défilement : `hauts` = { id: px } le garde d'un onglet à l'autre.
+  function ouvrirOnglet(racine, id, hauts) {
+    racine.querySelectorAll("[data-onglet]").forEach(function (b) {
+      const ici = b.getAttribute("data-onglet") === id;
+      b.setAttribute("aria-selected", String(ici));
+      b.tabIndex = ici ? 0 : -1;
+    });
+    racine.querySelectorAll("[data-panneau]").forEach(function (e) {
+      const nom = e.getAttribute("data-panneau");
+      if (!e.hidden) hauts[nom] = e.scrollTop;
+      e.hidden = nom !== id;
+      if (!e.hidden) e.scrollTop = hauts[nom] || 0;
+    });
+  }
+  // Toucher, flèches, Début, Fin ; `data-onglet-vers` mène ailleurs depuis un texte. `sur(id)` ouvre l'onglet demandé.
+  function brancherOnglets(racine, sur) {
+    racine.addEventListener("click", function (e) {
+      const b = e.target.closest("[data-onglet], [data-onglet-vers]");
+      if (!b) return;
+      const vers = b.getAttribute("data-onglet-vers");
+      sur(vers || b.getAttribute("data-onglet"));
+      if (vers) racine.querySelector('[data-onglet="' + vers + '"]').focus({ preventScroll: true });
+    });
+    racine.addEventListener("keydown", function (e) {
+      const b = e.target.closest("[data-onglet]"), l = b ? Array.from(b.parentNode.children) : [], i = l.indexOf(b), n = l.length;
+      const j = !b ? undefined : { ArrowRight: (i + 1) % n, ArrowLeft: (i + n - 1) % n, Home: 0, End: n - 1 }[e.key];
+      if (j === undefined) return;
+      e.preventDefault();
+      sur(l[j].getAttribute("data-onglet"));
+      l[j].focus({ preventScroll: true });
+    });
+  }
+  // Ce qui part, dit en court avant le geste ; « Détail » le donne en entier (domaines, arrondis, poids), un paragraphe par texte.
+  // 🔒 La version courte suffit à décider : qui reçoit, quoi, ce qui n'est pas envoyé, le poids s'il est gros.
+  function envoi(court, entier) {
+    return '<button type="button" class="kta-soussol-envoi" aria-haspopup="dialog" data-soussol-envoi="' + esc([].concat(entier).join("\n")) + '"><span>' +
+      esc(court) + " <u>" + esc(_t("soussol.envoi.detail")) + "</u></span></button>";
+  }
+  // En capture : la bande et la fenêtre qui portent la ligne arrêtent leurs propres clics.
+  document.addEventListener("click", function (e) {
+    const b = e.target.closest && e.target.closest("[data-soussol-envoi]");
+    if (b) window.ktaFenetre({ id: "kta-soussol-envoi", titre: _t("soussol.envoi.titre"), icone: "info", largeur: 460, zIndex: "sous-modale", fondFerme: true,
+      corps: b.getAttribute("data-soussol-envoi").split("\n").map(function (x) { return "<p>" + esc(x) + "</p>"; }).join("") });
+  }, true);
   // Crédit des données affichées ; `ign` : une ville ou une altitude de l'IGN l'est aussi.
   function creditHtml(ign) {
     return '&copy; <a href="https://www.brgm.fr/" target="_blank" rel="noopener noreferrer">BRGM</a>' +
@@ -437,6 +506,14 @@
     reussie: reussie,
     bouton: bouton,
     ligneAvertissement: ligneAvertissement,
+    dateRecue: dateRecue,
+    tete: tete,
+    etatRecherche: etatRecherche,
+    vide: vide,
+    envoi: envoi,
+    onglets: onglets,
+    ouvrirOnglet: ouvrirOnglet,
+    brancherOnglets: brancherOnglets,
     creditHtml: creditHtml
   };
 })();
