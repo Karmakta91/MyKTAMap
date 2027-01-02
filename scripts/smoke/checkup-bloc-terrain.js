@@ -411,7 +411,7 @@ async function depart(navig, fermer) {
 async function bloc(navig, fermer) {
   console.log("— B : le bloc —");
   const s = await pretPourBloc(navig), p = s.page, avantBloc = s.etat.url.length, R = repere();
-  const court = await texte(p, ".kta-bloc-entree"), dit = await detail(p, ".kta-bloc-entree");
+  const court = await texte(p, COUPE + " [data-panneau='lecture']"), dit = await detail(p, COUPE + " [data-panneau='lecture']");
   verif("RIEN N'EST PARTI avant le geste, three.js pas chargé", s.wms().length === 0 && s.etat.three === 0, s.wms());
   verif("ce qui partira est écrit, court puis entier : à qui, quel rectangle, combien, jamais leur place exacte", /à l'IGN un secteur de .* sur .*, jamais la place exacte \(environ 4 Mo\)/.test(court) && /data\.geopf\.fr/.test(dit) && /rectangle de .* sur /.test(dit) && /arrondi à 2 km/.test(dit) && /jamais leur place exacte/.test(dit) && /4 Mo/.test(dit), [court, dit]);
   const memoire = await p.evaluate(function () { return JSON.stringify(Object.keys(localStorage).sort()) + (window.layerEditor ? window.layerEditor.getLayers().length : 0) + "/" + (window.editorPoints || []).length; });
@@ -478,7 +478,7 @@ async function bloc(navig, fermer) {
   await p.evaluate(function () { const x = document.querySelector(".kta-coupe-racine [data-coupe='quitter']"); if (x) x.click(); });
   await p.waitForTimeout(400);
   await voirCoupe(p, PLAN);
-  verif("coupe rouverte : « rien ne repart » est écrit sous le bouton", /rien ne repart/.test(await texte(p, ".kta-bloc-entree")), await texte(p, ".kta-bloc-entree"));
+  verif("coupe rouverte : « rien ne repart » est écrit sous le bouton", /rien ne repart/.test(await texte(p, COUPE + " [data-panneau='lecture']")), await texte(p, COUPE + " [data-panneau='lecture']"));
   await fermer(s);
 }
 

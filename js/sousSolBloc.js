@@ -6,7 +6,7 @@
 
 // sousSolBloc.js — « Bloc de terrain » (outil Sous-sol) : le terrain en 3D ouvert le long de la ligne A-B d'une coupe, galeries, structures et zones dessous.
 //   Bouton et ce qui part (dans la coupe), demande du relief, fenêtre, réglages, étiquettes, coupe 2D sous le bloc, photo.
-// Expose window.KtaSousSolBloc : panneauHtml(h), ouvrir(h), fermer(), oublier(), ouvert(), etat().
+// Expose window.KtaSousSolBloc : panneau(h), ouvrir(h), fermer(), oublier(), ouvert(), etat().
 //   h (sousSolCoupe.js > _hoteBloc) = { cle, X (axe de la ligne), manque : clé de ce qui empêche le bloc | null, relief : source de la coupe,
 //   niveaux() → [{ niveau, rang, zSol, zPlafond }], pieces(niveau) → [[[d, e]…]…], objets(niveau) (structures et zones, sousSolPlan.js, anneaux
 //   en [d, e]), tubes(niveau) → { pieces, objets } (hors des salles à piliers), auRge(signal) → Promise(appliquer), forages() → [{ o, d, e,
@@ -61,18 +61,18 @@
     return _cadre;
   }
   function _dejaRecu(h) { return !!_recu && _recu.cle === _preparer(h).cle && _recu.source === h.relief; }
-  // Dans la coupe : le bouton et ce qu'il envoie, ou ce qui manque.
-  function panneauHtml(h) {
-    if (h.manque) return '<p class="kta-bloc-manque kta-tx-muted">' + F.ico("box") + " <span>" + esc(_t("manque." + h.manque)) + "</span></p>";
+  // Dans la coupe → { bouton, note : ce qu'il envoie, ou ce qui manque, attend : il reste quelque chose à demander }.
+  function panneau(h) {
+    if (h.manque) return { bouton: "", attend: false, note: '<p class="kta-bloc-manque kta-tx-muted">' + F.ico("box") + " <span>" + esc(_t("manque." + h.manque)) + "</span></p>" };
     const deja = _dejaRecu(h), bloque = deja ? null : S.raison();
-    let note = '<small class="kta-tx-muted">' + esc(bloque ? F.texteErreur(bloque) : _t("envoiFait")) + "</small>";
+    let note = bloque ? "" : '<p class="kta-soussol-aide">' + esc(_t("envoiFait")) + "</p>";
     if (!deja && !bloque) {
       const e = S.zoneAutour(K.rectangle(h.X, _preparer(h).c)).emprise, lat = (e.sud + e.nord) / 2;
       const km = function (a, b) { return window.formatDistance(S.distanceM(a, b), 1); };
       const p = { ign: S.DOMAINES.ign, mo: MO_RELIEF, largeur: km({ lat: lat, lon: e.ouest }, { lat: lat, lon: e.est }), hauteur: km({ lat: e.sud, lon: e.ouest }, { lat: e.nord, lon: e.ouest }) };
       note = F.envoi(_t("envoiCourt", p), _t("envoi", p));
     }
-    return '<div class="kta-bloc-entree">' + V.btn("bloc", F.ico("box") + " " + esc(_t("voir")), "kta-btn-ghost", !!bloque) + note + "</div>";
+    return { bouton: V.btn("bloc", F.ico("box") + " " + esc(_t("voir")), "kta-btn-primary", !!bloque), attend: !deja, note: note };
   }
 
   // ── Fenêtre ──────────
@@ -489,7 +489,7 @@
   function fermer() { if (_vue) _vue.fen.close(); }
 
   window.KtaSousSolBloc = {
-    panneauHtml: panneauHtml, ouvrir: ouvrir, fermer: fermer, ouvert: function () { return !!_vue; },
+    panneau: panneau, ouvrir: ouvrir, fermer: fermer, ouvert: function () { return !!_vue; },
     // Ligne, calage ou plan changés : le relief reçu ne sert plus.
     oublier: function () { fermer(); _recu = _cadre = null; },
     // Lecture pour le harnais : jamais une voie d'écriture.

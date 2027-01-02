@@ -390,24 +390,25 @@
       (bloque === "coupe" ? V.btn("rallumer", esc(F.t("soussol.btn.rallumer")), "kta-btn-primary kta-btn-small") : "");
   }
   // Ce que seule une recherche apporte (carrières, cavités, mouvements ; les forages aussi si leurs couches manquent) et ce qui en
-  // manque → { textes, html : le même, avec de quoi chercher }.
+  // manque → { textes, pannes (celles des textes qui disent un échec), nb, html : les manques, avec de quoi chercher }.
   function _recherche() {
     const res = _h.res(), c = _couchesIci(), l = [], erreur = _h.erreur();
-    if (_h.attente()) return { textes: [], html: _h.progression() };
+    if (_h.attente()) return { textes: [], pannes: [], nb: 0, html: "" };
     const forages = !c || !!c.erreur, noms = function (cle) {
       return S.COUCHES.filter(function (x) { return (forages || x.id !== "forages") && (res.couches[x.id] || {})[cle]; }).map(function (x) { return F.t("soussol.couche." + x.id); }).join(", ");
     };
-    const couverte = _couverte(res), pannes = res ? noms("erreur") : "", coupees = res ? noms("tronque") : "";
-    if (erreur) l.push(F.texteErreur(erreur));
+    const couverte = _couverte(res), pannes = res ? noms("erreur") : "", coupees = res ? noms("tronque") : "", echecs = [];
+    if (erreur) echecs.push(F.texteErreur(erreur));
     if (!res) l.push(_t("sol.sansRecherche")); else if (!couverte) l.push(_t("sol.horsZone"));
     if (forages && c && !couverte) l.push(_t(res ? "horsZone" : "sansRecherche"));
-    if (pannes) l.push(_t("sol.panne", { couches: pannes }));
+    if (pannes) echecs.push(_t("sol.panne", { couches: pannes }));
     if (coupees) l.push(_t("sol.tronque", { couches: coupees }));
     if (res && F.cavitesMuettes(res)) l.push(F.cavitesMuettes(res));
     // Déjà cherché, et la même recherche ne couvrirait pas mieux (ligne en marge d'un plan) : la refaire ne sert à rien.
     const z = _zoneLigne(), utile = !S.raison() && (!res || (couverte ? !!pannes : _couverte({ zone: z })));
     const envoi = utile ? _h.envoi(z) : null;
-    return { textes: l, html: !l.length ? "" : '<div class="kta-coupe-galeries kta-coupe-manques"><span>' + l.map(function (x) { return esc(x); }).join("<br>") + "</span>" +
+    const tout = echecs.concat(l);
+    return { textes: tout, pannes: echecs, nb: l.length, html: !tout.length ? "" : '<div class="kta-coupe-galeries kta-coupe-manques"><span>' + tout.map(function (x) { return esc(x); }).join("<br>") + "</span>" +
       (utile ? V.btn("chercher", F.ico("search") + " " + esc(_t("chercher")), "kta-btn-ghost kta-btn-small") + F.envoi(envoi.court, envoi.entier) : "") + "</div>" };
   }
   function _ecartHtml() {
@@ -605,17 +606,27 @@
       return e ? { n: x.points.filter(function (p) { return p.o.c === id; }).length, tronque: e.tronque, erreur: e.erreur } : null;
     }, res || attente ? null : ["forages"]) + "</div>";
   }
+  // Entre le dessin et les onglets, sans rien ouvrir : la recherche en cours, sinon ce qui a échoué et pourquoi rien ne peut partir.
+  // `attend` : il reste quelque chose à demander ; sans cela, être hors ligne n'empêche rien.
+  function _etatHtml(pannes, attend) {
+    if (_h.attente()) return _h.progression();
+    const bloque = S.raison(), l = pannes.concat(bloque && (attend || pannes.length) && pannes.indexOf(F.texteErreur(bloque)) < 0 ? F.texteErreur(bloque) : []);
+    return l.map(function (x) { return F.ligneMessage(x); }).join("");
+  }
   // La coupe à l'écran → { D, o } (sousSolCoupeVue.js).
   function _contenu() {
     const x = _calcul(), plan = _h.plan, res = _h.res(), c = _couchesIci(), coches = _h.coches(), gal = _etatGaleries(), r = _recherche();
     const sol = !!gal && !!gal.ok && _solConnu(), notes = _notesCouches(x.K);
     if (sol && _sol.z === null) notes.push(_sol.erreur ? _t("gal.solErreur") + " " + F.texteErreur(_sol.erreur) : _t("gal.solInconnu"));
+    const bloc = B.panneau(_hoteBloc()), pannes = r.pannes.concat(c && c.erreur ? notes[0] : [], sol && _sol.erreur ? notes[notes.length - 1] : []);
     return { D: { L: x.L, profil: x.profil, forages: coches.forages ? x.forages : [], points: x.points.filter(function (p) { return coches[p.o.c]; }),
       niveaux: sol && _sol.z !== null ? _niveaux(x) : [], fond: x.K.fond, exclus: x.K.exclus }, o: {
       ecart: _ecart, multi: !!plan && plan.multi(), plan: !!plan, notes: notes, auSol: r.textes, cherche: coches.forages && (!!res || (!!c && !c.erreur)),
       relief: _profil.source, dateIgn: _profil.date, dateBrgm: c && c.forages.length ? c.date : res ? res.date : "", dateSol: res ? res.date : "",
-      reglages: _pucesHtml(x) + r.html + _ecartHtml(), galeries: gal && !gal.ok ? _galeriesHtml(gal) : "", avert: _avertHtml(),
-      bloc: B.panneauHtml(_hoteBloc()), surRepere: _surRepere, surChoix: _surChoix
+      etat: _etatHtml(pannes, r.nb > 0 || bloc.attend), pannes: pannes, nbManques: r.nb, recu: _resRecu() ? F.dateRecue(res, !!_h.garde()) : "",
+      puces: _pucesHtml(x), ecarts: _ecartHtml(), manques: r.html, galeries: gal && !gal.ok ? _galeriesHtml(gal) : "", point: gal && gal.ok ? _galeriesHtml(gal) : "", avert: _avertHtml(),
+      // Ce qui manque au bloc est déjà demandé par les galeries, ou ne s'applique pas à la carte de l'accueil : dit dans Infos.
+      bloc: { bouton: bloc.bouton, note: gal && !(gal.ok || bloc.bouton) ? "" : plan ? bloc.note : "", infos: bloc.bouton || (gal && gal.ok) ? "" : bloc.note }, surRepere: _surRepere, surChoix: _surChoix
     } };
   }
   function _montrer(bande) { const x = _contenu(); V.montrer(bande, x.D, x.o); }

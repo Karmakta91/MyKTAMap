@@ -417,6 +417,50 @@
       messages + "</div>" + boutons + "</div>";
   }
   function vide(cle) { return ligneMessage(_t(cle) + " " + _t("soussol.avert.ligne"), "kta-tx-muted"); }
+  // ── Onglets ──────────
+  // `l` = [{ id, texte, html, nb? }] ; `nb` : ce que cet onglet a à dire, compté sur son bouton. → HTML (boutons, puis panneaux).
+  function onglets(nom, titre, l, ouvert) {
+    return '<div class="kta-soussol-onglets" role="tablist" aria-label="' + esc(titre) + '">' + l.map(function (x) {
+      return '<button type="button" class="kta-soussol-onglet" role="tab" id="' + nom + "-onglet-" + x.id + '" data-onglet="' + x.id + '" aria-controls="' + nom + "-panneau-" + x.id +
+        '" aria-selected="' + (x.id === ouvert) + '" tabindex="' + (x.id === ouvert ? 0 : -1) + '">' + esc(x.texte) +
+        (x.nb ? ' <b title="' + esc(_t("soussol.onglet.nb", { n: _nb(x.nb) })) + '">' + _nb(x.nb) + "</b>" : "") + "</button>";
+    }).join("") + '</div><div class="kta-soussol-panneaux">' + l.map(function (x) {
+      return '<div class="kta-soussol-panneau" role="tabpanel" tabindex="0" id="' + nom + "-panneau-" + x.id + '" data-panneau="' + x.id + '" aria-labelledby="' + nom + "-onglet-" + x.id + '"' +
+        (x.id === ouvert ? "" : " hidden") + ">" + x.html + "</div>";
+    }).join("") + "</div>";
+  }
+  // 🩸 Caché, un panneau oublie son défilement : `hauts` = { id: px } le garde d'un onglet à l'autre.
+  function ouvrirOnglet(racine, id, hauts) {
+    racine.querySelectorAll("[data-onglet]").forEach(function (b) {
+      const ici = b.getAttribute("data-onglet") === id;
+      b.setAttribute("aria-selected", String(ici));
+      b.tabIndex = ici ? 0 : -1;
+    });
+    racine.querySelectorAll("[data-panneau]").forEach(function (e) {
+      const nom = e.getAttribute("data-panneau");
+      if (!e.hidden) hauts[nom] = e.scrollTop;
+      e.hidden = nom !== id;
+      if (!e.hidden) e.scrollTop = hauts[nom] || 0;
+    });
+  }
+  // Toucher, flèches, Début, Fin ; `data-onglet-vers` mène ailleurs depuis un texte. `sur(id)` ouvre l'onglet demandé.
+  function brancherOnglets(racine, sur) {
+    racine.addEventListener("click", function (e) {
+      const b = e.target.closest("[data-onglet], [data-onglet-vers]");
+      if (!b) return;
+      const vers = b.getAttribute("data-onglet-vers");
+      sur(vers || b.getAttribute("data-onglet"));
+      if (vers) racine.querySelector('[data-onglet="' + vers + '"]').focus({ preventScroll: true });
+    });
+    racine.addEventListener("keydown", function (e) {
+      const b = e.target.closest("[data-onglet]"), l = b ? Array.from(b.parentNode.children) : [], i = l.indexOf(b), n = l.length;
+      const j = !b ? undefined : { ArrowRight: (i + 1) % n, ArrowLeft: (i + n - 1) % n, Home: 0, End: n - 1 }[e.key];
+      if (j === undefined) return;
+      e.preventDefault();
+      sur(l[j].getAttribute("data-onglet"));
+      l[j].focus({ preventScroll: true });
+    });
+  }
   // Ce qui part, dit en court avant le geste ; « Détail » le donne en entier (domaines, arrondis, poids), un paragraphe par texte.
   // 🔒 La version courte suffit à décider : qui reçoit, quoi, ce qui n'est pas envoyé, le poids s'il est gros.
   function envoi(court, entier) {
@@ -467,6 +511,9 @@
     etatRecherche: etatRecherche,
     vide: vide,
     envoi: envoi,
+    onglets: onglets,
+    ouvrirOnglet: ouvrirOnglet,
+    brancherOnglets: brancherOnglets,
     creditHtml: creditHtml
   };
 })();
