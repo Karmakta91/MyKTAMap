@@ -1427,16 +1427,16 @@ consultation, sur la carte de l'accueil en plein écran et sur un plan calé. D�
 | Module | Rôle |
 |---|---|
 | `sousSolDonnees.js` (`window.KtaSousSol`) | moteur : porte, réseau, conversion, IDB ; sans interface, sans Leaflet, sans plan |
-| `sousSolFiches.js` (`window.KtaSousSolFiches`) | commun aux deux cartes : avertissement, fiches, altitude, regroupement, repères, puces, pannes, crédit |
+| `sousSolFiches.js` (`window.KtaSousSolFiches`) | commun aux deux cartes : avertissement, ce qui part (`envoi`), onglets, fiches, altitude, regroupement, repères, puces, pannes, crédit |
 | `sousSolResultats.js` (`window.KtaSousSolResultats`) | commun : résumé, liste triée, fichiers CSV et GeoJSON. Reçoit un contexte de la carte appelante, n'en lit aucune |
 | `sousSolCarte.js` (`window.KtaSousSolCarte`) | carte de l'accueil ; monté et démonté par `osmHomePreview.js > ouvrirSousSol` / `_quitterSousSol` |
 | `sousSolCoupeCalcul.js` (`window.KtaCoupeCalcul`) | coupe du terrain, calcul pur : projection, forages proches, galeries coupées, épaisseurs, échelle |
 | `sousSolCoupeDessin.js` (`window.KtaCoupeDessin`) | coupe, dessin sur canvas : le même pour l'écran et pour l'image enregistrée |
-| `sousSolCoupeVue.js` (`window.KtaCoupeVue`) | coupe, contenu à l'écran, le même à côté de la carte et en grand : dessin, repère, objet choisi, légende, réserve, liste, image |
+| `sousSolCoupeVue.js` (`window.KtaCoupeVue`) | coupe, contenu à l'écran, le même à côté de la carte et en grand : dessin fixe, état, quatre onglets, repère, objet choisi, image |
 | `sousSolCoupe.js` (`window.KtaSousSolCoupe`) | coupe, sur les cartes : poser et déplacer la ligne A-B, demande du relief et des couches, trois formes d'écran, forages de la coupe posés sur la carte, objet choisi entouré |
 | `sousSolBlocCalcul.js` (`window.KtaBlocCalcul`) | bloc de terrain (la coupe en 3D), calcul pur : terrain à montrer, grille, face de coupe, galeries à plat, colonnes des forages |
 | `sousSolBlocScene.js` (`window.KtaBlocScene`) | bloc, scène three.js : terrain ouvert à la coupe, gestes, toucher, une image à la demande |
-| `sousSolBloc.js` (`window.KtaSousSolBloc`) | bloc, fenêtre : bouton et ce qui part, demande du relief et de la photo, réglages, étiquettes, coupe 2D dessous |
+| `sousSolBloc.js` (`window.KtaSousSolBloc`) | bloc, fenêtre : bouton et ce qui part, demande du relief et de la photo, étiquettes, trois onglets (coupe 2D, apparence, infos) |
 | `sousSolCalage.js` (`window.KtaSousSolCalage`) | profondeur des niveaux calée sur un forage : galerie sous le point, calcul, fenêtre |
 | `sousSolPlan.js` (`window.KtaSousSolPlan`) | carte du plan ; ouvert par le panneau du fond de carte (`fondOsmPlan.js`) |
 
@@ -1465,6 +1465,9 @@ ligne, elle passe sous le message : `osmHomePreview.js > _ajouterSousSol`), lign
   Réduire le plein écran ferme l'outil ; les résultats restent en mémoire, rouvrir ne redemande rien.
 - **Réduire la bande** (chevron à côté de la croix, accueil, plan et coupe ; `F.boutonReplier`, `.kta-soussol-repliee`) : restent le titre
   et, pour la coupe, la longueur et ses boutons ; l'avertissement et le texte de ce qui part reviennent en dépliant. Une recherche lancée la rouvre à l'accueil : une panne doit se lire.
+- 🔒 **Ce qui part** (`F.envoi(court, entier)`) : deux lignes à côté de chaque bouton qui envoie, et « Détail », qui ouvre le texte entier (domaines,
+  arrondis, poids) dans une petite fenêtre. ⚠️ Le court doit rester vrai seul : qui reçoit, quoi, jamais l'endroit exact, le poids s'il est gros. Tout le
+  texte court est un bouton : la cible fait 44 px. Une règle d'arrondi changée se corrige dans les deux clés (`…Court` et l'entière).
 - **Un seul outil à la fois** : ouvrir Sous-sol ou sa coupe ferme Mesurer et Coordonnées et désarme l'outil de la carte du plan
   (`F.desarmerAutres`) ; Mesurer ou Coordonnées arrête la coupe (`arreterCoupe`). Une fenêtre ouverte cache leurs bandeaux
   (CSS). Sur un plan, le bandeau d'un geste en cours (`_autreBandeau`) ferme la bande et l'empêche de s'ouvrir.
@@ -1513,8 +1516,9 @@ reçu**, sans distance ni nom : les seuls points du plan en dessineraient l'empr
 **Forage face aux niveaux** (`sousSolPlan.js > _faceAuxNiveaux`) : `getPlanProfondeurs()`, sols sous la surface
 seulement. Une table égale à `proposerProfondeurs` est tenue pour non saisie, et la fiche se tait.
 
-**Avertissement** (`sousSolFiches.js > ligneAvertissement`) : texte court d'une ligne, libellé accessible entier ;
-`vide` (aucun point trouvé) garde la phrase entière à l'écran.
+**Avertissement** (`sousSolFiches.js > ligneAvertissement`) : texte court d'une ligne **sous le titre** (bande et coupe), jamais en cadre collant
+sur le contenu ; libellé accessible entier, « En savoir plus » ouvre le reste. La date de réception est dans la bande, à la suite du compte, et dans l'onglet
+Infos de la coupe ; une zone gardée dit « Gardée le » à côté de l'avertissement. `vide` (aucun point trouvé) garde la phrase entière à l'écran.
 
 ### Coupe du terrain
 
@@ -1528,6 +1532,13 @@ galeries, point choisi). Tant qu'elle est active, `_majBande` appelle `K.remplir
   `KtaCoupeVue.montrer` : changer de forme ne touche que la classe et la taille du dessin, d'où le même choix, les mêmes réglages et zéro
   requête. La carte se remesure à ces changements seulement. Échap recule d'un cran : carte → coupe → bande → outil.
   Sur un plan, le plein écran s'arrête sous la barre du haut et le guidage : l'alerte d'urgence reste visible et touchable.
+- **Dessin fixe, quatre onglets** (`F.onglets`, `F.brancherOnglets` : rôles ARIA, flèches, Début, Fin, un seul arrêt de tabulation) : sous le dessin, l'état
+  (`.kta-coupe-etat`) puis Lecture (repère, objet touché, « Voir en 3D », Image, Refaire), Couches (phrase sur la solidité, puis légende), Réglages (puces, écart,
+  couches supposées, ce qu'une recherche apporterait, point choisi) et Infos (date, notes, réserve entière, liste, sources). Chaque panneau défile chez lui ;
+  le nombre sur un onglet compte ce qu'il a à dire. ⚠️ Attente, panne, hors ligne et case décochée se disent dans l'état, hors des onglets.
+  Toucher un objet ouvre Lecture, sauf depuis Couches où sa formation est soulignée dans la légende. Onglet et défilements (`v.onglet`, `v.hauts`) survivent à un
+  contenu refait et à un changement de forme. Téléphone couché : coupe en grand, dessin à gauche et onglets à droite ; à côté de la carte, « ce qui part »
+  passe avant les boutons pour rester lu.
 - **Lien dans les deux sens** : toucher un forage ou un point au sol dans la coupe (`surChoix`) l'entoure sur la carte (`_anneau`, avec son
   icône) ; elle ne bouge que s'il est hors de vue (`_voirChoisi`). Toucher sur la carte un repère présent dans la coupe le choisit
   (`K.prendre`), une seconde touche ouvre sa fiche. Un point suit le repère du doigt le long de A-B (`_suiveur`, un seul marqueur déplacé).
@@ -1619,14 +1630,17 @@ sous le relief ; il ne cherche pas de creux et ne dit rien de la solidité. Cons
 - **Attente** : la barre commune (`sousSolFiches.js > progression`), pour le relief et pour la photo. Elle suit les octets lus dans le flux de la réponse
   (`sousSolDonnees.js > _lireFlux` ; la taille du relief est connue d'avance) ; le passage au RGE ALTI ajoute son étape. Sur ces demandes, les 30 s
   d'abandon repartent à chaque morceau : un réseau lent mais vivant va au bout.
-- **BRGM en panne** : le bloc s'ouvre sans forages, « Forages non reçus » sous la légende (visible réglages repliés) et une note.
+- **BRGM en panne** : le bloc s'ouvre sans forages, « Forages non reçus » sous la légende, sur la scène, et une note dans Infos ; réponse partielle : « Forages incomplets ».
 - **Forages du côté ouvert** (`KtaBlocCalcul.forageMontre`) : seulement ceux à l'écart choisi pour la coupe (50, 100 ou 250 m), mesuré depuis la tranche montrée ; il suit
   le curseur « Coupe ». Un forage masqué ne se touche pas et perd son étiquette. Côté terrain, et bloc fermé : tous. Les galeries restent toutes, des deux côtés.
-- **Coupe sous le bloc** : à « A-B », exactement celle de la carte ; à côté, `sousSolCoupe.js > _coupeA` la recalcule sur le relief déjà reçu, sans requête, avec le même
+- **Coupe du bloc** (onglet Coupe A → B) : à « A-B », exactement celle de la carte ; à côté, `sousSolCoupe.js > _coupeA` la recalcule sur le relief déjà reçu, sans requête, avec le même
   dessin (`KtaCoupeDessin.tracer`). Couches supposées redessinées au lâcher du curseur.
-- **Réglages** : place de la coupe, transparence (la face et les flancs suivent), hauteurs de ×1 (vraies proportions) à ×5, ouvrir ou non, photo. Au départ (`sousSolBloc.js > DEPART`,
-  décision produit) : curseur au minimum, 35 %, ×2, écrit en légende. Curseur au minimum = bloc entier : rien n'est retiré, et la coupe 2D reste celle de A-B, tracée sur le sol. Au téléphone,
-  derrière « Réglages ».
+- **Trois onglets** de hauteur fixe (`.kta-bloc-bas`) : Coupe A → B (ouvert d'office : galeries traversées, coupe 2D, curseur), Apparence (transparence, hauteurs,
+  photo et ce qu'elle envoie), Infos (notes, gestes, sources). ⚠️ Changer d'onglet ou régler ne change pas la taille de la scène ; seul le chevron replie les panneaux, et toucher
+  un onglet les rouvre. L'attente de la photo est sur la scène, visible quel que soit l'onglet ; le crédit est sous les panneaux, même repliés.
+- **Réglages** : place de la coupe, transparence (la face et les flancs suivent), hauteurs de ×1 (vraies proportions) à ×5, photo. Au départ (`sousSolBloc.js > DEPART`,
+  décision produit) : curseur au minimum, 35 %, ×2, écrit en légende. Curseur au minimum = bloc entier : rien n'est retiré, et la coupe 2D reste celle de A-B, tracée sur le sol.
+  « Ouvrir à la coupe » est une case, cachée (place gardée) au bloc entier où elle n'aurait pas d'effet.
 - **Toucher** : analytique, sans lancer de rayon sur les triangles ; les niveaux sont plats, le doigt coupe leur plan en un point. Une structure passe avant la zone, la zone avant la galerie. L'épaisseur lue va du sol au plafond du niveau.
 - **Coût** : aucune boucle, une image par geste. De loin, le dessus des galeries seul (`setDrawRange`), élargi par le shader pour rester lisible (`LARGE_MIN_PX`).
   🩸 `liberer` rend le contexte WebGL (`forceContextLoss`) ; sans cela iOS refuse un nouveau contexte après quelques ouvertures. Contexte perdu : « Relancer » refait la
